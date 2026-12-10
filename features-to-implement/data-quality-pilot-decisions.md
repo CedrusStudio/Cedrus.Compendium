@@ -1,9 +1,6 @@
 # Data-quality pilot: owner decisions and acceptance
 
-Captured 2026-11-15. PR #114 merge was reported by the maintainer. This stage starts
-from its published head `de63fef7d01517dd86ff2a7857b4d18701d67428`; current remote main
-could not be verified here. The source is the complete local export created at
-`2026-11-15T18:38:23.881Z`. No production data has been changed.
+The pilot uses the complete local export created at `2026-11-15T18:38:23.881Z`. The guarded data-change implementation and decision worksheet were integrated in PRs #114 and #116. All thirteen proposed edits still require approval.
 
 ## Decisions needed from the rules owner
 
@@ -84,22 +81,15 @@ These are execution tasks, not additional game-design questions.
    inspect the receipt/container ownership before any manual cleanup. No global prune
    is part of this workflow. The `mongo:7.0` image is retained for reuse; its image ID
    is recorded when a container is created.
-2. Run the existing browser scenarios on desktop and 320px:
-
-   ```powershell
-   node scripts/run-e2e.mjs effect-authoring.spec.ts --project=desktop --project=phone-320
-   node scripts/run-e2e.mjs mobile.spec.ts --project=desktop --project=phone-320 --grep "real simulation worker"
-   ```
-
-   See [E2E prerequisites](../e2e/README.md). These use mocked API responses and the real
-   simulation worker. They do not establish live persistence or physical-phone behavior.
-3. Retain COMP-Q3's separate character-access/membership integration acceptance. The new
+2. Retain COMP-Q3's separate character-access/membership integration acceptance. The new
    MongoDB launcher deliberately runs only the data-change suite.
-4. Once D1–D5 are resolved, implement any necessary engine changes, turn the relevant
+3. Once D1–D5 are resolved, implement any necessary engine changes, turn the relevant
    characterization into accepted-rule regression fixtures, and regenerate the pilot
    from a fresh complete export. Run the guarded offline plan, review exact before/after
    values and approve the intended batch. Take another fresh backup before any explicit
    apply, retain the journal and perform the agreed rollback acceptance on isolated data.
+
+The desktop and 320px browser scenarios passed in PR #127. See [COMP-Q4 and COMP-Q5](developer-quality-followup-plan.md#comp-q4---simulation-lifecycle-and-result-provenance) for the runs and their mocked API boundary.
 
 ## Environment limits observed in this stage
 
@@ -107,7 +97,7 @@ In the initial local attempt Docker refused access to the `dockerDesktopLinuxEng
 stopped before container creation or schema work. The three real MongoDB tests did not
 run. A separate browser harness bundled the actual effect editor, sheet, simulation hook
 and worker, but Chromium navigation to `127.0.0.1` failed with `ERR_NETWORK_ACCESS_DENIED`.
-No rendered desktop/mobile acceptance is claimed. Existing browser gates remain open.
+That local attempt produced no rendered result.
 
 The maintainer's later run on `da8a2a0ffbda1be40eed7879ba5a698fa9b0279f` did reach
 MongoDB: two tests passed and nullable-effects rollback failed because the adapter sent
@@ -115,10 +105,6 @@ the SQL-only `Prisma.DbNull` sentinel. Its container was cleaned up. The adapter
 preserves literal null and uses a checked Prisma input type. Its updated regression failed
 before the fix and the selected unit suite passes after it. The corrected real MongoDB
 suite still needs a complete passing run; this does not change D1–D5 or approve any row.
-
-The source and maintained documentation belong to the dedicated task branch. Publication
-must replay only this stage onto freshly fetched main, preserving intervening changes.
-The shared profile remains `0a42eb8fcc6f86a592c259aa461a49875fda6637`.
 
 Selected local verification: 84 tests passed across eleven files; the three real MongoDB
 cases were skipped. Full/scoped TypeScript checks, launcher syntax and diff whitespace

@@ -3,19 +3,19 @@
 > Zunifikowana roadmapa. Wchłonęła oba plany z dawnego `TODO.md` (Rozbudowa Aplikacji + Combat Lab & Kompendium; plik usunięty 2026-08-02, treść w historii gita) oraz Falę P0 (`features-to-implement/done/priority-fixes-2026-07-24.md`, wykonaną 2026-07-24).
 > **Priorytetyzacja: wartość vs wysiłek** — najpierw redukcja ryzyka i quick wins, na końcu duże refaktory architektoniczne.
 
-## Co realnie zostało (stan 2026-08-02)
+<a id="co-realnie-zostało-stan-2026-08-02"></a>
 
-Przegląd kodu i danych z `backup/2026-08-02T06-30-41-035Z`. Fale 0–3 i 5–8 są zamknięte; poniżej wszystko, co nie jest.
+## Otwarte prace
+
+Tabela zbiera otwarte prace produktowe i brakujące potwierdzenia odbioru. Wyniki historycznych przeglądów mają daty przy odpowiednich pozycjach.
 
 | Pozycja | Gdzie | Skala |
 |---|---|---|
-| **COMP-Q1 — Scoped TypeScript verification** (fixed in CI repair candidate) | [Quality follow-up plan](features-to-implement/developer-quality-followup-plan.md#comp-q1--restore-scoped-typescript-verification) | Scoped and full type checks pass after including the existing matcher declarations. |
-| **COMP-Q2 — Existing coverage thresholds** (open, captured 2026-11-03) | [Quality follow-up plan](features-to-implement/developer-quality-followup-plan.md#comp-q2--meet-the-existing-coverage-thresholds) | Full unit tests pass; coverage remains below all four existing thresholds. Add meaningful coverage without weakening gates. |
-| **COMP-Q3 - Character access boundaries** (merge reported; integration evidence pending) | [Quality follow-up](features-to-implement/developer-quality-followup-plan.md#comp-q3---character-access-boundaries) | Batch reads and all existing-character mutations are access-scoped; character create/batch validation added. Isolated MongoDB acceptance remains pending. |
-| **COMP-Q4 - Simulation lifecycle and result provenance** (merge reported; browser acceptance pending) | [Quality follow-up](features-to-implement/developer-quality-followup-plan.md#comp-q4---simulation-lifecycle-and-result-provenance) | Cancellation, real progress, captured results and guarded save implemented; browser acceptance remains pending. |
-| **COMP-Q5 - Safe effect authoring** (merge reported; browser acceptance pending) | [Quality follow-up](features-to-implement/developer-quality-followup-plan.md#comp-q5---safe-effect-authoring-and-shared-write-validation) | Controlled JSON drafts, recursive write validation, parsed imports and offline snapshot audit; semantic data fixes and guarded bulk changes remain open. |
+| **COMP-Q3 - Character access boundaries** (PR #109 integrated; MongoDB acceptance pending) | [Quality follow-up](features-to-implement/developer-quality-followup-plan.md#comp-q3---character-access-boundaries) | Batch reads and all existing-character mutations are access-scoped; character create/batch validation added. Isolated MongoDB acceptance remains pending. |
+| **COMP-Q4 - Simulation lifecycle and result provenance** (PR #110 integrated; saved-list follow-up open) | [Quality follow-up](features-to-implement/developer-quality-followup-plan.md#comp-q4---simulation-lifecycle-and-result-provenance) | Worker cancellation, restart and saving a completed result passed browser checks. The saved-list UI remains separate open work. |
+| **COMP-Q5 - Safe effect authoring** (PR #112 integrated; accessibility and content follow-up open) | [Quality follow-up](features-to-implement/developer-quality-followup-plan.md#comp-q5---safe-effect-authoring-and-shared-write-validation) | Effect-draft validation and the repaired save payload passed browser checks. Broader accessibility and semantic content review remain open. |
 | **COMP-Q6 - Guarded content changes** (PR #114 integrated; MongoDB acceptance pending) | [Quality follow-up](features-to-implement/developer-quality-followup-plan.md#comp-q6---guarded-data-review-batches-and-local-recovery-journals) | ID/hash review bundles, atomic small batches, local recovery journal and guarded rollback; 13 unapproved pilot rows. Real MongoDB acceptance and semantic approval pending. |
-| **COMP-Q7 - Pilot rules and acceptance** (PR #116 integrated; environment acceptance pending) | [Owner decisions](features-to-implement/data-quality-pilot-decisions.md); [quality follow-up](features-to-implement/developer-quality-followup-plan.md#comp-q7---pilot-engine-characterization-and-owner-decisions) | Engine characterization exposes lifetime/damage-scope questions; all 13 proposals remain blocked. Disposable Docker acceptance launcher prepared; real MongoDB and browser checks remain pending. |
+| **COMP-Q7 - Pilot rules and acceptance** (PR #116 integrated; environment acceptance pending) | [Owner decisions](features-to-implement/data-quality-pilot-decisions.md); [quality follow-up](features-to-implement/developer-quality-followup-plan.md#comp-q7---pilot-engine-characterization-and-owner-decisions) | Engine characterization exposes lifetime/damage-scope questions; all 13 proposals remain blocked. Disposable Docker acceptance launcher prepared; the corrected adapter still needs real MongoDB acceptance. |
 | **Mapowanie efektów Combat Lab** - największa otwarta pozycja | `combat-lab-maneuver-analysis-plan.md`; COMP-Q6 | Snapshot 2026-11-15: 84/993 maneuvers with effects, 908 unassessed and 1 unsupported; 0/217 stances and 0/30 states mapped. Semantic review remains open. Spell has no equivalent effects field in the current model. |
 | **Autorowanie efektów Postaw/Stanów** | `combat-lab-engine-model-gaps-plan.md` §1; COMP-Q6 | Snapshot 2026-11-15: 0/217 stances and 0/30 states mapped. The guarded pilot proposes all six Postawa Defensywna ranks and Ostrość Umysłu; approval and lifecycle acceptance remain pending. |
 | **Rozbudowa wzmocnień w symulacji** | `combat-lab-buff-expansion-plan.md` | Plan bez implementacji. |
@@ -25,6 +25,8 @@ Przegląd kodu i danych z `backup/2026-08-02T06-30-41-035Z`. Fale 0–3 i 5–8 
 | **2.6 Reszta redesignu zakładki Walka** | Fala 2 poniżej | Świadomie odłożone — wymaga makiety. |
 | **Globalny symulator rzutu kośćmi** | [Plan i stan wdrożenia](features-to-implement/dice-roller-panel-plan.md) | Pierwsza wersja na `codex/dice-roller-panel`: panel otwierany z wielu miejsc, rzuty ręczne i z kontekstu, historia oraz przerzuty; animacja później. |
 | **Dwa błędne mapowania wymagań** | dane | `Pogromienie` (rangi 1–3) i `Napór Włóczniarza` (rangi 1–2) mają nadmiarowe `siła ≥ N` obok poprawnego wpisu — 5 rekordów do wyczyszczenia w `/admin/requirements`. |
+
+Zamknięte pozycje jakościowe COMP-Q1 (typowanie) i COMP-Q2 (progi pokrycia) mają dowody w [planie jakości](features-to-implement/developer-quality-followup-plan.md).
 
 Domknięte na danych 2026-08-02: legacy `requirements` usunięte ze wszystkich 5 kolekcji (0 rekordów), legacy `cost` zaklęć wyczyszczony (0 z 421), sześć wpisów `replaces` sprowadzonych do kanonicznych nazw Manewrów.
 

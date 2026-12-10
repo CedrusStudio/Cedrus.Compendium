@@ -67,5 +67,5 @@ viewport:
 node scripts/run-e2e.mjs effect-authoring.spec.ts --project=desktop --project=phone-320
 ```
 
-This scenario has been authored but browser acceptance remains pending in COMP-Q5 of the
+The phone-320, desktop and WebKit runs passed in PR #127. See the evidence under COMP-Q5 in the
 [quality follow-up plan](../features-to-implement/developer-quality-followup-plan.md#comp-q5---safe-effect-authoring-and-shared-write-validation).
