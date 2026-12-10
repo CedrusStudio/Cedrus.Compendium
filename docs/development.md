@@ -122,7 +122,6 @@ the Cedrus.Meta workspace tool with `ai check --repo <checkout>`. The
 check separately from the application jobs. TypeScript and Node conventions are
 maintained in this repository.
 
-Recorded checks, preservation and rollback: [M5b receipt](history/m5b-guidance-20261103.md).
-The receipt records the existing scoped-typecheck baseline failure; guidance adoption does not close that application issue.
-
-Open application fixes are tracked as COMP-Q1/COMP-Q2 in the [quality follow-up plan](../features-to-implement/developer-quality-followup-plan.md) and roadmap; recording them does not implement or close them.
+The [M5b receipt](history/m5b-guidance-20261103.md) records the guidance-adoption baseline.
+See the [quality follow-up plan](../features-to-implement/developer-quality-followup-plan.md)
+for later application checks and the [roadmap](../ROADMAP.md) for open work.
