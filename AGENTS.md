@@ -9,6 +9,7 @@ their local ownership and language.
 | Application setup and commands | [README](README.md) |
 | Current product work and completed plans | [Roadmap](ROADMAP.md); selected files under `features-to-implement/` |
 | Character-generation prompt and proposal contract | [Instructions source](src/domain/ai-character-generation/characterGenerationInstructions.ts), [proposal schema](src/domain/ai-character-generation/aiCharacterProposalSchema.ts) |
+| Compare character-generation prompts, review drafts or measure accepted-card cost | [Character evaluation](.agents/skills/compendium-character-evaluation/SKILL.md) |
 | Prepare/import a local character draft | [AI workspace](ai-workspace/README.md), [script guide](scripts/README.md) |
 | Database/data operations | [Script boundaries](scripts/README.md#zasady), `prisma/schema.prisma` |
 | Focused tests and TypeScript checks | [Development checks](docs/development.md#verification) |

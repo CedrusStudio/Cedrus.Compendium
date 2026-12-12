@@ -76,3 +76,5 @@ tsconfig.scratch.json
 
 /dist/mcp/
 /storybook-static/
+
+/artifacts/character-evaluation/

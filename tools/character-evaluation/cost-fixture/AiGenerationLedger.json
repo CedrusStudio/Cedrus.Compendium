@@ -1,0 +1,92 @@
+[
+  {
+    "id": "ledger-1",
+    "provider": "fixture-provider",
+    "model": "fixture-model",
+    "createdAt": "2026-12-01T00:00:00.000Z",
+    "state": "completed",
+    "actualMicroUsd": 10000,
+    "draftId": "draft-1"
+  },
+  {
+    "id": "ledger-2",
+    "provider": "fixture-provider",
+    "model": "fixture-model",
+    "createdAt": "2026-12-02T00:00:00.000Z",
+    "state": "completed",
+    "actualMicroUsd": 7000,
+    "draftId": null
+  },
+  {
+    "id": "ledger-3",
+    "provider": "fixture-provider",
+    "model": "fixture-model",
+    "createdAt": "2026-12-03T00:00:00.000Z",
+    "state": "completed",
+    "actualMicroUsd": null,
+    "draftId": null
+  },
+  {
+    "id": "ledger-4",
+    "provider": "fixture-provider",
+    "model": "fixture-model",
+    "createdAt": "2026-12-04T00:00:00.000Z",
+    "state": "released",
+    "actualMicroUsd": null,
+    "draftId": null
+  },
+  {
+    "id": "ledger-5",
+    "provider": "fixture-provider",
+    "model": "fixture-model",
+    "createdAt": "2026-12-05T00:00:00.000Z",
+    "state": "reserved",
+    "actualMicroUsd": null,
+    "draftId": null
+  },
+  {
+    "id": "ledger-6",
+    "provider": "fixture-provider",
+    "model": "fixture-model",
+    "createdAt": "2026-12-05T00:00:00.000Z",
+    "state": "completed",
+    "actualMicroUsd": 0,
+    "draftId": "draft-2"
+  },
+  {
+    "id": "ledger-7",
+    "provider": "fixture-provider",
+    "model": "fixture-model",
+    "createdAt": "2026-12-06T00:00:00.000Z",
+    "state": "completed",
+    "actualMicroUsd": 1000,
+    "draftId": "draft-outside"
+  },
+  {
+    "id": "ledger-other-model",
+    "provider": "fixture-provider",
+    "model": "other-model",
+    "createdAt": "2026-12-03T00:00:00.000Z",
+    "state": "completed",
+    "actualMicroUsd": 200,
+    "draftId": "draft-other-model"
+  },
+  {
+    "id": "ledger-end",
+    "provider": "fixture-provider",
+    "model": "fixture-model",
+    "createdAt": "2026-12-07T00:00:00.000Z",
+    "state": "completed",
+    "actualMicroUsd": 50000,
+    "draftId": null
+  },
+  {
+    "id": "ledger-empty",
+    "provider": "fixture-provider",
+    "model": "fixture-model",
+    "createdAt": "2026-12-08T00:00:00.000Z",
+    "state": "completed",
+    "actualMicroUsd": 5000,
+    "draftId": null
+  }
+]
