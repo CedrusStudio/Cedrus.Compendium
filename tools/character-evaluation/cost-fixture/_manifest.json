@@ -1,0 +1,13 @@
+{
+  "createdAt": "2026-12-11T00:00:00.000Z",
+  "collections": [
+    {
+      "model": "AiGenerationLedger",
+      "count": 10
+    },
+    {
+      "model": "AiCharacterDraft",
+      "count": 9
+    }
+  ]
+}
