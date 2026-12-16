@@ -7,6 +7,8 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'jsdom',
+    // Let jsdom provide both storage APIs. Node 26 exposes localStorage without a backing file.
+    execArgv: ['--no-experimental-webstorage'],
     setupFiles: ['./src/__tests__/setup.ts'],
     coverage: {
       provider: 'v8',
