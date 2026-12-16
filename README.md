@@ -16,7 +16,7 @@ remain application-owned.
 
 ## Uruchomienie
 
-Install Node.js 24 LTS with npm. The runtime selection for local development, CI, and
+Install Node.js 26 LTS with npm. The runtime selection for local development, CI, and
 Vercel is documented in [development](docs/development.md#verification). Check
 `node --version` and `npm --version` in the shell that will run the application.
 

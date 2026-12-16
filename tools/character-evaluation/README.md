@@ -1,6 +1,6 @@
 # Character-generation evaluation
 
-Run from the Compendium root with the repository's Node.js 24 LTS and installed
+Run from the Compendium root with the repository's Node.js 26 LTS and installed
 application dependencies. These commands use the synthetic briefs and replay
 files. The evaluation adapter and cost report read local inputs.
 
