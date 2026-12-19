@@ -144,3 +144,14 @@ ai-workspace/
 - `context/` starzeje się razem z kompendium i z regułami promptu. Po każdej zmianie
   w `characterGenerationInstructions.ts` albo w kompendium odpal zrzut ponownie, inaczej
   draft odpowiada na nieaktualny brief.
+
+## Kontekst wsadowy i granica zapisu
+
+Analiza luk w pełnym katalogu lub zrzucie pozostaje pracą poza żądaniem
+generacji pojedynczej postaci. Ewentualny raport brakujących wpisów po
+nazwie i randze, brakujących wymagań i kolizji unikalności wymaga osobnej
+decyzji. Import treści wymaga [zatwierdzonej partii](../scripts/README.md#guarded-content-change-sets).
+Punktowy budżet startowy postaci wymaga odrębnej decyzji właściciela zasad i
+sprawdzenia draftu podczas przeglądu.
+[Pełny tekst pierwotnej propozycji providera](https://github.com/CedrusStudio/Cedrus.Compendium/blob/d72b0dd5d1bbb3e60e5412df480604d4e0c5ae88/features-to-implement/ai-character-generation-local-provider-plan.md)
+zachowuje uzasadnienie plikowego przepływu.
