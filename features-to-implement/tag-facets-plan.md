@@ -18,6 +18,9 @@ zachowuje analizę, kolejność prac, wyniki i ograniczenia przebiegu.
 - Pochodzenie Przedmiotów i Wierzchowców to osobne osie. „Krasnoludy” na
   Przedmiotach opisuje wyrób kulturowy. „Durski” na Wierzchowcach opisuje hodowlę.
   „Rdzeń” pozostaje przy Stylu, a na Zaklęciach jest dostępny jako pozostały tag.
+- [Edycja kategorii i przypisań](../src/app/api/tag-facets/admin/route.ts)
+  zmienia wyłącznie warstwę opisową. Tagi zapisane na encjach pozostają
+  bez zmian. Zmiana nazw lub usuwanie tagów na encjach to osobna operacja.
 - „Pozostałe” zachowują dostęp do tagów bez skutecznego przypisania. Raport
   dryfu wskazuje martwe przypisania, braki zakresu i puste kategorie. Pusta
   kategoria rodzaju broni była wcześniejszą pozostałością po scaleniu.
