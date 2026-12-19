@@ -4,7 +4,9 @@
 
 ## Otwarte prace
 
-Tabela zbiera otwarte prace produktowe i brakujące potwierdzenia odbioru. Szczegóły decyzji i pomiarów są w odsyłaczach.
+Tabela zbiera otwarte prace produktowe i brakujące potwierdzenia odbioru.
+Kolejność realizacji ustala właściciel produktu. Combat Lab, w tym decyzje
+D1–D5, ma obecnie bardzo niski priorytet. Mapowanie efektów pozostaje wstrzymane.
 
 | Pozycja | Gdzie | Skala |
 |---|---|---|
@@ -12,7 +14,7 @@ Tabela zbiera otwarte prace produktowe i brakujące potwierdzenia odbioru. Szcze
 | **COMP-Q5 - Safe effect authoring** (PR #112 integrated; accessibility and content follow-up open) | [Quality follow-up](features-to-implement/developer-quality-followup-plan.md#comp-q5---safe-effect-authoring-and-shared-write-validation) | Effect-draft validation and the repaired save payload passed browser checks. Broader accessibility and semantic content review remain open. |
 | **COMP-Q6 - Guarded content changes** | [Procedure](scripts/README.md#guarded-content-change-sets), [MongoDB evidence](features-to-implement/developer-quality-followup-plan.md#native-mongodb-acceptance) | Atomic changes, journal recovery and rollback passed with synthetic data. Corpus review and approval of the 13 pilot rows remain open. |
 | **COMP-Q7 - Pilot rules and acceptance** | [Owner decisions](features-to-implement/data-quality-pilot-decisions.md) | The rules owner still needs to decide D1–D5 and confirm the resulting behavior. Regenerate and review the exact batch after those decisions. |
-| **Mapowanie efektów Combat Lab** - największa otwarta pozycja | [Triaż manewrów](features-to-implement/combat-lab-maneuver-analysis-plan.md#5-workflow-analizy-batchami-półautomat--człowiek), [zapis partii](scripts/README.md#guarded-content-change-sets), COMP-Q6 | Snapshot 2026-11-15: 84/993 maneuvers with effects, 908 unassessed and 1 unsupported; 0/217 stances and 0/30 states mapped. Semantic review remains open. Spell has no equivalent effects field in the current model. |
+| **Mapowanie efektów Combat Lab** | [Triaż manewrów](features-to-implement/combat-lab-maneuver-analysis-plan.md#5-workflow-analizy-batchami-półautomat--człowiek), [zapis partii](scripts/README.md#guarded-content-change-sets), COMP-Q6 | Snapshot 2026-11-15: 84/993 maneuvers with effects, 908 unassessed and 1 unsupported; 0/217 stances and 0/30 states mapped. Semantic review remains open. Spell has no equivalent effects field in the current model. |
 | **Autorowanie efektów Postaw/Stanów** | [Arkusz rodzin](features-to-implement/postawy-autorowanie.md), [decyzje pilotażu](features-to-implement/data-quality-pilot-decisions.md), COMP-Q6 | W Fazie 9.4–9.6 pozostają przygotowanie propozycji grup A/B i zakazów z C, decyzja o wyłączeniu D/E oraz rozpoznawanie zakazów przez klasyfikator. Właściciel zasad rozstrzyga też widmową kość i ocenia każdą rangę przed zatwierdzeniem partii. |
 | **Rozbudowa wzmocnień w symulacji** | [Plan kreatora](features-to-implement/combat-lab-buff-expansion-plan.md) | Właściciel mechanik ustala obsługiwane pola po sprawdzeniu ich wpływu na snapshot i rozstrzygnięcie walki. |
 | **Pozostałe propozycje Combat Lab** | [Dawny plan silnika](features-to-implement/combat-simulator-implementation-plan.md), [luki modelu](features-to-implement/combat-lab-engine-model-gaps-plan.md) | Wymagania użycia manewru, ruch i walka grupowa oraz efekty zależne od historii przeciwnika pozostają opcjonalnymi decyzjami właściciela zasad. |
