@@ -26,7 +26,7 @@ One combat-roll test explicitly skips the empty-offenses case. MongoDB acceptanc
 
 ## COMP-Q3 - Character access boundaries
 
-[PR #109](https://github.com/CedrusStudio/Cedrus.Compendium/pull/109) landed in `656f6b3`. The real MongoDB membership suite still requires separate acceptance. The results below belong to the original candidate.
+[PR #109](https://github.com/CedrusStudio/Cedrus.Compendium/pull/109) landed in `656f6b3`. The results below belong to the original candidate. The [native MongoDB run](#native-mongodb-acceptance) records the later membership acceptance.
 
 Batch reads now use the existing database visibility predicate. Statistics, talents,
 equipment, buffs and deletion require a validated API key and perform their access read
@@ -50,10 +50,10 @@ pass. The integration suite includes four new cases for cross-key access, allowe
 rollback and concurrent access revocation. It requires the isolated database described
 in [the character-scope plan](compendium-character-scope-plan.md); Docker access was denied
 in this environment, so those scenarios are NOT_RUN. Unit mocks do not prove MongoDB
-transaction behavior. The pending real-database acceptance remains recorded despite the reported merge.
+transaction behavior. The merge left real-database acceptance open at that checkpoint.
 
-Follow-up: run the character access/membership integration suite against a disposable
-local replica-set database and retain its actual result; the merge report is not a new test execution.
+The membership suite later ran on a disposable replica set as part of the
+[native MongoDB acceptance](#native-mongodb-acceptance).
 
 ## COMP-Q4 - Simulation lifecycle and result provenance
 
@@ -130,7 +130,7 @@ The [Mobile UI job for PR #127](https://github.com/CedrusStudio/Cedrus.Compendiu
 
 ## COMP-Q6 - Guarded data review batches and local recovery journals
 
-[PR #114](https://github.com/CedrusStudio/Cedrus.Compendium/pull/114) landed in `70932e9`. Real MongoDB acceptance and semantic corpus review remain open.
+[PR #114](https://github.com/CedrusStudio/Cedrus.Compendium/pull/114) landed in `70932e9`. The [native MongoDB run](#native-mongodb-acceptance) covers guarded changes. Semantic corpus review remains open.
 
 The [script guide](../scripts/README.md#guarded-content-change-sets) owns commands and the
 operating procedure. A versioned review bundle targets immutable IDs on Maneuver, Stance
@@ -199,7 +199,7 @@ checks ownership before cleanup. Seven orchestration tests cover successful rout
 test failure, skipped tests, Docker denial, remote engines and foreign ownership. The launcher does not
 run the separate character-membership suite or modify application data.
 
-The original local run stopped before Docker created a container, and Chromium could not reach its loopback server. Later browser evidence is recorded under COMP-Q4 and COMP-Q5. The corrected MongoDB adapter still needs a passing integration run.
+The original local run stopped before Docker created a container, and Chromium could not reach its loopback server. Later browser evidence is recorded under COMP-Q4 and COMP-Q5. That environment could not establish MongoDB acceptance. The [native run](#native-mongodb-acceptance) provides the later result.
 
 Verification on Node 22.15.1 / Vitest 4.0.15: 84 tests passed in 11 selected files and
 3 real MongoDB tests were skipped without a configured isolated database. The selected
@@ -224,6 +224,31 @@ Restoring null, writing empty effects and omitting effects remain distinct opera
 The transaction-adapter regression now checks those three cases for Maneuver, Stance and
 State. It failed against the former adapter before the fix. After the fix, the selected
 suite again passed 84 tests (three real MongoDB cases skipped in this environment), and
-full/scoped TypeScript checks passed. A new local Docker attempt was denied before creation;
-real MongoDB acceptance of the corrected adapter still requires execution. Preserve the
-earlier failing report rather than relabeling its two passing cases as a complete pass.
+full/scoped TypeScript checks passed. A local Docker attempt was denied before
+creation. The earlier real-database result remains a failed acceptance at its
+original revision.
+
+### Native MongoDB acceptance
+
+On 19 December 2026, the baseline `816ce5ba919ad42bb2cfd130d8ed60f82aed06a9`
+passed all 30 cases in run `d1e502480afb4384b4db4ce3ed12628c`. Run
+`7fd4c891e4c14f9a863d2755195423f5` reran the same suites with the strengthened
+[journal and null regression](../src/persistence/data-quality/__tests__/dataChangeSet.integration.test.ts)
+and unchanged application code. Both used Node.js 26.15.0, Prisma 6.17.1 and a
+Windows MongoDB Community 7.0.26 replica set in an isolated loopback process.
+The vendor SHA-256 and detached release signature matched the selected archive.
+Each run prepared fresh synthetic databases, executed every selected case and
+confirmed clean server shutdown. The run IDs identify the retained local
+receipts, Vitest reports and server logs.
+
+| Integration suite | Passed | What it exercised |
+| --- | ---: | --- |
+| Character access and membership | 21/21 | Scoped reads and writes, cross-key rejection, rollback, concurrent key revocation and membership changes. |
+| Guarded data changes | 3/3 | Recovery of a committed review after a lost confirmation without a second write, direct BSON verification of restored null fields, rollback after a later row fails, and refusal of a conflicting external edit. |
+| MCP character lifecycle | 6/6 | Synthetic create/edit, visibility, stale-edit retries and linked writes through the application with generation disabled. |
+
+These are technical results for the tested transaction paths. No pilot content,
+production environment, browser session or deployment was exercised. The
+[pilot owner decisions](data-quality-pilot-decisions.md) and exact batch
+approval remain open. Follow the [script guide](../scripts/README.md#guarded-content-change-sets)
+to verify a later candidate.

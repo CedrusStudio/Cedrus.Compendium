@@ -1,4 +1,7 @@
 import { randomUUID } from "node:crypto";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const testUrl = vi.hoisted(() =>
@@ -18,6 +21,7 @@ import { prismaContentDatabase } from "../prismaContentDatabase";
 import { approvedReview } from "@/__tests__/fixtures/dataChangeSet";
 import { prepareDataChangeSet } from "@/domain/data-quality/dataChangeSet";
 import { executeDataChangeSet, type ContentDatabase } from "@/application/data-quality/dataChangeService";
+import { databaseTargetHash, fileChangeJournal } from "@/infrastructure/data-quality/fileChangeJournal";
 
 describe.skipIf(!testUrl)("data changes against a real local MongoDB replica set", () =>
 {
@@ -35,18 +39,44 @@ describe.skipIf(!testUrl)("data changes against a real local MongoDB replica set
     return { records, prepared: prepareDataChangeSet(approvedReview(records)), database: prismaContentDatabase(prisma) };
   }
 
-  it("commits once, supports retries and restores nullable effect values", async () =>
+  it("recovers a committed review without rewriting it and rolls back to explicit BSON null", async () =>
   {
     const { records, prepared, database } = await fixture();
+    const id = records[0]!.id;
     const batch = prepared.batch;
     batch.rows[0]!.changeKind = "mapping";
     batch.rows[0]!.proposed = { effects: [{ type: "stat", mode: "self", duration: 1, resistance: 2 }], simulatable: true, unsupportedReason: null };
     batch.rows[0]!.verification.checks.push({ name: "synthetic engine", kind: "engine", result: "PASS", evidence: "test fixture" });
     const mapping = prepareDataChangeSet(batch);
-    expect((await executeDataChangeSet(mapping, database, "apply")).status).toBe("applied");
-    expect((await executeDataChangeSet(mapping, database, "apply", true)).status).toBe("already_applied");
-    expect((await executeDataChangeSet(mapping, database, "rollback")).status).toBe("rolled_back");
-    expect(await prisma.maneuver.findUnique({ where: { id: records[0]!.id } })).toEqual(records[0]);
+    const databaseUrl = process.env.DATA_CHANGE_TEST_DATABASE_URL!;
+    const directory = mkdtempSync(join(tmpdir(), "cedrus-mongo-journal-"));
+    const journal = fileChangeJournal(directory, databaseTargetHash(databaseUrl));
+    const backup = { createdAt: batch.source.exportCreatedAt, manifestHash: "a".repeat(64), collectionHashes: {} };
+    const lostConfirmation: ContentDatabase = { async transaction(work)
+    {
+      await database.transaction(work);
+      throw new Error("Synthetic lost transaction confirmation");
+    } };
+    const readOnlyRecovery: ContentDatabase = { transaction: work => database.transaction(store => work({
+      ...store,
+      async write() { throw new Error("Recovery must not write a committed review again"); },
+    })) };
+    const rawEffectState = () => prisma.maneuver.aggregateRaw({ pipeline: [
+      { $match: { _id: id } },
+      { $project: { _id: 0, effects: { $type: "$effects" }, simulatable: { $type: "$simulatable" }, reason: { $type: "$unsupportedReason" } } },
+    ] });
+
+    try
+    {
+      await expect(journal.run(mapping, lostConfirmation, "apply", backup)).rejects.toThrow("Synthetic lost transaction confirmation");
+      expect(await rawEffectState()).toEqual([{ effects: "array", simulatable: "bool", reason: "null" }]);
+      expect((await journal.run(mapping, readOnlyRecovery, "apply", backup)).status).toBe("already_applied");
+      expect((await journal.run(mapping, database, "rollback", backup)).status).toBe("rolled_back");
+      expect(await rawEffectState()).toEqual([{ effects: "null", simulatable: "null", reason: "null" }]);
+      expect(await prisma.maneuver.findUnique({ where: { id } })).toEqual(records[0]);
+      expect(await prisma.maneuver.findUnique({ where: { id: records[1]!.id } })).toEqual(records[1]);
+    }
+    finally { rmSync(directory, { recursive: true, force: true }); }
   });
 
   it("rolls back the first write when a later row fails", async () =>

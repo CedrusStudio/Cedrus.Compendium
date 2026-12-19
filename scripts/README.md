@@ -223,10 +223,18 @@ other hosts/databases. Set `DATA_CHANGE_TEST_DATABASE_URL` for that isolated dat
 node node_modules/vitest/vitest.mjs run src/persistence/data-quality/__tests__/dataChangeSet.integration.test.ts
 ```
 
-The tests exercise nullable JSON restoration, whole-batch rollback and a concurrent external
-edit between transaction read/write. Do not use a production connection. Real MongoDB
-acceptance remains pending until this suite actually runs; the authored pilot remains a
-review draft and has not been applied.
+The tests exercise journal recovery after a lost confirmation, restoration of
+explicit BSON null, whole-batch rollback and rejection of a concurrent edit.
+Use a fresh loopback-only process and database with no application data. Before
+schema setup or a test connection, confirm the listener belongs to that
+disposable process. Pass the connection variables only to the selected test
+process. Retain all executed outcomes and the shutdown result. A skipped case
+cannot satisfy acceptance.
+
+The [10.9 MongoDB receipt](../features-to-implement/developer-quality-followup-plan.md#native-mongodb-acceptance)
+records a successful native Windows run. The pilot batch still requires owner
+approval. The [character access tests](../features-to-implement/compendium-character-scope-plan.md#wynik-implementacji)
+and MCP suite use their own test database variables and distinct data.
 
 ### Disposable MongoDB acceptance
 
