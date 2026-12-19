@@ -350,18 +350,22 @@ test('creation modes, AI proposal and reference panels fit', async ({ page }) =>
 test('every Combat Lab analyzer is reachable and fits', async ({ page }, testInfo) => {
   await page.goto('/combat-lab');
   const mobile = (page.viewportSize()?.width ?? 1440) < 640;
-  let labels: string[];
-  if (mobile) {
-    await page.getByRole('combobox', { name: 'Widok laboratorium' }).click();
-    labels = await page.getByRole('option').allTextContents();
-    await page.keyboard.press('Escape');
-  } else labels = await page.getByRole('tab').allTextContents();
-  expect(labels.length).toBeGreaterThanOrEqual(11);
+  const picker = page.getByRole('combobox', { name: 'Widok laboratorium' });
+  const list = page.getByRole(mobile ? 'listbox' : 'tablist');
+  const role = mobile ? 'option' : 'tab';
+  if (mobile) await picker.click();
+
+  // The streamed route can still hide the analyzer list after navigation completes.
+  let labels: string[] = [];
+  await expect.poll(async () => {
+    labels = await list.getByRole(role).allTextContents();
+    return labels.length;
+  }, { message: 'Combat Lab must expose all built-in analyzers' }).toBeGreaterThanOrEqual(11);
+  if (mobile) await page.keyboard.press('Escape');
+
   for (let index = 0; index < labels.length; index++) {
-    if (mobile) {
-      await page.getByRole('combobox', { name: 'Widok laboratorium' }).click();
-      await page.getByRole('option', { name: labels[index], exact: true }).click();
-    } else await page.getByRole('tab', { name: labels[index], exact: true }).click();
+    if (mobile) await picker.click();
+    await list.getByRole(role, { name: labels[index], exact: true }).click();
     await expectPageFits(page);
     await page.screenshot({ path: testInfo.outputPath(`lab-${index}.png`), fullPage: true });
   }
