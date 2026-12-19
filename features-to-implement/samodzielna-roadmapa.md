@@ -1,13 +1,11 @@
 # Roadmapa robót nieblokowanych — Fala 9
 
-Ten plan opisuje historyczną Falę 9. Bieżące decyzje i prace są w [roadmapie](../ROADMAP.md), a zapis dawnej kolejki prowadzi do [checkpointu](../TWOJA-KOLEJKA.md).
-
-Kolejność jest wiążąca tam, gdzie zaznaczono zależność. Każde zadanie kończy się:
-
-```
-npm run typecheck:scoped     # ~40 s, łapie to, na co next build potrzebuje minut
-npm test -- <ścieżka>        # testy dotkniętego obszaru
-```
+Ten zapis Fali 9 zachowuje wdrożenie 9.1–9.3 i pierwotną analizę zadań 9.4–9.6.
+Bieżące autorowanie i decyzje prowadzi [roadmapa](../ROADMAP.md#otwarte-prace).
+CSV służy do podglądu, a do zaakceptowania i zapisu partii prowadzi
+[procedura zmian danych](../scripts/README.md#guarded-content-change-sets).
+Dobór bieżących kontroli opisuje [development](../docs/development.md#verification).
+[Checkpoint właściciela](../TWOJA-KOLEJKA.md) zachowuje odsyłacz do dawnej kolejki.
 
 **Kontekst przydatny przy każdym z tych zadań:** ROADMAP §8.10 (silnik postaw, zrobiony 2026-08-02) i `postawy-autorowanie.md` (analiza 63 rodzin postaw — z niej wzięte liczby „ile rodzin odblokowuje").
 
@@ -232,6 +230,10 @@ na działającą; dopiero razem znaczą cokolwiek.
 ---
 
 ## 9.4 Propozycje efektów dla grupy A w CSV — `M` · ⭐⭐
+
+Kroki 9.4–9.6 dokumentują pierwotny plan. Bieżący import CSV jest
+podglądem. Akceptację i zapis partii prowadzi
+[instrukcja skryptów](../scripts/README.md#guarded-content-change-sets).
 
 **Częściowo zablokowane:** 5 rodzin z widmową kością (Widma, Profesty, Wirtuoza, Zondro, Cienisty Assasyn — 13 rekordów) czeka na decyzję Marka o `phantomDice`. Pozostałe 26 rodzin / ~94 rekordy można przygotować od ręki.
 

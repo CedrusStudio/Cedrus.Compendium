@@ -27,8 +27,11 @@ npm run dev                # http://localhost:3000
 
 [GitHub Packages access](docs/development.md#verification) is required to install the Cedrus dependencies.
 
+<a id="uwagi-praktyczne"></a>
+
 Przed uruchomieniem aplikacji ustaw `DATABASE_CONNECTION_STRING` do MongoDB w lokalnym pliku `.env`.
-Instalacja generuje klienta Prisma. Operacje na bazie mają osobną [instrukcję](scripts/README.md#zasady).
+Instalacja generuje klienta Prisma. Przed zmianą schematu lub migracją danych
+przejdź do [instrukcji operacji bazodanowych](scripts/README.md#database-schema-changes).
 
 ## Codzienne komendy
 
@@ -40,7 +43,6 @@ npm run build              # pełny typecheck + build produkcyjny
 npm run typecheck          # sam typecheck całego projektu (wolny)
 npm run typecheck:scoped   # tylko Combat Lab + Kompendium + schematy — sekundy zamiast minut
 npx prisma generate        # po każdej zmianie w prisma/schema.prisma
-npx prisma db push         # wypchnięcie schematu do bazy
 ```
 
 ## Struktura
@@ -61,11 +63,5 @@ npx prisma db push         # wypchnięcie schematu do bazy
 
 Testy wyglądu i obsługi telefonu: **[e2e/README.md](e2e/README.md)** — uruchamianie, dane testowe, raporty i sprawdzanie produkcyjnego buildu. Zestaw ma własny serwer i nie korzysta z bazy aplikacji.
 
-- **`ROADMAP.md`** — jedyne źródło prawdy o tym, co zrobione i co zostało. Zaczyna się od tabeli otwartych pozycji.
-- **`features-to-implement/`** — plany wykonawcze w toku; `features-to-implement/done/` to archiwum zrealizowanych.
-- **`features-to-implement/combat-lab-STATUS.md`** — stan symulatora walki.
-
-## Uwagi praktyczne
-
-- **Nie używaj `npm run <skrypt> -- --apply` w PowerShellu** — separator `--` jest zjadany, flaga nie dociera do skryptu i przebieg po cichu zostaje dry runem. Każdy skrypt zapisujący ma osobny wariant `:apply`.
-- **Przed każdą migracją danych:** `npm run backup-mongodb`.
+- [Otwarte prace](ROADMAP.md#otwarte-prace) obejmują dalsze zmiany i brakujące potwierdzenia odbioru. Roadmapa odsyła do szczegółowych planów i dowodów.
+- [Przewodnik po Combat Lab](features-to-implement/combat-lab-STATUS.md) wskazuje widoki, kod i bieżące testy symulatora.

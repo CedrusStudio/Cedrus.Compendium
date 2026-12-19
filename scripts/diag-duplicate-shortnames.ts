@@ -1,17 +1,12 @@
 /**
  * Diagnostic (read-only, no writes): lists records that collide against
  * every pre-existing `@unique`/`@@unique` constraint in prisma/schema.prisma
- * — the reason `npx prisma db push` fails to (re)build these indexes.
+ * which can block database schema updates that rebuild these indexes.
  *
- * This is unrelated to the Battle Presets feature (see
- * features-to-implement/battle-configurations-implementation-plan.md); all
- * of these constraints predate that work. It looks like `db push` is being
- * run end-to-end against this database for the first time, so it's
- * surfacing every pre-existing violation it finds, one collection at a
- * time (each `db push` run stops at the first collision it hits — see the
- * `characters_shortName_key` then `spells_name_grade_key` errors). Running
- * this script once finds all of them up front instead of fixing-and-retrying
- * collection by collection.
+ * These constraints predate Battle Presets. The original schema update
+ * exposed collisions one collection at a time (see `characters_shortName_key`
+ * and `spells_name_grade_key`). This diagnostic lists matches for the
+ * checks below together.
  *
  * Checked constraints:
  *   - Character.shortName, Character.name (single-field @unique)
@@ -19,9 +14,8 @@
  *   - Stance / State / Maneuver / Perk / Spell: (name, grade) composite @@unique
  *
  * Fixing the data (renaming/merging/deleting one side of each duplicate) is
- * a product decision, not something this script does automatically — decide
- * per pair what's correct, fix it (via the app UI or a targeted
- * `prisma.<model>.update`), then retry `npx prisma db push`.
+ * a product decision. Review each pair and use the schema change procedure
+ * in scripts/README.md#database-schema-changes before applying any update.
  *
  * Usage:
  *   npx tsx scripts/diag-duplicate-shortnames.ts
@@ -137,13 +131,13 @@ async function main(): Promise<void>
     console.log(`Found ${totalDuplicateGroups} colliding group(s) across the constraints above.`);
     console.log('These collide with @unique/@@unique constraints already declared in');
     console.log('prisma/schema.prisma (predating Battle Presets). Resolve each one (rename,');
-    console.log('merge, or delete one side), then re-run `npx prisma db push`.');
+    console.log('merge, or delete one side). For schema changes, see scripts/README.md#database-schema-changes.');
     process.exitCode = 1;
   }
   else
   {
     console.log('');
-    console.log('✅ No violations found for any checked constraint — `db push` should succeed.');
+    console.log('✅ No collisions found for the checked constraints. For schema changes, see scripts/README.md#database-schema-changes.');
   }
 }
 

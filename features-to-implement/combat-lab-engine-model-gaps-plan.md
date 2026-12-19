@@ -1,8 +1,11 @@
 # Plan: Luki w modelu silnika Combat Lab
 
-Plan implementacji — **bez kodu.** Cztery mechaniki, których model efektów jeszcze nie obsługuje, przez co całe klasy manewrów są nieautorowalne. Uszeregowane od najtańszego/najpewniejszego do najdroższego/najbardziej niepewnego.
-
-Kolejność rekomendowana: **4 (krytyk) → 2 (procenty) → 3 (dynamiczne) → 1 (postawy).**
+Pierwotna kolejność tej analizy obejmowała krytyk, procenty, wartości
+dynamiczne i postawy. Poniżej zachowano projekt oraz późniejsze notatki
+wdrożeniowe. Bieżące typy określa [model efektów](../src/domain/combat-lab/effects/Effect.ts).
+Reguły trwania, zastępowania postawy i obrażeń pozostają decyzjami z
+[pilotażu](data-quality-pilot-decisions.md). Aktualne zadania prowadzi
+[roadmapa](../ROADMAP.md#otwarte-prace).
 
 Wspólny wzorzec dla każdej mechaniki (te same „szwy" co przy poprzednich efektach): `Effect.ts` (typ) → `effectSchema.ts` (walidacja) → silnik (`applyEffect`/`resolveAttack`/`damage`) → `describeManeuver.ts` (opis PL) → `ai/policyValue.ts` (wycena) → edytor `effect-editor/*` → auto-proposer `scripts/classify-maneuvers.ts`.
 
@@ -139,7 +142,9 @@ rozwiązywany przy rzucie (grade = wartość statystyki, floor ≥ 1). Wymaga tk
 **Stan: v1 kompletne end-to-end.** Silnik + model + efekt rangi + proposer + picker + autorowanie (import i edytor postaw) działają i przechodzą typecheck.
 **Current data work:** classification proposals require per-rank review and the guarded apply procedure linked above. The earlier schema-introduction/db-push instruction is historical, not a prerequisite for this content-review stage.
 
-**Rozmiar/ryzyko:** DUŻY, ale bez blockerów — reguły ustalone. Główna praca w warstwie danych (rodziny rang) + auto-cast; reszta reużywa istniejące szwy.
+Zrealizowany model obsługuje autorowanie rodzin rang. Zastosowanie nowych
+danych wymaga decyzji z [pilotażu](data-quality-pilot-decisions.md),
+przeglądu poszczególnych rang i odrębnej akceptacji partii.
 
 ---
 

@@ -1,5 +1,11 @@
 # Plan implementacji: prywatne encje kompendium (atuty, manewry, stany, postawy, zaklęcia) wg API Key
 
+Propozycja dla [otwartego zakresu 4.1](../ROADMAP.md#otwarte-prace).
+W [bieżącym schemacie](../prisma/schema.prisma) tylko `Character` ma `apiKeys`.
+Przed implementacją ponownie sprawdź zapytania i cache każdej z pięciu
+kategorii, reguły dostępu i zachowanie starszych rekordów. Rozstrzygnięcie
+unikalności i testy izolacji pozostają warunkami rozszerzenia.
+
 Plan wykonawczy dla ROADMAP §4.1. Zweryfikowany względem realnego stanu repo (2026-07-25).
 
 Zadanie: dać atutom (`Perk`), manewrom (`Maneuver`), stanom (`State`), postawom (`Stance`) i zaklęciom (`Spell`) **ten sam** model prywatności co postaciom — czyli pole `apiKeys String[]` + filtr widoczności po nagłówku `x-api-key`, **a nie** parę `isPrivate` / `ownerId` z pierwotnego brzmienia §4.1.
@@ -49,7 +55,9 @@ Zanim cokolwiek: zdecydować model unikalności (patrz „Otwarte decyzje” pkt
 **Domena:** dodać `apiKeys?: string[]` do typów i pustych obiektów w:
 `src/domain/characters/combat/Maneuver.ts` oraz odpowiednikach Perk/State/Stance/Spell (zweryfikować dokładne ścieżki — Maneuver żyje w `domain/characters/combat/`).
 
-Po zmianie schematu: `npx prisma generate` + `prisma db push` (Mongo, brak migracji SQL).
+Przed zastosowaniem zmiany do MongoDB skorzystaj z
+[instrukcji zmian schematu](../scripts/README.md#database-schema-changes).
+Po zastosowaniu zmiany wygeneruj klienta dla nowej wersji schematu.
 
 ## Etap 2 — Backfill istniejących rekordów (5 kolekcji)
 
@@ -122,7 +130,8 @@ Klucze `apiKeys*` już istnieją i wystarczą dla Etapu 5. Filtr 3-stanowy (Etap
 ## Kolejność wdrożenia (checklist)
 
 1. Etap 0 — decyzja o unikalności `name+grade` (blokująca).
-2. Etap 1 — schemat (5 encji) + domena + `generate`/`db push`.
+2. Etap 1 — schemat (5 encji) i domena. Zastosowanie zmiany i regenerację
+   klienta prowadzi [instrukcja zmian schematu](../scripts/README.md#database-schema-changes).
 3. Etap 2 — backfill 5 kolekcji.
 4. Etap 3 — uogólnienie `searchEntity` (findMany + byId + aggregateRaw) i modułu widoczności.
 5. Etap 4 — fabryki zapytań + cache keys + listy + inwalidacja.

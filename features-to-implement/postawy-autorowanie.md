@@ -1,6 +1,11 @@
 # Autorowanie efektów Postaw — arkusz decyzyjny
 
-Wejście: `backup/2026-08-02T06-30-41-035Z/Stance.json`, przepuszczone przez `npm run classify-maneuvers` (offline, bez bazy). CSV z auto-propozycjami: [`postawy-classification.csv`](../tools/data-review/postawy-classification.csv).
+Arkusz rodzin z 2 sierpnia 2026 powstał z `backup/2026-08-02T06-30-41-035Z/Stance.json`.
+[CSV z propozycjami](../tools/data-review/postawy-classification.csv) służy do przeglądu.
+Pytania o czas życia i zakres obrażeń prowadzi [pilotaż](data-quality-pilot-decisions.md).
+Wybór modelu widmowej kości pozostaje osobnym pytaniem właściciela zasad.
+[Roadmapa](../ROADMAP.md#otwarte-prace) prowadzi dalsze autorowanie, a zapis
+partii [procedura zatwierdzonych zmian](../scripts/README.md#guarded-content-change-sets).
 
 ## Skala — mniejsza, niż wygląda
 
@@ -44,6 +49,10 @@ Wszystko mieści się w istniejącym efekcie `stat` (mode `self`, duration 1 —
 
 ## B · Bonus do atrybutu — 16 rodzin / 56 rekordów `[BLOKADA]`
 
+Poniżej opisano pierwotną blokadę. [Fala 9](samodzielna-roadmapa.md)
+zachowuje wdrożenie 9.2 i 9.3. Rozszerzenie słownika i żywe statystyki
+w testach spornych nie stanowią akceptacji efektu konkretnej rangi.
+
 Największa pojedyncza grupa po A, i cała stoi na jednym braku: **`StatBuffEffect` zna tylko `precision`, `reflex` i `initiative`.** Fechtunku, fortelu, woli i Harmonii nie da się dziś zapisać.
 
 Dotyczy: Fechmistrza, Dzentelmena, Ratera, Lisa, Kruka, Szulera, Szermierska, Kaname, Kontrfechtunku, Mędrca, Spokoju, Medytacij, Góry, Dłoń Mistrza, Tura, Sztukmistrza.
@@ -80,6 +89,9 @@ Dowódcy, Wodza, Wsparcia, Ściana z tarcz. Silnik jest 1v1; „wszystkim sojusz
 ---
 
 ## Proponowana kolejność
+
+Poniższa kolejność pochodzi z pierwszego przeglądu. Bieżące prace i
+wymagane decyzje są na [roadmapie](../ROADMAP.md#otwarte-prace).
 
 1. **Grupa A teraz** — 31 rodzin, zero zmian w silniku. Po drodze zweryfikujesz na żywo mechanikę zmiany postawy i ranking postaw w Meta.
 2. **`forbidAction`** — mały efekt, odblokowuje 3 rodziny, w tym Pełną Defensywną.

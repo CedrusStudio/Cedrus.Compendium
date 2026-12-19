@@ -1,5 +1,7 @@
 # Plan: Edytor efektów manewrów w aplikacji (kompendium)
 
+> Zapis historyczny. Polecenia poniżej należą do pierwotnego planu. Aktualne zastosowanie schematu opisuje [instrukcja zmian schematu](../../scripts/README.md#database-schema-changes).
+
 Wyczerpujący plan implementacji. Cel: przenieść autorstwo efektów z osobnego narzędzia HTML (`tools/maneuver-effect-editor.html` + CSV + skrypt importu) **do samej aplikacji** — edycja manewru w kompendium zapisuje efekty prosto do bazy przez istniejące API, bez ręcznego CSV/importu. Plan osadzony w realnych wzorcach repo.
 
 ---

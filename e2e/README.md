@@ -32,12 +32,12 @@ node scripts/run-e2e.mjs --project=phone-320 --grep "mobile search"
 - Karta i wszystkie formularze edycji, zachowanie wartości po resize, wybór postaci i przypisanie/odpięcie atutu, tworzenie z propozycji AI.
 - Zapis danych postaci i odczyt po odświeżeniu; ponowienie po błędzie przypisania, zachowanie wyboru postaci i filtra „Tylko posiadane” po odświeżeniu. Dane testowe spełniają reguły tagów formularza (małe litery, bez spacji).
 - Filtry z szybkimi tagami: na telefonie po przewinięciu nagłówek znika z widoku. Dodatkowo popover kategorii i akcja „tylko” bez hover.
-- Wszystkie analizatory Combat Lab, prawdziwy worker symulacji, zapis jej wyniku i raport; panel długich wymagań, bitwa i preset.
+- Wszystkie dostępne widoki Combat Lab. Test po nawigacji czeka na wbudowane pozycje i otwiera każdą wykrytą pozycję. Osobne scenariusze obejmują prawdziwy worker symulacji, zapis wyniku i raport, a także panel długich wymagań, bitwę i preset.
 - Mobilny podgląd A4 oraz PDF bez paska narzędzi. PDF jest sprawdzany w Chromium.
 
 API w przeglądarce jest w całości zastępowane kontrolowanymi odpowiedziami, również przy zapisie. Serwer otrzymuje osobny, nieosiągalny adres bazy `cedrus_mobile_layout_test`, aby jego prefetch też nie odczytywał bazy użytkownika. Testy nie wymagają MongoDB i nie potwierdzają rzeczywistej persystencji. Jej istniejące testy integracyjne pozostają osobnym zestawem. AI otrzymuje gotową propozycję; nie są wywoływane płatne modele. Obliczenia symulacji i replay wykonuje rzeczywisty kod aplikacji.
 
-Instrukcja oddzielnych testów rzeczywistego MongoDB z `MEMBERSHIP_TEST_DATABASE_URL`: [plan kontekstu postaci](../features-to-implement/compendium-character-scope-plan.md). Podczas ponownej weryfikacji mobilnej zaliczono wszystkie 10 tych testów na tymczasowej bazie; kontener po sprawdzeniu usunięto.
+Instrukcja oddzielnych testów rzeczywistego MongoDB z `MEMBERSHIP_TEST_DATABASE_URL`: [plan kontekstu postaci](../features-to-implement/compendium-character-scope-plan.md). W ponownym przebiegu opisanym w [planie z 18 października 2026](../features-to-implement/mobile-friendly-app-plan.md) zaliczono 10 takich testów na tymczasowej bazie i usunięto użyty kontener.
 
 ## Wyniki i odbiór
 

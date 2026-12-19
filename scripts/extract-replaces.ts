@@ -116,7 +116,7 @@ async function main(): Promise<void>
     return;
   }
 
-  console.log('Pamiętaj o `npx prisma db push` i `npx prisma generate`, żeby klient znał pole `replaces`.');
+  console.log('Jeśli baza wymaga zmiany schematu dla pola replaces, użyj scripts/README.md#database-schema-changes.');
 }
 
 main()

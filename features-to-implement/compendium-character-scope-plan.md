@@ -1,7 +1,10 @@
 # Kontekst postaci w kompendium — analiza i plan wdrożenia
 
-Data analizy i implementacji: 2026-10-18. Status: **pierwsze wydanie zaimplementowane**; rozszerzenia A/B pozostają poza tym wydaniem.
-Gałąź: `codex/plan-compendium-character-scope`.
+Pierwsze wydanie zaimplementowano 18 października 2026 na gałęzi `codex/plan-compendium-character-scope`. Testy integracyjne
+poniżej dotyczą zapisu manewrów, atutów, postaw i stanów w tym zakresie.
+[Roadmapa](../ROADMAP.md#otwarte-prace) prowadzi dalsze akcje dla wyposażenia,
+zaklęć, mocy i ras. Ich propozycje i warunki zapisu zachowano w
+[zakresie kategorii](#4-zakres-kategorii-i-kolejność-udostępniania).
 
 ### Wynik implementacji
 
