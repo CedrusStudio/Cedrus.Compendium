@@ -63,31 +63,17 @@ current intended lifetime. This stage does not change the combat engine or ruleb
 
 ## Remaining technical acceptance
 
-These are execution tasks, not additional game-design questions.
+The [10.9 native MongoDB evidence](developer-quality-followup-plan.md#native-mongodb-acceptance)
+covers the guarded transaction and recovery paths, character access and MCP
+on synthetic data. Use the [script guide](../scripts/README.md#guarded-content-change-sets)
+to repeat those checks for a later candidate.
 
-1. Run the real MongoDB tests from this candidate checkout in a normal PowerShell
-   session with Docker Desktop running in Linux-container mode:
-
-   ```powershell
-   npm run test:data-change-integration
-   ```
-
-   Or use `node scripts/run-data-change-integration.mjs --port=27028` when the default
-   port 27027 is occupied. The launcher uses a uniquely named local test database and
-   container, initializes a replica set, prepares its schema and requires all three
-   transaction/rollback/race tests to execute and pass. No `.env` edit is needed.
-   Results are in `backup/data-change-acceptance/<run-id>/receipt.json` and `vitest.json`.
-   A controlled failure still cleans its own container. After a forced process kill,
-   inspect the receipt/container ownership before any manual cleanup. No global prune
-   is part of this workflow. The `mongo:7.0` image is retained for reuse; its image ID
-   is recorded when a container is created.
-2. Retain COMP-Q3's separate character-access/membership integration acceptance. The new
-   MongoDB launcher deliberately runs only the data-change suite.
-3. Once D1–D5 are resolved, implement any necessary engine changes, turn the relevant
-   characterization into accepted-rule regression fixtures, and regenerate the pilot
-   from a fresh complete export. Run the guarded offline plan, review exact before/after
-   values and approve the intended batch. Take another fresh backup before any explicit
-   apply, retain the journal and perform the agreed rollback acceptance on isolated data.
+Once D1–D5 are resolved, implement any necessary engine changes, turn the
+relevant characterization into accepted-rule regression fixtures, and
+regenerate the pilot from a fresh complete export. Run the guarded offline
+plan, review exact before/after values and approve the intended batch. Before
+any explicit apply, take another fresh backup. Retain the journal and perform
+the agreed rollback acceptance on isolated data.
 
 The desktop and 320px browser scenarios passed in PR #127. See [COMP-Q4 and COMP-Q5](developer-quality-followup-plan.md#comp-q4---simulation-lifecycle-and-result-provenance) for the runs and their mocked API boundary.
 
@@ -103,8 +89,10 @@ The maintainer's later run on `da8a2a0ffbda1be40eed7879ba5a698fa9b0279f` did rea
 MongoDB: two tests passed and nullable-effects rollback failed because the adapter sent
 the SQL-only `Prisma.DbNull` sentinel. Its container was cleaned up. The adapter now
 preserves literal null and uses a checked Prisma input type. Its updated regression failed
-before the fix and the selected unit suite passes after it. The corrected real MongoDB
-suite still needs a complete passing run; this does not change D1–D5 or approve any row.
+before the fix and passed in the selected unit suite after it. The
+[10.9 native MongoDB run](developer-quality-followup-plan.md#native-mongodb-acceptance)
+later verified the corrected adapter against a real server. D1–D5 and approval
+of each pilot row remain separate.
 
 Selected local verification: 84 tests passed across eleven files; the three real MongoDB
 cases were skipped. Full/scoped TypeScript checks, launcher syntax and diff whitespace
