@@ -1,5 +1,12 @@
 # Kategorie tagów (Fala 10) — plan docelowy
 
+[Model kategorii](../src/domain/tags/tagFacets.ts) i
+[schemat Prisma](../prisma/schema.prisma) definiują działanie wdrożonych
+kategorii i definicji tagów. [Skrypty](../scripts/README.md#zasady) prowadzą
+bieżące operacje na danych, a [roadmapa](../ROADMAP.md#otwarte-prace) decyzje o
+zakresie kategorii. Poniżej zachowano analizę Fali 10, datowane wyniki oraz
+przyjęte decyzje o aliasach, filtrze płaskim i wielokrotnym wyborze roli.
+
 > Rozwiązanie docelowe problemu „chcę tylko manewrów ofensywnych, a dostaję ofensywy bestii".
 > Wariant świadomie **maksymalny** (model w bazie + panel admina), nie minimalny — priorytetem jest
 > bezpieczeństwo i odwracalność, nie czas realizacji.
@@ -557,6 +564,9 @@ zwierzę, dokładnie jak na Postaci. Alias `natura` przy `zwierzęta` obejmuje t
 **i** `races`. Oba niezmienniki trzymają: `źródło-mocy` nie sięga Ras, `rodzaj-istoty` sięga.
 
 ### Zostaje do decyzji Marka (raport pyta, nie zmienia)
+
+Pytania i liczby pochodzą z przeglądu 10.8. Przed decyzją ponownie sprawdź
+obecny raport pokrycia i ustalenia w [roadmapie](../ROADMAP.md#otwarte-prace).
 
 | Co | Ile | Pytanie |
 | --- | --- | --- |

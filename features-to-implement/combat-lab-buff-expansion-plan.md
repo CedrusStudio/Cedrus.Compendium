@@ -1,6 +1,8 @@
 # Plan: Rozbudowa systemu wzmocnień (Combat Lab)
 
-Plan — **bez implementacji.** Cel: zbliżyć wzmocnienia na czas symulacji do pełnego edytora `BuffProfile` z zakładki Characters, bez łamania determinizmu i modelu snapshotu.
+Propozycja edytora wzmocnień na czas symulacji. Zakres i decyzję o wdrożeniu
+prowadzi [roadmapa](../ROADMAP.md#otwarte-prace). Istniejący picker obsługuje
+profile postaci i pojedyncze tymczasowe modyfikatory.
 
 ---
 
@@ -17,9 +19,15 @@ Snapshot (`toCombatantSnapshot`) przyjmuje `overrideActiveBuffProfileIds` **i** 
 
 ## 2. Kluczowe ograniczenie: statystyki są PRE-BAKED
 
-Snapshot niesie **już policzone** `offenses`, `defenses`, `maxHp`, `precision`, `reflex` — a **nie** surowe charakterystyki/atrybuty (siła, budowa, zręczność) ani formuły karty postaci. Silnik nakłada buffy **na te gotowe wartości** (`effectiveOffense`/`effectiveDefense`/`effectivePrecision`/`effectiveReflex` dodają Δ z `BuffProfile`).
+[Snapshot](../src/domain/combat-lab/engine/CombatantSnapshot.ts) nakłada
+profile przed obliczeniem początkowych wartości ofensywy, obrony, HP i cech
+testowych. Przechowuje też atrybuty i charakterystyki w `skills`. Test sporny
+korzysta z [efektywnych umiejętności](../src/domain/combat-lab/engine/buffs.ts)
+i aktywnych profili w chwili rzutu. Bonus do cechy może więc zmienić taki test.
 
-Konsekwencja: **buff charakterystyki (np. +2 siły) NIE przeliczy pochodnych** (obrażeń, HP, obrony) w symulacji, bo pochodne nie są liczone w czasie walki. Pełny edytor „jak w Characters" miałby więc pola, które w symulacji są **no-op**. To trzeba albo **oznaczyć/odfiltrować**, albo dołożyć przeliczanie pochodnych ze statów (duży zakres — formuły karty postaci).
+W czasie walki nie ma ogólnego przeliczania pochodnych z karty. Sam wzrost siły
+nie zastępuje efektu modyfikującego obrażenia. Przed wyborem drogi B sprawdź
+osobno wpływ każdego pola na stan początkowy i na rozstrzygnięcie walki.
 
 ---
 
@@ -27,7 +35,7 @@ Konsekwencja: **buff charakterystyki (np. +2 siły) NIE przeliczy pochodnych** (
 
 ### Droga A — reużyć komponent edytora `BuffProfile` z Characters
 
-Wstawić istniejący edytor profili (z zakładki Characters) do `CombatantPicker`. **Plusy:** spójny UX, pełny zestaw pól, zero nowego kodu edytora. **Minusy:** część pól (charakterystyki/atrybuty) jest w symulacji **no-op** przez pre-baking (§2) — myli użytkownika; trzeba je wyszarzyć/oznaczyć „nie wpływa na symulację".
+Wstawić istniejący edytor profili (z zakładki Characters) do `CombatantPicker`. **Plusy:** spójny UX, pełny zestaw pól, zero nowego kodu edytora. **Minusy:** działanie części pól zależy od zastosowania i etapu walki (§2); trzeba je wyszarzyć/oznaczyć „nie wpływa na symulację".
 
 ### Droga B — rozbudować `createTempBuff` do pełnego, kategoryzowanego kreatora (REKOMENDACJA)
 
@@ -37,7 +45,7 @@ Rozszerzyć `TempBuffKind` i UI do wszystkich pól, które **realnie** wpływaj�
 - **Zdrowie:** `maxHp`, `barrier`, przeżywalność/determinacja (`lethalHealth`/`lethalRounds`).
 - **Statystyki testowe:** inicjatywa / precyzja / refleks.
 
-**Plusy:** każde pole ma efekt w silniku (nie myli), spójne z modelem snapshotu, można zapisać jako `BuffProfile` (wiele naraz przez `extraBuffProfiles`). **Minusy:** własny UI (ale prosty, wzorzec `createTempBuff` już jest).
+**Plusy:** kreator pokazuje pola o potwierdzonym działaniu. Snapshot już przyjmuje wiele profili przez `extraBuffProfiles`. Dobór pól i możliwość zapisu pozostają propozycją. **Minusy:** własny UI (ale prosty, wzorzec `createTempBuff` już jest).
 
 ### Droga C — „prawdziwe" charakterystyki (FUTURE, duży zakres)
 

@@ -1,5 +1,11 @@
 # Plan implementacji: generowanie wersji roboczej postaci przez AI
 
+Ten zapis zachowuje sierpniowe decyzje i wyniki przygotowania draftu. Do
+bieżącego [promptu i kontraktu propozycji](../docs/development.md#runtime-ai-boundary),
+[obsługi lokalnego draftu](../ai-workspace/README.md) oraz
+[porównania generacji](../tools/character-evaluation/README.md) prowadzą osobne
+przewodniki. Zatwierdzenie draftu pozostaje osobną operacją zapisu postaci.
+
 Stan: wdrożone i używane. Zweryfikowany względem repozytorium 2026-08-03.
 
 ## Stan wdrożenia 2026-08-03
@@ -137,12 +143,11 @@ Zaimplementowano i przetestowano lokalnie:
 - atomowe, idempotentne zatwierdzenie draftu do postaci z ponowną walidacją i ochroną przed wymyślonymi wpisami kompendium;
 - adapter Ollama korzystający z tego samego kontraktu, podglądu i końcowej walidacji.
 
-Przed pierwszym użyciem pozostają kroki operacyjne:
-
-1. zastosować modele Prisma w MongoDB przez `npx prisma db push`;
-2. ustawić w lokalnym `.env` `AI_CHARACTER_GENERATION_ENABLED=true`;
-3. wykonać jeden jawny, mały test z prawdziwym API OpenAI i sprawdzić utworzony draft;
-4. dopiero po pozytywnym teście korzystać z generowania w zwykłej pracy.
+Plan z 2 sierpnia 2026 przewidywał zastosowanie modeli Prisma przed
+włączeniem `AI_CHARACTER_GENERATION_ENABLED` oraz oddzielny, mały test
+prawdziwego API OpenAI przed zwykłym użyciem. Nowe zmiany bazy prowadzi
+[instrukcja zmian schematu](../scripts/README.md#database-schema-changes).
+Bieżący przepływ lokalny opisuje [warsztat generowania](../ai-workspace/README.md).
 
 Następne rozszerzenia, nieblokujące MVP, to kuratorowany katalog elementów kompendium, źródło backupów działające wyłącznie lokalnie oraz widok historii/metryk zużycia.
 

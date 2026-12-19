@@ -1,7 +1,15 @@
 # Plan: sprawdzenie, czy balans generowanych postaci naprawdę działa
 
-Stan repo: 2026-08-03. Dokument opisuje, **jak zmierzyć**, czy warstwa balansu
-robi to, co obiecuje — żeby przy kolejnych generacjach nie oceniać na oko.
+Plan z 3 sierpnia 2026 zachowuje kryteria porównania skali mocy z rozkładem
+danych. [Audyt balansu](../scripts/audit-balance.ts) już oblicza profile,
+rozbieżności z tabelą poziomów i tagi w pobliżu progu.
+`--from-backup=backup/<znacznik>` czyta `Character.json` z wybranego eksportu
+i zapisuje `ai-workspace/reports/balance.md`.
+
+[Przewodnik oceny generowania](../tools/character-evaluation/README.md) prowadzi
+porównanie promptów i kosztu zaakceptowanej karty. Poniższe warstwy są pierwotnym
+projektem. Porównanie zaakceptowanych kart kilku archetypów z profilami
+pozostaje osobnym pytaniem w [roadmapie](../ROADMAP.md#otwarte-prace).
 
 ## Po co osobny plan
 

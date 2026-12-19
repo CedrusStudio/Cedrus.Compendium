@@ -1,8 +1,14 @@
 # Plan: Analiza manewrów z backupu → mapowanie na efekty (z triażem symulowalności)
 
-Plan — **bez implementacji.** Dokument-siostra do `combat-lab-maneuver-editor-plan.md`: tam jest **model efektów i edytor**, tu jest **proces**, jak przejść 992 manewry, przypisać im efekty i **świadomie odrzucić te zbyt specyficzne** (oznaczyć jako niesymulowalne, zamiast udawać, że działają).
+Kryteria triażu pomagają ocenić, czy efekt manewru da się wiernie
+wyrazić w Combat Lab. [Otwarte prace](../ROADMAP.md#otwarte-prace) są na
+roadmapie, a [procedura zapisu partii](../scripts/README.md#guarded-content-change-sets)
+jest w instrukcji skryptów. [Dawny plan edytora](done/combat-lab-maneuver-editor-plan.md)
+zachowuje pierwotne założenia projektowe.
 
-Źródło: `backup/2026-07-19T16-14-20-698Z/Maneuver.json` — **992 rekordy** (warianty rang), **567 unikalnych nazw**, wszystkie z opisem PL w polu `description`.
+Wyjściowa analiza z 19 lipca 2026 użyła `backup/2026-07-19T16-14-20-698Z/Maneuver.json`.
+Objęła **992 rekordy** (warianty rang) i **567 unikalnych nazw** z opisem PL w polu `description`.
+Tabela triażu, szacunki i propozycje modelu w §2–4 oraz §7–8 dotyczą tego punktu wyjścia.
 
 ---
 
@@ -66,13 +72,21 @@ Z próbek widać cztery poziomy specyficzności — i granicę, za którą odpus
 
 ## 5. Workflow analizy (batchami, półautomat → człowiek)
 
-Nie robimy 992 na raz. Przebieg iteracyjny per kategoria triażu:
-
-1. **Auto‑klasyfikacja** (skrypt, rozszerzenie tego z analizy): każdemu rekordowi nadaj wstępny `tier` (T1/T2b/T2c/T3/T?) + wykryte markery. Eksport do CSV do przeglądu.
-2. **Przegląd ludzki** partiami — zacząć od **T1** (największy zysk, zero pracy silnikowej) i **manewrów z aktywnych buildów** (te, które realnie wpłyną na balans). Potwierdź tier, dla T3 wpisz `unsupportedReason`.
-3. **Autorstwo T1** w edytorze → `effects[]`. Po drodze uzupełniać słownik `condition`/`scaling` o realnie napotkane przypadki (nie spekulować).
-4. **Budowa silnika T2b, potem T2c** (osobne strumienie z planu edytora) → odblokowanie kolejnych partii.
-5. **Raport pokrycia** po każdej partii: ile zmapowanych / do zmapowania / niesymulowalnych, % rekordów i % *unikalnych nazw*. Cel: świadomie rosnące pokrycie, nie 100%.
+1. Zacznij od roboczego CSV z [klasyfikacji offline](../scripts/README.md#combat-lab--autorstwo-efektów).
+   Klasyfikator i `import-maneuver-effects` pomagają ocenić propozycje. Ich
+   ścieżka CSV służy wyłącznie do podglądu.
+2. Przejrzyj małą partię według §1 i §6. Zacznij od prostych efektów i manewrów
+   używanych w aktywnych zestawach. Oceń rekord w jego randze, sprawdź obecny model
+   [efektów](../src/domain/combat-lab/effects/Effect.ts) i podaj konkretny
+   `unsupportedReason` przy świadomym wyłączeniu z symulacji.
+3. Do zmiany pojedynczego manewru służy edytor w Kompendium z
+   [walidacją efektów](../scripts/README.md#effect-authoring-validation). Do
+   zmiany partii przygotuj i zatwierdź pakiet zmian z ID, rangą i skrótami
+   wartości zgodnie z [procedurą zapisu partii](../scripts/README.md#guarded-content-change-sets).
+4. Po zatwierdzonej partii sprawdź liczbę rekordów zmapowanych, w kolejce i
+   niesymulowalnych. Raportuj pokrycie według rekordów i unikalnych nazw
+   poleceniem `npm run maneuver-coverage` opisanym w
+   [diagnostyce](../scripts/README.md#kopie-zapasowe-i-diagnostyka).
 
 ---
 

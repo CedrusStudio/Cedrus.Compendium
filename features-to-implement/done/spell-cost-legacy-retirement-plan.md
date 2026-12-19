@@ -1,5 +1,7 @@
 # Plan: wycofanie legacy pola `Spell.cost`
 
+> Zapis historyczny. Polecenia poniżej należą do pierwotnego planu. Aktualne zastosowanie schematu opisuje [instrukcja zmian schematu](../../scripts/README.md#database-schema-changes).
+
 > **Status (2026-07-24):** Krok 1 (backfill danych `--apply`) — wykonany przez Marka. Kroki 3–4, 7 (zmiany w kodzie), 8 (weryfikacja logiki domeny) — wykonane. Pola strukturalne zostawione jako **nullable** (bezpieczniejszy wariant dla Mongo, patrz Krok 2). **Pozostało do wykonania na Windowsie:** `prisma generate` + `prisma db push`, pełny `tsc --noEmit` + `npm test`, oraz opcjonalny `$unset cost` (Krok 6). Sandbox nie może uruchomić prisma/tsc/vitest (binaria), dlatego te kroki są po Twojej stronie.
 
 ## Wniosek z analizy

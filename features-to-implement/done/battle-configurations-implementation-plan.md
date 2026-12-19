@@ -1,5 +1,7 @@
 # Plan implementacji: Battle Presets
 
+> Zapis historyczny. Polecenia poniżej należą do pierwotnego planu. Aktualne zastosowanie schematu opisuje [instrukcja zmian schematu](../../scripts/README.md#database-schema-changes).
+
 Plan wykonawczy dla `features-to-implement/battle-configurations.md`, oparty o realny stan repo (zweryfikowane 2026-07-18).
 
 ## Ustalenia wstępne (różnice względem dokumentu źródłowego)

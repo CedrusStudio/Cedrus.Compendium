@@ -1,6 +1,11 @@
 # Plan implementacji: Combat Lab
 
-Plan wykonawczy dla `features-to-implement/combat-simulator.md`, oparty o realny stan repo (zweryfikowane 2026-07-19). Zakres: pełna roadmapa v0.1 → v1.0.
+Plan v0.1–v1.0 zestawia [pierwotny projekt](combat-simulator.md) ze stanem
+repozytorium z 19 lipca 2026 i zachowuje późniejsze notatki wdrożeniowe.
+[Przewodnik po Combat Lab](combat-lab-STATUS.md) wskazuje dzisiejszy silnik,
+widoki i testy. Do planowania nowych prac służy [roadmapa](../ROADMAP.md#otwarte-prace).
+Poniższe notatki zachowują m.in. podział tury na atak, ruch i manewry
+oraz rozróżnienie między warunkiem użycia a efektem manewru.
 
 ## Ustalenia wstępne (różnice względem dokumentu źródłowego)
 
@@ -235,7 +240,8 @@ Zaimplementowane i przechodzące `tsc` (testy `vitest` napisane; nie uruchomione
 - ✅ **v0.2 — Statistics.** `domain/combat-lab/analysis/distributions.ts` (`computeStatistics`): rozkład długości walk (rundy), HP zwycięzcy (biny), przyczyny śmierci, sposób zakończenia (nokaut/śmiertelne/limit/remis), najczęstsze manewry — z `RawResult[]`. UI `StatisticsDashboard` na **recharts 3.9.2** (BarChart-y; zweryfikowana zgodność z React 19). Wpięte w runner: checkbox „Zbieraj statystyki" → `includeResults`, dashboard pod podsumowaniem. Testy `analysis/distributions.test.ts`. (Statystyki per-event — krytyki/uniki/armor efficiency — wymagają bogatszego `RawResult`; do dodania później.)
 - ✅ **v0.2 — Matchup Analyzer.** Macierz N×N Win Rate (`domain/combat-lab/analysis/matchup.ts`: `computeMatchupMatrix` — dla każdej uporządkowanej pary i-vs-j osobny `runSimulation`, bo inicjatywa/rola A/B nie są symetryczne; `averageWinRates`). Liczone w osobnym Web Workerze (`matchup.worker.ts` + `useMatchup`, progres per para). UI: `MatchupHeatmap` (własny grid + skala kolorów czerwony→bursztyn→zielony, **bez recharts** — recharts nie ma heatmapy i nie da się go zainstalować w sandboxie), `MatchupAnalyzer` (roster: dodawanie postaci z pickerem + wzmocnieniami, jedna strategia dla wszystkich, run → heatmapa). Postacie pobierane hurtem (`useCharactersByIds` = `getByIds` + `toCharacters`). Zakładka „Matchupy" w `CombatLabTabs`. Testy `analysis/matchup.test.ts` (kształt N×N, ranking silny>słaby, progres, determinizm). Recharts zostawiony na Statistics/Balance (radar/histogramy), gdzie realnie pomaga.
 - ✅ **Test trafienia dla ataków dystansowych** (`resolveRangedAttack`): precyzja vs `max(refleks, ST odległości)`; trafienie → obrażenia **bezpośrednie** (fizyczne) lub **blokowane** (magiczne). Snapshot ma `precision`/`reflex`/`attackKind`; akcja `ranged`, event `rangedAttack` w logu/Replay, `DISTANCE_ST` z tabeli podręcznika. Test trafienia tylko dla dystansu — zwarcie bez zmian.
-- ✅ **Persystencja `Simulation`** (`prisma/schema.prisma` model `Simulation`; `src/persistence/combat-lab/*`; `src/app/api/combat-lab/simulations/*`; `combatLabClient`). Jeden dokument = konfiguracja („Simulation") + wynik („SimulationResult"). **Logów nie zapisujemy** — dzięki determinizmowi `reproduceFight(configuration, seed)` odtwarza dowolną walkę z zapisanego biegu (Replay ładuje realne walki). Wymaga u Ciebie: `npx prisma generate` + `npx prisma db push` (w sandboxie zablokowane pobieranie silnika Prisma).
+- ✅ **Persystencja `Simulation`** (`prisma/schema.prisma` model `Simulation`; `src/persistence/combat-lab/*`; `src/app/api/combat-lab/simulations/*`; `combatLabClient`). Jeden dokument = konfiguracja („Simulation") + wynik („SimulationResult"). **Logów nie zapisujemy** — dzięki determinizmowi `reproduceFight(configuration, seed)` odtwarza dowolną walkę z zapisanego biegu (Replay ładuje realne walki). W tej próbie sandbox blokował pobranie silnika Prisma. Przy nowej zmianie modelu użyj
+  [instrukcji zmian schematu](../scripts/README.md#database-schema-changes).
 
 **Korekty wg podręcznika — do zrobienia:**
 - Redukcja jako **malejąca pula per runda** (wiele źródeł) + odporność na maks. 6 źródeł — istotne dopiero przy walce grupowej (v0.4).

@@ -1,6 +1,11 @@
 # Symulator rzutu kośćmi — plan funkcjonalności
 
-Stan rozpoznania: 2026-10-28. Plan i rejestr wdrożenia na gałęzi `codex/dice-roller-panel`.
+Panel został włączony do `main` w [PR #103](https://github.com/CedrusStudio/Cedrus.Compendium/pull/103).
+[Provider aplikacji](../src/infrastructure/providers/providers.tsx) montuje
+[panel kości](../src/application/dice-roller/DiceRollerProvider.tsx) globalnie.
+Obsługiwane są rzuty ręczne i kontekstowe, historia w bieżącej karcie oraz
+przerzuty. [Testy providera](../src/application/dice-roller/__tests__/DiceRollerProvider.test.tsx)
+sprawdzają podstawowe zachowanie. Poniżej zachowano projekt i wyniki z 28 października 2026.
 
 ## Cel i decyzja o interfejsie
 
@@ -61,7 +66,7 @@ Animacja powinna otrzymać `RollRecord` już po wyliczeniu wyniku i jedynie go o
 
 ## Stan wdrożenia — 2026-10-28
 
-Na gałęzi `codex/dice-roller-panel` jest panel globalny z ręcznym rzutem, historią 20 wpisów, powtórzeniem i przerzutem pojedynczej kości. Przyciski otwierające panel są na stronie głównej i we wspólnej nawigacji. Cechy, talenty, ofensywy, moce oraz inicjatywa otwierają preset z kontekstu; ich szybkie rzuty są zapisywane w historii. Istniejące przerzuty w widokach ofensyw i mocy również tworzą nowy wpis. Historia pozostaje w pamięci aktualnej karty przeglądarki; ponowne ładowanie strony ją czyści.
+W próbie z 28 października 2026 gałąź `codex/dice-roller-panel` zawierała panel globalny z ręcznym rzutem, historią 20 wpisów, powtórzeniem i przerzutem pojedynczej kości. Przyciski otwierające panel są na stronie głównej i we wspólnej nawigacji. Cechy, talenty, ofensywy, moce oraz inicjatywa otwierają preset z kontekstu; ich szybkie rzuty są zapisywane w historii. Istniejące przerzuty w widokach ofensyw i mocy również tworzą nowy wpis. Historia pozostaje w pamięci aktualnej karty przeglądarki; ponowne ładowanie strony ją czyści.
 
 Kontrola typów przeszła. Testy jednostkowe nowego rdzenia, panelu, dotychczasowych hooków ofensyw i mocy oraz nawigacji przechodzą; jeden istniejący test jest pominięty. Scenariusze przeglądarkowe przeszły na telefonie 390 px i desktopie: ręczny rzut, zamknięcie, przejście między stronami, ponowne otwarcie z zachowanym wynikiem, złożone pule kości i czyszczenie historii w panelu. Uruchomiony przez Playwright serwer Next na Windows nie zakończył się automatycznie po scenariuszach, więc proces testowy zatrzymano ręcznie. Testy używały gotowych danych i odizolowanego połączenia; nie zapisywały do bazy użytkownika.
 
@@ -69,4 +74,4 @@ Rozszerzenie po pierwszym wydaniu: panel pozwala dodać i usunąć grupy kości 
 
 ### Sprawdzenie lokalne
 
-Na gałęzi `codex/dice-roller-panel` uruchomić w katalogu repozytorium `node node_modules/next/dist/bin/next dev`. Otworzyć stronę główną i przycisk „Kości”; ustawić pierwszą grupę na `4(k6+1)`, dodać drugą `2(k4+2)`, ustawić modyfikator całego rzutu i wykonać rzut. Sprawdzić usunięcie grupy i czyszczenie historii z potwierdzeniem w panelu. Potem przerzucić pojedynczą kość i zamknąć panel. Po wejściu do Postaci albo Bestiariusza otworzyć panel ponownie i sprawdzić historię. W karcie postaci obok szybkiego rzutu znajduje się akcja „Otwórz kości” z parametrami tego testu. Inicjatywa w Bestiariuszu nadal aktualizuje wynik bitwy.
+W wybranym checkoutcie uruchom aplikację według [README](../README.md#uruchomienie). Otworzyć stronę główną i przycisk „Kości”; ustawić pierwszą grupę na `4(k6+1)`, dodać drugą `2(k4+2)`, ustawić modyfikator całego rzutu i wykonać rzut. Sprawdzić usunięcie grupy i czyszczenie historii z potwierdzeniem w panelu. Potem przerzucić pojedynczą kość i zamknąć panel. Po wejściu do Postaci albo Bestiariusza otworzyć panel ponownie i sprawdzić historię. W karcie postaci obok szybkiego rzutu znajduje się akcja „Otwórz kości” z parametrami tego testu. Inicjatywa w Bestiariuszu nadal aktualizuje wynik bitwy.

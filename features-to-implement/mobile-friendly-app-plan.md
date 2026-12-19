@@ -3,9 +3,9 @@
 Data: 2026-10-18. Status: **pierwszy przekrojowy przebieg wdrożony i sprawdzony; pełny odbiór pozostaje otwarty**.
 Baza analizy: zaktualizowany `main`, commit `3c598a4` (`init (#95)`).
 Gałąź planu: `codex/plan-mobile-friendly-app`.
-Gałąź implementacji: `codex/mobile-friendly-app`. Wyniki, potwierdzone problemy i granice sprawdzenia: [rejestr audytu](mobile-audit.md). Instrukcja testów: [e2e/README.md](../e2e/README.md).
+Gałąź implementacji: `codex/mobile-friendly-app`. [Rejestr audytu](mobile-audit.md) zawiera wyniki i ograniczenia przebiegu. [Instrukcja E2E](../e2e/README.md) prowadzi aktualne kontrole, a [roadmapa](../ROADMAP.md#otwarte-prace) zachowuje odbiór urządzeń fizycznych i macierzy języków.
 
-Ponowna weryfikacja: 1984 testy jednostkowe, 10 integracyjnych na rzeczywistym MongoDB i 242 przeglądarkowe zaliczone; build i typy poprawne. Naprawiono zamknięcie dialogu po resize w Firefoxie oraz niezależność danych nowych postaci. Szczegóły celowych pominięć i pozostałego przypadku brzegowego funkcji rzutów są w rejestrze; pełny odbiór M0–M6 nadal obejmuje otwarte punkty opisane niżej.
+Ponowna weryfikacja: 1984 testy jednostkowe, 10 integracyjnych na rzeczywistym MongoDB i 242 przeglądarkowe zaliczone; build i typy poprawne. Naprawiono zamknięcie dialogu po resize w Firefoxie oraz niezależność danych nowych postaci. Celowe pominięcia i zarejestrowany przypadek brzegowy funkcji rzutów są w rejestrze. Poniższa macierz zachowuje kryteria pierwszego przebiegu M0–M6.
 
 ### Doprecyzowanie po feedbacku użytkownika
 

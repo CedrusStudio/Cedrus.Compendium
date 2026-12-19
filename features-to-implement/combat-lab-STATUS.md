@@ -1,8 +1,28 @@
 # Combat Lab — STATUS implementacji
 
-Zwięzły, autorytatywny stan całego symulatora walki. Szczegóły decyzji projektowych: `combat-simulator-implementation-plan.md` (plan + dziennik postępu). Dokument źródłowy: `combat-simulator.md`. Plan pluginów: `combat-lab-plugin-system-plan.md`.
+Aktualne prace i brakujące potwierdzenia odbioru są na
+[roadmapie Compendium](../ROADMAP.md#otwarte-prace). Do nowej symulacji,
+analizatorów i zapisanych biegów prowadzi `/combat-lab`.
 
-**Stan:** cała roadmapa **v0.1 → v1.0 zrealizowana.** Rdzeń to czysta, deterministyczna domena TS (bez ASP.NET/relacyjnej bazy z pierwotnego dokumentu), reużywająca istniejącej domeny walki (`src/domain/characters`). Reguły oparte na podręczniku (`/rulebook`, `public/data/rulebook/*`).
+- [Domena Combat Lab](../src/domain/combat-lab/) zawiera deterministyczny silnik,
+  model efektów, replay i analizy. Korzysta z domeny postaci.
+- [Widoki](../src/application/combat-lab/runner/CombatLabTabs.tsx) definiują
+  wbudowane zakładki, a [rejestr](../src/application/combat-lab/plugins/analyzerRegistry.ts)
+  dostarcza widoki rozszerzeń. Kod wykonywany poza głównym wątkiem znajduje się
+  w katalogu [workerów](../src/application/combat-lab/worker/).
+- [API symulacji](../src/app/api/combat-lab/simulations/) i
+  [warstwa zapisu](../src/persistence/combat-lab/) obsługują zapisane biegi.
+- [Kontrole deweloperskie](../docs/development.md#verification) opisują dobór
+  testów. [Testy przeglądarkowe](../e2e/README.md) obejmują analizatory po
+  nawigacji i rzeczywisty worker z kontrolowanym API.
+
+## Pierwsze wydanie v0.1–v1.0
+
+Poniższa tabela, inwentarz i notatka weryfikacyjna opisują stan wprowadzony
+26 lipca 2026 w [PR #90](https://github.com/CedrusStudio/Cedrus.Compendium/pull/90).
+Szczegóły decyzji zachowano w [planie implementacji](combat-simulator-implementation-plan.md),
+[projekcie źródłowym](combat-simulator.md) i
+[planie pluginów](done/combat-lab-plugin-system-plan.md).
 
 ---
 
@@ -70,6 +90,9 @@ Zwięzły, autorytatywny stan całego symulatora walki. Szczegóły decyzji proj
 ---
 
 ## Jak zweryfikować
+
+Poniżej zachowano polecenia i ograniczenia pierwszego wydania. Bieżące
+polecenia są w [instrukcji weryfikacji](../docs/development.md#verification).
 
 ```
 npm test -- src/domain/combat-lab      # testy jednostkowe (deterministyczne)

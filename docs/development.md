@@ -40,8 +40,9 @@ same navigation with the heading animation disabled.
 - `src/app/` owns Next.js pages/API routes; `src/common/` owns shared UI/hooks.
 
 Keep schema/mapping/API changes coordinated with their existing tests. Generate the Prisma
-client after an actual schema change; database writes, data migration and backfills follow
-the backup/dry-run/explicit-apply rules in [scripts/README.md](../scripts/README.md).
+client after an actual schema change. Follow the [database schema procedure](../scripts/README.md#database-schema-changes)
+before applying it to a database. For data migrations and backfills, follow the
+[backup, dry-run and explicit apply rules](../scripts/README.md#zasady).
 
 ## Verification
 

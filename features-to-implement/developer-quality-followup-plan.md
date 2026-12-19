@@ -1,7 +1,7 @@
 # Compendium developer quality follow-ups
 
-The [roadmap](../ROADMAP.md) tracks open work. This page records acceptance evidence
-and outstanding checks for each quality item.
+The [roadmap](../ROADMAP.md#otwarte-prace) tracks current quality gates.
+This page records what each check exercised and which boundaries remain unverified.
 
 ## COMP-Q1 — Restore scoped TypeScript verification
 
@@ -57,7 +57,10 @@ local replica-set database and retain its actual result; the merge report is not
 
 ## COMP-Q4 - Simulation lifecycle and result provenance
 
-[PR #110](https://github.com/CedrusStudio/Cedrus.Compendium/pull/110) landed in `53d8614`, covering CODE-04, UI-06 and the runner portion of UI-05. Saved-list and broader UI work are separate.
+[PR #110](https://github.com/CedrusStudio/Cedrus.Compendium/pull/110) landed in `53d8614`, covering CODE-04, UI-06 and the runner portion of UI-05.
+The existing [Saved Runs tab](../src/application/combat-lab/runner/SavedRunsList.tsx)
+opens and removes stored runs. Review its list states and transitions to replay or
+report separately from cancellation and saving in the runner.
 
 Each simulation invocation owns a separate worker. Cancellation, supersession and
 unmount terminate the worker and settle the returned Promise with `AbortError`; late

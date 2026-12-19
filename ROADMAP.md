@@ -7,23 +7,26 @@
 
 ## Otwarte prace
 
-Tabela zbiera otwarte prace produktowe i brakujące potwierdzenia odbioru. Wyniki historycznych przeglądów mają daty przy odpowiednich pozycjach.
+Tabela zbiera otwarte prace produktowe i brakujące potwierdzenia odbioru. Szczegóły decyzji i pomiarów są w odsyłaczach. Fale poniżej zachowują pierwotną kolejność, warunki i wyniki wdrożeń.
 
 | Pozycja | Gdzie | Skala |
 |---|---|---|
 | **COMP-Q3 - Character access boundaries** (PR #109 integrated; MongoDB acceptance pending) | [Quality follow-up](features-to-implement/developer-quality-followup-plan.md#comp-q3---character-access-boundaries) | Batch reads and all existing-character mutations are access-scoped; character create/batch validation added. Isolated MongoDB acceptance remains pending. |
-| **COMP-Q4 - Simulation lifecycle and result provenance** (PR #110 integrated; saved-list follow-up open) | [Quality follow-up](features-to-implement/developer-quality-followup-plan.md#comp-q4---simulation-lifecycle-and-result-provenance) | Worker cancellation, restart and saving a completed result passed browser checks. The saved-list UI remains separate open work. |
+| **COMP-Q4 - Simulation lifecycle and result provenance** (PR #110 integrated; saved-list follow-up open) | [Quality follow-up](features-to-implement/developer-quality-followup-plan.md#comp-q4---simulation-lifecycle-and-result-provenance) | Worker cancellation, restart and saving a completed result passed browser checks. Review the existing Saved Runs tab, including open/replay/report and deletion states, separately from the runner checks. |
 | **COMP-Q5 - Safe effect authoring** (PR #112 integrated; accessibility and content follow-up open) | [Quality follow-up](features-to-implement/developer-quality-followup-plan.md#comp-q5---safe-effect-authoring-and-shared-write-validation) | Effect-draft validation and the repaired save payload passed browser checks. Broader accessibility and semantic content review remain open. |
 | **COMP-Q6 - Guarded content changes** (PR #114 integrated; MongoDB acceptance pending) | [Quality follow-up](features-to-implement/developer-quality-followup-plan.md#comp-q6---guarded-data-review-batches-and-local-recovery-journals) | ID/hash review bundles, atomic small batches, local recovery journal and guarded rollback; 13 unapproved pilot rows. Real MongoDB acceptance and semantic approval pending. |
 | **COMP-Q7 - Pilot rules and acceptance** (PR #116 integrated; environment acceptance pending) | [Owner decisions](features-to-implement/data-quality-pilot-decisions.md); [quality follow-up](features-to-implement/developer-quality-followup-plan.md#comp-q7---pilot-engine-characterization-and-owner-decisions) | Engine characterization exposes lifetime/damage-scope questions; all 13 proposals remain blocked. Disposable Docker acceptance launcher prepared; the corrected adapter still needs real MongoDB acceptance. |
-| **Mapowanie efektów Combat Lab** - największa otwarta pozycja | `combat-lab-maneuver-analysis-plan.md`; COMP-Q6 | Snapshot 2026-11-15: 84/993 maneuvers with effects, 908 unassessed and 1 unsupported; 0/217 stances and 0/30 states mapped. Semantic review remains open. Spell has no equivalent effects field in the current model. |
-| **Autorowanie efektów Postaw/Stanów** | `combat-lab-engine-model-gaps-plan.md` §1; COMP-Q6 | Snapshot 2026-11-15: 0/217 stances and 0/30 states mapped. The guarded pilot proposes all six Postawa Defensywna ranks and Ostrość Umysłu; approval and lifecycle acceptance remain pending. |
-| **Rozbudowa wzmocnień w symulacji** | `combat-lab-buff-expansion-plan.md` | Plan bez implementacji. |
+| **Mapowanie efektów Combat Lab** - największa otwarta pozycja | [Triaż manewrów](features-to-implement/combat-lab-maneuver-analysis-plan.md#5-workflow-analizy-batchami-półautomat--człowiek), [zapis partii](scripts/README.md#guarded-content-change-sets), COMP-Q6 | Snapshot 2026-11-15: 84/993 maneuvers with effects, 908 unassessed and 1 unsupported; 0/217 stances and 0/30 states mapped. Semantic review remains open. Spell has no equivalent effects field in the current model. |
+| **Autorowanie efektów Postaw/Stanów** | [Arkusz rodzin](features-to-implement/postawy-autorowanie.md), [decyzje pilotażu](features-to-implement/data-quality-pilot-decisions.md), COMP-Q6 | W Fazie 9.4–9.6 pozostają przygotowanie propozycji grup A/B i zakazów z C, decyzja o wyłączeniu D/E oraz rozpoznawanie zakazów przez klasyfikator. Właściciel zasad rozstrzyga też widmową kość i ocenia każdą rangę przed zatwierdzeniem partii. |
+| **Rozbudowa wzmocnień w symulacji** | [Plan kreatora](features-to-implement/combat-lab-buff-expansion-plan.md) | Właściciel mechanik ustala obsługiwane pola po sprawdzeniu ich wpływu na snapshot i rozstrzygnięcie walki. |
+| **Pozostałe propozycje Combat Lab** | [Dawny plan silnika](features-to-implement/combat-simulator-implementation-plan.md), [luki modelu](features-to-implement/combat-lab-engine-model-gaps-plan.md) | Wymagania użycia manewru, ruch i walka grupowa oraz efekty zależne od historii przeciwnika pozostają opcjonalnymi decyzjami właściciela zasad. |
 | **Kontekst postaci — rozszerzenia akcji** | [Plan i analiza kodu](features-to-implement/compendium-character-scope-plan.md) | Pierwsze wydanie gotowe 2026-10-18: zapis manewrów, atutów, postaw i stanów oraz filtr w 12 kategoriach. Pozostają akcje ekwipunku, zaklęć, mocy i ras (rozszerzenia A/B). |
-| **Cała aplikacja wygodna na telefonie** | [Plan M0–M6](features-to-implement/mobile-friendly-app-plan.md), [wyniki audytu](features-to-implement/mobile-audit.md) | 2026-10-18: wdrożony pierwszy przekrojowy przebieg responsywności na `codex/mobile-friendly-app`. Filtry przewijają się na telefonie; poprawione wspólne komponenty i moduły, testy wszystkich 34 stron oraz kluczowych interakcji, desktop i A4. Odbiór fizycznych urządzeń i pełna macierz języków pozostają otwarte; dokładny zakres dowodów w rejestrze. |
-| **4.1 Prywatne encje Kompendium** | Fala 4 poniżej | `apiKeys` istnieje wyłącznie na `Character`. |
+| **Odbiór mobilny** | [Plan M0–M6](features-to-implement/mobile-friendly-app-plan.md), [audyt](features-to-implement/mobile-audit.md), [kontrole E2E](e2e/README.md) | Pierwszy przebieg responsywności wdrożono w październiku 2026. Właściciel produktu potwierdza fizyczne urządzenia i pełną macierz języków. |
+| **4.1 Prywatne encje Kompendium** | [Plan wykonawczy](features-to-implement/private-compendium-entities-implementation-plan.md) | `apiKeys` istnieje wyłącznie na `Character`. Właściciel produktu rozstrzyga kolizje unikalności. Przed implementacją trzeba sprawdzić uprawnienia, cache i zachowanie danych starszych wersji. |
+| **Ocena balansu postaci z AI** | [Metoda pomiaru](features-to-implement/ai-character-balance-verification-plan.md), [ocena promptów](tools/character-evaluation/README.md) | Właściciel zasad ustala progi i zakres porównania zaakceptowanych kart kilku archetypów z rozkładami profili. |
+| **Zakres kategorii tagów** | [Pytania z Fali 10.8](features-to-implement/tag-facets-plan.md#zostaje-do-decyzji-marka-raport-pyta-nie-zmienia) | Właściciel taksonomii ponownie ocenia raport dryfu dla materiału, hodowli i pokrycia list. Stare liczby pozostają punktem odniesienia do przeliczenia. |
 | **2.6 Reszta redesignu zakładki Walka** | Fala 2 poniżej | Świadomie odłożone — wymaga makiety. |
-| **Globalny symulator rzutu kośćmi** | [Plan i stan wdrożenia](features-to-implement/dice-roller-panel-plan.md) | Pierwsza wersja na `codex/dice-roller-panel`: panel otwierany z wielu miejsc, rzuty ręczne i z kontekstu, historia oraz przerzuty; animacja później. |
+| **Animacja rzutu kośćmi** | [Propozycja](features-to-implement/dice-roller-panel-plan.md#później) | Opcjonalna decyzja produktowa. Animacja ma jedynie odsłaniać wyliczony wynik i zachować historię. |
 | **Dwa błędne mapowania wymagań** | dane | `Pogromienie` (rangi 1–3) i `Napór Włóczniarza` (rangi 1–2) mają nadmiarowe `siła ≥ N` obok poprawnego wpisu — 5 rekordów do wyczyszczenia w `/admin/requirements`. |
 
 Zamknięte pozycje jakościowe COMP-Q1 (typowanie) i COMP-Q2 (progi pokrycia) mają dowody w [planie jakości](features-to-implement/developer-quality-followup-plan.md).
@@ -208,6 +211,9 @@ Rozbudowa karty postaci oraz ergonomii Combat Lab. Zależna od Fali 0 (poprawna 
 > rekordach danego typu encji) — z niego trzeba korzystać, nie zastępować go.
 
 ### 5.1 Model danych nowego systemu Wymagań — `L` · ⭐⭐⭐
+
+Poniżej zachowano historyczny projekt Fali 5. Bieżące zmiany schematu prowadzi
+[instrukcja operacji bazodanowych](scripts/README.md#database-schema-changes).
 - **Źródło:** Plan A / Task 5.1
 - **Zakres:** dwa warianty — `RanklessRequirement` (znormalizowany string) oraz `RankedRequirement` (`targetKey: string` + `value: number`). `targetKey` wskazuje na: Manewr, Postawę, Stan, Zaklęcie, Atut, Cechę, Atrybut.
 
@@ -227,7 +233,8 @@ export type Requirement = RanklessRequirement | RankedRequirement;
 **Zmiany w schemacie (Zod + Prisma):**
 1. Nowy `requirementSchema` (dyskryminowana unia po `kind`) w `src/persistence/schemas/requirementSchema.ts`.
 2. **Dodać** (nie zastępować) pole `structuredRequirements: Requirement[]` obok istniejącego `requirements: String[]` na wszystkich 5 modeli Prisma (`Perk`, `Spell`, `Maneuver`, `Stance`, `State` — dokładne nazwy do zweryfikowania w `schema.prisma`). Wzorzec 1:1 z tym, jak dodano `effects`/`simulatable` do Manewrów/Postaw/Stanów obok starych pól (patrz `persistence/mappings/perkMapping.ts`, komentarz "Combat Lab fields are read defensively") — **stary zespół już raz przeszedł przez ten dokładny manewr migracyjny**, więc to sprawdzony wzorzec w tym repo.
-3. `npx prisma db push` (Mongo — bez klasycznych migracji SQL) po zmianie schematu.
+3. Wdrożenie zmiany schematu MongoDB. Przy kolejnych zmianach obowiązuje
+   [instrukcja operacji bazodanowych](scripts/README.md#database-schema-changes).
 
 **AC:** typy + schema Zod skompilowane i przetestowane (parsowanie obu wariantów, w tym błędnych payloadów); Prisma ma nowe pole; brak zmian w istniejącym `requirements: string[]` (żeby nic się nie wysypało, dopóki 5.4 nie zmigruje danych).
 
@@ -538,7 +545,8 @@ Rzeczy, które `never`-guard z 7.0 wyciągnął na wierzch (każda byłaby cichy
 - `requirementsEqual` nie znało wariantów złożonych → nie dałoby się ich edytować ani usunąć.
 - `EntityRequirementsWarning` filtrowało `kind === "ranked"` → przestałoby ostrzegać o alternatywach i sumach.
 
-**Do uruchomienia u Marka:** `npm test`, `npm run build`. Prisma nie wymaga zmian (`structuredRequirements` to `Json?`, nowe warianty są addytywne — bez `db push`).
+Plan kontroli Fali 7 obejmował `npm test` i `npm run build`. Dodanie wariantów do
+`structuredRequirements` (`Json?`) nie wymagało zmiany schematu.
 
 **Domknięcie 7.x po pierwszym przeglądzie panelu (2026-07-25):** alternatywa przyjmuje teraz także **dowolny tekst** i sumę jako opcję (bo „Lekka lub średnia zbroja" nie ma celu strukturalnego po żadnej stronie); filtr tekstowy sięga do wnętrza alternatywy; `useAllEntityNames` dostał **umiejętności** — bez nich matcher nie rozpoznawał „spostrzegawczość 5" ani „zastraszanie 4", choć oba to Talenty; wartości pochodne rozrosły się o **unikanie, parowanie, poziom leczenia i twardość**.
 
@@ -649,13 +657,16 @@ Marek doprecyzował mechanikę po obejrzeniu poprawionych propozycji:
 
 Sprawdzenie danych rozstrzygnęło sprawę: **wszystkie sześć tekstów wskazuje na realne Manewry** — Antyzapał, Młyniec, Zbicie Ciosu, Zapał Wojownika, Zakuty W Stal, Finta. To nigdy nie było wymaganie: nie mówi nic o postaci, tylko że dana encja zastępuje inną.
 
-- **Prisma:** `replaces String[]` na 5 modelach (Perk/Spell/Maneuver/Stance/State). **Wymaga `npx prisma db push` + `npx prisma generate`.**
+- **Prisma:** wdrożono `replaces String[]` na 5 modelach (Perk/Spell/Maneuver/Stance/State).
 - **Domena:** `Perk.replaces?: string[]` (spływa do Manewru, Postawy, Stanu, Zaklęcia); `perkMapping.toPerk` czyta defensywnie, tak jak `structuredRequirements`; `perkSchema` dostał opcjonalne pole.
 - **Parsowanie:** czysty `replacedEntityName` w `src/domain/characters/replaces.ts` (z testami), żeby skrypt nie był jedynym miejscem z tą regułą.
 - **Skrypt:** `npm run extract-replaces` / `:apply` — przenosi wpisy z `structuredRequirements` do `replaces` przez `findRaw` + `$runCommandRaw`, więc **nie zależy od zregenerowanego klienta Prismy**.
 - **UI:** `ReplacesView` na karcie encji w Kompendium, wizualnie oddzielony od wymagań — zastąpienie to informacja, nie warunek, którego można nie spełnić.
 
-**Kolejność u Marka:** `npx prisma db push` → `npx prisma generate` → `npm run backup-mongodb` → `npm run extract-replaces` (dry run) → `npm run extract-replaces:apply`.
+Dawna instrukcja Fali 8.6 planowała zmianę schematu i regenerację klienta,
+następnie kopię, podgląd i migrację `extract-replaces`.
+[Bieżąca instrukcja zmian schematu](scripts/README.md#database-schema-changes)
+wymaga kopii **przed** zastosowaniem zmiany.
 
 ### 8.7 Naprawa arkusza edycji w adminie — **ZROBIONE**
 

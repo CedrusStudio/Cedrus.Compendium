@@ -4,16 +4,40 @@ Narzędzia jednorazowe: migracje danych, diagnostyka, raporty. Uruchamiane przez
 
 ## Zasady
 
-1. **Przed każdym skryptem zapisującym: `npm run backup-mongodb`.** To jedyna kopia danych sprzed zmiany.
+1. **Przed każdym skryptem zapisującym przygotuj kopię danych, których dotyczy zmiana.** `npm run backup-mongodb` zapisuje eksport JSON modeli Prisma. [Instrukcja zmian schematu](#database-schema-changes) wyjaśnia jego zakres i ograniczenia odtwarzania.
 2. **Skrypty zapisujące domyślnie są dry runem.** Zapis wymaga osobnego wariantu `:apply`.
 3. **Nie używaj `npm run <skrypt> -- --apply` w PowerShellu.** PowerShell zjada separator `--`, flaga nie dociera do skryptu i przebieg po cichu zostaje dry runem — zdarzyło się to już raz przy migracji wymagań. Zawsze wariant `:apply`.
 4. Skrypty czytające pola **usunięte ze `schema.prisma`** (np. dawne `requirements`, `cost`) muszą używać `findRaw` / `$runCommandRaw` — wygenerowany klient Prismy takiego pola nie zna.
+
+## Database schema changes
+
+Use the reviewed [Prisma schema](../prisma/schema.prisma) for the intended
+MongoDB change. `prisma generate` regenerates the local client. Applying the
+schema is a separate operation against a database.
+
+1. Confirm the host and database name selected by `DATABASE_CONNECTION_STRING`
+   for both the backup and Prisma CLI. Keep the connection string out of logs.
+   Review the exact schema diff and rehearse it against an isolated copy before
+   applying it to the working database.
+2. Before applying the schema, run `npm run backup-mongodb` against that same
+   database with the Prisma client for its pre-change schema. Check the successful
+   exit and the collection files and `_manifest.json` in the resulting backup.
+   Confirm that the retained backup covers the affected data. The JSON export
+   covers Prisma models and does not provide a BSON-level restore. For changes
+   that risk data loss, confirm a suitable recoverable snapshot before proceeding.
+3. Only for the approved target and schema change, run `npx prisma db push`.
+   Stop and review any data-loss prompt or unexpected change. After applying,
+   generate the client for the updated schema and verify the affected reads,
+   writes and constraints. Run any data migration as a separate reviewed step.
+
+For bulk changes to Combat Lab content, follow the
+[guarded content change procedure](#guarded-content-change-sets).
 
 ## Kopie zapasowe i diagnostyka
 
 | Komenda | Co robi |
 |---|---|
-| `backup-mongodb` | Zrzut wszystkich kolekcji do `backup/<timestamp>/`. Katalog jest poza gitem. |
+| `backup-mongodb` | Eksport JSON kolekcji reprezentowanych przez modele w wygenerowanym kliencie Prisma, razem z manifestem w `backup/<timestamp>/`. Katalog jest poza gitem. |
 | `diag-requirements` | Stan wymagań w bazie: liczniki per kolekcja, docelowa baza, podgląd rekordu, `process.argv` (weryfikacja, czy flagi doszły). |
 | `diag-apikeys` | Rozkład `apiKeys` na postaciach — kto co widzi. |
 | `diag-duplicate-shortnames` | Kolizje `shortName` postaci. |
