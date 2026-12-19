@@ -63,6 +63,24 @@ Current write path: prepare a review bundle → review each ID/rank → run an o
 | `backfill-mana-to-essence` / `:apply` | Przepisuje zaszłość `resource: "mana"` w zapisanych efektach na `"essence"`. System zna wyłącznie Esencję. |
 
 
+The tracked review CSVs live in [tools/data-review/](../tools/data-review/). The
+legacy maneuver preview uses [maneuver-classification.csv](../tools/data-review/maneuver-classification.csv)
+by default and still accepts a positional path. The stance/state preview continues
+to require an explicit path.
+
+The offline generators default to that same directory and refuse to overwrite
+existing output, including companion stance/state CSVs. To generate a fresh
+review, select a backup and pass unused output paths.
+
+```powershell
+$backup = 'backup/<snapshot>/Maneuver.json'
+$out = New-Item -ItemType Directory artifacts/maneuver-review-draft
+npm run classify-maneuvers -- $backup (Join-Path $out.FullName maneuver-classification.csv)
+npm run extract-contested-pools -- $backup (Join-Path $out.FullName contested-pools-review.csv)
+```
+
+Run the offline CSV regression checks with `node --test scripts/tests/data-review.test.mjs`.
+
 ## Effect authoring validation
 
 New effect writes from the compendium editor, its maneuver/stance/state APIs and the

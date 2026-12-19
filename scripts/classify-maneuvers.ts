@@ -5,8 +5,8 @@
  * a human then reviews and corrects before any effect authoring.
  *
  * READ-ONLY. Does not touch the database or the backup. It reads the backup's
- * `Maneuver.json` (offline, reproducible) and writes a CSV next to it / to the
- * given output path.
+ * `Maneuver.json` (offline, reproducible) and writes new review CSVs to the
+ * default or given output location.
  *
  * Tiers (see plan §2):
  *   T1   — expressible NOW with the existing Effect model.
@@ -23,12 +23,12 @@
  * Usage:
  *   npx tsx scripts/classify-maneuvers.ts [backupManeuverJsonPath] [outCsvPath]
  *
- * Defaults: newest backup/<timestamp>/Maneuver.json → maneuver-classification.csv
- * in the repo root.
+ * Defaults: newest backup/<timestamp>/Maneuver.json → tools/data-review/maneuver-classification.csv.
+ * Supply an unused output path to generate proposals alongside existing reviews.
  */
 
 import { readFileSync, writeFileSync, readdirSync, existsSync } from "node:fs";
-import { join, dirname } from "node:path";
+import { join, dirname, resolve } from "node:path";
 
 // ----------------------------------------------------------------------------
 // Classification vocabulary. Kept as ordered rules so priority is explicit and
@@ -623,7 +623,7 @@ function classifyFile(inPath: string, outPath: string, label: string): void
     })
     .sort((a, b) => a.tier.localeCompare(b.tier) || a.name.localeCompare(b.name, "pl"));
 
-  writeFileSync(outPath, toCsv(rows), "utf8");
+  writeFileSync(outPath, toCsv(rows), { encoding: "utf8", flag: "wx" });
 
   const byTier = new Map<Tier, number>();
   for (const row of rows) byTier.set(row.tier as Tier, (byTier.get(row.tier as Tier) ?? 0) + 1);
@@ -644,22 +644,32 @@ function classifyFile(inPath: string, outPath: string, label: string): void
 function main(): void
 {
   const inPath = process.argv[2] ?? newestBackupManeuverJson();
-  const outPath = process.argv[3] ?? join(process.cwd(), "maneuver-classification.csv");
+  const outPath = process.argv[3] ?? join(process.cwd(), "tools", "data-review", "maneuver-classification.csv");
+  const jobs = [{ input: inPath, output: outPath, label: "Manewry" }];
 
-  classifyFile(inPath, outPath, "Manewry");
-
-  // Also classify stances/states if their JSON sits beside the maneuver file
-  // (same backup folder). Separate CSVs — import them into Stance/State records.
-  const dir = dirname(inPath);
+  // Include stances and states when their JSON sits beside the maneuver backup.
   for (const [file, label] of [["Stance.json", "Postawy"], ["State.json", "Stany"]] as const)
   {
-    const p = join(dir, file);
-    if (existsSync(p))
+    const input = join(dirname(inPath), file);
+    if (existsSync(input))
     {
-      const out = join(dirname(outPath), `${label.toLowerCase()}-classification.csv`);
-      classifyFile(p, out, label);
+      const output = join(dirname(outPath), `${label.toLowerCase()}-classification.csv`);
+      jobs.push({ input, output, label });
     }
   }
+
+  // Reject duplicate and existing destinations before any export.
+  const destinations = new Set<string>();
+  for (const { output } of jobs)
+  {
+    const absolute = resolve(output);
+    const key = process.platform === "win32" ? absolute.toLowerCase() : absolute;
+    if (destinations.has(key)) throw new Error(`Multiple CSV outputs resolve to ${output}. Choose a different maneuver output filename.`);
+    destinations.add(key);
+    if (existsSync(output)) throw new Error(`CSV already exists: ${output}. Choose a new output directory.`);
+  }
+
+  for (const { input, output, label } of jobs) classifyFile(input, output, label);
 }
 
 // Run as a CLI only when invoked directly (allows importing the exports above
