@@ -10,6 +10,7 @@
  *
  * Usage:
  *   npx tsx scripts/extract-contested-pools.ts [backupManeuverJsonPath] [outCsvPath]
+ * Default output: tools/data-review/contested-pools-review.csv. Use an unused path for new reviews.
  */
 
 import { readFileSync, writeFileSync, readdirSync, existsSync } from "node:fs";
@@ -87,7 +88,7 @@ function csvCell(v: string | number): string { const s = String(v); return /[",\
 function main(): void
 {
   const inPath = process.argv[2] ?? newestBackup();
-  const outPath = process.argv[3] ?? join(process.cwd(), "contested-pools-review.csv");
+  const outPath = process.argv[3] ?? join(process.cwd(), "tools", "data-review", "contested-pools-review.csv");
   const records = (JSON.parse(readFileSync(inPath, "utf8")) as ManeuverRecord[]).filter(r => r.description);
 
   const t2c = records.filter(r => /\btest\b/i.test(r.description));
@@ -108,7 +109,7 @@ function main(): void
 
   const header = ["name", "grade", "knownStats", "unknownTokens", "testClause"];
   const csv = "﻿" + [header.join(",")].concat(rows.map(row => header.map(h => csvCell(row[h] ?? "")).join(","))).join("\r\n") + "\r\n";
-  writeFileSync(outPath, csv, "utf8");
+  writeFileSync(outPath, csv, { encoding: "utf8", flag: "wx" });
 
   console.log(`Wejście: ${inPath}`);
   console.log(`Manewrów z testem spornym: ${t2c.length}\n`);

@@ -19,7 +19,7 @@ const apply = args.includes("--apply");
 const includeHigh = args.includes("--high") || args.includes("--medium") || args.includes("--all");
 const includeMedium = args.includes("--medium") || args.includes("--all");
 const markT3 = args.includes("--mark-t3");
-const csvPath = args.find(a => !a.startsWith("--")) ?? join(process.cwd(), "maneuver-classification.csv");
+const csvPath = args.find(a => !a.startsWith("--")) ?? join(process.cwd(), "tools", "data-review", "maneuver-classification.csv");
 
 // ---- tiny CSV parser (handles quotes, escaped "", CRLF, BOM) ---------------
 

@@ -1,6 +1,6 @@
 # Autorowanie efektów Postaw — arkusz decyzyjny
 
-Wejście: `backup/2026-08-02T06-30-41-035Z/Stance.json`, przepuszczone przez `npm run classify-maneuvers` (offline, bez bazy). CSV z auto-propozycjami: `postawy-classification.csv`.
+Wejście: `backup/2026-08-02T06-30-41-035Z/Stance.json`, przepuszczone przez `npm run classify-maneuvers` (offline, bez bazy). CSV z auto-propozycjami: [`postawy-classification.csv`](../tools/data-review/postawy-classification.csv).
 
 ## Skala — mniejsza, niż wygląda
 
