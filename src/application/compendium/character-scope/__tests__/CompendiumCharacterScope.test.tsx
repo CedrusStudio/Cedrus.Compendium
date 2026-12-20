@@ -52,6 +52,7 @@ function Harness() {
     <output data-testid="error">{String(scope.isError)}</output>
     <CharacterOwnedFilter kind="maneuvers" />
     <CharacterMembershipAction kind="maneuvers" entityId="maneuver" label="Młyniec 2" />
+    <CharacterMembershipAction kind="weapons" entityId="sword" label="Miecz" />
     <RequirementsView useCompendiumCharacter entityWithRequirements={{ structuredRequirements: [{ kind: 'ranked', group: 'characteristics', targetKey: 'strength', value: 2 }] }} />
   </>;
 }
@@ -266,9 +267,45 @@ describe('compendium shared character scope', () => {
     await waitFor(() => expect(screen.getByTestId('character')).toHaveTextContent('Borin'));
     characters.Aldara = fixture('Aldara', ['maneuver']);
     await act(async () => pending.resolve({ changed: true }));
+    expect(transport.success).not.toHaveBeenCalled();
     expect(screen.getByTestId('character')).toHaveTextContent('Borin');
     expect(screen.queryByText('Na postaci')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Dodaj do postaci.*Borin/ })).toBeEnabled();
+  });
+
+  it('sends the original weapon IDs, then uses the server patch when detaching', async () => {
+    const user = userEvent.setup();
+    setup();
+    await user.click(screen.getByText('Select A'));
+    transport.save.mockResolvedValueOnce({ characterId: 'Aldara', kind: 'weapons', entityId: 'sword', present: true, changed: true,
+      characterPatch: { weapons: [{ id: 'sword', name: 'Miecz' }], weaponsIds: ['sword'] } });
+    await user.click(await screen.findByRole('button', { name: /Przypisz.*Miecz.*Aldara/ }));
+    expect(transport.save).toHaveBeenCalledWith('Aldara', 'weapons', 'sword', true, []);
+    const detach = await screen.findByRole('button', { name: /Odepnij.*Miecz.*Aldara/ });
+    await user.click(detach);
+    expect(transport.save).toHaveBeenLastCalledWith('Aldara', 'weapons', 'sword', false, ['sword']);
+  });
+
+  it('discards a response if access changes while cancelling a background read', async () => {
+    const user = userEvent.setup();
+    const { client } = setup();
+    await user.click(screen.getByText('Select A'));
+    const add = await screen.findByRole('button', { name: /Dodaj do postaci/ });
+    const pause = defer<void>();
+    const cancel = vi.spyOn(client, 'cancelQueries').mockReturnValue(pause.promise);
+    const patch = vi.spyOn(client, 'setQueryData');
+    transport.save.mockResolvedValueOnce({ characterId: 'Aldara', kind: 'maneuvers', entityId: 'maneuver', present: true,
+      characterPatch: { maneuvers: fixture('Aldara', ['maneuver']).maneuvers, maneuversIds: ['maneuver'] } });
+    await user.click(add);
+    await waitFor(() => expect(cancel).toHaveBeenCalled());
+    await act(async () => {
+      localStorage.setItem(API_KEY_STORAGE_KEY, 'other');
+      window.dispatchEvent(new StorageEvent('storage'));
+      pause.resolve();
+    });
+    expect(patch).not.toHaveBeenCalled();
+    expect(transport.success).not.toHaveBeenCalled();
+    expect(screen.getByTestId('character')).toHaveTextContent('none');
   });
 
   it('uses the confirmed category from the write response without fetching the full character again', async () => {

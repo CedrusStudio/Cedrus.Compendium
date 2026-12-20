@@ -6,7 +6,7 @@ import { equipmentSchema, type EquipmentDto } from '@/persistence/schemas/charac
 import EditShieldView from '@/application/characters/edit/equipment/EditShieldView';
 import EditWeaponView from '@/application/characters/edit/equipment/EditWeaponView';
 import EditArmorView from '@/application/characters/edit/equipment/EditArmorView';
-import client from "@/infrastructure/clients/charactersClient";
+import { useMembershipGuardedUpdate } from '../hooks/useMembershipGuardedUpdate';
 import EditMountView from '@/application/characters/edit/equipment/EditMountView';
 import AppendToArrayButton from '@/common/components/form/AppendToArrayButton';
 import ItemsView from '@/application/characters/equipment/ItemsView';
@@ -103,6 +103,7 @@ const cloneMount = (mount: Mount): Mount =>
 export default function EditEquipmentView(input: { character: Character })
 {
   const { character } = input;
+  const updateEquipment = useMembershipGuardedUpdate(character, 'equipment');
 
   const { form, handleSubmit, isPending, isSuccess, formId } = useCharacterForm<EquipmentDto>
   ({
@@ -110,7 +111,7 @@ export default function EditEquipmentView(input: { character: Character })
     tab: "equipment",
     schema: equipmentSchema,
     defaultValues: character.equipment,
-    updateFn: client.updateEquipment,
+    updateFn: updateEquipment,
   });
 
   const { watchedArray: weapons, append: appendWeapon, remove: removeWeapon } = useWatchedFormArray("weapons", form.control);

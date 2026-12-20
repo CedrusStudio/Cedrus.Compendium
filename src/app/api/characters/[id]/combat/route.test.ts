@@ -4,6 +4,7 @@ vi.mock('@/persistence/characters/charactersRepository', () => ({ updateCharacte
 import { updateCharacterCombat } from '@/persistence/characters/charactersRepository';
 import { CharacterMembershipConflictError } from '@/persistence/characters/characterMembershipErrors';
 import { CharacterValidationError } from '@/persistence/characters/characterErrors';
+import { membershipSnapshot } from '@/domain/characters/characterMembership';
 import { PUT } from './route';
 
 const repository = vi.mocked(updateCharacterCombat);
@@ -24,7 +25,7 @@ describe('guarded combat route', () => {
     expect(repository).not.toHaveBeenCalled();
   });
   it('passes the snapshot to the write and returns the updated snapshot', async () => {
-    const result = { ...expectedMembership, perksIds: [] };
+    const result = membershipSnapshot(expectedMembership);
     repository.mockResolvedValue(result);
     const response = await PUT(request(payload), segment);
     expect(response.status).toBe(200);

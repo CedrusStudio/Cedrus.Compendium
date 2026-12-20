@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createDraftCatalog, createPendingDraft } from '@/__tests__/fixtures/aiCharacterDraft';
 
+import { membershipSnapshot } from '@/domain/characters/characterMembership';
 import type { DetailsDto } from '@/persistence/schemas/characters/headerSchema';
 
 const { characterFindUnique, characterFindMany, characterUpdate, characterCreate, characterDelete, raceFindUnique, perkFindMany, weaponFindMany } = vi.hoisted(() => ({
@@ -257,11 +258,20 @@ describe('character sheet write boundaries', () => {
     expect(characterUpdate.mock.calls).toEqual([statistics, talents, buffs].map(data => [{ where: { id: target }, data }]));
   });
 
-  it('returns false without writing equipment for a missing character', async () => {
+  it('rejects equipment writes for a missing character', async () => {
     characterFindUnique.mockResolvedValue(null);
-    await expect(updateCharacterEquipment(target, sheet().equipment, 'VALID-KEY-1')).rejects.toMatchObject({ status: 404 });
+    await expect(updateCharacterEquipment(target, sheet().equipment, { apiKey: 'VALID-KEY-1', expectedMembership: membershipSnapshot({}) })).rejects.toMatchObject({ status: 404 });
     expect(characterUpdate).not.toHaveBeenCalled();
     expect(weaponFindMany).not.toHaveBeenCalled();
+  });
+
+  it('rejects a stale full equipment form before any related catalog write', async () => {
+    characterFindUnique.mockResolvedValue({ apiKeys: ['VALID-KEY-1'], weaponsIds: ['new-assignment'] });
+    await expect(updateCharacterEquipment(target, sheet().equipment, {
+      apiKey: 'VALID-KEY-1', expectedMembership: membershipSnapshot({}),
+    })).rejects.toMatchObject({ status: 409 });
+    expect(weaponFindMany).not.toHaveBeenCalled();
+    expect(characterUpdate).not.toHaveBeenCalled();
   });
 
   it('connects existing equipment, creates custom items and disconnects removed items', async () => {
@@ -273,12 +283,17 @@ describe('character sheet write boundaries', () => {
     });
     weaponFindMany.mockResolvedValue([{ id: c.weapon.id }]);
 
-    await expect(updateCharacterEquipment(target, { ...sheet().equipment, weapons: [stored, c.weapon, custom] }, 'VALID-KEY-1')).resolves.toBe(true);
+    const base = membershipSnapshot({ weaponsIds: [stored.id, 'removed-weapon'] });
+    const updated = membershipSnapshot({ weaponsIds: [stored.id, c.weapon.id, custom.id] });
+    characterUpdate.mockResolvedValue(updated);
+    await expect(updateCharacterEquipment(target, { ...sheet().equipment, weapons: [stored, c.weapon, custom] },
+      { apiKey: 'VALID-KEY-1', expectedMembership: base })).resolves.toEqual(updated);
     expect(weaponFindMany).toHaveBeenCalledExactlyOnceWith({
       where: { id: { in: [c.weapon.id, custom.id] } }, select: { id: true },
     });
     expect(characterUpdate).toHaveBeenCalledExactlyOnceWith({
       where: { id: target },
+      select: expect.objectContaining({ weaponsIds: true }),
       data: expect.objectContaining({
         weapons: {
           update: [{ where: { id: stored.id }, data: { ...stored, id: undefined } }],

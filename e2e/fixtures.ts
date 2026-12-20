@@ -106,6 +106,15 @@ export async function mockApplication(page: Page, { admin = true, empty = false 
       if (!empty && body.entity === 'character') json = [character, opponent];
       if (!empty && body.entity === 'perk') json = Array.from({ length: 6 }, (_, index) => ({ ...perk, id: index === 0 ? perkId : `mobile-perk-${index}`, name: index === 0 ? perk.name : `Atut ${index} — ${perk.name}` }));
     }
+    else if (path.includes('/compendium-memberships/') && !path.includes('/compendium-memberships/perks/')) {
+      const [, kind, id] = path.split('/').slice(-3);
+      const entities: Record<string, string> = { weapons: 'weapon', armors: 'armor', shields: 'shield', inventory: 'inventoryItem', mounts: 'mount' };
+      const entry = entries[entities[kind]]?.find(item => (item as { id: string }).id === id);
+      if (!entry || !Array.isArray(body.expectedIds)) return route.fulfill({ status: 400, json: {} });
+      const patch = { [kind]: body.present ? [entry] : [], [`${kind}Ids`]: body.present ? [id] : [] };
+      character = { ...character, ...patch };
+      json = { characterId, kind, entityId: id, present: body.present, changed: true, characterPatch: patch };
+    }
     else if (path.includes('/compendium-memberships/perks/')) {
       const present = Boolean(body.present);
       const patch = { perks: present ? [perk] : [], perksIds: present ? [perk.id] : [] };

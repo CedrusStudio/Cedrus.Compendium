@@ -1,13 +1,13 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, useState, type PropsWithChildren } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type PropsWithChildren } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { useApiKey, getStoredApiKey } from '@/common/hooks/useApiKey';
 import { usePersonalization } from '@/common/hooks/usePersonalization';
 import { useCharacterById } from '@/application/characters/hooks/useCharacterById';
 import type { Character } from '@/domain/characters/Character';
-import type { MembershipKind } from '@/domain/characters/characterMembership';
+import { isEquipmentKind, type CompendiumMembershipKind } from '@/domain/characters/characterMembership';
 import charactersClient from '@/infrastructure/clients/charactersClient';
 import { createCharacterByIdKey } from '@/persistence/cacheKeys';
 import { displayedText as t } from '@/common/translations';
@@ -27,7 +27,7 @@ type CharacterScope = {
   selectCharacter: (id?: string) => void;
   setOnlyOwned: (enabled: boolean) => void;
   retry: () => void;
-  setMembership: (kind: MembershipKind, entityId: string, present: boolean, label: string) => Promise<void>;
+  setMembership: (kind: CompendiumMembershipKind, entityId: string, present: boolean, label: string) => Promise<void>;
 };
 
 const Context = createContext<CharacterScope | null>(null);
@@ -62,6 +62,8 @@ function ScopeSession({ apiKey, restore, loaded, children }: PropsWithChildren<{
   const restoreOnMount = useRef(restore);
   const touched = useRef(false);
   const active = useRef(true);
+  const selected = useRef(selection.id);
+  useLayoutEffect(() => { selected.current = selection.id; }, [selection.id]);
   const locks = useRef(new Set<string>());
   const [pendingIds, setPendingIds] = useState(new Set<string>());
   const [refreshFailures, setRefreshFailures] = useState(new Set<string>());
@@ -122,58 +124,70 @@ function ScopeSession({ apiKey, restore, loaded, children }: PropsWithChildren<{
   }, [unavailableNotice]);
 
   const selectCharacter = (id?: string) => {
+    selected.current = id;
     touched.current = true;
     setSelectionInitialized(true);
     setSelection(previous => ({ id, onlyOwned: id ? previous.onlyOwned : false, explicitlyCleared: !id }));
   };
 
-  const setMembership: CharacterScope['setMembership'] = async (kind, entityId, present, label) => {
+  async function saveChange(
+    write: (character: Character) => Promise<MembershipWriteResult | void>,
+    success: string,
+    owners: string[],
+  ): Promise<boolean> {
     const character = query.character;
-    if (!character || !apiKey || locks.current.has(character.id) || refreshFailed || query.isError || query.isFetching) return;
+    if (!character || !apiKey || locks.current.has(character.id) || refreshFailed || query.isError || query.isFetching) return false;
     const id = character.id;
+    const key = createCharacterByIdKey(id, apiKey);
+    const current = () => active.current && getStoredApiKey() === apiKey && selected.current === id;
+    if (!current()) return false;
     locks.current.add(id);
     setPendingIds(previous => new Set(previous).add(id));
     let saved = false;
-    let result: MembershipWriteResult | undefined;
+    let result: MembershipWriteResult | void = undefined;
     try {
-      result = await charactersClient.setMembership(id, kind, entityId, present);
-      saved = true;
-    } catch (error) {
-      if (active.current && getStoredApiKey() === apiKey) toast.error(error instanceof Error ? error.message : t.compendium_save_failed);
-    }
-    try {
-      // Never write an old response into a new user's cache. Even a failed request
-      // may have committed on the server, so always reload authoritative data.
-      if (getStoredApiKey() !== apiKey) return;
-      const characterKey = createCharacterByIdKey(id, apiKey);
-      let patched = false;
-      if (result?.characterPatch) {
-        await queryClient.cancelQueries({ queryKey: characterKey, exact: true });
-        queryClient.setQueryData<CharacterWithRelations | null>(characterKey, current => {
-          const updated = current ? applyMembershipResult(current, result!) : undefined;
-          patched = !!updated;
-          return updated ?? current;
-        });
+      try {
+        result = await write(character);
+        saved = true;
+      } catch (error) {
+        if (current()) toast.error(error instanceof Error ? error.message : t.compendium_save_failed);
       }
-      // Old servers and ambiguous network failures still require a full read.
-      if (!patched) await queryClient.refetchQueries({ queryKey: characterKey, exact: true, type: 'all' }, { throwOnError: true });
-      // These consumers must become fresh too, but cannot hold the write lock or
-      // delay the status on this card. Summaries are unaffected by membership.
+      // A lost response may already have committed. Never replay a command.
+      // Inactive identities must not fetch with a new key.
       void Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['characters', id], predicate: cached => cached.queryKey[2] !== apiKey, refetchType: 'none' }),
-        queryClient.invalidateQueries({ queryKey: ['combat-lab-characters-by-ids'], predicate: cached => Array.isArray(cached.queryKey[1]) && cached.queryKey[1].includes(id) }),
-        queryClient.invalidateQueries({ queryKey: ['owning-characters', kind, entityId] }),
+        queryClient.invalidateQueries({ queryKey: ['characters', id], refetchType: 'none' }),
+        queryClient.invalidateQueries({ queryKey: ['combat-lab-characters-by-ids'], predicate: cached => Array.isArray(cached.queryKey[1]) && cached.queryKey[1].includes(id), refetchType: current() ? 'active' : 'none' }),
+        queryClient.invalidateQueries({ queryKey: ['owning-characters', ...owners], refetchType: current() ? 'active' : 'none' }),
       ]).catch(() => {});
-      if (active.current && saved) toast.success(`${present ? t.compendium_added : t.compendium_removed}: ${label} → ${character.name}`);
+      if (!current()) return false;
+      await queryClient.cancelQueries({ queryKey: key, exact: true });
+      if (!current()) return false;
+      const cached = queryClient.getQueryData<CharacterWithRelations | null>(key);
+      const patch = cached && result?.characterPatch ? applyMembershipResult(cached, result) : undefined;
+      if (patch) queryClient.setQueryData(key, patch);
+      else await queryClient.refetchQueries({ queryKey: key, exact: true, type: 'all' }, { throwOnError: true });
+      if (!current() || !queryClient.getQueryData(key)) return false;
+      if (saved) toast.success(success);
+      return saved;
     } catch {
-      if (active.current) {
+      if (current()) {
         setRefreshFailures(previous => new Set(previous).add(id));
         toast.error(saved ? t.compendium_saved_refresh_failed : t.compendium_refresh_failed);
       }
+      return false;
     } finally {
       locks.current.delete(id);
       if (active.current) setPendingIds(previous => { const next = new Set(previous); next.delete(id); return next; });
     }
+  }
+
+  const setMembership: CharacterScope['setMembership'] = async (kind, entityId, present, label) => {
+    await saveChange(character => {
+      if (!isEquipmentKind(kind)) return charactersClient.setMembership(character.id, kind, entityId, present);
+      const ids = character.membershipSnapshot?.[`${kind}Ids`];
+      if (!ids) throw new Error(t.compendium_stale_draft);
+      return charactersClient.setMembership(character.id, kind, entityId, present, ids);
+    }, `${present ? t.compendium_added : t.compendium_removed}: ${label} → ${query.character?.name}`, [kind, entityId]);
   };
 
   const value: CharacterScope = {

@@ -44,6 +44,27 @@ client after an actual schema change. Follow the [database schema procedure](../
 before applying it to a database. For data migrations and backfills, follow the
 [backup, dry-run and explicit apply rules](../scripts/README.md#zasady).
 
+## Character relationships
+
+The compendium adds existing equipment by ID. The five lists use the same
+[limits](../src/domain/characters/characterMembership.ts) as the equipment editor.
+Each PUT carries the desired `present` state and original `expectedIds` for one
+category. A full equipment PUT requires `expectedMembership` with all five original
+arrays, including explicit empty arrays. An omitted snapshot is a 400. Reload
+older tabs after deploying the server and client together. A 409 leaves the draft
+open for comparison in a separate tab. Never resubmit the entire old form blindly.
+
+The server checks visibility and the target inside the transaction. Only the
+character relationship and its inverse change. The client applies the confirmed
+category to the initiating character and re-reads on an uncertain response.
+The editor keeps its original snapshot across background refreshes. Imports
+remain local drafts. Before rollback, stop new actions and verify that the
+previous server still protects every active editor. No migration is needed.
+
+Run `node scripts/run-e2e.mjs relationships.spec.ts --project=phone-320 --project=desktop`
+for the mocked flow and follow the [isolated database checks](../features-to-implement/compendium-character-scope-plan.md)
+separately. Never point them at a shared database.
+
 ## Verification
 
 Local installs and external build runners need a GitHub personal access token (classic)

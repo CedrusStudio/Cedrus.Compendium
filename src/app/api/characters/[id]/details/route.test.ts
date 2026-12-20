@@ -4,6 +4,7 @@ vi.mock('@/persistence/characters/charactersRepository', () => ({ updateCharacte
 import { updateCharacterDetails } from '@/persistence/characters/charactersRepository';
 import { CharacterValidationError } from '@/persistence/characters/characterErrors';
 import { CharacterMembershipConflictError } from '@/persistence/characters/characterMembershipErrors';
+import { membershipSnapshot } from '@/domain/characters/characterMembership';
 import { PUT } from './route';
 
 const repository = vi.mocked(updateCharacterDetails);
@@ -22,7 +23,7 @@ describe('guarded character details route', () => {
   expect(repository).not.toHaveBeenCalled();
  });
  it('passes the original snapshot and validated key to persistence', async () => {
-  const snapshot = { perksIds: ['new'], maneuversIds: [], stancesIds: [], statesIds: [], spellsIds: [], powerSpecificationsIds: [] };
+  const snapshot = membershipSnapshot({ perksIds: ['new'] });
   repository.mockResolvedValue(snapshot);
   const response = await PUT(request(),segment());
   expect(response.status).toBe(200);

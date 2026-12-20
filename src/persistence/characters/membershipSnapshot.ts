@@ -8,9 +8,14 @@ import { characterTransactionOptions } from './characterTransactionOptions';
 export const membershipSnapshotSelect = {
   perksIds: true, maneuversIds: true, stancesIds: true, statesIds: true,
   spellsIds: true, powerSpecificationsIds: true,
+  weaponsIds: true, armorsIds: true, shieldsIds: true, inventoryIds: true, mountsIds: true,
 } as const;
 const guardedCharacterSelect = { ...membershipSnapshotSelect, apiKeys: true, raceId: true } as const;
 export type GuardedCharacter = Prisma.CharacterGetPayload<{ select: typeof guardedCharacterSelect }>;
+
+export function equalMembershipIds(current: string[], expected: string[]): boolean {
+  return current.length === expected.length && current.every((id, index) => id === expected[index]);
+}
 
 /** Mongo transaction snapshots also handle legacy records whose ID arrays are missing. */
 export async function withMembershipSnapshot(
@@ -26,7 +31,7 @@ export async function withMembershipSnapshot(
       if (!character || !isCharacterVisible(character.apiKeys, apiKey)) throw new CharacterMembershipError(404, 'Character not found');
       for (const [field, ids] of Object.entries(expected)) {
         const current = character[field as keyof CharacterMembershipSnapshot] ?? [];
-        if (JSON.stringify(current) !== JSON.stringify(ids)) throw new CharacterMembershipConflictError();
+        if (!equalMembershipIds(current, ids)) throw new CharacterMembershipConflictError();
       }
       return write(tx, character);
     }, characterTransactionOptions);
