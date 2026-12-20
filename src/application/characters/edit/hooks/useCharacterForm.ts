@@ -4,6 +4,7 @@ import { useFormMutation } from "@/infrastructure/hooks/useFormMutation";
 import type { CharacterTabs } from "@/common/tabsUtils";
 import { characterEditFormIds, characterSaveKey, createCharacterCacheKeys } from "@/application/characters/edit/editFormConstants";
 import { ZodType } from "zod";
+import { useQueryClient } from '@tanstack/react-query';
 
 type UseCharacterFormParams<TFormData extends FieldValues> = 
 {
@@ -35,15 +36,22 @@ export function useCharacterForm<TFormData extends FieldValues>(input : UseChara
     mode: input.formMode || "onBlur",
   });
 
-  const { handleSubmit, isPending, isSuccess } = useFormMutation
+  const queryClient = useQueryClient();
+  const mutationKey = characterSaveKey(input.characterId, input.tab);
+  const { handleSubmit: submit, isPending, isSuccess } = useFormMutation
   (
     async (data: TFormData) => await input.updateFn(input.characterId, data),
     {
-      mutationKey: characterSaveKey(input.characterId, input.tab),
+      mutationKey,
       invalidateOnSuccess: createCharacterCacheKeys(input.characterId),
       toastPosition: input.toastPosition,
     }
   );
+
+  const handleSubmit = (values: TFormData) => {
+    // The disabled button may render after a second submit reaches this handler.
+    if (queryClient.isMutating({ mutationKey, exact: true }) === 0) submit(values);
+  };
 
   return {
     form,

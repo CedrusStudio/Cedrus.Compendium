@@ -160,6 +160,7 @@ export const translations_plPL =
     replay: "powtórka",
     report: "raport",
     search: "wyszukiwarka",
+    home: "Strona główna",
     admin: "administracja",
     personalization: "personalizacja",
     sheet: "karta",

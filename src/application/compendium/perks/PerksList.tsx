@@ -69,7 +69,7 @@ export default function PerksList()
   }
 
   const queryKey = [...[createOffsetSearchPerksKey(searchTerm, pageNumber, searchTags, pageSize, excludedTags, selectedGrade), requirementFilters, facetFilters], ownedKey, ...(groupName === null ? [] : [groupName])];
-  const { data: searchResults } = useQuery
+  const { data: searchResults, isError, isFetching, isPending, refetch } = useQuery
   ({
     queryKey,
     queryFn: async () =>
@@ -190,14 +190,14 @@ export default function PerksList()
         <AddPerkForm />
       </ListHeader>
 
-      {isGroupedView ? (
+      {displayedPerks.length > 0 && (isGroupedView ? (
         <GroupedItemsList<Perk>
           items={displayedPerks}
           renderItem={perk => <PerkView characterScope key={perk.id} perk={perk} onDelete={handleDelete} />}
           triggerNext={() => {
             setPageNumber(prev => prev + 1);
           }}
-          hasMore={hasMore && !!searchResults}
+          hasMore={hasMore && !!searchResults && !isError}
           groupName={groupName}
           onScopeToGroup={handleScopeToGroup}
         />
@@ -209,9 +209,23 @@ export default function PerksList()
           {
             setPageNumber(prev => prev + 1);
           }}
-          hasMore={hasMore}
+          hasMore={hasMore && !!searchResults && !isError}
           renderItem={perk => <PerkView characterScope key={perk.id} perk={perk} onDelete={handleDelete} />}
         />
+      ))}
+      {isPending && (
+        <p role="status" className="px-2 py-4 text-center">{displayedText.loading}</p>
+      )}
+      {isError && (
+        <div className="flex flex-wrap items-center justify-center gap-2 px-2 py-4">
+          <p role="alert">{displayedText.error}</p>
+          <Button type="button" variant="outline" disabled={isFetching} onClick={() => void refetch()}>
+            {displayedText.compendium_retry}
+          </Button>
+        </div>
+      )}
+      {!isPending && !isError && ownedFilter?.values.length !== 0 && searchResults?.length === 0 && displayedPerks.length === 0 && (
+        <p role="status" className="px-2 py-4 text-center">{displayedText.notFound}</p>
       )}
     </>
   );

@@ -20,7 +20,10 @@ const languageSchema = z.object
 
 const parseLanguageEnvironmentVariables = () => 
 {
-  const parsed = languageSchema.safeParse(process.env);
+  const parsed = languageSchema.safeParse({
+    NEXT_LANGUAGE: process.env.NEXT_LANGUAGE,
+    NEXT_LANGUAGE_FALLBACK: process.env.NEXT_LANGUAGE_FALLBACK,
+  });
 
   if (!parsed.success) 
   {

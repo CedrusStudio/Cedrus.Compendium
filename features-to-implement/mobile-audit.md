@@ -115,10 +115,42 @@ Lokalne dzienniki: `.mobile-unit.log`, `.mobile-build.log`, `.mobile-e2e.log`, `
 
 Obejrzano reprezentatywne obrazy podręcznika, zakładki walki i edycji statystyk, raportu symulacji, kompendium na desktopie oraz wyników po przewinięciu mobilnych filtrów. Nie jest to deklaracja ręcznych oględzin każdego wygenerowanego obrazu.
 
+## 11.7 mobile acceptance follow-up
+
+Baseline `bd33aafa94b3ab4d860faf3d5e89b8fb776d562e`, 2026-12-20, Windows.
+The 390 px Chromium baseline covered all 34 route representatives, with
+synthetic browser API responses. The targeted checks in
+[the E2E guide](../e2e/README.md#mobile-navigation-and-locale-checks) cover
+these findings and the corresponding user paths.
+
+| Finding | Observed baseline | Correction |
+| --- | --- | --- |
+| M01 return from the card | Browser Back showed the still-open selector over the prior results. | Card navigation closes the selector. Back restores the list, its filters and character context. |
+| M02 character switch | Review reproduced a premature generic empty message while the next selected character was loading in the first candidate. | The search only reports an empty result when the query runs. The character scope owns the loading and no-owned-items states. |
+| M03 rapid repeated save | Two immediate taps in production Chromium dispatched two updates before the pending button rendered. | The form checks the exact character and section mutation before submission. A rejected update leaves the draft available for one retry. |
+| M05 list recovery | An HTTP 500 and an empty perks search had no distinct, actionable feedback. | The perks list announces loading, an empty result or an error with a retry. Previously loaded pages remain available when loading a later page fails. |
+| M06 enlarged text | At 390 px and 200% root font size, the navigation pushed the document to 608 px. | The shared navigation and Compendium action group wrap. The home link has a translated accessible name. |
+| Locale hydration | With `de-DE`, the document language was German and the selector hydrated to Polish, with React recoverable errors. | The build gives client and server the same language identifiers. The smoke check covers three translated locales and three key-fallback locales. |
+
+A follow-up in the full character equipment editor found five icon-only add
+buttons without accessible names. The weapon, armor, shield, inventory and
+mount buttons now combine the existing translated add action and category
+labels. The focused browser test `equipment add controls are named and append
+each draft item from the keyboard` first failed all five name checks at 320 ×
+568. After the fix, Chromium at 320 px and on desktop plus WebKit each passed
+the name checks and activated all five buttons with Enter or Space. Each
+key press appended one draft item without submitting the form. The full
+character-navigation file passed 9/9 on the production build.
+
+M03 form rejection and retry, M04 focus return and M07 in-page preview and
+return use synthetic responses. Chromium PDF generation tests the print
+surface. Physical iOS Safari and Android Chrome acceptance, real mobile form
+persistence and the full translated page matrix remain open.
+
 ## Pozostały odbiór
 
 - Fizyczny iOS Safari i Android Chrome: rzeczywista klawiatura, pasek adresu, gesty, druk/pobieranie.
-- Pełna macierz języków i powiększenie tekstu 200%; aktualny automatyczny zestaw używa PL. Długie nazwy i tagi są osobnymi danymi testowymi.
+- Pełna macierz stron przy różnych językach i powiększeniu 200%. Próby 11.7 obejmują wspólne kontrolki, selektor i listę atutów.
 - Testy przeglądarkowe używają mockowanego API; nie są dowodem rzeczywistego zapisu w MongoDB. Dotychczasowe testy persystencji pozostają oddzielne.
 - Generowane zrzuty podlegają oględzinom. Automatyczne porównania pikselowe z zatwierdzonymi baseline'ami nie są jeszcze skonfigurowane.
 - Pełne warianty operacji, błędów i eksportów z docelowych etapów M0–M6: otwarte punkty wyszczególniono w tabeli stanu implementacji w planie. Kontrola geometrii wszystkich stron nie zastępuje tych scenariuszy.

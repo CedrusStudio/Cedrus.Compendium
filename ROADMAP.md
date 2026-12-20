@@ -71,5 +71,9 @@ w [raporcie z 24 lipca](features-to-implement/done/priority-fixes-2026-07-24.md)
   zachowuje decyzje i testy pierwszego wydania z 18 października: zapis
   czterech kategorii w transakcji, konflikt równoległego zapisu i filtr
   posiadania na dwunastu listach.
+- [Próby mobilne 11.7](features-to-implement/mobile-audit.md#117-mobile-acceptance-follow-up)
+  obejmują powrót z karty, błąd wyszukiwania, duży tekst, obsługę klawiaturą
+  i ochronę przed powtórnym zapisem. Do odbioru na urządzeniach pozostają
+  iOS Safari i Android Chrome. Próby językowe dotyczą wybranych ekranów.
 - [Kontrole deweloperskie](docs/development.md#verification) prowadzą bieżącą
   weryfikację, a [testy E2E](e2e/README.md) prowadzą odbiór przeglądarkowy.

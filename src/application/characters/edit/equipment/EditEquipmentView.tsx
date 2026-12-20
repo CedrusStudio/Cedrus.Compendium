@@ -279,6 +279,7 @@ export default function EditEquipmentView(input: { character: Character })
             removedItemViewFactory={item => <EditWeaponView index={-1} weapon={item} isImported={false} isRemoved={true} onRestore={() => restoreRemovedWeapon(item.id)} />}
           >
             <AppendToArrayButton<EquipmentDto, "weapons">
+              label={`${displayedText.add} — ${displayedText.weapons}`}
               isPending={isPending}
               append={appendWeapon}
               toAdd={CreateDefaultWeapon}
@@ -335,6 +336,7 @@ export default function EditEquipmentView(input: { character: Character })
             removedItemViewFactory={item => <EditArmorView index={-1} armor={item} isImported={false} isRemoved={true} onRestore={() => restoreRemovedArmor(item.id)} />}
           >
             <AppendToArrayButton<EquipmentDto, "armors">
+              label={`${displayedText.add} — ${displayedText.armors}`}
               isPending={isPending}
               append={appendArmor}
               toAdd={CreateDefaultArmor}
@@ -380,6 +382,7 @@ export default function EditEquipmentView(input: { character: Character })
             removedItemViewFactory={item => <EditShieldView index={-1} shield={item} isImported={false} isRemoved={true} onRestore={() => restoreRemovedShield(item.id)} />}
           >
             <AppendToArrayButton<EquipmentDto, "shields">
+              label={`${displayedText.add} — ${displayedText.shields}`}
               isPending={isPending}
               append={appendShield}
               toAdd={CreateDefaultShield}
@@ -425,6 +428,7 @@ export default function EditEquipmentView(input: { character: Character })
             removedItemViewFactory={item => <EditInventoryItemView index={-1} inventory={item} isImported={false} isRemoved={true} onRestore={() => restoreRemovedInventoryItem(item.id)} />}
           >
             <AppendToArrayButton<EquipmentDto, "inventory">
+              label={`${displayedText.add} — ${displayedText.inventory}`}
               isPending={isPending}
               append={appendInventory}
               toAdd={CreateDefaultInventoryItem}
@@ -470,6 +474,7 @@ export default function EditEquipmentView(input: { character: Character })
             removedItemViewFactory={item => <EditMountView index={-1} mount={item} isImported={false} isRemoved={true} onRestore={() => restoreRemovedMount(item.id)} />}
           >
             <AppendToArrayButton<EquipmentDto, "mounts">
+              label={`${displayedText.add} — ${displayedText.mounts}`}
               isPending={isPending}
               append={appendMount}
               toAdd={CreateDefaultMount}
