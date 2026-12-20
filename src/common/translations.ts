@@ -187,6 +187,7 @@ export const displayedText =
     replay: translate("replay"),
     report: translate("report"),
     search: translate("search"),
+    home: translate("home"),
     admin: translate("admin"),
     personalization: translate("personalization"),
     sheet: translate("sheet"),

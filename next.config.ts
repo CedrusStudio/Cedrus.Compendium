@@ -5,6 +5,11 @@ import path from 'path';
 const nextConfig: NextConfig = {
   // The repository maintains its own shared developer instructions.
   agentRules: false,
+  env: {
+    // These locale identifiers are public and must match across hydration.
+    NEXT_LANGUAGE: process.env.NEXT_LANGUAGE,
+    NEXT_LANGUAGE_FALLBACK: process.env.NEXT_LANGUAGE_FALLBACK,
+  },
   reactCompiler: { compilationMode: 'annotation' },
   cacheComponents: true,
   partialPrefetching: true,

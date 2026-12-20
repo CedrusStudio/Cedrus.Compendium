@@ -20,7 +20,7 @@ export default function CompendiumNavbar()
       <div className="flex-1" />
       <CompendiumCharacterSelector />
       
-      <div className="flex gap-2 items-center">
+      <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
         <ApiKeySettings />
         <NavbarDefaultButton />
       </div>
