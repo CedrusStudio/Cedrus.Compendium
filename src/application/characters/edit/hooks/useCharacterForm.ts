@@ -2,9 +2,12 @@ import { useForm, UseFormReturn, UseFormProps, FieldValues, DefaultValues } from
 import { typedZodResolver } from "@/common/global/validation";
 import { useFormMutation } from "@/infrastructure/hooks/useFormMutation";
 import type { CharacterTabs } from "@/common/tabsUtils";
-import { characterEditFormIds, characterSaveKey, createCharacterCacheKeys } from "@/application/characters/edit/editFormConstants";
+import { characterEditFormIds, characterSaveKey } from "@/application/characters/edit/editFormConstants";
 import { ZodType } from "zod";
 import { useQueryClient } from '@tanstack/react-query';
+import { isAxiosError } from 'axios';
+import { getStoredApiKey } from '@/lib/apiKeyStorage';
+import { refreshEditorLookups } from '../refreshEditorLookups';
 
 type UseCharacterFormParams<TFormData extends FieldValues> = 
 {
@@ -40,10 +43,20 @@ export function useCharacterForm<TFormData extends FieldValues>(input : UseChara
   const mutationKey = characterSaveKey(input.characterId, input.tab);
   const { handleSubmit: submit, isPending, isSuccess } = useFormMutation
   (
-    async (data: TFormData) => await input.updateFn(input.characterId, data),
+    async (data: TFormData) => {
+      const apiKey = getStoredApiKey();
+      const refresh = () => refreshEditorLookups(queryClient, input.characterId, input.tab, apiKey);
+      try {
+        await input.updateFn(input.characterId, data);
+      } catch (error) {
+        // A lost response or a key switch can hide an already committed write.
+        if (apiKey !== getStoredApiKey() || (isAxiosError(error) && !error.response)) refresh();
+        throw error;
+      }
+      refresh();
+    },
     {
       mutationKey,
-      invalidateOnSuccess: createCharacterCacheKeys(input.characterId),
       toastPosition: input.toastPosition,
     }
   );

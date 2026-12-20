@@ -8,23 +8,24 @@
 
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { charactersByIdsKey } from "@/persistence/cacheKeys";
 import charactersClient from "@/infrastructure/clients/charactersClient";
 import { useApiKey } from "@/common/hooks/useApiKey";
 import type { Character } from "@/domain/characters/Character";
 
 export function useCharactersByIds(ids: string[]): { byId: Map<string, Character>; isLoading: boolean }
 {
-  const { apiKey } = useApiKey();
+  const { apiKey, isLoaded } = useApiKey();
   const sorted = useMemo(() => [...ids].sort(), [ids]);
 
   const { data = [], isLoading } = useQuery<Character[]>({
-    queryKey: ["combat-lab-characters-by-ids", sorted, apiKey ?? ""],
-    queryFn: async () =>
+    queryKey: [charactersByIdsKey, sorted, apiKey ?? ""],
+    queryFn: async ({ signal }) =>
     {
       if (sorted.length === 0) return [];
-      return charactersClient.getByIds(sorted);
+      return charactersClient.getByIds(sorted, { apiKey, signal });
     },
-    enabled: sorted.length > 0,
+    enabled: isLoaded && sorted.length > 0,
     staleTime: 5_000,
   });
 

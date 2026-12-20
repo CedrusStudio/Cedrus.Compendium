@@ -49,7 +49,7 @@ export default function CharactersHeadersList()
   const [hasMore, setHasMore] = useState(true);
   const [cursor, setCursor] = useState<string>(emptyUlid);
   const [visibilityMode, setVisibilityMode] = useState<CharacterVisibilityMode>('all');
-  const { apiKey, hasApiKey } = useApiKey();
+  const { apiKey, hasApiKey, isLoaded } = useApiKey();
 
   // If the API key disappears (e.g. removed in another tab) while "mine
   // only" is selected, fall back to "all" instead of silently showing an
@@ -61,11 +61,12 @@ export default function CharactersHeadersList()
   const { data: searchResults = EMPTY_ARRAY } = useQuery
   ({
     queryKey,
-    queryFn: async () =>
+    enabled: isLoaded,
+    queryFn: async ({ signal }) =>
     {
       const charactersQuery = createCharacterSummaryQuery(debouncedSearchTerm, cursor, tagsEnrichedByCharacter, pageSize, excludedTags, visibilityMode);
       if (facetFilters.length > 0) charactersQuery.tagFacetFilters = facetFilters;
-      return await client.search<CharacterSummary[]>(charactersQuery);
+      return await client.search<CharacterSummary[]>(charactersQuery, { apiKey, signal });
     },
     staleTime: 5_000
   });

@@ -6,6 +6,19 @@ import { CharacterVisibilityMode } from "@/common/global/SearchPayloads";
 
 // Characters
 const characterKey = 'characters';
+export const owningCharactersKey = 'owning-characters';
+export const charactersByIdsKey = 'combat-lab-characters-by-ids';
+
+export function isCharacterBatchFor([prefix, ids]: readonly unknown[], characterId: string) {
+    return prefix === charactersByIdsKey && Array.isArray(ids) && ids.includes(characterId);
+}
+
+// Search keys may end in visibility, pagination or facet filters. Match the access slot.
+export function matchesCharacterAccess(key: readonly unknown[], apiKey: string | null) {
+    const credential = key[0] === characterKey && key[1] === searchParamKey ? key[7] :
+        key[0] === owningCharactersKey ? key[3] : key[2];
+    return (credential ?? '') === (apiKey ?? '');
+}
 
 export function createSearchCharactersKey
 (

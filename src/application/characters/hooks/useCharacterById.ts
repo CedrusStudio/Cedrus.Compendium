@@ -12,7 +12,7 @@ export function useCharacterById(id: string | undefined) {
   const { apiKey, isLoaded } = useApiKey();
   const query = useQuery<CharacterWithRelations | null>({
     queryKey: createCharacterByIdKey(id ?? '', apiKey),
-    queryFn: () => client.searchById<CharacterWithRelations | null>(id!, characterQueryById),
+    queryFn: ({ signal }) => client.searchById<CharacterWithRelations | null>(id!, characterQueryById, { apiKey, signal }),
     enabled: Boolean(id) && isLoaded,
     staleTime: 5_000,
   });
