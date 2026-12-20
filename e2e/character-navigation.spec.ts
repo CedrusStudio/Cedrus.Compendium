@@ -80,3 +80,38 @@ test('the shared save icon beside Back submits only the active character section
   await back.click();
   await expect(page).toHaveURL(`/characters/${characterId}?tab=equipment`);
 });
+
+test('equipment add controls are named and append each draft item from the keyboard', async ({ page }, testInfo) => {
+  await mockApplication(page);
+  if (page.viewportSize()?.width === 320) await page.setViewportSize({ width: 320, height: 568 });
+  const writes: string[] = [];
+  page.on('request', request => {
+    if (request.method() === 'PUT' && new URL(request.url()).pathname.endsWith('/equipment')) writes.push(request.url());
+  });
+  await page.goto(`/characters/${characterId}/edit?tab=equipment`);
+  await expect(page.getByRole('button', { name: 'Switch to jasny' })).toBeVisible();
+  const panel = page.getByRole('tabpanel');
+  await expect(panel.getByRole('heading', { name: 'bronie', exact: true })).toBeVisible();
+
+  const actions = [
+    ['bronie', 'Nowa broń', 'Enter'],
+    ['zbroje', 'Nowa zbroja', 'Space'],
+    ['tarcze', 'Nowa tarcza', 'Enter'],
+    ['wyposażenie', 'Nowy przedmiot', 'Space'],
+    ['wierzchowce', 'Nowy wierzchowiec', 'Enter'],
+  ] as const;
+  const addControl = (category: string) => panel.getByRole('button', { name: `dodawanie — ${category}`, exact: true });
+  for (const [category] of actions) {
+    await expect.soft(addControl(category)).toHaveCount(1, { timeout: 1_000 });
+  }
+  expect(testInfo.errors).toHaveLength(0);
+
+  for (const [category, item, key] of actions) {
+    const add = addControl(category);
+    await add.focus();
+    await expect(add).toBeFocused();
+    await page.keyboard.press(key);
+    await expect(panel.getByText(item, { exact: true })).toHaveCount(1);
+  }
+  expect(writes).toEqual([]);
+});
