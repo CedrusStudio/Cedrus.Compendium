@@ -179,6 +179,7 @@ export const translations_deDE =
     replay: "wiederholung",
     report: "bericht",
     search: "suche",
+    home: "Startseite",
     admin: "verwaltung",
     personalization: "personalisierung",
     sheet: "blatt",
