@@ -15,7 +15,7 @@ import type { CharacterWithRelations } from '@/persistence/mappings/characterMap
 import { applyMembershipResult, type MembershipWriteResult } from '@/persistence/characters/characterMembershipResult';
 
 type Selection = { id?: string; onlyOwned: boolean; explicitlyCleared?: boolean };
-type CharacterScope = {
+export type CharacterScope = {
   character: Character | null;
   selectedCharacterId?: string;
   onlyOwned: boolean;
@@ -27,6 +27,7 @@ type CharacterScope = {
   selectCharacter: (id?: string) => void;
   setOnlyOwned: (enabled: boolean) => void;
   retry: () => void;
+  setRace: (raceId: string | null, label: string) => Promise<boolean>;
   setMembership: (kind: CompendiumMembershipKind, entityId: string, present: boolean, label: string) => Promise<void>;
 };
 
@@ -202,6 +203,11 @@ function ScopeSession({ apiKey, restore, loaded, children }: PropsWithChildren<{
     selectCharacter,
     setOnlyOwned: enabled => setSelection(previous => ({ ...previous, onlyOwned: !!previous.id && enabled })),
     retry: () => { const id = selection.id; void query.refetch().then(result => { if (!result.isError && id) setRefreshFailures(previous => { const next = new Set(previous); next.delete(id); return next; }); }); },
+    setRace: (raceId, label) => saveChange(character => {
+      const expected = character.membershipSnapshot?.raceId;
+      if (expected === undefined) throw new Error(t.compendium_stale_draft);
+      return charactersClient.setRace(character.id, raceId, expected);
+    }, `${label} → ${query.character?.name}`, []),
     setMembership,
   };
   return <Context.Provider value={value}>{children}</Context.Provider>;

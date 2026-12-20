@@ -65,6 +65,15 @@ Run `node scripts/run-e2e.mjs relationships.spec.ts --project=phone-320 --projec
 for the mocked flow and follow the [isolated database checks](../features-to-implement/compendium-character-scope-plan.md)
 separately. Never point them at a shared database.
 
+### Race changes
+
+A race is a single nullable reference. Confirm the transition in the catalog.
+Both the dedicated race command (`expectedRaceId`) and the details editor
+(`expectedMembership.raceId`) require the original ID or explicit null.
+An old editor without that field must reload. Re-read the card after a change.
+No statistics are recalculated. A concurrent change is a conflict, and a
+missing race cannot be assigned.
+
 ## Verification
 
 Local installs and external build runners need a GitHub personal access token (classic)

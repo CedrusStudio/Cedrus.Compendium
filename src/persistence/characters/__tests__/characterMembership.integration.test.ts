@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { PrismaClient } from '@prisma/client';
+import { defaultRace } from '@/domain/Race';
 import { defaultWeapon } from '@/domain/characters/equipment/Weapon';
 import { defaultArmor } from '@/domain/characters/equipment/Armor';
 import { defaultShield } from '@/domain/characters/equipment/Shield';
@@ -39,6 +40,7 @@ describe.skipIf(!testUrl)('character membership against real MongoDB', () => {
   const characterIds: string[] = [];
   const entityIds: string[] = [];
   const equipmentIds: string[] = [];
+  const raceIds: string[] = [];
   const key = 'test-key';
   async function expectConflict(promise: Promise<unknown>) {
     try { await promise; throw new Error('Expected conflict'); } catch (error) {
@@ -64,6 +66,12 @@ describe.skipIf(!testUrl)('character membership against real MongoDB', () => {
     return id;
   }
 
+
+  async function createRace() {
+    const id = randomUUID();
+    raceIds.push(id);
+    return prisma.race.create({ data: { ...defaultRace, id, name: id, strengthModifier: 3 } });
+  }
 
   async function createEquipmentEntry(kind: EquipmentKind) {
     const { ulid } = await vi.importActual<typeof import('ulid')>('ulid');
@@ -91,6 +99,7 @@ describe.skipIf(!testUrl)('character membership against real MongoDB', () => {
       prisma.weapon.deleteMany({ where: equipmentWhere }), prisma.armor.deleteMany({ where: equipmentWhere }),
       prisma.shield.deleteMany({ where: equipmentWhere }), prisma.inventoryItem.deleteMany({ where: equipmentWhere }),
       prisma.mount.deleteMany({ where: equipmentWhere }),
+      prisma.race.deleteMany({ where: { id: { in: raceIds } } }),
     ]);
     await prisma.$disconnect();
   });
@@ -192,13 +201,13 @@ describe.skipIf(!testUrl)('character membership against real MongoDB', () => {
     const perk = await createEntry('perk');
     await setCharacterMembership(character.id, 'perks', perk, true, key);
     const data = { name: character.name, shortName: character.shortName, description: 'Changed', tags: [], perks: [] };
-    await expectConflict(updateCharacterDetails(character.id, data, { expectedMembership: { perksIds: snapshot.perksIds }, apiKey: key }));
+    await expectConflict(updateCharacterDetails(character.id, data, { expectedMembership: { perksIds: snapshot.perksIds, raceId: snapshot.raceId }, apiKey: key }));
     const after = await prisma.character.findUniqueOrThrow({ where: { id: character.id } });
     expect(after.perksIds).toEqual([perk]);
     expect(after.description).toBe('Test');
     const raw = await prisma.character.findUniqueOrThrow({ where: { id: character.id }, include: includeAllRelations });
     const parsed = toCharacter(raw);
-    await updateCharacterDetails(character.id, { ...data, perks: parsed.perks }, { expectedMembership: { perksIds: raw.perksIds }, apiKey: key });
+    await updateCharacterDetails(character.id, { ...data, perks: parsed.perks }, { expectedMembership: { perksIds: raw.perksIds, raceId: raw.raceId }, apiKey: key });
     expect((await prisma.character.findUniqueOrThrow({ where: { id: character.id } })).description).toBe('Changed');
   });
 
@@ -230,14 +239,14 @@ describe.skipIf(!testUrl)('character membership against real MongoDB', () => {
     const raw = await prisma.character.findUniqueOrThrow({ where: { id: character.id }, include: includeAllRelations });
     const remaining = toCharacter(raw).perks.filter(perk => perk.id !== original[0].id);
     const details = { name: character.name, shortName: character.shortName, description: 'Changed', tags: [], perks: remaining };
-    await updateCharacterDetails(character.id, details, { expectedMembership: { perksIds: raw.perksIds }, apiKey: key });
+    await updateCharacterDetails(character.id, details, { expectedMembership: { perksIds: raw.perksIds, raceId: raw.raceId }, apiKey: key });
     const afterRemoval = await prisma.character.findUniqueOrThrow({ where: { id: character.id } });
     expect(afterRemoval.perksIds).toHaveLength(99);
     expect(afterRemoval.perksIds).not.toContain(original[0].id);
     expect((await prisma.perk.findUniqueOrThrow({ where: { id: original[0].id } })).characterIds).not.toContain(character.id);
 
     await updateCharacterDetails(character.id, { ...details, perks: [...remaining, original[0], fortel] }, {
-      expectedMembership: { perksIds: afterRemoval.perksIds }, apiKey: key,
+      expectedMembership: { perksIds: afterRemoval.perksIds, raceId: afterRemoval.raceId }, apiKey: key,
     });
     const afterAddition = await prisma.character.findUniqueOrThrow({ where: { id: character.id } });
     expect(afterAddition.perksIds).toHaveLength(101);
@@ -250,7 +259,7 @@ describe.skipIf(!testUrl)('character membership against real MongoDB', () => {
 
     const edited = remaining.map((perk, index) => index === 0 ? { ...perk, description: 'Rzeczywista edycja' } : perk);
     await updateCharacterDetails(character.id, { ...details, perks: [...edited, original[0], fortel] }, {
-      expectedMembership: { perksIds: afterAddition.perksIds }, apiKey: key,
+      expectedMembership: { perksIds: afterAddition.perksIds, raceId: afterAddition.raceId }, apiKey: key,
     });
     expect((await prisma.perk.findUniqueOrThrow({ where: { id: remaining[0].id } })).description).toBe('Rzeczywista edycja');
     expect((await prisma.perk.findUniqueOrThrow({ where: { id: remaining[1].id } })).description).toBe('Pozostaw bez zmian');
@@ -578,6 +587,128 @@ describe.skipIf(!testUrl)('character membership against real MongoDB', () => {
       expect(await prisma.character.findUniqueOrThrow({ where: { id: hidden.id } })).toEqual(hidden);
       expect(await item.read()).toEqual({ ...item.original, characterIds: [character.id] });
       expect(await weapon.read()).toEqual({ ...weapon.original, characterIds: [character.id] });
+    });
+  });
+
+  describe('race assignment and character details', () => {
+    it('sets, replaces and clears a race without recalculating character statistics', async () => {
+      const { setCharacterRace } = await import('../characterRaceRepository');
+      const character = await createCharacter([key]);
+      const first = await createRace();
+      const second = await createRace();
+      const other = await createCharacter();
+      const races = { filter: { _id: { $in: [first.id, second.id] } } };
+      const catalogBefore = await prisma.race.findRaw(races);
+      await expect(setCharacterRace(character.id, first.id, null, key)).resolves.toMatchObject({
+        changed: true, raceId: first.id,
+      });
+      await expect(setCharacterRace(character.id, second.id, first.id, key)).resolves.toMatchObject({
+        changed: true, raceId: second.id,
+      });
+      await expect(setCharacterRace(character.id, second.id, first.id, key)).resolves.toMatchObject({
+        changed: false, raceId: second.id,
+      });
+      await expect(setCharacterRace(character.id, first.id, null, key)).rejects.toMatchObject({ status: 409 });
+
+      expect(await prisma.character.findUniqueOrThrow({ where: { id: character.id } }))
+        .toEqual({ ...character, raceId: second.id });
+      const [assigned] = await getCharactersVisibleToApiKeyByIds([character.id], key);
+      expect(assigned.race?.id).toBe(second.id);
+      expect(assigned.membershipSnapshot?.raceId).toBe(second.id);
+
+      await expect(setCharacterRace(character.id, null, second.id, key)).resolves.toMatchObject({
+        changed: true, raceId: null,
+      });
+      await expect(setCharacterRace(character.id, null, second.id, key)).resolves.toMatchObject({
+        changed: false, raceId: null,
+      });
+      const [cleared] = await getCharactersVisibleToApiKeyByIds([character.id], key);
+      expect(cleared.race).toBeUndefined();
+      expect(cleared.membershipSnapshot?.raceId).toBeNull();
+      expect(await prisma.character.findUniqueOrThrow({ where: { id: character.id } })).toEqual(character);
+      expect(await prisma.character.findUniqueOrThrow({ where: { id: other.id } })).toEqual(other);
+      expect(await prisma.race.findRaw(races)).toEqual(catalogBefore);
+    });
+
+    it('rejects a race removed before saving and preserves the current assignment', async () => {
+      const { setCharacterRace } = await import('../characterRaceRepository');
+      const character = await createCharacter();
+      const current = await createRace();
+      const removed = await createRace();
+      await setCharacterRace(character.id, current.id, null, key);
+      await prisma.race.delete({ where: { id: removed.id } });
+      await expect(setCharacterRace(character.id, removed.id, current.id, key))
+        .rejects.toMatchObject({ status: 404 });
+      expect(await prisma.character.findUniqueOrThrow({ where: { id: character.id } }))
+        .toEqual({ ...character, raceId: current.id });
+    });
+
+    it('does not assign a race deleted after the transaction reads the target', async () => {
+      const { assertRaceExists, lockRaceForAssignment } = await import('../characterRaceRepository');
+      const { withMembershipSnapshot } = await import('../membershipSnapshot');
+      const character = await createCharacter();
+      const race = await createRace();
+      let accessed!: () => void;
+      let resume!: () => void;
+      const accessRead = new Promise<void>(resolve => { accessed = resolve; });
+      const removed = new Promise<void>(resolve => { resume = resolve; });
+      const write = withMembershipSnapshot(character.id, {}, key, async tx => {
+        await assertRaceExists(tx, race.id);
+        accessed();
+        await removed;
+        await lockRaceForAssignment(tx, race.id);
+        return tx.character.update({ where: { id: character.id }, data: { raceId: race.id } });
+      });
+      const rejected = expect(write).rejects.toMatchObject({ status: 409 });
+      await accessRead;
+      try {
+        await prisma.race.delete({ where: { id: race.id } });
+      } finally {
+        resume();
+      }
+      await rejected;
+      expect(await prisma.character.findUniqueOrThrow({ where: { id: character.id } })).toEqual(character);
+    });
+
+    it('guards narrow and full routes against unauthorized access and older details payloads', async () => {
+      const { PUT: saveRace } = await import('@/app/api/characters/[id]/compendium-race/route');
+      const { PUT: saveDetails } = await import('@/app/api/characters/[id]/details/route');
+      const character = await createCharacter([key]);
+      const hidden = await createCharacter(['other-owner']);
+      const first = await createRace();
+      const second = await createRace();
+      const request = (id: string, section: string, body: unknown, apiKey: string) =>
+        new Request('http://localhost/api/characters/' + id + '/' + section, {
+          method: 'PUT', headers: { 'x-api-key': apiKey }, body: JSON.stringify(body),
+        });
+      const narrow = (id: string, body: unknown, apiKey = key) =>
+        saveRace(request(id, 'compendium-race', body, apiKey), { params: Promise.resolve({ id }) });
+      const full = (id: string, body: unknown) =>
+        saveDetails(request(id, 'details', body, key), { params: Promise.resolve({ id }) });
+      const form = {
+        name: character.name, shortName: 'FikcyjnaRasa', description: 'Zmieniony opis', tags: [], perks: [], apiKeys: [key],
+      };
+
+      expect((await narrow(character.id, { raceId: first.id, expectedRaceId: null }, '')).status).toBe(401);
+      expect((await narrow(character.id, { raceId: first.id, expectedRaceId: null }, 'invalid-key')).status).toBe(403);
+      expect((await narrow(hidden.id, { raceId: first.id, expectedRaceId: null })).status).toBe(404);
+      expect((await narrow(character.id, { raceId: first.id })).status).toBe(400);
+      expect((await narrow(character.id, { raceId: first.id, expectedRaceId: null })).status).toBe(200);
+      const old = { ...form, raceId: first.id, expectedMembership: { raceId: first.id, perksIds: [] } };
+      expect((await narrow(character.id, { raceId: second.id, expectedRaceId: first.id })).status).toBe(200);
+      expect((await full(character.id, { ...old, expectedMembership: { perksIds: [] } })).status).toBe(400);
+      expect((await full(character.id, old)).status).toBe(409);
+      expect((await full(hidden.id, { ...old, expectedMembership: { raceId: null, perksIds: [] } })).status).toBe(404);
+      expect(await prisma.character.findUniqueOrThrow({ where: { id: character.id } }))
+        .toEqual({ ...character, raceId: second.id });
+
+      const reopened = { ...form, raceId: second.id, expectedMembership: { raceId: second.id, perksIds: [] } };
+      const recovered = await full(character.id, reopened);
+      expect(recovered.status).toBe(200);
+      expect(await recovered.json()).toMatchObject({ expectedMembership: { raceId: second.id, perksIds: [] } });
+      expect(await prisma.character.findUniqueOrThrow({ where: { id: character.id } }))
+        .toEqual({ ...character, raceId: second.id, description: form.description, shortName: form.shortName });
+      expect(await prisma.character.findUniqueOrThrow({ where: { id: hidden.id } })).toEqual(hidden);
     });
   });
 });

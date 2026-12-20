@@ -59,6 +59,10 @@ const charactersClient =
         const response = await client.put(`${characterPathSegment}/${id}/compendium-memberships/${kind}/${encodeURIComponent(entityId)}`, { present, expectedIds });
         return response.data;
     },
+    setRace: async (id: string, raceId: string | null, expectedRaceId: string | null): Promise<void> =>
+    {
+        await client.put(`${characterPathSegment}/${id}/compendium-race`, { raceId, expectedRaceId });
+    },
     updateMembershipSection: async (id: string, section: 'combat' | 'details' | 'equipment', data: CombatDto | DetailsDto | EquipmentDto, expectedMembership: Partial<CharacterMembershipSnapshot>): Promise<CharacterMembershipSnapshot> =>
     {
         const response = await client.put(`${characterPathSegment}/${id}/${section}`, { ...data, expectedMembership });

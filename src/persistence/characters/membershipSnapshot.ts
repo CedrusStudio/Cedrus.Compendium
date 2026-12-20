@@ -6,11 +6,11 @@ import prisma from '@/lib/prisma';
 import { characterTransactionOptions } from './characterTransactionOptions';
 
 export const membershipSnapshotSelect = {
-  perksIds: true, maneuversIds: true, stancesIds: true, statesIds: true,
+  raceId: true, perksIds: true, maneuversIds: true, stancesIds: true, statesIds: true,
   spellsIds: true, powerSpecificationsIds: true,
   weaponsIds: true, armorsIds: true, shieldsIds: true, inventoryIds: true, mountsIds: true,
 } as const;
-const guardedCharacterSelect = { ...membershipSnapshotSelect, apiKeys: true, raceId: true } as const;
+const guardedCharacterSelect = { ...membershipSnapshotSelect, apiKeys: true } as const;
 export type GuardedCharacter = Prisma.CharacterGetPayload<{ select: typeof guardedCharacterSelect }>;
 
 export function equalMembershipIds(current: string[], expected: string[]): boolean {
@@ -18,9 +18,9 @@ export function equalMembershipIds(current: string[], expected: string[]): boole
 }
 
 /** Mongo transaction snapshots also handle legacy records whose ID arrays are missing. */
-export async function withMembershipSnapshot(
+export async function withMembershipSnapshot<T>(
   id: string, expected: Partial<CharacterMembershipSnapshot>, apiKey: string,
-  write: (tx: Prisma.TransactionClient, character: GuardedCharacter) => Promise<CharacterMembershipSnapshot | false>,
+  write: (tx: Prisma.TransactionClient, character: GuardedCharacter) => Promise<T>,
 ) {
   try {
     return await prisma.$transaction(async tx => {
@@ -29,9 +29,11 @@ export async function withMembershipSnapshot(
         select: guardedCharacterSelect,
       });
       if (!character || !isCharacterVisible(character.apiKeys, apiKey)) throw new CharacterMembershipError(404, 'Character not found');
-      for (const [field, ids] of Object.entries(expected)) {
-        const current = character[field as keyof CharacterMembershipSnapshot] ?? [];
-        if (!equalMembershipIds(current, ids)) throw new CharacterMembershipConflictError();
+      for (const [field, value] of Object.entries(expected)) {
+        const matches = field === 'raceId'
+          ? (character.raceId ?? null) === value
+          : equalMembershipIds(character[field as Exclude<keyof CharacterMembershipSnapshot, 'raceId'>] ?? [], value as string[]);
+        if (!matches) throw new CharacterMembershipConflictError();
       }
       return write(tx, character);
     }, characterTransactionOptions);
