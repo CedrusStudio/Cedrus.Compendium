@@ -52,8 +52,35 @@ node scripts/run-e2e.mjs --project=phone-320 --project=desktop --project=webkit
 Remove-Item Env:E2E_PRODUCTION
 ```
 
-Workflow `Mobile UI` wykonuje kontrolę typów, build i testy na PR-ach oraz udostępnia artefakty przez 14 dni. Nie zastępuje oględzin obrazów ani sprawdzenia prawdziwej klawiatury, pasków przeglądarki i gestów na iOS/Androidzie. Dodatkowe warianty języka aplikacji wymagają osobnego uruchomienia z `NEXT_LANGUAGE`; zmiana locale samej przeglądarki nie zmienia etykiet aplikacji. Obecne asercje nazw kontrolek zakładają PL.
+Workflow `Mobile UI` wykonuje kontrolę typów, build i testy na PR-ach oraz udostępnia artefakty przez 14 dni. Nie zastępuje oględzin obrazów ani sprawdzenia prawdziwej klawiatury, pasków przeglądarki i gestów na iOS/Androidzie. Dodatkowe warianty języka aplikacji wymagają osobnego uruchomienia z `NEXT_LANGUAGE`; zmiana locale samej przeglądarki nie zmienia etykiet aplikacji. Testy korzystają domyślnie z etykiet PL. Kontrola innych wariantów jest opisana poniżej.
 
+
+## Mobile navigation and locale checks
+
+`mobile-journey.spec.ts` covers the search-to-card round trip, character changes
+during a pending read, form validation and retry, keyboard focus, list error
+recovery, 200% root text size, and navigation to the local A4 preview. The main
+phone journeys use 320 × 568 and 390 × 844 CSS px. The shorter form viewport
+and larger root font are layout checks. Use physical devices for keyboard,
+browser chrome, gesture, and system print acceptance.
+
+Run the localized character selector checks with a separate server process for
+each language. `NEXT_LANGUAGE` must be set before starting development or
+building for production. The same two public language settings are used in
+the server and browser bundles. Changing browser locale alone leaves the
+configured app language in place.
+
+```powershell
+$env:NEXT_LANGUAGE = 'fr-FR'
+node scripts/run-e2e.mjs mobile-language.spec.ts --project=phone-320
+Remove-Item Env:NEXT_LANGUAGE
+```
+
+The smoke check verifies the selector, search and card actions after hydration.
+Use `pl-PL`, `de-DE` and `fr-FR` for translated labels. The existing
+`en-US`, `it-IT` and `es-ES` variants return translation keys where no
+dictionary exists. Some older labels are authored directly in Polish. The
+remaining E2E cases assume the default `pl-PL`.
 
 ## Effect authoring acceptance
 

@@ -170,6 +170,7 @@ export const translations_frFR =
     replay: "rejouer",
     report: "rapport",
     search: "recherche",
+    home: "Accueil",
     admin: "administration",
     personalization: "personnalisation",
     sheet: "fiche",

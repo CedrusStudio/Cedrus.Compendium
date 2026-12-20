@@ -27,6 +27,7 @@ describe('NavbarDefaultButton', () => {
 
     render(<NavbarDefaultButton />);
 
+    expect(screen.getByRole('link', { name: 'Strona główna' })).toHaveAttribute('href', '/');
     expect(screen.getByRole('link', { name: 'Personalization' })).toHaveAttribute('href', '/personalization');
   });
 
