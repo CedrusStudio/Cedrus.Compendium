@@ -132,6 +132,16 @@ these findings and the corresponding user paths.
 | M06 enlarged text | At 390 px and 200% root font size, the navigation pushed the document to 608 px. | The shared navigation and Compendium action group wrap. The home link has a translated accessible name. |
 | Locale hydration | With `de-DE`, the document language was German and the selector hydrated to Polish, with React recoverable errors. | The build gives client and server the same language identifiers. The smoke check covers three translated locales and three key-fallback locales. |
 
+A follow-up in the full character equipment editor found five icon-only add
+buttons without accessible names. The weapon, armor, shield, inventory and
+mount buttons now combine the existing translated add action and category
+labels. The focused browser test `equipment add controls are named and append
+each draft item from the keyboard` first failed all five name checks at 320 ×
+568. After the fix, Chromium at 320 px and on desktop plus WebKit each passed
+the name checks and activated all five buttons with Enter or Space. Each
+key press appended one draft item without submitting the form. The full
+character-navigation file passed 9/9 on the production build.
+
 M03 form rejection and retry, M04 focus return and M07 in-page preview and
 return use synthetic responses. Chromium PDF generation tests the print
 surface. Physical iOS Safari and Android Chrome acceptance, real mobile form
