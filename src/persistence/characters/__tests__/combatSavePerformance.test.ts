@@ -9,8 +9,8 @@ import { CharacterValidationError } from '../characterErrors';
 import type { CombatDto } from '@/persistence/schemas/characters/combat/combatSchema';
 
 const mocks = vi.hoisted(() => ({ transaction: vi.fn(), character: vi.fn(), update: vi.fn(),
-  maneuver: vi.fn(), stance: vi.fn(), state: vi.fn(), spell: vi.fn() }));
-const tx = { character: { findUnique: mocks.character, update: mocks.update },
+  maneuver: vi.fn(), stance: vi.fn(), state: vi.fn(), spell: vi.fn(), rawCommand: vi.fn() }));
+const tx = { $runCommandRaw: mocks.rawCommand, character: { findUnique: mocks.character, update: mocks.update },
   maneuver: { findMany: mocks.maneuver }, stance: { findMany: mocks.stance },
   state: { findMany: mocks.state }, spell: { findMany: mocks.spell } };
 vi.mock('@/lib/prisma', () => ({ default: { $transaction: mocks.transaction } }));
@@ -28,6 +28,7 @@ describe('combat relation write performance', () => {
     mocks.transaction.mockReset().mockImplementation((write: (db: typeof tx) => unknown) => write(tx));
     mocks.character.mockReset().mockResolvedValue({ ...membershipSnapshot({}), raceId: null, apiKeys: [] });
     mocks.update.mockReset().mockResolvedValue(membershipSnapshot({}));
+    mocks.rawCommand.mockReset().mockResolvedValue({ n: 1, nModified: 1, ok: 1 });
     for (const model of [mocks.maneuver, mocks.stance, mocks.state, mocks.spell]) model.mockReset().mockResolvedValue([]);
   });
 
@@ -99,7 +100,7 @@ describe('combat relation write performance', () => {
     const power = { ...defaultPower, id: 'power', powerSpecificationId: 'spec', spells: [spell] };
     const snapshot = membershipSnapshot({ spellsIds: ['spell'], powerSpecificationsIds: ['spec'] });
     mocks.character.mockResolvedValue({ ...snapshot, raceId: null, apiKeys: [] });
-    mocks.spell.mockResolvedValue([toSpellPersistenceModel(spell)]);
+    mocks.spell.mockResolvedValue([{ ...toSpellPersistenceModel(spell), characterIds: ['character'] }]);
     await updateCharacterCombat('character', { ...combat(), powers: [power, { ...power, id: 'other' }] }, guard(snapshot));
     expect(data()).not.toHaveProperty('spells');
     expect(data()).not.toHaveProperty('powerSpecifications');
@@ -109,12 +110,31 @@ describe('combat relation write performance', () => {
     expect(data()).not.toHaveProperty('spells');
   });
 
-  it('disconnects a spell after its last power reference is removed', async () => {
-    const snapshot = membershipSnapshot({ spellsIds: ['spell'] });
-    mocks.character.mockResolvedValue({ ...snapshot, raceId: null, apiKeys: [] });
+  it('preserves independent historical global spell links on full combat save', async () => {
+    const snapshot = membershipSnapshot({ spellsIds: ['legacy-global'] });
+    mocks.character.mockResolvedValue({ ...snapshot, apiKeys: [] });
+    await updateCharacterCombat('character', combat(), guard(snapshot));
+    expect(data()).not.toHaveProperty('spells');
+  });
+
+  it('disconnects a displayed spell after its last power reference is removed', async () => {
+    const spell = { ...defaultSpell, id: 'spell' };
+    const storedPower = toPowerPersistenceModel({ ...defaultPower, id: 'power', powerSpecificationId: 'spec', spells: [spell] });
+    const snapshot = membershipSnapshot({ spellsIds: ['spell', 'independent'], powers: [storedPower] });
+    mocks.character.mockResolvedValue({ ...snapshot, apiKeys: [] });
+    mocks.spell.mockResolvedValue([{ ...toSpellPersistenceModel(spell), characterIds: ['character'] }]);
     await updateCharacterCombat('character', combat(), guard(snapshot));
     expect(data().spells).toEqual({ create: [], update: [], connect: [], disconnect: [{ id: 'spell' }] });
-    expect(mocks.spell).not.toHaveBeenCalled();
+    expect(mocks.rawCommand).not.toHaveBeenCalled();
+  });
+
+  it.each([{ spellsIds: [] }, { spellsIds: ['spell'] }])('rejects a full save omitting an unhydrated per-power spell (%j)', async ({ spellsIds }) => {
+    const spell = { ...defaultSpell, id: 'spell' };
+    const storedPower = toPowerPersistenceModel({ ...defaultPower, id: 'power', powerSpecificationId: 'spec', spells: [spell] });
+    const snapshot = membershipSnapshot({ spellsIds, powers: [storedPower] });
+    mocks.character.mockResolvedValue({ ...snapshot, apiKeys: [] });
+    await expect(updateCharacterCombat('character', combat(), guard(snapshot))).rejects.toMatchObject({ status: 409 });
+    expect(mocks.update).not.toHaveBeenCalled();
   });
 
   it('deduplicates a newly connected spell and power specification shared by two powers', async () => {
@@ -131,7 +151,7 @@ describe('combat relation write performance', () => {
     const power = { ...defaultPower, id: 'power', powerSpecificationId: 'spec', spells: [spell] };
     const snapshot = membershipSnapshot({ spellsIds: ['spell'], powerSpecificationsIds: ['spec'] });
     mocks.character.mockResolvedValue({ ...snapshot, raceId: null, apiKeys: [] });
-    mocks.spell.mockResolvedValue([{ ...base(), ...toSpellPersistenceModel(spell), costBase: null, costScalingMode: null, costScalingValue: null, costRounding: null }]);
+    mocks.spell.mockResolvedValue([{ ...base(), ...toSpellPersistenceModel(spell), costBase: null, costScalingMode: null, costScalingValue: null, costRounding: null, characterIds: ['character'] }]);
     await updateCharacterCombat('character', { ...combat(), powers: [power] }, guard(snapshot));
     expect(data()).not.toHaveProperty('spells');
     mocks.update.mockClear();
@@ -151,7 +171,7 @@ describe('combat relation write performance', () => {
     const spell = { ...defaultSpell, id: 'shared' };
     const snapshot = membershipSnapshot({ spellsIds: ['shared'], powerSpecificationsIds: ['spec'] });
     mocks.character.mockResolvedValue({ ...snapshot, raceId: null, apiKeys: [] });
-    mocks.spell.mockResolvedValue([toSpellPersistenceModel(spell)]);
+    mocks.spell.mockResolvedValue([{ ...toSpellPersistenceModel(spell), characterIds: ['character'] }]);
     const powers = [0, 1].map(index => ({ ...defaultPower, id: `power-${index}`, powerSpecificationId: 'spec',
       spells: [{ ...spell, cost: { ...spell.cost, baseCost: index === editedIndex ? 23 : spell.cost.baseCost } }] }));
     await updateCharacterCombat('character', { ...combat(), powers }, guard(snapshot));
@@ -163,7 +183,7 @@ describe('combat relation write performance', () => {
     const spell = { ...defaultSpell, id: 'shared' };
     const snapshot = membershipSnapshot({ spellsIds: ['shared'], powerSpecificationsIds: ['spec'] });
     mocks.character.mockResolvedValue({ ...snapshot, raceId: null, apiKeys: [] });
-    mocks.spell.mockResolvedValue([toSpellPersistenceModel(spell)]);
+    mocks.spell.mockResolvedValue([{ ...toSpellPersistenceModel(spell), characterIds: ['character'] }]);
     const powers = [23, 24].map(cost => ({ ...defaultPower, id: `power-${cost}`, powerSpecificationId: 'spec',
       spells: [{ ...spell, cost: { ...spell.cost, baseCost: cost } }] }));
     await expect(updateCharacterCombat('character', { ...combat(), powers }, guard(snapshot))).rejects.toBeInstanceOf(CharacterValidationError);

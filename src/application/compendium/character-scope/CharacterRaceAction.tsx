@@ -21,12 +21,12 @@ export function CharacterRaceAction({ scope, raceId, name }: { scope: CharacterS
   const disabled = !scope.apiKey || scope.isError || scope.isFetching || pending || currentId === undefined;
   return <div className="flex flex-wrap items-center justify-center gap-2 p-2 sm:justify-start [overflow-wrap:anywhere]">
     {removing && <Badge variant="outline">{t.compendium_owned}</Badge>}
-    <Dialog open={openedAt !== undefined && openedAt === currentId} onOpenChange={open => setOpenedAt(open ? currentId : undefined)}>
+    <Dialog open={openedAt !== undefined && openedAt === currentId} onOpenChange={open => { if (!pending) setOpenedAt(open ? currentId : undefined); }}>
       <DialogTrigger asChild>
         <Button type="button" variant="outline" className="h-auto min-h-10 max-w-full whitespace-normal"
           disabled={disabled} aria-label={`${verb}: ${name} → ${character.name}`}>{verb}</Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent aria-busy={pending} className="aria-busy:[&>button]:hidden">
         <DialogHeader>
           <DialogTitle className="[overflow-wrap:anywhere]">{verb} · {character.name}</DialogTitle>
           <DialogDescription className="[overflow-wrap:anywhere]">
@@ -35,7 +35,7 @@ export function CharacterRaceAction({ scope, raceId, name }: { scope: CharacterS
           </DialogDescription>
         </DialogHeader>
         <DialogFooter className="flex-wrap">
-          <DialogClose asChild><Button type="button" variant="outline">{t.cancel}</Button></DialogClose>
+          <DialogClose asChild><Button type="button" disabled={pending} variant="outline">{t.cancel}</Button></DialogClose>
           <Button type="button" className="h-auto min-h-10 whitespace-normal" disabled={disabled} aria-busy={pending}
             onClick={() => {
               void scope.setRace(removing ? null : raceId, proposed).then(saved => {

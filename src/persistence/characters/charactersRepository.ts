@@ -26,9 +26,8 @@ import { writePowerSpecificationProjection } from './characterPowerRepository';
 import { assertRaceExists, lockRaceForAssignment } from './characterRaceRepository';
 import { withCharacterAccess } from './withCharacterAccess';
 import { changedRelations, type RelationOperationCounts } from './changedRelations';
-import { toSpellPersistenceModel } from '@/persistence/mappings/spellMappings';
 import { toCastablePersistenceModel } from '@/persistence/mappings/castableMapping';
-import { fromSpellCostPersistence, toSpellCostPersistence } from '@/domain/characters/combat/SpellCost';
+import { planCombatSpellRelations } from './characterPowerSpellRepository';
 
 //Queries
 /**
@@ -250,23 +249,18 @@ async function saveCharacterCombat(id: string, characterCombat: CombatDto, db: P
   }
 
   const modesSelect = { ...perkSaveSelect, effects: true, simulatable: true, unsupportedReason: true } as const;
-  const castableSelect = { ...perkSaveSelect, castTime: true, cooldown: true } as const;
   const idsWhere = (items: { id: string }[]) => ({ id: { in: [...new Set(items.map(item => item.id))] } });
   const storedManeuvers = characterCombat.maneuvers.length === 0 ? [] : await db.maneuver.findMany({
     where: idsWhere(characterCombat.maneuvers), select: { ...modesSelect, castTime: true, cooldown: true },
   });
   const storedStances = characterCombat.stances.length === 0 ? [] : await db.stance.findMany({ where: idsWhere(characterCombat.stances), select: modesSelect });
   const storedStates = characterCombat.states.length === 0 ? [] : await db.state.findMany({ where: idsWhere(characterCombat.states), select: modesSelect });
-  const spellEntities = characterCombat.powers.flatMap(power => power.spells).map(toSpellPersistenceModel);
-  const storedSpells = spellEntities.length === 0 ? [] : await db.spell.findMany({
-    where: idsWhere(spellEntities), select: { ...castableSelect, costBase: true, costScalingMode: true, costScalingValue: true, costRounding: true },
-  });
+  const spells = await planCombatSpellRelations(db, id, idsOnCharacter, characterCombat.powers);
   const plans = {
     maneuvers: changedRelations(idsOnCharacter.maneuversIds ?? [], characterCombat.maneuvers.map(toCastablePersistenceModel), storedManeuvers),
     stances: changedRelations(idsOnCharacter.stancesIds ?? [], characterCombat.stances, storedStances),
     states: changedRelations(idsOnCharacter.statesIds ?? [], characterCombat.states, storedStates),
-    spells: changedRelations(idsOnCharacter.spellsIds ?? [], spellEntities,
-      storedSpells.map(spell => ({ ...spell, ...toSpellCostPersistence(fromSpellCostPersistence(spell)) }))),
+    spells,
   };
   
   const powerSpecificationIds = referencedPowerSpecifications(characterCombat.powers);

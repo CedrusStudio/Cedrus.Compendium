@@ -66,6 +66,16 @@ export type CharacterPowerResult = {
   changed: boolean;
 };
 
+export type SpellMembership = Pick<CharacterMembershipSnapshot, 'powers' | 'spellsIds' | 'powerSpecificationsIds'>;
+
+export type CharacterPowerSpellResult = {
+  characterId: string;
+  powerId: string;
+  spellId: string;
+  present: boolean;
+  changed: boolean;
+};
+
 export function snapshotPower(power: PowerMembershipSnapshot): PowerMembershipSnapshot {
   return {
     id: power.id, name: power.name, type: power.type, level: power.level, bonus: power.bonus,
@@ -76,6 +86,10 @@ export function snapshotPower(power: PowerMembershipSnapshot): PowerMembershipSn
 
 export function referencedPowerSpecifications(powers: readonly Pick<PowerMembershipSnapshot, 'powerSpecificationId'>[]): Set<string> {
   return new Set(powers.map(power => power.powerSpecificationId));
+}
+
+export function referencedPowerSpells(powers: readonly Pick<PowerMembershipSnapshot, 'spellsIds'>[]): Set<string> {
+  return new Set(powers.flatMap(power => power.spellsIds ?? []));
 }
 
 export function membershipSnapshot(character: Partial<CharacterMembershipSnapshot>): CharacterMembershipSnapshot {

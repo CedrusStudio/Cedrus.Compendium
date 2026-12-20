@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from 'react';
+import { CreatePowerLink } from './CharacterSpellAction';
 import { Checkbox } from '@/ui/checkbox';
 import { displayedText as t } from '@/common/translations';
 import { ownedFilterFor, ownedFilterKey, type CharacterOwnedKind } from '../characterOwnership';
@@ -14,7 +15,9 @@ export function CharacterOwnedFilter({ kind }: { kind: CharacterOwnedKind }) {
     <Checkbox data-character-owned-filter checked={scope?.onlyOwned ?? false} disabled={!scope?.character || scope.isError}
       onCheckedChange={checked => scope?.setOnlyOwned(checked === true)} />
     {t.compendium_only_owned}
-  </label>{empty && <span role="status" className="text-sm text-muted-foreground">{t.compendium_empty_owned}</span>}</div>;
+  </label>{empty && <span role="status" className="text-sm text-muted-foreground">{t.compendium_empty_owned}</span>}
+    {empty && kind === 'spells' && !scope.character?.powers.length && scope.apiKey && <CreatePowerLink scope={scope} />}
+  </div>;
 }
 
 export function useCharacterOwnedFilter(kind: CharacterOwnedKind) {

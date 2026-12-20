@@ -108,3 +108,57 @@ test('power instances of the same specification have separate identities', async
   await expect(page.getByRole('button', { name: /^Utwórz moc lub więź:/ }).first()).toBeEnabled();
   expect(writes).toEqual([writes[0], writes[1], writes[1], writes[0]]);
 });
+
+test('one spell belongs to two powers until its last assignment is detached', async ({ page }, info) => {
+  await chooseCharacter(page, 'spells');
+  const dialog = page.getByRole('dialog');
+  const spell = page.getByRole('button', { name: /^(Przypisz zaklęcie|Przypisania zaklęcia):/ }).first();
+  await spell.click();
+  await dialog.getByRole('link', { name: 'Utwórz moc lub więź' }).click();
+  await expect(page).toHaveURL(/\/compendium\/powers$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/compendium\/spells$/);
+  await expect(dialog).toHaveCount(0);
+  await spell.click();
+  await dialog.getByRole('link', { name: 'Utwórz moc lub więź' }).click();
+  await addPower(page);
+  await addPower(page);
+  await page.goto('/compendium/spells');
+
+  const writes: string[] = [];
+  page.on('request', request => {
+    if (request.url().includes('/compendium-powers/') && request.url().includes('/spells/')) {
+      writes.push(request.url().split('/').at(-3)!);
+    }
+  });
+  const choose = async (label: RegExp) => {
+    await spell.click();
+    await dialog.getByRole('button', { name: label }).click();
+    await expect(dialog).toHaveCount(0);
+  };
+  await choose(/^Dodaj do mocy: #1/);
+  await choose(/^Dodaj do mocy: #2/);
+  await expect(page.getByText('Na postaci · 2')).toBeVisible();
+
+  await page.goto('/compendium/powers');
+  await page.getByRole('button', { name: /^Zarządzaj mocami:/ }).first().click();
+  await expect(dialog.getByRole('link', { name: 'Edytuj moce postaci' })).toHaveCount(2);
+  await expect(dialog.getByRole('button', { name: /Usuń tę instancję/ })).toHaveCount(0);
+  await expect(dialog).toContainText('Najpierw odepnij zaklęcia');
+  await page.keyboard.press('Escape');
+  await page.goto('/compendium/spells');
+  const filter = page.getByRole('checkbox', { name: 'Tylko posiadane' });
+  await filter.check();
+  await choose(/^Odepnij od mocy: #1/);
+  await expect(page.getByText('Na postaci · 1')).toBeVisible();
+  await spell.click();
+  await expect(dialog.getByRole('button', { name: /^Dodaj do mocy: #1/ })).toBeVisible();
+  await expectPageFits(page);
+  await expect(page.locator('[data-sonner-toast][data-type=success]')).toHaveCount(0);
+  await page.screenshot({ animations: 'disabled', path: info.outputPath('spell-assignments.png') });
+  await dialog.getByRole('button', { name: /^Odepnij od mocy: #2/ }).click();
+  await expect(page.getByText('Ta postać nie ma elementów w tej kategorii.')).toBeVisible();
+  await expect(filter).toBeFocused();
+  expect(writes[0]).not.toBe(writes[1]);
+  expect(writes).toEqual([writes[0], writes[1], writes[0], writes[1]]);
+});

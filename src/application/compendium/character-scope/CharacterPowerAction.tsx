@@ -38,7 +38,11 @@ export function CharacterPowerAction({ scope, specId, name }: { scope: Character
 
   return <div className="flex flex-wrap items-center justify-center gap-2 p-2 sm:justify-start [overflow-wrap:anywhere]">
     {instances.length > 0 && <Badge variant="outline">{t.compendium_owned} · {instances.length}</Badge>}
-    <Dialog open={!!panel && !alreadyCreated} onOpenChange={open => { if (!pending) open ? create() : close(); }}>
+    <Dialog open={!!panel && !alreadyCreated} onOpenChange={open => {
+      if (pending) return;
+      if (open) create();
+      else close();
+    }}>
       <DialogTrigger asChild>
         <Button type="button" className="h-auto min-h-10 max-w-full whitespace-normal" disabled={disabled}
           variant="outline" aria-label={`${verb}: ${name} → ${character.name}`}>{verb}</Button>
@@ -57,7 +61,7 @@ export function CharacterPowerAction({ scope, specId, name }: { scope: Character
             <span>{t.spells} · {count}</span>
             {count > 0 ? <>
               <p>{t.compendium_power_keeps_spells}</p>
-              <Link aria-disabled={pending} onClick={event => { if (pending) event.preventDefault(); }} className="underline" href={`/characters/${character.id}/edit?tab=combat`}>{t.compendium_edit_powers}</Link>
+              <Link onNavigate={close} aria-disabled={pending} onClick={event => { if (pending) event.preventDefault(); }} className="underline" href={`/characters/${character.id}/edit?tab=combat`}>{t.compendium_edit_powers}</Link>
             </> : <Button type="button" variant="outline" disabled={disabled || stale}
               className="h-auto min-h-10 whitespace-normal" aria-label={`${t.compendium_delete_power}: ${label}`}
               onClick={() => setPanel({ ...panel, removing: power })}>{t.compendium_delete_power}</Button>}

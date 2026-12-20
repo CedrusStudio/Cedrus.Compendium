@@ -88,6 +88,21 @@ type, description and spell IDs for every instance. Reload older editor tabs
 when deploying the server and client. A stale form gets a conflict even when
 the global spell list did not change. Resolve conflicts against a fresh read.
 
+### Spell assignments
+
+Target one pair of power and spell IDs. Choose the numbered instance even
+when names and specifications repeat. Before assigning the first spell, create
+a power or bond. The command carries original powers, global spell IDs and
+specification IDs. A transaction changes the embedded assignment. The first
+use connects the character to the spell and the last use disconnects it.
+An unchanged union still requires a per-instance check in the combat editor.
+
+A missing or inconsistent historical projection needs separate review. Preserve
+independent global links and reject unsafe edits rather than reconstructing
+unseen data. Do not retry an uncertain command automatically. Deploy the power
+guard first and keep it through any rollback. Run the relationship browser tests
+and isolated integration tests before enabling the action.
+
 ## Verification
 
 Local installs and external build runners need a GitHub personal access token (classic)

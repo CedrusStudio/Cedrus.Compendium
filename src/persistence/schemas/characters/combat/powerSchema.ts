@@ -44,6 +44,7 @@ export const powerSpecificationSchema = entitySchema.extend
 
 export const addPowerSpecificationSchema = powerSpecificationSchema.omit({ id: true });
 
+export const powerSpellLimit = 100;
 export const powerSchema = entitySchema.extend
 ({
   type: powerTypeSchema,
@@ -51,7 +52,7 @@ export const powerSchema = entitySchema.extend
   bonus: numberInput(z.coerce.number<number>().int().min(0, { message: "Bonus musi mieć co najmniej 0." }).max(10, { message: "Bonus musi mieć najwyżej 10." })),
   essence: numberInput(z.coerce.number<number>().int().min(0, { message: "Esencja musi mieć co najmniej 0." }).max(15_000, { message: "Esencja musi mieć najwyżej 15000." })),
   description: z.string().min(0).max(2000, { message: "Opis może mieć maksymalnie 2000 znaków." }),
-  spells: z.array(spellSchema).max(100, { message: "Możesz mieć najwyżej 100 zaklęć." }),
+  spells: z.array(spellSchema).max(powerSpellLimit, { message: `Możesz mieć najwyżej ${powerSpellLimit} zaklęć.` }),
   powerSpecificationId: z.string().min(1, { message: "Musisz wybrać specyfikację mocy." })
 });
 

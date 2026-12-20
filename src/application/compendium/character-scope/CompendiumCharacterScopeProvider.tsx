@@ -28,6 +28,7 @@ export type CharacterScope = {
   selectCharacter: (id?: string) => void;
   setOnlyOwned: (enabled: boolean) => void;
   retry: () => void;
+  setSpell: (powerId: string, spellId: string, present: boolean, label: string) => Promise<boolean>;
   setPower: (powerId: string, command: CharacterPowerCommand, label: string) => Promise<boolean>;
   setRace: (raceId: string | null, label: string) => Promise<boolean>;
   setMembership: (kind: CompendiumMembershipKind, entityId: string, present: boolean, label: string) => Promise<void>;
@@ -207,6 +208,11 @@ function ScopeSession({ apiKey, restore, loaded, children }: PropsWithChildren<{
     selectCharacter,
     setOnlyOwned: enabled => setSelection(previous => ({ ...previous, onlyOwned: !!previous.id && enabled })),
     retry: () => { const id = selection.id; void query.refetch().then(result => { if (!result.isError && id) setRefreshFailures(previous => { const next = new Set(previous); next.delete(id); return next; }); }); },
+    setSpell: (powerId, spellId, present, label) => saveChange(character => {
+      if (!character.membershipSnapshot) throw new Error(t.compendium_stale_draft);
+      const { powers, spellsIds, powerSpecificationsIds } = character.membershipSnapshot;
+      return charactersClient.setSpell(character.id, powerId, spellId, present, { powers, spellsIds, powerSpecificationsIds });
+    }, `${present ? t.compendium_added : t.compendium_removed}: ${label} → ${query.character?.name}`, ['spells', spellId]),
     setPower: (powerId, command, label) => saveChange(
       character => charactersClient.setPower(character.id, powerId, command),
       `${command.action === 'create' ? t.compendium_added : t.compendium_removed}: ${label} → ${query.character?.name}`,

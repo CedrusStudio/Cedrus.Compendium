@@ -27,6 +27,12 @@ export const characterPowerCommandSchema = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('remove'), expectedPowers: powerMembershipList }),
 ]);
 export type CharacterPowerCommand = z.infer<typeof characterPowerCommandSchema>;
+
+export const characterPowerSpellCommandSchema = z.strictObject({
+  present: z.boolean(),
+  expectedMembership: z.strictObject({ powers: powerMembershipList, spellsIds: ids, powerSpecificationsIds: ids }),
+});
+export type CharacterPowerSpellCommand = z.infer<typeof characterPowerSpellCommandSchema>;
 export const equipmentMembershipSchema = z.object({
   weaponsIds: ids, armorsIds: ids, shieldsIds: ids, inventoryIds: ids, mountsIds: ids,
 }, { error: 'Brak lub nieprawidłowa migawka ekwipunku. Odśwież postać przed zapisem.' }).strict();

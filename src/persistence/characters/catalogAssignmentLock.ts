@@ -7,6 +7,7 @@ import { rethrowMembershipConflict } from './membershipSnapshot';
 const markers = {
   races: '_compendiumRaceAssignment',
   PowerSpecification: '_compendiumCatalogAssignment',
+  spells: '_compendiumCatalogAssignment',
 } as const;
 
 /**

@@ -17,7 +17,7 @@ vi.mock('@/application/common/requirements/useMainCharacter', () => ({
   useMainCharacter: vi.fn((enabled = true) => enabled ? { name: 'Main', characteristics: { strength: { value: 10, bonus: 0, testBonus: 0 } } } : undefined),
 }));
 
-const transport = vi.hoisted(() => ({ get: vi.fn(), save: vi.fn(), race: vi.fn(), power: vi.fn(), success: vi.fn(), error: vi.fn() }));
+const transport = vi.hoisted(() => ({ get: vi.fn(), save: vi.fn(), race: vi.fn(), power: vi.fn(), spell: vi.fn(), success: vi.fn(), error: vi.fn() }));
 const profiles = vi.hoisted(() => ({ mainByKey: {} as Record<string, string | undefined>, loaded: true }));
 vi.mock('@/common/hooks/usePersonalization', () => ({
   usePersonalization: () => ({
@@ -26,7 +26,7 @@ vi.mock('@/common/hooks/usePersonalization', () => ({
   }),
 }));
 vi.mock('@/infrastructure/clients/searchClient', () => ({ default: { searchById: transport.get } }));
-vi.mock('@/infrastructure/clients/charactersClient', () => ({ default: { setMembership: transport.save, setRace: transport.race, setPower: transport.power } }));
+vi.mock('@/infrastructure/clients/charactersClient', () => ({ default: { setMembership: transport.save, setRace: transport.race, setPower: transport.power, setSpell: transport.spell } }));
 vi.mock('sonner', () => ({ toast: { dismiss: vi.fn(), success: transport.success, error: transport.error } }));
 
 function fixture(id: string, ids: string[] = []) {
@@ -55,6 +55,7 @@ function Harness() {
     <CharacterMembershipAction kind="weapons" entityId="sword" label="Miecz" />
     <CharacterMembershipAction kind="races" entityId="folk" label="Leśni" />
     <CharacterMembershipAction kind="powerSpecifications" entityId="spec" label="Północ" />
+    <CharacterMembershipAction kind="spells" entityId="spell" label="Płomień" />
     <RequirementsView useCompendiumCharacter entityWithRequirements={{ structuredRequirements: [{ kind: 'ranked', group: 'characteristics', targetKey: 'strength', value: 2 }] }} />
   </>;
 }
@@ -374,6 +375,27 @@ describe('compendium shared character scope', () => {
     await user.click(submit);
     await waitFor(() => expect(transport.power).toHaveBeenCalledTimes(2));
     expect(transport.power.mock.calls[0]).toEqual(transport.power.mock.calls[1]);
+  });
+
+  it('offers creation with no powers, then targets just one of two identically named powers', async () => {
+    const user = userEvent.setup();
+    setup();
+    await user.click(screen.getByText('Select A'));
+    await user.click(await screen.findByRole('button', { name: /Przypisz zaklęcie.*Płomień/ }));
+    expect(screen.getByRole('link', { name: /Utwórz moc lub więź/ })).toHaveAttribute('href', '/compendium/powers');
+    await user.keyboard('{Escape}');
+    const powers = ['first', 'second'].map(id => ({
+      id, name: 'Iskra', level: 1, bonus: 0, essence: 1, description: '', type: 'moc', spellsIds: [], powerSpecificationId: 'spec',
+    }));
+    transport.get.mockResolvedValue({ ...characters.Aldara, powers, powerSpecificationsIds: ['spec'] });
+    await user.click(screen.getByText('Retry'));
+    await user.click(await screen.findByRole('button', { name: /Przypisz zaklęcie.*Płomień/ }));
+    transport.spell.mockRejectedValueOnce(new Error('Conflict'));
+    await user.click(screen.getByRole('button', { name: /Dodaj do mocy: #2/ }));
+    await waitFor(() => expect(transport.spell).toHaveBeenCalledExactlyOnceWith('Aldara', 'second', 'spell', true, {
+      powers, spellsIds: [], powerSpecificationsIds: ['spec'],
+    }));
+    expect(transport.success).not.toHaveBeenCalled();
   });
 
   it('uses the confirmed category from the write response without fetching the full character again', async () => {

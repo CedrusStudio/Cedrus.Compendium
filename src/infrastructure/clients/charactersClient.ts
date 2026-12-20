@@ -7,7 +7,7 @@ import { CopyCreateCharacterDto } from '@/persistence/schemas/characters/copyCha
 import { BuffsDto } from '@/persistence/schemas/characters/buffs/buffsSchema';
 import { type OwningEntity, type OwningCharacter } from '@/common/global/owningEntity';
 import client from '@/infrastructure/clients/baseClient';
-import type { CharacterMembershipSnapshot, CompendiumMembershipKind } from '@/domain/characters/characterMembership';
+import type { CharacterMembershipSnapshot, CompendiumMembershipKind, SpellMembership } from '@/domain/characters/characterMembership';
 import type { MembershipWriteResult } from '@/persistence/characters/characterMembershipResult';
 import { MAX_CHARACTER_IDS_PER_REQUEST } from '@/persistence/schemas/characters/characterIdsSchema';
 import type { Character } from '@/domain/characters/Character';
@@ -60,6 +60,12 @@ const charactersClient =
     {
         const response = await client.put(`${characterPathSegment}/${id}/compendium-memberships/${kind}/${encodeURIComponent(entityId)}`, { present, expectedIds });
         return response.data;
+    },
+    setSpell: async (id: string, powerId: string, spellId: string, present: boolean, expectedMembership: SpellMembership): Promise<void> =>
+    {
+        await client.put(`${characterPathSegment}/${id}/compendium-powers/${encodeURIComponent(powerId)}/spells/${encodeURIComponent(spellId)}`, {
+            present, expectedMembership,
+        });
     },
     setPower: async (id: string, powerId: string, command: CharacterPowerCommand): Promise<void> =>
     {
