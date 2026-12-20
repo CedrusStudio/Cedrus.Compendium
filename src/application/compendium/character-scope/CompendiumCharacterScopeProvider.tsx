@@ -10,7 +10,7 @@ import type { CharacterPowerCommand } from '@/persistence/schemas/characters/cha
 import type { Character } from '@/domain/characters/Character';
 import { isEquipmentKind, type CompendiumMembershipKind } from '@/domain/characters/characterMembership';
 import charactersClient from '@/infrastructure/clients/charactersClient';
-import { createCharacterByIdKey } from '@/persistence/cacheKeys';
+import { charactersByIdsKey, createCharacterByIdKey, isCharacterBatchFor, owningCharactersKey } from '@/persistence/cacheKeys';
 import { displayedText as t } from '@/common/translations';
 import type { CharacterWithRelations } from '@/persistence/mappings/characterMapping';
 import { applyMembershipResult, type MembershipWriteResult } from '@/persistence/characters/characterMembershipResult';
@@ -160,8 +160,8 @@ function ScopeSession({ apiKey, restore, loaded, children }: PropsWithChildren<{
       // Inactive identities must not fetch with a new key.
       void Promise.all([
         queryClient.invalidateQueries({ queryKey: ['characters', id], refetchType: 'none' }),
-        queryClient.invalidateQueries({ queryKey: ['combat-lab-characters-by-ids'], predicate: cached => Array.isArray(cached.queryKey[1]) && cached.queryKey[1].includes(id), refetchType: current() ? 'active' : 'none' }),
-        queryClient.invalidateQueries({ queryKey: ['owning-characters', ...owners], refetchType: current() ? 'active' : 'none' }),
+        queryClient.invalidateQueries({ queryKey: [charactersByIdsKey], predicate: cached => isCharacterBatchFor(cached.queryKey, id), refetchType: current() ? 'active' : 'none' }),
+        queryClient.invalidateQueries({ queryKey: [owningCharactersKey, ...owners], refetchType: current() ? 'active' : 'none' }),
       ]).catch(() => {});
       if (!current()) return false;
       await queryClient.cancelQueries({ queryKey: key, exact: true });

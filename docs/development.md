@@ -61,6 +61,14 @@ The editor keeps its original snapshot across background refreshes. Imports
 remain local drafts. Before rollback, stop new actions and verify that the
 previous server still protects every active editor. No migration is needed.
 
+After a full editor save, the client refreshes open owner lists affected by
+that section. Closed lists fetch on next open. A name or access change can
+affect every list, including empty results. Character batches refresh only
+when they contain the edited character. Each refresh uses the active
+account's key. If the account changes, a late save preserves the open view
+while a fresh read checks what the current account can see. A lost write response triggers
+a fresh read without resubmitting the draft.
+
 Run `node scripts/run-e2e.mjs relationships.spec.ts --project=phone-320 --project=desktop`
 for the mocked flow and follow the [isolated database checks](../features-to-implement/compendium-character-scope-plan.md)
 separately. Never point them at a shared database.

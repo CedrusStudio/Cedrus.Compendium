@@ -7,6 +7,8 @@ import { CopyCreateCharacterDto } from '@/persistence/schemas/characters/copyCha
 import { BuffsDto } from '@/persistence/schemas/characters/buffs/buffsSchema';
 import { type OwningEntity, type OwningCharacter } from '@/common/global/owningEntity';
 import client from '@/infrastructure/clients/baseClient';
+import { getStoredApiKey } from '@/lib/apiKeyStorage';
+import { characterReadConfig, type CharacterRead } from './characterRead';
 import type { CharacterMembershipSnapshot, CompendiumMembershipKind, SpellMembership } from '@/domain/characters/characterMembership';
 import type { MembershipWriteResult } from '@/persistence/characters/characterMembershipResult';
 import { MAX_CHARACTER_IDS_PER_REQUEST } from '@/persistence/schemas/characters/characterIdsSchema';
@@ -19,23 +21,23 @@ const characterPathSegment = '/characters';
 const charactersClient =
 {
     //Queries
-    getByIds: async (characterIds: string[]) =>
+    getByIds: async (characterIds: string[], read: CharacterRead = { apiKey: getStoredApiKey() }) =>
     {
         const ids = [...new Set(characterIds)];
         const characters: Character[] = [];
         for (let offset = 0; offset < ids.length; offset += MAX_CHARACTER_IDS_PER_REQUEST) {
             const response = await client.post<Character[]>(`${characterPathSegment}/by-ids`, {
                 ids: ids.slice(offset, offset + MAX_CHARACTER_IDS_PER_REQUEST),
-            });
+            }, characterReadConfig(read));
             characters.push(...response.data);
         }
         return characters;
     },
 
     /** Reverse lookup: characters that have the given compendium element on their card. */
-    getOwningCharacters: async (entity: OwningEntity, id: string): Promise<OwningCharacter[]> =>
+    getOwningCharacters: async (entity: OwningEntity, id: string, read: CharacterRead): Promise<OwningCharacter[]> =>
     {
-        const response = await client.get(`${characterPathSegment}/owning`, { params: { entity, id } });
+        const response = await client.get(`${characterPathSegment}/owning`, { params: { entity, id }, ...characterReadConfig(read) });
         return response.data;
     },
 

@@ -60,7 +60,7 @@ export default function BestiaryTable()
   const tagsId = useId();
   const activeFilterCount = searchTags.length + excludedTags.length + facetFilters.length + (visibilityMode === 'all' ? 0 : 1);
   const { profile } = usePersonalization();
-  const { apiKey, hasApiKey } = useApiKey();
+  const { apiKey, hasApiKey, isLoaded } = useApiKey();
 
   // If the API key disappears (e.g. removed in another tab) while "mine
   // only" is selected, fall back to "all" instead of silently showing an
@@ -76,11 +76,12 @@ export default function BestiaryTable()
   const { data: searchResults } = useQuery
   ({
     queryKey,
-    queryFn: async () =>
+    enabled: isLoaded,
+    queryFn: async ({ signal }) =>
     {
       const charactersQuery = createCharacterQuery(debouncedSearchTerm, cursor, searchTags, pageSize, excludedTags, visibilityMode);
       if (facetFilters.length > 0) charactersQuery.tagFacetFilters = facetFilters;
-      const rawCharacters = await client.search<CharacterWithRelations[]>(charactersQuery);
+      const rawCharacters = await client.search<CharacterWithRelations[]>(charactersQuery, { apiKey, signal });
       return toCharacters(rawCharacters);
     },
     staleTime: 5_000

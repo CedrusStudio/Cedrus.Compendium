@@ -17,17 +17,18 @@ export function useSearchCharactersSummary
     pageNumber?: number
 )
 {
-    const { apiKey } = useApiKey();
+    const { apiKey, isLoaded } = useApiKey();
     const baseKey = createSearchCharactersKey(search, cursor, includeTags, pageSize, excludeTags, apiKey);
     const queryKey = pageNumber === undefined ? baseKey : [...baseKey, { pageNumber }];
 
     const query = useQuery<CharacterSummary[]>
     ({
         queryKey,
-        queryFn: async () => {
+        enabled: isLoaded,
+        queryFn: async ({ signal }) => {
             const payload = createCharacterSummaryQuery(search, cursor, includeTags, pageSize, excludeTags);
             if (pageNumber !== undefined) payload.pagination = { pageNumber, pageSize };
-            return client.search<CharacterSummary[]>(payload);
+            return client.search<CharacterSummary[]>(payload, { apiKey, signal });
         },
         staleTime: 5_000,
     });

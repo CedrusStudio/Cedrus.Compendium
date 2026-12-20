@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { owningCharactersKey } from "@/persistence/cacheKeys";
 import charactersClient from "@/infrastructure/clients/charactersClient";
 import { useApiKey } from "@/common/hooks/useApiKey";
 import { type OwningEntity, type OwningCharacter } from "@/common/global/owningEntity";
@@ -12,12 +13,12 @@ import { type OwningEntity, type OwningCharacter } from "@/common/global/owningE
  */
 export function useOwningCharacters(entity: OwningEntity, id: string, enabled: boolean)
 {
-  const { apiKey } = useApiKey();
+  const { apiKey, isLoaded } = useApiKey();
 
   return useQuery<OwningCharacter[]>({
-    queryKey: ["owning-characters", entity, id, apiKey],
-    queryFn: () => charactersClient.getOwningCharacters(entity, id),
-    enabled: enabled && Boolean(id),
+    queryKey: [owningCharactersKey, entity, id, apiKey],
+    queryFn: ({ signal }) => charactersClient.getOwningCharacters(entity, id, { apiKey, signal }),
+    enabled: isLoaded && enabled && Boolean(id),
     staleTime: 10_000,
   });
 }
