@@ -291,7 +291,7 @@ export function toCharacterCombatPersistenceModel
     },
     offenses: combat.offenses,
     defaultOffenseId: combat.defaultOffenseId,
-    powers: combat.powers.map(toPowerPersistenceModel),
+    powers: combat.powers.map(power => ({ ...toPowerPersistenceModel(power), spells: undefined })),
     spells: createUpsertPayload(existingSpellsIds, combat.powers.flatMap(power => power.spells).map(toSpellPersistenceModel), spellsIdsToConnect),
   };
 }
