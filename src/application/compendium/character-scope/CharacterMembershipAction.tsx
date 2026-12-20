@@ -1,5 +1,6 @@
 "use client";
 
+import { CharacterPowerAction } from './CharacterPowerAction';
 import { CharacterRaceAction } from './CharacterRaceAction';
 import { Check, Plus, Minus } from 'lucide-react';
 import { Button } from '@/ui/button';
@@ -12,6 +13,7 @@ import { useOptionalCompendiumCharacterScope } from './CompendiumCharacterScopeP
 export function CharacterMembershipAction({ kind, entityId, label }: { kind: CharacterOwnedKind; entityId: string; label: string }) {
   const scope = useOptionalCompendiumCharacterScope();
   if (!scope?.character) return null;
+  if (kind === 'powerSpecifications') return <CharacterPowerAction key={scope.character.id} scope={scope} specId={entityId} name={label} />;
   if (kind === 'races') return <CharacterRaceAction key={scope.character.id}
     scope={scope} raceId={entityId} name={label} />;
   const present = ownedFilterFor(scope.character, kind).values.includes(entityId);

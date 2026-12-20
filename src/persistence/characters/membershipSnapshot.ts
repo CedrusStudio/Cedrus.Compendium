@@ -1,12 +1,12 @@
 import { Prisma } from '@prisma/client';
-import type { CharacterMembershipSnapshot } from '@/domain/characters/characterMembership';
+import { snapshotPower, type CharacterMembershipSnapshot, type PowerMembershipSnapshot } from '@/domain/characters/characterMembership';
 import { CharacterMembershipConflictError, CharacterMembershipError } from './characterMembershipErrors';
 import { isCharacterVisible } from '@/persistence/characterVisibility';
 import prisma from '@/lib/prisma';
 import { characterTransactionOptions } from './characterTransactionOptions';
 
 export const membershipSnapshotSelect = {
-  raceId: true, perksIds: true, maneuversIds: true, stancesIds: true, statesIds: true,
+  raceId: true, powers: true, perksIds: true, maneuversIds: true, stancesIds: true, statesIds: true,
   spellsIds: true, powerSpecificationsIds: true,
   weaponsIds: true, armorsIds: true, shieldsIds: true, inventoryIds: true, mountsIds: true,
 } as const;
@@ -15,6 +15,11 @@ export type GuardedCharacter = Prisma.CharacterGetPayload<{ select: typeof guard
 
 export function equalMembershipIds(current: string[], expected: string[]): boolean {
   return current.length === expected.length && current.every((id, index) => id === expected[index]);
+}
+
+export function equalPowerSnapshots(current: PowerMembershipSnapshot[], expected: PowerMembershipSnapshot[]): boolean {
+  return current.length === expected.length
+    && current.every((power, index) => JSON.stringify(snapshotPower(power)) === JSON.stringify(snapshotPower(expected[index])));
 }
 
 /** Mongo transaction snapshots also handle legacy records whose ID arrays are missing. */
@@ -30,10 +35,18 @@ export async function withMembershipSnapshot<T>(
       });
       if (!character || !isCharacterVisible(character.apiKeys, apiKey)) throw new CharacterMembershipError(404, 'Character not found');
       for (const [field, value] of Object.entries(expected)) {
-        const matches = field === 'raceId'
-          ? (character.raceId ?? null) === value
-          : equalMembershipIds(character[field as Exclude<keyof CharacterMembershipSnapshot, 'raceId'>] ?? [], value as string[]);
-        if (!matches) throw new CharacterMembershipConflictError();
+        switch (field) {
+          case 'raceId':
+            if ((character.raceId ?? null) !== value) throw new CharacterMembershipConflictError();
+            break;
+          case 'powers':
+            if (!equalPowerSnapshots(character.powers ?? [], value as PowerMembershipSnapshot[])) throw new CharacterMembershipConflictError();
+            break;
+          default:
+            if (!equalMembershipIds(character[field as Exclude<keyof CharacterMembershipSnapshot, 'raceId' | 'powers'>] ?? [], value as string[])) {
+              throw new CharacterMembershipConflictError();
+            }
+        }
       }
       return write(tx, character);
     }, characterTransactionOptions);

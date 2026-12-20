@@ -55,7 +55,8 @@ export const powerSchema = entitySchema.extend
   powerSpecificationId: z.string().min(1, { message: "Musisz wybrać specyfikację mocy." })
 });
 
-export const powersSchema = z.array(powerSchema).max(100, { message: "Możesz mieć najwyżej 100 mocy." });
+export const powerLimit = 100;
+export const powersSchema = z.array(powerSchema).max(powerLimit, { message: `Możesz mieć najwyżej ${powerLimit} mocy.` });
 
 const formulaFieldSchema = z.string()
   .max(100, { message: "Formuła może mieć maksymalnie 100 znaków." })

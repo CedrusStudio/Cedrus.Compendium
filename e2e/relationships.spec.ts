@@ -72,3 +72,39 @@ test('confirm, cancel, replace and clear the character race', async ({ page }, i
     { raceId: null, expectedRaceId: writes[1].raceId },
   ]);
 });
+
+async function addPower(page: Page) {
+  await page.getByRole('button', { name: /^(Utwórz moc lub więź|Zarządzaj mocami):/ }).first().click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('textbox', { name: /nazwa/i }).fill('Północ');
+  await dialog.getByRole('button', { name: 'Utwórz', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+}
+
+test('power instances of the same specification have separate identities', async ({ page }, info) => {
+  await chooseCharacter(page, 'powers');
+  const dialog = page.getByRole('dialog');
+  const writes: string[] = [];
+  page.on('request', request => {
+    if (request.url().includes('/compendium-powers/')) writes.push(request.url().split('/').at(-1)!);
+  });
+  await addPower(page);
+  await addPower(page);
+  expect(writes[0]).not.toBe(writes[1]);
+  const open = page.getByRole('button', { name: /^Zarządzaj mocami:/ }).first();
+  await open.click();
+  await expectPageFits(page);
+  await expect(page.locator('[data-sonner-toast][data-type=success]')).toHaveCount(0);
+  await page.screenshot({ animations: 'disabled', path: info.outputPath('powers.png') });
+  await dialog.getByRole('button', { name: 'Utwórz', exact: true }).scrollIntoViewIfNeeded();
+  await page.screenshot({ animations: 'disabled', path: info.outputPath('power-fields.png') });
+  await dialog.getByRole('button', { name: /^Usuń tę instancję: #2/ }).click();
+  await page.screenshot({ animations: 'disabled', path: info.outputPath('power-confirm.png') });
+  await dialog.getByRole('button', { name: 'Usuń tę instancję', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await open.click();
+  await dialog.getByRole('button', { name: /^Usuń tę instancję: #1/ }).click();
+  await dialog.getByRole('button', { name: 'Usuń tę instancję', exact: true }).click();
+  await expect(page.getByRole('button', { name: /^Utwórz moc lub więź:/ }).first()).toBeEnabled();
+  expect(writes).toEqual([writes[0], writes[1], writes[1], writes[0]]);
+});

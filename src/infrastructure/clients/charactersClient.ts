@@ -12,6 +12,8 @@ import type { MembershipWriteResult } from '@/persistence/characters/characterMe
 import { MAX_CHARACTER_IDS_PER_REQUEST } from '@/persistence/schemas/characters/characterIdsSchema';
 import type { Character } from '@/domain/characters/Character';
 
+import type { CharacterPowerCommand } from '@/persistence/schemas/characters/characterMembershipSchema';
+
 const characterPathSegment = '/characters';
 
 const charactersClient =
@@ -58,6 +60,10 @@ const charactersClient =
     {
         const response = await client.put(`${characterPathSegment}/${id}/compendium-memberships/${kind}/${encodeURIComponent(entityId)}`, { present, expectedIds });
         return response.data;
+    },
+    setPower: async (id: string, powerId: string, command: CharacterPowerCommand): Promise<void> =>
+    {
+        await client.put(`${characterPathSegment}/${id}/compendium-powers/${encodeURIComponent(powerId)}`, command);
     },
     setRace: async (id: string, raceId: string | null, expectedRaceId: string | null): Promise<void> =>
     {

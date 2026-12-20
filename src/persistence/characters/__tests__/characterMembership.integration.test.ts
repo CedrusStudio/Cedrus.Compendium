@@ -73,9 +73,31 @@ describe.skipIf(!testUrl)('character membership against real MongoDB', () => {
     return prisma.race.create({ data: { ...defaultRace, id, name: id, strengthModifier: 3 } });
   }
 
-  async function createEquipmentEntry(kind: EquipmentKind) {
+
+  async function createPowerSpecification() {
+    const id = randomUUID();
+    entityIds.push(id);
+    return prisma.powerSpecification.create({
+      data: { id, name: id, description: 'Syntetyczna specyfikacja', tags: [], offenses: [], characterIds: [] },
+    });
+  }
+
+  async function fixtureUlid() {
     const { ulid } = await vi.importActual<typeof import('ulid')>('ulid');
-    const id = ulid();
+    return ulid();
+  }
+
+  function powerFixtureFields(powerSpecificationId: string) {
+    const { name, type, level, bonus, essence, description } = defaultPower;
+    return { name, type, level, bonus, essence, description, powerSpecificationId };
+  }
+
+  function combatGuard(character: Parameters<typeof membershipSnapshot>[0]) {
+    const { maneuversIds, stancesIds, statesIds, spellsIds, powerSpecificationsIds, powers } = membershipSnapshot(character);
+    return { maneuversIds, stancesIds, statesIds, spellsIds, powerSpecificationsIds, powers };
+  }
+  async function createEquipmentEntry(kind: EquipmentKind) {
+    const id = await fixtureUlid();
     const base = { id, name: 'Fikcyjny wpis', tags: [], characterIds: [] };
     const args = { where: { id } };
     equipmentIds.push(id);
@@ -709,6 +731,171 @@ describe.skipIf(!testUrl)('character membership against real MongoDB', () => {
       expect(await prisma.character.findUniqueOrThrow({ where: { id: character.id } }))
         .toEqual({ ...character, raceId: second.id, description: form.description, shortName: form.shortName });
       expect(await prisma.character.findUniqueOrThrow({ where: { id: hidden.id } })).toEqual(hidden);
+    });
+  });
+
+  describe('power instances and combat forms', () => {
+    it('replays a committed create, supports two instances and detaches only the final use', async () => {
+      const { changeCharacterPower } = await import('../characterPowerRepository');
+      const character = await createCharacter();
+      const other = await createCharacter(['other-owner']);
+      const specification = await createPowerSpecification();
+      const legacy = await createPowerSpecification();
+      const firstId = await fixtureUlid();
+      const secondId = await fixtureUlid();
+      const otherId = await fixtureUlid();
+      const power = powerFixtureFields(specification.id);
+      const create = { action: 'create' as const, power, expectedPowers: [] };
+      await prisma.character.update({ where: { id: character.id }, data: { powerSpecifications: { connect: { id: legacy.id } } } });
+      await changeCharacterPower(other.id, otherId, create, 'other-owner');
+      const otherBefore = await prisma.character.findUniqueOrThrow({ where: { id: other.id } });
+
+      const simultaneous = await Promise.allSettled([
+        changeCharacterPower(character.id, firstId, create, key),
+        changeCharacterPower(character.id, secondId, create, key),
+      ]);
+      expect(simultaneous.filter(result => result.status === 'fulfilled')).toHaveLength(1);
+      expect(simultaneous.find(result => result.status === 'rejected')).toMatchObject({ reason: { status: 409 } });
+      const read = () => prisma.character.findUniqueOrThrow({ where: { id: character.id } });
+      const [created] = (await read()).powers;
+      const remainingId = created.id === firstId ? secondId : firstId;
+      expect(created).toEqual({ ...power, id: created.id, spellsIds: [] });
+
+      // The response for the create above was lost. Resend the identical request.
+      await expect(changeCharacterPower(character.id, created.id, create, key))
+        .resolves.toMatchObject({ powerId: created.id, changed: false });
+      await expect(changeCharacterPower(character.id, created.id, { ...create, power: { ...power, name: 'Inna moc' } }, key))
+        .rejects.toMatchObject({ status: 409 });
+      await changeCharacterPower(character.id, remainingId, { ...create, expectedPowers: combatGuard(await read()).powers }, key);
+      const both = await read();
+      expect(both.powers).toEqual([created, { ...created, id: remainingId }]);
+      const specificationWithBoth = await prisma.powerSpecification.findUniqueOrThrow({ where: { id: specification.id } });
+      expect([...specificationWithBoth.characterIds].sort()).toEqual([character.id, other.id].sort());
+
+      const remove = { action: 'remove' as const, expectedPowers: combatGuard(both).powers };
+      await changeCharacterPower(character.id, created.id, remove, key);
+      await expect(changeCharacterPower(character.id, created.id, remove, key))
+        .resolves.toMatchObject({ changed: false });
+      expect(await prisma.powerSpecification.findUniqueOrThrow({ where: { id: specification.id } }))
+        .toEqual(specificationWithBoth);
+      await changeCharacterPower(character.id, remainingId, { action: 'remove', expectedPowers: combatGuard(await read()).powers }, key);
+      expect(await read()).toEqual({ ...character, powerSpecificationsIds: [legacy.id] });
+      expect(await prisma.powerSpecification.findUniqueOrThrow({ where: { id: specification.id } }))
+        .toEqual({ ...specification, characterIds: [other.id] });
+      expect(await prisma.powerSpecification.findUniqueOrThrow({ where: { id: legacy.id } }))
+        .toEqual({ ...legacy, characterIds: [character.id] });
+      expect(await prisma.character.findUniqueOrThrow({ where: { id: other.id } })).toEqual(otherBefore);
+    });
+
+    it('accepts a legacy power snapshot without normalizing untouched instance storage', async () => {
+      const { PUT: savePower } = await import('@/app/api/characters/[id]/compendium-powers/[powerId]/route');
+      const character = await createCharacter();
+      const specification = await createPowerSpecification();
+      const powerId = await fixtureUlid();
+      const power = powerFixtureFields(specification.id);
+      const old = { ...power, id: await fixtureUlid(), type: 'arkana', description: null, spellsIds: [] };
+      const baseline = await prisma.character.update({
+        where: { id: character.id },
+        data: { powers: [old], powerSpecifications: { connect: { id: specification.id } } },
+      });
+      const response = await savePower(new Request('http://localhost/api/characters/' + character.id + '/compendium-powers/' + powerId, {
+        method: 'PUT', headers: { 'x-api-key': key },
+        body: JSON.stringify({ action: 'create', power, expectedPowers: combatGuard(baseline).powers }),
+      }), { params: Promise.resolve({ id: character.id, powerId }) });
+      expect(response.status).toBe(200);
+      const saved = await prisma.character.findUniqueOrThrow({ where: { id: character.id } });
+      expect(saved).toEqual({ ...baseline, powers: [old, { ...power, id: powerId, spellsIds: [] }] });
+    });
+
+    it('protects the full combat route against changes within the same specification and allows a refreshed save', async () => {
+      const { changeCharacterPower } = await import('../characterPowerRepository');
+      const { PUT: saveCombat } = await import('@/app/api/characters/[id]/combat/route');
+      const character = await createCharacter([key]);
+      const specification = await createPowerSpecification();
+      const firstId = await fixtureUlid();
+      const secondId = await fixtureUlid();
+      const power = powerFixtureFields(specification.id);
+      const read = () => prisma.character.findUniqueOrThrow({ where: { id: character.id }, include: includeAllRelations });
+      await changeCharacterPower(character.id, firstId, { action: 'create', power, expectedPowers: [] }, key);
+      const opened = await read();
+      await changeCharacterPower(character.id, secondId, { action: 'create', power, expectedPowers: combatGuard(opened).powers }, key);
+      const changed = await read();
+      expect(changed.powerSpecificationsIds).toEqual(opened.powerSpecificationsIds);
+
+      const put = (body: unknown) =>
+        saveCombat(new Request('http://localhost/api/characters/' + character.id + '/combat', {
+          method: 'PUT', headers: { 'x-api-key': key }, body: JSON.stringify(body),
+        }), { params: Promise.resolve({ id: character.id }) });
+      const { powers, ...legacySnapshot } = combatGuard(opened);
+      expect(powers).toHaveLength(1);
+      const openForm = toCharacter(opened);
+      expect((await put({ ...openForm, expectedMembership: legacySnapshot })).status).toBe(400);
+      expect((await put({ ...openForm, expectedMembership: combatGuard(opened) })).status).toBe(409);
+      expect(await read()).toEqual(changed);
+
+      const fresh = toCharacter(changed);
+      const duplicate = { ...fresh, powers: [fresh.powers[0], { ...fresh.powers[1], id: firstId }] };
+      expect((await put({ ...duplicate, expectedMembership: combatGuard(changed) })).status).toBe(400);
+      expect(await read()).toEqual(changed);
+
+      const renamed = fresh.powers.map(item => item.id === firstId ? { ...item, name: 'Zmieniona moc', level: 2 } : item);
+      const saved = await put({ ...fresh, powers: renamed, expectedMembership: combatGuard(changed) });
+      expect(saved.status).toBe(200);
+      const current = await read();
+      expect(current.powers).toEqual([
+        { ...changed.powers[0], name: 'Zmieniona moc', level: 2 },
+        changed.powers[1],
+      ]);
+      expect(await saved.json()).toMatchObject({ expectedMembership: { powers: combatGuard(current).powers } });
+      await expect(changeCharacterPower(character.id, firstId, {
+        action: 'remove', expectedPowers: combatGuard(changed).powers,
+      }, key)).rejects.toMatchObject({ status: 409 });
+      expect(await read()).toEqual(current);
+
+      const cleared = await put({ ...toCharacter(current), powers: [], expectedMembership: combatGuard(current) });
+      expect(cleared.status).toBe(200);
+      const reloaded = await read();
+      expect(reloaded.powers).toEqual([]);
+      expect(reloaded.powerSpecificationsIds).toEqual([]);
+      expect(await prisma.powerSpecification.findUniqueOrThrow({ where: { id: specification.id } })).toEqual(specification);
+    });
+
+    it('rejects unauthorized and malformed commands, missing specifications and removing a nonempty instance', async () => {
+      const { PUT: savePower } = await import('@/app/api/characters/[id]/compendium-powers/[powerId]/route');
+      const character = await createCharacter([key]);
+      const hidden = await createCharacter(['other-owner']);
+      const specification = await createPowerSpecification();
+      const powerId = await fixtureUlid();
+      const power = powerFixtureFields(specification.id);
+      const spell = { ...defaultSpell, id: await fixtureUlid() };
+      entityIds.push(spell.id);
+      await prisma.spell.create({ data: { ...toSpellPersistenceModel(spell), replaces: [], characterIds: [] } });
+      const put = (id: string, body: unknown, apiKey = key) =>
+        savePower(new Request('http://localhost/api/characters/' + id + '/compendium-powers/' + powerId, {
+          method: 'PUT', headers: { 'x-api-key': apiKey }, body: JSON.stringify(body),
+        }), { params: Promise.resolve({ id, powerId }) });
+      const create = { action: 'create', power, expectedPowers: [] };
+      expect((await put(character.id, create, '')).status).toBe(401);
+      expect((await put(character.id, create, 'invalid-key')).status).toBe(403);
+      expect((await put(hidden.id, create)).status).toBe(404);
+      expect((await put(character.id, { ...create, power: { ...power, spells: [spell] } })).status).toBe(400);
+      expect((await put(character.id, { ...create, power: { ...power, level: 21 } })).status).toBe(400);
+      expect((await put(character.id, { ...create, power: { ...power, powerSpecificationId: randomUUID() } })).status).toBe(404);
+      expect(await prisma.character.findUniqueOrThrow({ where: { id: character.id } })).toEqual(character);
+
+      const draft = createPendingDraft().proposal!.combat;
+      await updateCharacterCombat(character.id, { ...draft, powers: [{ ...power, id: powerId, spells: [spell] }] }, {
+        expectedMembership: combatGuard(character), apiKey: key,
+      });
+      const occupied = await prisma.character.findUniqueOrThrow({ where: { id: character.id } });
+      const specBefore = await prisma.powerSpecification.findUniqueOrThrow({ where: { id: specification.id } });
+      const spellBefore = await prisma.spell.findUniqueOrThrow({ where: { id: spell.id } });
+      const rejected = await put(character.id, { action: 'remove', expectedPowers: combatGuard(occupied).powers });
+      expect(rejected.status).toBe(422);
+      expect(await prisma.character.findUniqueOrThrow({ where: { id: character.id } })).toEqual(occupied);
+      expect(await prisma.character.findUniqueOrThrow({ where: { id: hidden.id } })).toEqual(hidden);
+      expect(await prisma.powerSpecification.findUniqueOrThrow({ where: { id: specification.id } })).toEqual(specBefore);
+      expect(await prisma.spell.findUniqueOrThrow({ where: { id: spell.id } })).toEqual(spellBefore);
     });
   });
 });

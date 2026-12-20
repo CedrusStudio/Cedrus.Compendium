@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { useApiKey, getStoredApiKey } from '@/common/hooks/useApiKey';
 import { usePersonalization } from '@/common/hooks/usePersonalization';
 import { useCharacterById } from '@/application/characters/hooks/useCharacterById';
+import type { CharacterPowerCommand } from '@/persistence/schemas/characters/characterMembershipSchema';
 import type { Character } from '@/domain/characters/Character';
 import { isEquipmentKind, type CompendiumMembershipKind } from '@/domain/characters/characterMembership';
 import charactersClient from '@/infrastructure/clients/charactersClient';
@@ -27,6 +28,7 @@ export type CharacterScope = {
   selectCharacter: (id?: string) => void;
   setOnlyOwned: (enabled: boolean) => void;
   retry: () => void;
+  setPower: (powerId: string, command: CharacterPowerCommand, label: string) => Promise<boolean>;
   setRace: (raceId: string | null, label: string) => Promise<boolean>;
   setMembership: (kind: CompendiumMembershipKind, entityId: string, present: boolean, label: string) => Promise<void>;
 };
@@ -168,7 +170,9 @@ function ScopeSession({ apiKey, restore, loaded, children }: PropsWithChildren<{
       if (patch) queryClient.setQueryData(key, patch);
       else await queryClient.refetchQueries({ queryKey: key, exact: true, type: 'all' }, { throwOnError: true });
       if (!current() || !queryClient.getQueryData(key)) return false;
-      if (saved) toast.success(success);
+      if (saved) toast.success(success, {
+        id: 'compendium-change', position: 'top-center', style: { pointerEvents: 'none' },
+      });
       return saved;
     } catch {
       if (current()) {
@@ -203,6 +207,11 @@ function ScopeSession({ apiKey, restore, loaded, children }: PropsWithChildren<{
     selectCharacter,
     setOnlyOwned: enabled => setSelection(previous => ({ ...previous, onlyOwned: !!previous.id && enabled })),
     retry: () => { const id = selection.id; void query.refetch().then(result => { if (!result.isError && id) setRefreshFailures(previous => { const next = new Set(previous); next.delete(id); return next; }); }); },
+    setPower: (powerId, command, label) => saveChange(
+      character => charactersClient.setPower(character.id, powerId, command),
+      `${command.action === 'create' ? t.compendium_added : t.compendium_removed}: ${label} → ${query.character?.name}`,
+      ['powerSpecifications'],
+    ),
     setRace: (raceId, label) => saveChange(character => {
       const expected = character.membershipSnapshot?.raceId;
       if (expected === undefined) throw new Error(t.compendium_stale_draft);
