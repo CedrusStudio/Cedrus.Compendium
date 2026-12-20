@@ -15,7 +15,9 @@ export const equipmentMembershipSchema = z.object({
 }, { error: 'Brak lub nieprawidłowa migawka ekwipunku. Odśwież postać przed zapisem.' }).strict();
 export const equipmentMembershipCommandSchema = characterMembershipSchema.extend({ expectedIds: ids });
 
-export const detailsMembershipSchema = z.object({ perksIds: ids }).strict();
+const raceId = z.string().trim().min(1).max(200).nullable();
+export const characterRaceSchema = z.strictObject({ raceId, expectedRaceId: raceId });
+export const detailsMembershipSchema = z.object({ perksIds: ids, raceId }).strict();
 export const combatMembershipSchema = z.object({
   maneuversIds: ids, stancesIds: ids, statesIds: ids,
   spellsIds: ids, powerSpecificationsIds: ids,

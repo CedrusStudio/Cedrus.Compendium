@@ -17,7 +17,7 @@ vi.mock('@/application/common/requirements/useMainCharacter', () => ({
   useMainCharacter: vi.fn((enabled = true) => enabled ? { name: 'Main', characteristics: { strength: { value: 10, bonus: 0, testBonus: 0 } } } : undefined),
 }));
 
-const transport = vi.hoisted(() => ({ get: vi.fn(), save: vi.fn(), success: vi.fn(), error: vi.fn() }));
+const transport = vi.hoisted(() => ({ get: vi.fn(), save: vi.fn(), race: vi.fn(), success: vi.fn(), error: vi.fn() }));
 const profiles = vi.hoisted(() => ({ mainByKey: {} as Record<string, string | undefined>, loaded: true }));
 vi.mock('@/common/hooks/usePersonalization', () => ({
   usePersonalization: () => ({
@@ -26,7 +26,7 @@ vi.mock('@/common/hooks/usePersonalization', () => ({
   }),
 }));
 vi.mock('@/infrastructure/clients/searchClient', () => ({ default: { searchById: transport.get } }));
-vi.mock('@/infrastructure/clients/charactersClient', () => ({ default: { setMembership: transport.save } }));
+vi.mock('@/infrastructure/clients/charactersClient', () => ({ default: { setMembership: transport.save, setRace: transport.race } }));
 vi.mock('sonner', () => ({ toast: { success: transport.success, error: transport.error } }));
 
 function fixture(id: string, ids: string[] = []) {
@@ -53,6 +53,7 @@ function Harness() {
     <CharacterOwnedFilter kind="maneuvers" />
     <CharacterMembershipAction kind="maneuvers" entityId="maneuver" label="Młyniec 2" />
     <CharacterMembershipAction kind="weapons" entityId="sword" label="Miecz" />
+    <CharacterMembershipAction kind="races" entityId="folk" label="Leśni" />
     <RequirementsView useCompendiumCharacter entityWithRequirements={{ structuredRequirements: [{ kind: 'ranked', group: 'characteristics', targetKey: 'strength', value: 2 }] }} />
   </>;
 }
@@ -306,6 +307,26 @@ describe('compendium shared character scope', () => {
     expect(patch).not.toHaveBeenCalled();
     expect(transport.success).not.toHaveBeenCalled();
     expect(screen.getByTestId('character')).toHaveTextContent('none');
+  });
+
+  it('confirms the transition, preserves cancellation and re-reads on a lost response', async () => {
+    const user = userEvent.setup();
+    setup();
+    await user.click(screen.getByText('Select A'));
+    const choose = await screen.findByRole('button', { name: /Ustaw rasę.*Leśni/ });
+    await user.click(choose);
+    expect(screen.getByText('Bez rasy → Leśni')).toBeVisible();
+    await user.keyboard('{Escape}');
+    expect(transport.race).not.toHaveBeenCalled();
+    await user.click(choose);
+    transport.race.mockImplementationOnce(async () => {
+      transport.get.mockResolvedValue({ ...characters.Aldara, raceId: 'folk', race: { id: 'folk', name: 'Leśni' } });
+      throw new Error('Offline');
+    });
+    await user.click(screen.getByRole('button', { name: 'Ustaw rasę' }));
+    await screen.findByRole('button', { name: /Usuń rasę z postaci.*Leśni/ });
+    expect(transport.race).toHaveBeenCalledExactlyOnceWith('Aldara', 'folk', null);
+    expect(transport.success).not.toHaveBeenCalled();
   });
 
   it('uses the confirmed category from the write response without fetching the full character again', async () => {

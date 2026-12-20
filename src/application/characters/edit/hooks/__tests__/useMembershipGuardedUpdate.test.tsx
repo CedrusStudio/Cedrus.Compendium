@@ -17,9 +17,17 @@ describe('guarded editor snapshots', () => {
     const { result, rerender } = renderHook(({ character }) => useMembershipGuardedUpdate(character, 'details'), { initialProps: { character: original } });
     rerender({ character: updated });
     await act(async () => result.current('a', {} as DetailsDto));
-    expect(client.updateMembershipSection).toHaveBeenLastCalledWith('a', 'details', {}, { perksIds: ['old'] });
+    expect(client.updateMembershipSection).toHaveBeenLastCalledWith('a', 'details', {}, { perksIds: ['old'], raceId: null });
     await act(async () => result.current('a', {} as DetailsDto));
-    expect(client.updateMembershipSection).toHaveBeenLastCalledWith('a', 'details', {}, { perksIds: ['saved'] });
+    expect(client.updateMembershipSection).toHaveBeenLastCalledWith('a', 'details', {}, { perksIds: ['saved'], raceId: null });
+  });
+  it('keeps the previous race, including explicit null, when saving another details field', async () => {
+    const character = { id: 'a', membershipSnapshot: membershipSnapshot({ raceId: 'original' }) } as Character;
+    const { result, rerender } = renderHook(({ value }) => useMembershipGuardedUpdate(value, 'details'), { initialProps: { value: character } });
+    rerender({ value: { ...character, membershipSnapshot: membershipSnapshot({ raceId: null }) } });
+    vi.mocked(client.updateMembershipSection).mockRejectedValueOnce(new Error('Conflict'));
+    await expect(result.current('a', {} as DetailsDto)).rejects.toThrow('Conflict');
+    expect(client.updateMembershipSection).toHaveBeenLastCalledWith('a', 'details', {}, { perksIds: [], raceId: 'original' });
   });
   it('guards equipment with all five original arrays even after refreshing an open editor', async () => {
     const character = { id: 'a', membershipSnapshot: membershipSnapshot({ inventoryIds: ['old'] }) } as Character;
@@ -38,6 +46,6 @@ describe('guarded editor snapshots', () => {
     const { result } = renderHook(() => useMembershipGuardedUpdate(character, 'details'));
     await expect(result.current('a', {} as DetailsDto)).rejects.toThrow('Conflict');
     await expect(result.current('a', {} as DetailsDto)).rejects.toThrow('Conflict');
-    expect(client.updateMembershipSection).toHaveBeenLastCalledWith('a', 'details', {}, { perksIds: ['old'] });
+    expect(client.updateMembershipSection).toHaveBeenLastCalledWith('a', 'details', {}, { perksIds: ['old'], raceId: null });
   });
 });

@@ -36,7 +36,7 @@ export async function mockApplication(page: Page, { admin = true, empty = false 
   const base = CreateEmptyCharacter({ name: characterName, shortName: 'Aldara', tags: [], description: 'Opis propozycji' });
   const entries: Record<string, unknown[]> = {
     maneuver: base.maneuvers, stance: base.stances, state: base.states,
-    spell: [CreateDefaultSpell()], powerSpecification: [CreateDefaultPowerSpecification()], race: [CreateDefaultRace()],
+    spell: [CreateDefaultSpell()], powerSpecification: [CreateDefaultPowerSpecification()], race: [{ ...CreateDefaultRace(), name: 'Leśni' }, { ...CreateDefaultRace(), name: 'Górale' }],
     weapon: base.equipment.weapons, armor: base.equipment.armors, shield: base.equipment.shields,
     inventoryItem: base.equipment.inventory, mount: [CreateDefaultMount()],
   };
@@ -105,6 +105,11 @@ export async function mockApplication(page: Page, { admin = true, empty = false 
       if (!empty && body.entity in entries) json = entries[body.entity];
       if (!empty && body.entity === 'character') json = [character, opponent];
       if (!empty && body.entity === 'perk') json = Array.from({ length: 6 }, (_, index) => ({ ...perk, id: index === 0 ? perkId : `mobile-perk-${index}`, name: index === 0 ? perk.name : `Atut ${index} — ${perk.name}` }));
+    }
+    else if (path.endsWith('/compendium-race')) {
+      const race = entries.race.find(entry => (entry as { id: string }).id === body.raceId);
+      character = { ...character, raceId: body.raceId, race: race ?? null } as CharacterWithRelations;
+      json = { characterId, raceId: body.raceId, changed: true };
     }
     else if (path.includes('/compendium-memberships/') && !path.includes('/compendium-memberships/perks/')) {
       const [, kind, id] = path.split('/').slice(-3);

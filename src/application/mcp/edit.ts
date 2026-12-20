@@ -9,6 +9,8 @@ import { aiCharacterGenerationSettings } from '@/lib/env';
 import { editInput, editOperation, type EditOperation } from '@/domain/mcp/writeContracts';
 import { membershipLimits } from '@/domain/characters/characterMembership';
 import { isCharacterVisible } from '@/persistence/characterVisibility';
+import { lockRaceForAssignment } from '@/persistence/characters/characterRaceRepository';
+import { CharacterMembershipError } from '@/persistence/characters/characterMembershipErrors';
 import { characterTransactionOptions } from '@/persistence/characters/characterTransactionOptions';
 import { findMembershipEntity, setMembershipInTransaction } from '@/persistence/characters/characterMembershipRepository';
 import { characteristicsSchema } from '@/persistence/schemas/characters/statistics/characteristicSchema';
@@ -148,6 +150,14 @@ export async function applyEdit(id: string, revision: string, key: string) {
       });
       const payload = {version:2, operations, impact:plan.impact, dependencies:plan.dependencies};
       if (digest([id,payload,plan.differences]) !== revision) throw stale();
+      const assignedRace = plan.update.race?.connect?.id;
+      if (assignedRace) {
+        try { await lockRaceForAssignment(tx, assignedRace); }
+        catch (error) {
+          if (error instanceof CharacterMembershipError) throw stale();
+          throw error;
+        }
+      }
       if (Object.keys(plan.update).length) await tx.character.update({where:{id:card.id},data:plan.update});
       if (Object.keys(plan.orphanCleanup).length) await tx.character.update({where:{id:card.id},data:plan.orphanCleanup});
     }

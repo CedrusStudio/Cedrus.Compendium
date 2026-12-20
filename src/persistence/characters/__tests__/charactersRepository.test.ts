@@ -39,8 +39,8 @@ import {
 import { CharacterValidationError } from '@/persistence/characters/characterErrors';
 
 // Existing mapping cases now execute through the access-checked transaction.
-async function updateCharacterDetails(id: string, data: DetailsDto) {
-  return Boolean(await updateGuardedDetails(id, data, { apiKey: 'VALID-KEY-1', expectedMembership: {} }));
+async function updateCharacterDetails(id: string, data: DetailsDto, raceId: string | null = null) {
+  return Boolean(await updateGuardedDetails(id, data, { apiKey: 'VALID-KEY-1', expectedMembership: { raceId } }));
 }
 
 function detailsPayload(overrides: Partial<DetailsDto> = {}): DetailsDto
@@ -103,12 +103,12 @@ describe('updateCharacterDetails - apiKeys pool validation', () => {
     expect(characterUpdate).toHaveBeenCalledTimes(1);
   });
 
-  it('throws CharacterValidationError when raceId does not exist', async () => {
+  it('returns a generic 404 when the requested race does not exist', async () => {
     raceFindUnique.mockResolvedValue(null);
 
     await expect(
       updateCharacterDetails('character-1', detailsPayload({ raceId: 'missing-race' })),
-    ).rejects.toThrow(CharacterValidationError);
+    ).rejects.toMatchObject({ status: 404 });
 
     expect(characterUpdate).not.toHaveBeenCalled();
   });
@@ -152,7 +152,7 @@ describe('updateCharacterDetails - apiKeys pool validation', () => {
     const original = largeSheet();
     characterFindUnique.mockResolvedValue({ perksIds: original.map(item => item.id), raceId: 'race' });
     perkFindMany.mockResolvedValue(original);
-    await updateCharacterDetails('character-1', detailsPayload({ perks: original, raceId: 'race' }));
+    await updateCharacterDetails('character-1', detailsPayload({ perks: original, raceId: 'race' }), 'race');
     expect(characterUpdate.mock.calls[0][0].data).not.toHaveProperty('perks');
     expect(characterUpdate.mock.calls[0][0].data).not.toHaveProperty('race');
     expect(raceFindUnique).not.toHaveBeenCalled();

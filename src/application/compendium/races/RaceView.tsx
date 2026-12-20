@@ -67,13 +67,13 @@ export default function RaceView({ race, disableEdit = false, characterScope = f
   ];
 
   const renderCharacteristicsTable = (chars: { name: string; modifier: number }[]) => (
-    <div className="p-2 rounded-md border flex-1">
+    <div className="min-w-0 p-2 rounded-md border flex-1">
       <Table>
         <TableBody>
         {
           chars.map(char => (
             <TableRow key={char.name}>
-              <TableCell className="font-medium capitalize">{char.name}</TableCell>
+              <TableCell className="font-medium capitalize whitespace-normal [overflow-wrap:anywhere]">{char.name}</TableCell>
               <TableCell className={`text-right ${getModifierColorClass(char.modifier)}`}>
               {formatModifier(char.modifier)}
               </TableCell>
@@ -90,9 +90,9 @@ export default function RaceView({ race, disableEdit = false, characterScope = f
 
       <SummaryView entity={race} />
 
-      <div className="flex flex-row place-items-center place-content-center gap-2">
+      <div className="flex min-w-0 flex-col items-center justify-center gap-2 md:flex-row">
 
-        <div className="flex flex-row gap-2 w-full">
+        <div className="grid w-full min-w-0 grid-cols-1 gap-2 min-[380px]:grid-cols-2">
           {renderCharacteristicsTable(characteristicsLeft)}
           {renderCharacteristicsTable(characteristicsRight)}
         </div>

@@ -9,6 +9,7 @@ export type EquipmentMembership = Record<`${EquipmentKind}Ids`, string[]>;
 
 /** IDs as returned by persistence, kept separately from editable relation data. */
 export type CharacterMembershipSnapshot = EquipmentMembership & {
+  raceId: string | null;
   perksIds: string[];
   maneuversIds: string[];
   stancesIds: string[];
@@ -40,8 +41,15 @@ export type MembershipResult = {
   changed: boolean;
 };
 
+export type CharacterRaceResult = {
+  characterId: string;
+  raceId: string | null;
+  changed: boolean;
+};
+
 export function membershipSnapshot(character: Partial<CharacterMembershipSnapshot>): CharacterMembershipSnapshot {
   return {
+    raceId: character.raceId ?? null,
     perksIds: character.perksIds ?? [], maneuversIds: character.maneuversIds ?? [],
     stancesIds: character.stancesIds ?? [], statesIds: character.statesIds ?? [],
     spellsIds: character.spellsIds ?? [], powerSpecificationsIds: character.powerSpecificationsIds ?? [],

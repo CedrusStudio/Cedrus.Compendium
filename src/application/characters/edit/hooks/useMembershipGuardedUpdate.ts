@@ -11,9 +11,9 @@ import client from '@/infrastructure/clients/charactersClient';
 type Section = 'combat' | 'details' | 'equipment';
 
 function expectedFor(section: Section, snapshot: CharacterMembershipSnapshot) {
-  const { perksIds, weaponsIds, armorsIds, shieldsIds, inventoryIds, mountsIds, ...combat } = snapshot;
+  const { perksIds, raceId, weaponsIds, armorsIds, shieldsIds, inventoryIds, mountsIds, ...combat } = snapshot;
   switch (section) {
-    case 'details': return { perksIds };
+    case 'details': return { perksIds, raceId };
     case 'equipment': return { weaponsIds, armorsIds, shieldsIds, inventoryIds, mountsIds };
     case 'combat': return combat;
   }

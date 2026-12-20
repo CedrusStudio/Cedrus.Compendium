@@ -22,6 +22,7 @@ import { rethrowMembershipConflict, withMembershipSnapshot, membershipSnapshotSe
 import { perkHasChanges, perkSaveSelect } from './unchangedPerks';
 import type { Prisma } from '@prisma/client';
 import type { RelationPayload } from '@/persistence/mappings/createUpsertPayload';
+import { assertRaceExists, lockRaceForAssignment } from './characterRaceRepository';
 import { withCharacterAccess } from './withCharacterAccess';
 import { changedRelations, type RelationOperationCounts } from './changedRelations';
 import { toSpellPersistenceModel } from '@/persistence/mappings/spellMappings';
@@ -143,7 +144,7 @@ export async function updateCharacterEquipment(id: string, characterEquipment: E
   });
 }
 
-export async function updateCharacterDetails(id: string, characterDetails: DetailsDto, guard: { expectedMembership: Partial<CharacterMembershipSnapshot>; apiKey: string })
+export async function updateCharacterDetails(id: string, characterDetails: DetailsDto, guard: { expectedMembership: Pick<CharacterMembershipSnapshot, 'raceId'> & Partial<CharacterMembershipSnapshot>; apiKey: string })
 {
   const timing: DetailsSaveTiming = { startedAt: performance.now() };
   try {
@@ -177,16 +178,9 @@ async function saveCharacterDetails(id: string, characterDetails: DetailsDto, db
     }
   }
 
-  // Validate raceId exists if provided
   if (characterDetails.raceId && characterDetails.raceId !== existingOnCharacterPerkIdsResponse.raceId) {
-    const raceExists = await db.race.findUnique({
-      where: { id: characterDetails.raceId },
-      select: { id: true }
-    });
-
-    if (!raceExists) {
-      throw new CharacterValidationError(`Race with id ${characterDetails.raceId} not found`);
-    }
+    await assertRaceExists(db, characterDetails.raceId);
+    await lockRaceForAssignment(db, characterDetails.raceId);
   }
 
   // One batch read avoids issuing nested updates for every unchanged perk on a
