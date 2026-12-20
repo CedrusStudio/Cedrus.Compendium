@@ -17,11 +17,12 @@ import { includeAllRelations } from '@/infrastructure/searchQueries/characters/a
 import { BuffsDto } from '@/persistence/schemas/characters/buffs/buffsSchema';
 import { CharacterValidationError } from '@/persistence/characters/characterErrors';
 import { characterVisibilityWhere } from '@/persistence/characterVisibility';
-import { membershipSnapshot, type CharacterMembershipSnapshot, type EquipmentMembership } from '@/domain/characters/characterMembership';
+import { membershipSnapshot, referencedPowerSpecifications, type CharacterMembershipSnapshot, type EquipmentMembership } from '@/domain/characters/characterMembership';
 import { rethrowMembershipConflict, withMembershipSnapshot, membershipSnapshotSelect, type GuardedCharacter } from './membershipSnapshot';
 import { perkHasChanges, perkSaveSelect } from './unchangedPerks';
 import type { Prisma } from '@prisma/client';
 import type { RelationPayload } from '@/persistence/mappings/createUpsertPayload';
+import { writePowerSpecificationProjection } from './characterPowerRepository';
 import { assertRaceExists, lockRaceForAssignment } from './characterRaceRepository';
 import { withCharacterAccess } from './withCharacterAccess';
 import { changedRelations, type RelationOperationCounts } from './changedRelations';
@@ -222,7 +223,7 @@ async function saveCharacterDetails(id: string, characterDetails: DetailsDto, db
   } catch (error) { return rethrowMembershipConflict(error); }
 }
 
-export async function updateCharacterCombat(id: string, characterCombat: CombatDto, guard: { expectedMembership: Partial<CharacterMembershipSnapshot>; apiKey: string })
+export async function updateCharacterCombat(id: string, characterCombat: CombatDto, guard: { expectedMembership: Pick<CharacterMembershipSnapshot, 'powers'> & Partial<CharacterMembershipSnapshot>; apiKey: string })
 {
   const timing: CombatSaveTiming = { startedAt: performance.now() };
   try {
@@ -243,6 +244,10 @@ async function saveCharacterCombat(id: string, characterCombat: CombatDto, db: P
   timing: CombatSaveTiming, guardedCharacter: CharacterMembershipSnapshot)
 {
   const idsOnCharacter = guardedCharacter;
+  const ids = characterCombat.powers.map(power => power.id);
+  if (new Set(ids).size !== ids.length) {
+    throw new CharacterValidationError('Każda instancja mocy musi mieć osobny identyfikator.');
+  }
 
   const modesSelect = { ...perkSaveSelect, effects: true, simulatable: true, unsupportedReason: true } as const;
   const castableSelect = { ...perkSaveSelect, castTime: true, cooldown: true } as const;
@@ -264,8 +269,7 @@ async function saveCharacterCombat(id: string, characterCombat: CombatDto, db: P
       storedSpells.map(spell => ({ ...spell, ...toSpellCostPersistence(fromSpellCostPersistence(spell)) }))),
   };
   
-  // Power specifications - just collect the IDs from powers
-  const powerSpecificationIds = [...new Set(characterCombat.powers.map(power => power.powerSpecificationId))];
+  const powerSpecificationIds = referencedPowerSpecifications(characterCombat.powers);
 
   const characterCombatPersistenceModel = toCharacterCombatPersistenceModel
   (
@@ -280,20 +284,10 @@ async function saveCharacterCombat(id: string, characterCombat: CombatDto, db: P
     else delete characterCombatPersistenceModel[kind];
   }
   timing.operations = Object.fromEntries(Object.entries(plans).map(([kind, plan]) => [kind, plan.counts]));
-  const existingSpecifications = new Set(idsOnCharacter.powerSpecificationsIds ?? []);
-  const specificationsToConnect = powerSpecificationIds.filter(id => !existingSpecifications.has(id));
-  if (specificationsToConnect.length > 0) characterCombatPersistenceModel.powerSpecifications = { connect: specificationsToConnect.map(id => ({ id })) };
-  else delete characterCombatPersistenceModel.powerSpecifications;
-
-  try {
-    timing.writeStartedAt = performance.now();
-    const updatedCharacter = await db.character.update({
-      where: { id },
-      data: characterCombatPersistenceModel,
-      select: membershipSnapshotSelect,
-    });
-    return membershipSnapshot(updatedCharacter);
-  } catch (error) { return rethrowMembershipConflict(error); }
+  timing.writeStartedAt = performance.now();
+  return writePowerSpecificationProjection(
+    db, id, idsOnCharacter, powerSpecificationIds, powerSpecificationIds, characterCombatPersistenceModel,
+  );
 }
 
 export async function updateCharacterBuffs(id: string, characterBuffs: BuffsDto, apiKey: string)

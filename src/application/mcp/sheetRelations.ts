@@ -5,7 +5,7 @@ import { readStructuredRequirements } from '@/domain/requirements/legacyRequirem
 import { formatRequirement } from '@/domain/requirements/formatRequirement';
 import type { CharacterWithRelations } from '@/persistence/mappings/characterMapping';
 import { gearGroups } from '@/domain/mcp/sheetContracts';
-import { membershipKinds } from '@/domain/characters/characterMembership';
+import { membershipKinds, referencedPowerSpecifications } from '@/domain/characters/characterMembership';
 import { digest } from '@/persistence/mcp/changeIdentity';
 import { unavailable } from './errors';
 
@@ -114,7 +114,7 @@ export async function reconcilePowerReferences(
 ) {
   const refs = (powers: typeof row.powers) => ({
     spells: new Set(powers.flatMap((p) => p.spellsIds)),
-    powerSpecifications: new Set(powers.map((p) => p.powerSpecificationId)),
+    powerSpecifications: referencedPowerSpecifications(powers),
   });
   const before = refs(original.powers),
     after = refs(row.powers);

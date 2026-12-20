@@ -17,7 +17,7 @@ vi.mock('@/application/common/requirements/useMainCharacter', () => ({
   useMainCharacter: vi.fn((enabled = true) => enabled ? { name: 'Main', characteristics: { strength: { value: 10, bonus: 0, testBonus: 0 } } } : undefined),
 }));
 
-const transport = vi.hoisted(() => ({ get: vi.fn(), save: vi.fn(), race: vi.fn(), success: vi.fn(), error: vi.fn() }));
+const transport = vi.hoisted(() => ({ get: vi.fn(), save: vi.fn(), race: vi.fn(), power: vi.fn(), success: vi.fn(), error: vi.fn() }));
 const profiles = vi.hoisted(() => ({ mainByKey: {} as Record<string, string | undefined>, loaded: true }));
 vi.mock('@/common/hooks/usePersonalization', () => ({
   usePersonalization: () => ({
@@ -26,8 +26,8 @@ vi.mock('@/common/hooks/usePersonalization', () => ({
   }),
 }));
 vi.mock('@/infrastructure/clients/searchClient', () => ({ default: { searchById: transport.get } }));
-vi.mock('@/infrastructure/clients/charactersClient', () => ({ default: { setMembership: transport.save, setRace: transport.race } }));
-vi.mock('sonner', () => ({ toast: { success: transport.success, error: transport.error } }));
+vi.mock('@/infrastructure/clients/charactersClient', () => ({ default: { setMembership: transport.save, setRace: transport.race, setPower: transport.power } }));
+vi.mock('sonner', () => ({ toast: { dismiss: vi.fn(), success: transport.success, error: transport.error } }));
 
 function fixture(id: string, ids: string[] = []) {
   return {
@@ -54,6 +54,7 @@ function Harness() {
     <CharacterMembershipAction kind="maneuvers" entityId="maneuver" label="Młyniec 2" />
     <CharacterMembershipAction kind="weapons" entityId="sword" label="Miecz" />
     <CharacterMembershipAction kind="races" entityId="folk" label="Leśni" />
+    <CharacterMembershipAction kind="powerSpecifications" entityId="spec" label="Północ" />
     <RequirementsView useCompendiumCharacter entityWithRequirements={{ structuredRequirements: [{ kind: 'ranked', group: 'characteristics', targetKey: 'strength', value: 2 }] }} />
   </>;
 }
@@ -327,6 +328,52 @@ describe('compendium shared character scope', () => {
     await screen.findByRole('button', { name: /Usuń rasę z postaci.*Leśni/ });
     expect(transport.race).toHaveBeenCalledExactlyOnceWith('Aldara', 'folk', null);
     expect(transport.success).not.toHaveBeenCalled();
+  });
+
+  it('keeps the submitted power draft visible and frozen until a rejected write returns', async () => {
+    const user = userEvent.setup();
+    const held = defer<void>();
+    transport.power.mockReset().mockImplementationOnce(async () => { await held.promise; throw new Error('Rejected'); });
+    setup();
+    await user.click(screen.getByText('Select A'));
+    await user.click(await screen.findByRole('button', { name: /Utwórz moc lub więź.*Północ/ }));
+    const name = screen.getByRole('textbox', { name: /nazwa/i });
+    await user.type(name, ' II');
+    await user.click(screen.getByRole('button', { name: 'Utwórz' }));
+    await waitFor(() => expect(name).toBeDisabled());
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('dialog')).toBeVisible();
+    await act(async () => held.resolve());
+    await waitFor(() => expect(name).toBeEnabled());
+    expect(name).toHaveValue('Północ II');
+    expect(transport.power).toHaveBeenCalledTimes(1);
+  });
+
+  it('creates a validated bond with a stable ID on explicit retry and never submits after cancelling', async () => {
+    const user = userEvent.setup();
+    setup();
+    await user.click(screen.getByText('Select A'));
+    transport.power.mockReset();
+    const open = await screen.findByRole('button', { name: /Utwórz moc lub więź.*Północ/ });
+    await user.click(open);
+    await user.keyboard('{Escape}');
+    expect(transport.power).not.toHaveBeenCalled();
+    await user.click(open);
+    await user.selectOptions(screen.getByRole('combobox', { name: /rodzaj/i }), 'wiez');
+    await user.clear(screen.getByRole('textbox', { name: /nazwa/i }));
+    const submit = screen.getByRole('button', { name: 'Utwórz' });
+    await user.click(submit);
+    expect(transport.power).not.toHaveBeenCalled();
+    await user.type(screen.getByRole('textbox', { name: /nazwa/i }), 'Iskra');
+    transport.power.mockRejectedValueOnce(new Error('Offline'));
+    await user.click(submit);
+    await waitFor(() => expect(submit).toBeEnabled());
+    expect(transport.power).toHaveBeenCalledExactlyOnceWith('Aldara', expect.any(String), {
+      action: 'create', power: expect.objectContaining({ type: 'wiez', name: 'Iskra', powerSpecificationId: 'spec' }), expectedPowers: [],
+    });
+    await user.click(submit);
+    await waitFor(() => expect(transport.power).toHaveBeenCalledTimes(2));
+    expect(transport.power.mock.calls[0]).toEqual(transport.power.mock.calls[1]);
   });
 
   it('uses the confirmed category from the write response without fetching the full character again', async () => {

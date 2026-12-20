@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CreateEmptyCharacter } from '@/domain/characters/Character';
 import { membershipSnapshot } from '@/domain/characters/characterMembership';
 import { defaultPower, defaultSpell } from '@/domain/characters/combat/Power';
+import { toPowerPersistenceModel } from '@/persistence/mappings/characterMapping';
 import { toSpellPersistenceModel } from '@/persistence/mappings/spellMappings';
 import { changedRelations } from '../changedRelations';
 import { CharacterValidationError } from '../characterErrors';
@@ -28,6 +29,14 @@ describe('combat relation write performance', () => {
     mocks.character.mockReset().mockResolvedValue({ ...membershipSnapshot({}), raceId: null, apiKeys: [] });
     mocks.update.mockReset().mockResolvedValue(membershipSnapshot({}));
     for (const model of [mocks.maneuver, mocks.stance, mocks.state, mocks.spell]) model.mockReset().mockResolvedValue([]);
+  });
+
+  it('rejects a stale full form when an existing power field changed', async () => {
+    const power = toPowerPersistenceModel({ ...defaultPower, id: 'existing', powerSpecificationId: 'spec' });
+    const base = membershipSnapshot({ powers: [power], powerSpecificationsIds: ['spec'] });
+    mocks.character.mockResolvedValue({ ...base, powers: [{ ...power, name: 'Updated power' }], apiKeys: [] });
+    await expect(updateCharacterCombat('character', combat(), guard(base))).rejects.toMatchObject({ status: 409 });
+    expect(mocks.update).not.toHaveBeenCalled();
   });
 
   it.each(['maneuvers', 'stances', 'states'] as const)('removes one %s without rewriting the remaining repertoire', async kind => {

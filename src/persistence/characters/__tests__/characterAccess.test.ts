@@ -27,7 +27,7 @@ const writes = [
   { name: 'buffs', run: () => updateCharacterBuffs('target', sheet.buffs, 'key-b') },
   { name: 'equipment', run: () => updateCharacterEquipment('target', sheet.equipment, equipmentGuard) },
   { name: 'details', run: () => updateCharacterDetails('target', { ...sheet.header, perks: [] }, { apiKey: 'key-b', expectedMembership: { raceId: null } }) },
-  { name: 'combat', run: () => updateCharacterCombat('target', sheet.combat, { apiKey: 'key-b', expectedMembership: {} }) },
+  { name: 'combat', run: () => updateCharacterCombat('target', sheet.combat, { apiKey: 'key-b', expectedMembership: { powers: [] } }) },
 ];
 
 beforeEach(() => {

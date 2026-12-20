@@ -74,6 +74,20 @@ An old editor without that field must reload. Re-read the card after a change.
 No statistics are recalculated. A concurrent change is a conflict, and a
 missing race cannot be assigned.
 
+### Power instances
+
+Open a specification to create a power or bond. The form uses the editor
+factory and validation. Its client-generated ID survives a retry. Removing an
+instance requires its ID and confirmation. A non-empty instance links to the
+editor instead. Other instances, their spells and the catalog are retained.
+The last use of a specification removes the character link. Do not infer the
+meaning of independent legacy links or repair them automatically.
+
+The command and full combat form compare the original stored powers, including
+type, description and spell IDs for every instance. Reload older editor tabs
+when deploying the server and client. A stale form gets a conflict even when
+the global spell list did not change. Resolve conflicts against a fresh read.
+
 ## Verification
 
 Local installs and external build runners need a GitHub personal access token (classic)

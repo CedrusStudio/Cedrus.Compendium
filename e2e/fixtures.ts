@@ -106,6 +106,15 @@ export async function mockApplication(page: Page, { admin = true, empty = false 
       if (!empty && body.entity === 'character') json = [character, opponent];
       if (!empty && body.entity === 'perk') json = Array.from({ length: 6 }, (_, index) => ({ ...perk, id: index === 0 ? perkId : `mobile-perk-${index}`, name: index === 0 ? perk.name : `Atut ${index} — ${perk.name}` }));
     }
+    else if (path.includes('/compendium-powers/')) {
+      const powerId = path.split('/').at(-1)!;
+      const powers = body.action === 'create'
+        ? [...character.powers, { ...body.power, id: powerId, spellsIds: [] }]
+        : character.powers.filter(power => power.id !== powerId);
+      const powerSpecificationsIds = [...new Set(powers.map(power => power.powerSpecificationId))];
+      character = { ...character, powers, powerSpecificationsIds };
+      json = { characterId, powerId, changed: true };
+    }
     else if (path.endsWith('/compendium-race')) {
       const race = entries.race.find(entry => (entry as { id: string }).id === body.raceId);
       character = { ...character, raceId: body.raceId, race: race ?? null } as CharacterWithRelations;

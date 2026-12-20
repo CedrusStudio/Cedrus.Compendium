@@ -21,7 +21,7 @@ import { toCastablePersistenceModel } from '@/persistence/mappings/castableMappi
 import { CopyCreateCharacterDto } from '@/persistence/schemas/characters/copyCharacterSchema';
 import { toRace } from '@/persistence/mappings/raceMapping';
 import { BuffsDto } from '@/persistence/schemas/characters/buffs/buffsSchema';
-import { membershipSnapshot } from '@/domain/characters/characterMembership';
+import { membershipSnapshot, referencedPowerSpecifications } from '@/domain/characters/characterMembership';
 
 export type CharacterWithRelations = Prisma.CharacterGetPayload<{ include: CharacterIncludeAllRelations }>;
 export type CharacterWithoutRelations = Prisma.CharacterGetPayload<null>;
@@ -275,7 +275,7 @@ export function toCharacterCombatPersistenceModel
 )
   : Prisma.CharacterUpdateInput
 {
-  const uniquePowerSpecIds = [...new Set(combat.powers.map(power => power.powerSpecificationId))];
+  const uniquePowerSpecIds = [...referencedPowerSpecifications(combat.powers)];
   
   return {
     health: combat.health,
@@ -291,12 +291,7 @@ export function toCharacterCombatPersistenceModel
     },
     offenses: combat.offenses,
     defaultOffenseId: combat.defaultOffenseId,
-    powers: combat.powers.map(power => ({
-      ...power,
-      type: normalizePowerType(power.type),
-      spells: undefined,
-      spellsIds: power.spells.map(spell => spell.id),
-    })),
+    powers: combat.powers.map(toPowerPersistenceModel),
     spells: createUpsertPayload(existingSpellsIds, combat.powers.flatMap(power => power.spells).map(toSpellPersistenceModel), spellsIdsToConnect),
   };
 }
@@ -373,6 +368,11 @@ function toOffense(offensePersistenceModel: OffenseModel): Offense
     damageBonus: offensePersistenceModel.damageBonus,
     additionalDamageBonus: offensePersistenceModel.additionalDamageBonus ?? undefined
   };
+}
+
+export function toPowerPersistenceModel(power: Power): PowerModel {
+  const { spells, ...powerFields } = power;
+  return { ...powerFields, type: normalizePowerType(power.type), spellsIds: spells.map(spell => spell.id) };
 }
 
 type PowerModel = Prisma.CharacterGetPayload<{select: { powers: true }}>['powers'][number];

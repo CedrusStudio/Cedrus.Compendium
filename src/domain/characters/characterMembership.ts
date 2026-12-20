@@ -7,9 +7,22 @@ export const equipmentLimits: Record<EquipmentKind, number> = {
 
 export type EquipmentMembership = Record<`${EquipmentKind}Ids`, string[]>;
 
-/** IDs as returned by persistence, kept separately from editable relation data. */
+export type PowerMembershipSnapshot = {
+  id: string;
+  name: string;
+  type: string;
+  level: number;
+  bonus: number;
+  essence: number;
+  description: string | null;
+  powerSpecificationId: string;
+  spellsIds: string[];
+};
+
+/** Membership as returned by persistence, kept separately from editable relation data. */
 export type CharacterMembershipSnapshot = EquipmentMembership & {
   raceId: string | null;
+  powers: PowerMembershipSnapshot[];
   perksIds: string[];
   maneuversIds: string[];
   stancesIds: string[];
@@ -47,9 +60,28 @@ export type CharacterRaceResult = {
   changed: boolean;
 };
 
+export type CharacterPowerResult = {
+  characterId: string;
+  powerId: string;
+  changed: boolean;
+};
+
+export function snapshotPower(power: PowerMembershipSnapshot): PowerMembershipSnapshot {
+  return {
+    id: power.id, name: power.name, type: power.type, level: power.level, bonus: power.bonus,
+    essence: power.essence, description: power.description ?? null, powerSpecificationId: power.powerSpecificationId,
+    spellsIds: power.spellsIds ?? [],
+  };
+}
+
+export function referencedPowerSpecifications(powers: readonly Pick<PowerMembershipSnapshot, 'powerSpecificationId'>[]): Set<string> {
+  return new Set(powers.map(power => power.powerSpecificationId));
+}
+
 export function membershipSnapshot(character: Partial<CharacterMembershipSnapshot>): CharacterMembershipSnapshot {
   return {
     raceId: character.raceId ?? null,
+    powers: (character.powers ?? []).map(snapshotPower),
     perksIds: character.perksIds ?? [], maneuversIds: character.maneuversIds ?? [],
     stancesIds: character.stancesIds ?? [], statesIds: character.statesIds ?? [],
     spellsIds: character.spellsIds ?? [], powerSpecificationsIds: character.powerSpecificationsIds ?? [],
