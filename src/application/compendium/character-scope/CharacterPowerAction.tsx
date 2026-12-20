@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from 'react';
+import { useOwnedDialogFocus } from './useOwnedDialogFocus';
 import { toast } from 'sonner';
 import Link from 'next/link';
 import { useForm } from 'react-hook-form';
@@ -20,6 +21,7 @@ import { powerChoice } from './powerChoice';
 type PowerPanel = { expectedPowers: PowerMembershipSnapshot[]; draft: Power; removing?: Power };
 
 export function CharacterPowerAction({ scope, specId, name }: { scope: CharacterScope; specId: string; name: string }) {
+  const { trigger, onOpenAutoFocus, onCloseAutoFocus, trackRemoval } = useOwnedDialogFocus(scope.onlyOwned);
   const character = scope.character!;
   const [panel, setPanel] = useState<PowerPanel>();
   const original = character.membershipSnapshot?.powers;
@@ -38,12 +40,17 @@ export function CharacterPowerAction({ scope, specId, name }: { scope: Character
 
   return <div className="flex flex-wrap items-center justify-center gap-2 p-2 sm:justify-start [overflow-wrap:anywhere]">
     {instances.length > 0 && <Badge variant="outline">{t.compendium_owned} · {instances.length}</Badge>}
-    <Dialog open={!!panel && !alreadyCreated} onOpenChange={open => { if (!pending) open ? create() : close(); }}>
-      <DialogTrigger asChild>
+    <Dialog open={!!panel && !alreadyCreated} onOpenChange={open => {
+      if (pending) return;
+      if (open) create();
+      else close();
+    }}>
+      <DialogTrigger asChild ref={trigger}>
         <Button type="button" className="h-auto min-h-10 max-w-full whitespace-normal" disabled={disabled}
           variant="outline" aria-label={`${verb}: ${name} → ${character.name}`}>{verb}</Button>
       </DialogTrigger>
-      {panel && <DialogContent aria-busy={pending} className="grid-cols-[minmax(0,1fr)] [overflow-wrap:anywhere] aria-busy:[&>button]:hidden">
+      {panel && <DialogContent onOpenAutoFocus={onOpenAutoFocus} onCloseAutoFocus={onCloseAutoFocus}
+        aria-busy={pending} className="grid-cols-[minmax(0,1fr)] [overflow-wrap:anywhere] aria-busy:[&>button]:hidden">
         <DialogHeader>
           <DialogTitle>{name}</DialogTitle>
           <DialogDescription>{character.name}</DialogDescription>
@@ -57,7 +64,7 @@ export function CharacterPowerAction({ scope, specId, name }: { scope: Character
             <span>{t.spells} · {count}</span>
             {count > 0 ? <>
               <p>{t.compendium_power_keeps_spells}</p>
-              <Link aria-disabled={pending} onClick={event => { if (pending) event.preventDefault(); }} className="underline" href={`/characters/${character.id}/edit?tab=combat`}>{t.compendium_edit_powers}</Link>
+              <Link onNavigate={close} aria-disabled={pending} onClick={event => { if (pending) event.preventDefault(); }} className="underline" href={`/characters/${character.id}/edit?tab=combat`}>{t.compendium_edit_powers}</Link>
             </> : <Button type="button" variant="outline" disabled={disabled || stale}
               className="h-auto min-h-10 whitespace-normal" aria-label={`${t.compendium_delete_power}: ${label}`}
               onClick={() => setPanel({ ...panel, removing: power })}>{t.compendium_delete_power}</Button>}
@@ -75,11 +82,9 @@ export function CharacterPowerAction({ scope, specId, name }: { scope: Character
             <Button type="button" variant="destructive" className="h-auto min-h-10 whitespace-normal"
               disabled={disabled || stale} aria-busy={pending} onClick={async () => {
                 if (!panel.removing) return;
-                const saved = await scope.setPower(panel.removing.id, { action: 'remove', expectedPowers: panel.expectedPowers }, panel.removing.name);
-                if (saved) {
-                  close();
-                  if (instances.length === 1 && scope.onlyOwned) requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-character-owned-filter]')?.focus());
-                }
+                const saved = await trackRemoval(instances.length === 1,
+                  scope.setPower(panel.removing.id, { action: 'remove', expectedPowers: panel.expectedPowers }, panel.removing.name));
+                if (saved) close();
               }}>{t.compendium_delete_power}</Button>
           </DialogFooter>
         </>}

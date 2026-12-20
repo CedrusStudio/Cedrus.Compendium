@@ -1,5 +1,6 @@
 "use client";
 
+import { CharacterSpellAction } from './CharacterSpellAction';
 import { CharacterPowerAction } from './CharacterPowerAction';
 import { CharacterRaceAction } from './CharacterRaceAction';
 import { Check, Plus, Minus } from 'lucide-react';
@@ -14,6 +15,7 @@ export function CharacterMembershipAction({ kind, entityId, label }: { kind: Cha
   const scope = useOptionalCompendiumCharacterScope();
   if (!scope?.character) return null;
   if (kind === 'powerSpecifications') return <CharacterPowerAction key={scope.character.id} scope={scope} specId={entityId} name={label} />;
+  if (kind === 'spells') return <CharacterSpellAction key={scope.character.id} scope={scope} spellId={entityId} name={label} />;
   if (kind === 'races') return <CharacterRaceAction key={scope.character.id}
     scope={scope} raceId={entityId} name={label} />;
   const present = ownedFilterFor(scope.character, kind).values.includes(entityId);

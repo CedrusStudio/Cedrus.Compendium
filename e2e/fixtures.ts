@@ -106,6 +106,19 @@ export async function mockApplication(page: Page, { admin = true, empty = false 
       if (!empty && body.entity === 'character') json = [character, opponent];
       if (!empty && body.entity === 'perk') json = Array.from({ length: 6 }, (_, index) => ({ ...perk, id: index === 0 ? perkId : `mobile-perk-${index}`, name: index === 0 ? perk.name : `Atut ${index} — ${perk.name}` }));
     }
+    else if (path.includes('/compendium-powers/') && path.includes('/spells/')) {
+      const [powerId, , spellId] = path.split('/').slice(-3);
+      if (!body.expectedMembership?.powers || !character.powers.some(power => power.id === powerId)) {
+        return route.fulfill({ status: 409, json: {} });
+      }
+      const powers = character.powers.map(power => power.id === powerId ? {
+        ...power,
+        spellsIds: body.present ? [...new Set([...power.spellsIds, spellId])] : power.spellsIds.filter(id => id !== spellId),
+      } : power);
+      const spellsIds = [...new Set(powers.flatMap(power => power.spellsIds))];
+      character = { ...character, powers, spellsIds, spells: spellsIds.length ? entries.spell : [] } as CharacterWithRelations;
+      json = { characterId, powerId, spellId, present: body.present, changed: true };
+    }
     else if (path.includes('/compendium-powers/')) {
       const powerId = path.split('/').at(-1)!;
       const powers = body.action === 'create'

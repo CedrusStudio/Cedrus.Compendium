@@ -19,7 +19,10 @@ const testUrl = vi.hoisted(() => {
   }
   return value;
 });
-vi.mock('@/lib/env', () => ({ adminApiKeys: ['test-key'] }));
+vi.mock('@/lib/env', () => ({
+  adminApiKeys: ['test-key', 'other-owner'],
+  aiCharacterGenerationSettings: { draftTtlHours: 24 },
+}));
 
 import prisma from '@/lib/prisma';
 import { setCharacterMembership, setMembershipInTransaction } from '../characterMembershipRepository';
@@ -112,6 +115,7 @@ describe.skipIf(!testUrl)('character membership against real MongoDB', () => {
 
   beforeAll(async () => { await prisma.$connect(); });
   afterAll(async () => {
+    await prisma.mcpCharacterEdit.deleteMany({ where: { characterId: { in: characterIds } } });
     await prisma.character.deleteMany({ where: { id: { in: characterIds } } });
     const where = { id: { in: entityIds } };
     await Promise.all([prisma.maneuver.deleteMany({ where }), prisma.perk.deleteMany({ where }), prisma.stance.deleteMany({ where }), prisma.state.deleteMany({ where }),
@@ -896,6 +900,307 @@ describe.skipIf(!testUrl)('character membership against real MongoDB', () => {
       expect(await prisma.character.findUniqueOrThrow({ where: { id: hidden.id } })).toEqual(hidden);
       expect(await prisma.powerSpecification.findUniqueOrThrow({ where: { id: specification.id } })).toEqual(specBefore);
       expect(await prisma.spell.findUniqueOrThrow({ where: { id: spell.id } })).toEqual(spellBefore);
+    });
+  });
+
+  describe('spell assignments to specific power instances', () => {
+    function spellGuard(character: Parameters<typeof membershipSnapshot>[0]) {
+      const { powers, spellsIds, powerSpecificationsIds } = membershipSnapshot(character);
+      return { powers, spellsIds, powerSpecificationsIds };
+    }
+
+    async function createCatalogSpell() {
+      const id = await fixtureUlid();
+      entityIds.push(id);
+      return prisma.spell.create({
+        data: { ...toSpellPersistenceModel({ ...defaultSpell, id, name: id }), replaces: [], characterIds: [] },
+      });
+    }
+
+    async function createSpellPowers(apiKeys: string[] = []) {
+      const { changeCharacterPower } = await import('../characterPowerRepository');
+      const character = await createCharacter(apiKeys);
+      const spec = await createPowerSpecification();
+      const p = await fixtureUlid();
+      const q = await fixtureUlid();
+      const power = powerFixtureFields(spec.id);
+      const owner = apiKeys[0] ?? key;
+      const read = () => prisma.character.findUniqueOrThrow({ where: { id: character.id }, include: includeAllRelations });
+      await changeCharacterPower(character.id, p, { action: 'create', power, expectedPowers: [] }, owner);
+      await changeCharacterPower(character.id, q, {
+        action: 'create', power: { ...power, name: 'Druga instancja' },
+        expectedPowers: spellGuard(await read()).powers,
+      }, owner);
+      return { character, spec, p, q, read };
+    }
+
+    async function saveSpell(characterId: string, powerId: string, spellId: string, body: unknown, apiKey = key) {
+      const { PUT } = await import('@/app/api/characters/[id]/compendium-powers/[powerId]/spells/[spellId]/route');
+      const path = ['http://localhost/api/characters', characterId, 'compendium-powers', powerId, 'spells', spellId].join('/');
+      return PUT(new Request(path, { method: 'PUT', headers: { 'x-api-key': apiKey }, body: JSON.stringify(body) }),
+        { params: Promise.resolve({ id: characterId, powerId, spellId }) });
+    }
+
+    it('keeps the union and reverse links until the final assignment and preserves another character', async () => {
+      const { character, spec, p, q, read } = await createSpellPowers();
+      const other = await createSpellPowers(['other-owner']);
+      const spell = await createCatalogSpell();
+      const otherStart = await other.read();
+      expect((await saveSpell(other.character.id, other.p, spell.id, {
+        present: true, expectedMembership: spellGuard(otherStart),
+      }, 'other-owner')).status).toBe(200);
+      const otherBefore = await other.read();
+      const initial = await read();
+      const add = { present: true, expectedMembership: spellGuard(initial) };
+      expect((await saveSpell(character.id, p, spell.id, add)).status).toBe(200);
+      const replay = await saveSpell(character.id, p, spell.id, add);
+      expect(replay.status).toBe(200);
+      expect(await replay.json()).toMatchObject({ changed: false });
+      const first = await read();
+      expect(first.spellsIds).toEqual([spell.id]);
+      expect(first.powers.map(power => power.spellsIds)).toEqual([[spell.id], []]);
+      expect((await saveSpell(character.id, q, spell.id, {
+        present: true, expectedMembership: spellGuard(first),
+      })).status).toBe(200);
+      const both = await read();
+      expect(both.spellsIds).toEqual([spell.id]);
+      expect(both.powers).toEqual(initial.powers.map(power => ({ ...power, spellsIds: [spell.id] })));
+      expect((await prisma.spell.findUniqueOrThrow({ where: { id: spell.id } })).characterIds.sort())
+        .toEqual([character.id, other.character.id].sort());
+
+      const remove = { present: false, expectedMembership: spellGuard(both) };
+      expect((await saveSpell(character.id, p, spell.id, remove)).status).toBe(200);
+      const partial = await read();
+      expect(partial.powers.map(power => power.spellsIds)).toEqual([[], [spell.id]]);
+      expect(partial.spellsIds).toEqual([spell.id]);
+      expect((await prisma.spell.findUniqueOrThrow({ where: { id: spell.id } })).characterIds.sort())
+        .toEqual([character.id, other.character.id].sort());
+      const detachLast = { present: false, expectedMembership: spellGuard(partial) };
+      expect((await saveSpell(character.id, q, spell.id, detachLast)).status).toBe(200);
+      const detachReplay = await saveSpell(character.id, q, spell.id, detachLast);
+      expect(detachReplay.status).toBe(200);
+      expect(await detachReplay.json()).toMatchObject({ changed: false });
+
+      expect(await read()).toEqual(initial);
+      expect(await other.read()).toEqual(otherBefore);
+      expect(await prisma.spell.findUniqueOrThrow({ where: { id: spell.id } }))
+        .toEqual({ ...spell, characterIds: [other.character.id] });
+      expect(await prisma.powerSpecification.findUniqueOrThrow({ where: { id: spec.id } }))
+        .toEqual({ ...spec, characterIds: [character.id] });
+    });
+
+    it('rejects a stale full form when the spell moves but the global set stays the same', async () => {
+      const { PUT: saveCombat } = await import('@/app/api/characters/[id]/combat/route');
+      const { character, p, q, read } = await createSpellPowers([key]);
+      const spell = await createCatalogSpell();
+      const before = await read();
+      expect((await saveSpell(character.id, p, spell.id, { present: true, expectedMembership: spellGuard(before) })).status).toBe(200);
+      const opened = await read();
+
+      expect((await saveSpell(character.id, q, spell.id, { present: true, expectedMembership: spellGuard(opened) })).status).toBe(200);
+      const shared = await read();
+      expect((await saveSpell(character.id, p, spell.id, { present: false, expectedMembership: spellGuard(shared) })).status).toBe(200);
+      const relocated = await read();
+      expect(relocated.spellsIds).toEqual(opened.spellsIds);
+      expect(relocated.powerSpecificationsIds).toEqual(opened.powerSpecificationsIds);
+      expect(relocated.powers.map(power => power.spellsIds)).toEqual([[], [spell.id]]);
+      const old = {
+        ...toCharacter(opened),
+        expectedMembership: combatGuard(opened),
+      };
+      const put = (body: unknown) =>
+        saveCombat(new Request('http://localhost/api/characters/' + character.id + '/combat', {
+          method: 'PUT', headers: { 'x-api-key': key }, body: JSON.stringify(body),
+        }), { params: Promise.resolve({ id: character.id }) });
+      expect((await put(old)).status).toBe(409);
+      expect(await read()).toEqual(relocated);
+
+      const refreshed = toCharacter(relocated);
+      const powers = refreshed.powers.map(power => power.id === p ? { ...power, name: 'Poprawiona moc', level: 2 } : power);
+      expect((await put({ ...refreshed, powers, expectedMembership: combatGuard(relocated) })).status).toBe(200);
+      const current = await read();
+      expect(current.powers).toEqual([{ ...relocated.powers[0], name: 'Poprawiona moc', level: 2 }, relocated.powers[1]]);
+      expect((await saveSpell(character.id, p, spell.id, {
+        present: true, expectedMembership: spellGuard(relocated),
+      })).status).toBe(409);
+      const { changeCharacterPower } = await import('../characterPowerRepository');
+      await changeCharacterPower(character.id, p, { action: 'remove', expectedPowers: spellGuard(current).powers }, key);
+      const removed = await read();
+      expect((await saveSpell(character.id, p, spell.id, {
+        present: true, expectedMembership: spellGuard(current),
+      })).status).toBe(404);
+      expect(await read()).toEqual(removed);
+    });
+
+    it('rejects unsafe inputs and preserves older unrelated spell links on narrow and full writes', async () => {
+      const { PUT: saveCombat } = await import('@/app/api/characters/[id]/combat/route');
+      const { character, p, read } = await createSpellPowers([key]);
+      const hidden = await createSpellPowers(['other-owner']);
+      const legacy = await createCatalogSpell();
+      const spell = await createCatalogSpell();
+      await prisma.character.update({
+        where: { id: character.id }, data: { spells: { connect: { id: legacy.id } } },
+      });
+      const before = await read();
+      const hiddenBefore = await hidden.read();
+      const command = { present: true, expectedMembership: spellGuard(before) };
+      expect((await saveSpell(character.id, p, spell.id, command, '')).status).toBe(401);
+      expect((await saveSpell(character.id, p, spell.id, command, 'invalid-key')).status).toBe(403);
+      expect((await saveSpell(hidden.character.id, hidden.p, spell.id, command)).status).toBe(404);
+      expect((await saveSpell(character.id, p, spell.id, { present: true })).status).toBe(400);
+      expect((await saveSpell(character.id, p, randomUUID(), command)).status).toBe(404);
+      expect((await saveSpell(character.id, p, legacy.id, command)).status).toBe(409);
+      expect(await read()).toEqual(before);
+      expect(await hidden.read()).toEqual(hiddenBefore);
+
+      expect((await saveSpell(character.id, p, spell.id, command)).status).toBe(200);
+      const linked = await read();
+      expect(linked.spellsIds).toEqual([legacy.id, spell.id]);
+      const safe = await saveCombat(new Request('http://localhost/api/characters/' + character.id + '/combat', {
+        method: 'PUT', headers: { 'x-api-key': key },
+        body: JSON.stringify({ ...toCharacter(linked), expectedMembership: combatGuard(linked) }),
+      }), { params: Promise.resolve({ id: character.id }) });
+      expect(safe.status).toBe(200);
+      const saved = await read();
+      expect(saved.spellsIds).toEqual([legacy.id, spell.id]);
+      expect((await saveSpell(character.id, p, spell.id, {
+        present: false, expectedMembership: spellGuard(saved),
+      })).status).toBe(200);
+      expect((await read()).spellsIds).toEqual([legacy.id]);
+      expect(await prisma.spell.findUniqueOrThrow({ where: { id: legacy.id } }))
+        .toEqual({ ...legacy, characterIds: [character.id] });
+    });
+
+    it('serializes competing writes and accepts the missing assignment from an updated snapshot', async () => {
+      const { character, p, q, read } = await createSpellPowers();
+      const spell = await createCatalogSpell();
+      const command = { present: true, expectedMembership: spellGuard(await read()) };
+      const responses = await Promise.all([
+        saveSpell(character.id, p, spell.id, command),
+        saveSpell(character.id, q, spell.id, command),
+      ]);
+      expect(responses.map(response => response.status).sort()).toEqual([200, 409]);
+      const first = await read();
+      expect(first.spellsIds).toEqual([spell.id]);
+      expect(first.powers.filter(power => power.spellsIds.includes(spell.id))).toHaveLength(1);
+      const pending = first.powers.find(power => !power.spellsIds.includes(spell.id))!;
+      expect((await saveSpell(character.id, pending.id, spell.id, {
+        present: true, expectedMembership: spellGuard(first),
+      })).status).toBe(200);
+      const saved = await read();
+      expect(saved.spellsIds).toEqual([spell.id]);
+      expect(saved.powers.map(power => power.spellsIds)).toEqual([[spell.id], [spell.id]]);
+      expect((await prisma.spell.findUniqueOrThrow({ where: { id: spell.id } })).characterIds).toEqual([character.id]);
+    });
+
+    it('rolls back assignment when a concurrent combat PUT renames the target after the transaction read', async () => {
+      const { setPowerSpellInTransaction } = await import('../characterPowerSpellRepository');
+      const { withMembershipSnapshot } = await import('../membershipSnapshot');
+      const { PUT: saveCombat } = await import('@/app/api/characters/[id]/combat/route');
+      const { character, p, q, read } = await createSpellPowers([key]);
+      const spell = await createCatalogSpell();
+      expect((await saveSpell(character.id, p, spell.id, {
+        present: true, expectedMembership: spellGuard(await read()),
+      })).status).toBe(200);
+      const older = await read();
+      const catalogBefore = await prisma.spell.findRaw({ filter: { _id: spell.id } });
+      let accessed!: () => void;
+      let resume!: () => void;
+      const accessRead = new Promise<void>(resolve => { accessed = resolve; });
+      const renamed = new Promise<void>(resolve => { resume = resolve; });
+      const write = withMembershipSnapshot(character.id, {}, key, async (tx, current) => {
+        accessed();
+        await renamed;
+        return setPowerSpellInTransaction(tx, character.id, q, spell.id, {
+          present: true, expectedMembership: spellGuard(older),
+        }, current);
+      });
+      const rejected = expect(write).rejects.toMatchObject({ status: 409 });
+      await accessRead;
+      try {
+        const form = toCharacter(older);
+        const powers = form.powers.map(power => power.id === q ? { ...power, name: 'Nowsza nazwa', level: 2 } : power);
+        const save = await saveCombat(new Request('http://localhost/api/characters/' + character.id + '/combat', {
+          method: 'PUT', headers: { 'x-api-key': key },
+          body: JSON.stringify({ ...form, powers, expectedMembership: combatGuard(older) }),
+        }), { params: Promise.resolve({ id: character.id }) });
+        expect(save.status).toBe(200);
+      } finally {
+        resume();
+      }
+      await rejected;
+      const result = await read();
+      expect(result.powers).toEqual([older.powers[0], { ...older.powers[1], name: 'Nowsza nazwa', level: 2 }]);
+      expect(result.spellsIds).toEqual([spell.id]);
+      expect(await prisma.spell.findRaw({ filter: { _id: spell.id } })).toEqual(catalogBefore);
+    });
+
+    it('rejects adding a spell with a missing reverse link through either write path', async () => {
+      const { PUT: saveCombat } = await import('@/app/api/characters/[id]/combat/route');
+      const { character, p, q, read } = await createSpellPowers();
+      const spell = await createCatalogSpell();
+      expect((await saveSpell(character.id, p, spell.id, {
+        present: true, expectedMembership: spellGuard(await read()),
+      })).status).toBe(200);
+      await prisma.spell.update({ where: { id: spell.id }, data: { characterIds: [] } });
+      const broken = await read();
+
+      expect((await saveSpell(character.id, q, spell.id, {
+        present: true, expectedMembership: spellGuard(broken),
+      })).status).toBe(409);
+      const old = toCharacter(broken);
+      const spells = old.powers.find(power => power.id === p)!.spells;
+      const powers = old.powers.map(power => power.id === q ? { ...power, spells } : power);
+      const full = await saveCombat(new Request('http://localhost/api/characters/' + character.id + '/combat', {
+        method: 'PUT', headers: { 'x-api-key': key },
+        body: JSON.stringify({ ...old, powers, expectedMembership: combatGuard(broken) }),
+      }), { params: Promise.resolve({ id: character.id }) });
+      expect(full.status).toBe(409);
+      expect(await read()).toEqual(broken);
+      expect(await prisma.spell.findUniqueOrThrow({ where: { id: spell.id } })).toEqual(spell);
+    });
+
+    it('supports a reviewed MCP assignment to another instance of a globally linked spell', async () => {
+      const { editInput } = await import('@/domain/mcp/writeContracts');
+      const { previewEdit, applyEdit } = await import('@/application/mcp/edit');
+      const { character, p, q, read } = await createSpellPowers([key]);
+      const spell = await createCatalogSpell();
+      expect((await saveSpell(character.id, p, spell.id, {
+        present: true, expectedMembership: spellGuard(await read()),
+      })).status).toBe(200);
+      const catalogBefore = await prisma.spell.findRaw({ filter: { _id: spell.id } });
+      const reviewed = await previewEdit(editInput.parse({
+        requestId: randomUUID(), characterId: character.id,
+        operations: [{ op: 'powerSpell', powerId: q, spellId: spell.id, present: true }],
+      }), key);
+      await expect(applyEdit(reviewed.changeId, reviewed.revision, key)).resolves.toMatchObject({ status: 'accepted' });
+      await expect(applyEdit(reviewed.changeId, reviewed.revision, key)).resolves.toMatchObject({ status: 'accepted' });
+      const persisted = await read();
+      expect(persisted.powers.map(power => power.spellsIds)).toEqual([[spell.id], [spell.id]]);
+      expect(persisted.spellsIds).toEqual([spell.id]);
+      expect(await prisma.spell.findRaw({ filter: { _id: spell.id } })).toEqual(catalogBefore);
+    });
+
+    it('requires explicit removal of a dangling spell and clears both stored assignments', async () => {
+      const { PUT: saveCombat } = await import('@/app/api/characters/[id]/combat/route');
+      const { character, p, read } = await createSpellPowers();
+      const missing = randomUUID();
+      const initialized = await read();
+      await prisma.character.update({
+        where: { id: character.id },
+        data: { spellsIds: [missing], powers: initialized.powers.map(power => power.id === p ? { ...power, spellsIds: [missing] } : power) },
+      });
+      const dangling = await read();
+      const old = await saveCombat(new Request('http://localhost/api/characters/' + character.id + '/combat', {
+        method: 'PUT', headers: { 'x-api-key': key },
+        body: JSON.stringify({ ...toCharacter(dangling), expectedMembership: combatGuard(dangling) }),
+      }), { params: Promise.resolve({ id: character.id }) });
+      expect(old.status).toBe(409);
+      expect(await read()).toEqual(dangling);
+      expect((await saveSpell(character.id, p, missing, {
+        present: false, expectedMembership: spellGuard(dangling),
+      })).status).toBe(200);
+      expect(await read()).toEqual(initialized);
     });
   });
 });

@@ -16,7 +16,9 @@ function hasChanges(incoming: object, stored: object): boolean {
 }
 
 /** One relation per ID even when a spell belongs to several powers. */
-export function changedRelations<T extends { id: string }>(existingIds: string[], incoming: T[], stored: { id: string }[]) {
+export function changedRelations<T extends { id: string }>(
+  existingIds: string[], incoming: T[], stored: { id: string }[], preserveWhenOmitted?: ReadonlySet<string>,
+) {
   const existing = new Set(existingIds);
   const storedById = new Map(stored.map(item => [item.id, item]));
   const uniqueById = new Map<string, T>();
@@ -44,7 +46,7 @@ export function changedRelations<T extends { id: string }>(existingIds: string[]
       // Preserve the existing missing-record conflict rather than silently dropping a write.
       .filter(item => !storedById.has(item.id) || hasChanges(item, storedById.get(item.id)!))
       .map(item => ({ where: { id: item.id }, data: { ...item, id: undefined } })),
-    disconnect: [...existing].filter(id => !uniqueById.has(id)).map(id => ({ id })),
+    disconnect: [...existing].filter(id => !uniqueById.has(id) && !preserveWhenOmitted?.has(id)).map(id => ({ id })),
     connect: unique.filter(item => !existing.has(item.id) && storedById.has(item.id)).map(item => ({ id: item.id })),
   };
   const counts: RelationOperationCounts = {

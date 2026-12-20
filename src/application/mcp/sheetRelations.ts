@@ -5,7 +5,7 @@ import { readStructuredRequirements } from '@/domain/requirements/legacyRequirem
 import { formatRequirement } from '@/domain/requirements/formatRequirement';
 import type { CharacterWithRelations } from '@/persistence/mappings/characterMapping';
 import { gearGroups } from '@/domain/mcp/sheetContracts';
-import { membershipKinds, referencedPowerSpecifications } from '@/domain/characters/characterMembership';
+import { membershipKinds, referencedPowerSpecifications, referencedPowerSpells } from '@/domain/characters/characterMembership';
 import { digest } from '@/persistence/mcp/changeIdentity';
 import { unavailable } from './errors';
 
@@ -113,7 +113,7 @@ export async function reconcilePowerReferences(
   differences: Delta[],
 ) {
   const refs = (powers: typeof row.powers) => ({
-    spells: new Set(powers.flatMap((p) => p.spellsIds)),
+    spells: referencedPowerSpells(powers),
     powerSpecifications: referencedPowerSpecifications(powers),
   });
   const before = refs(original.powers),
