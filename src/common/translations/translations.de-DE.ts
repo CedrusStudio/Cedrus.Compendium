@@ -64,7 +64,7 @@ export const translations_deDE =
     compendium_invalid_power: "Prüfe die markierten Felder.",
     compendium_assign_spell: "Zauber zuweisen",
     compendium_spell_powers: "Zauberzuordnungen",
-    compendium_add_spell: "Kraft hinzufügen",
+    compendium_add_spell: "Zauber zuordnen",
     compendium_detach_spell: "Von der Kraft lösen",
     compendium_choose_power: "Wähle eine Kraft oder Bindung. Andere Zuordnungen bleiben erhalten.",
     compendium_needs_power: "Erstelle zuerst eine Kraft oder Bindung für diesen Charakter.",

@@ -161,6 +161,35 @@ test('one spell belongs to two powers until its last assignment is detached', as
   await dialog.getByRole('button', { name: /^Odepnij od mocy: #2/ }).click();
   await expect(page.getByText('Ta postać nie ma elementów w tej kategorii.')).toBeVisible();
   await expect(filter).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(filter).not.toBeChecked();
   expect(writes[0]).not.toBe(writes[1]);
   expect(writes).toEqual([writes[0], writes[1], writes[0], writes[1]]);
 });
+
+for (const kind of ['races', 'powers'] as const) {
+  test(`restore focus when the last owned row disappears in ${kind}`, async ({ page }) => {
+    await chooseCharacter(page, kind);
+    const dialog = page.getByRole('dialog');
+    const filter = page.getByRole('checkbox', { name: 'Tylko posiadane' });
+    if (kind === 'races') {
+      await page.getByRole('button', { name: /^Ustaw rasę: Leśni/ }).click();
+      await dialog.getByRole('button', { name: 'Ustaw rasę' }).click();
+      await expect(dialog).toHaveCount(0);
+    } else await addPower(page);
+    await filter.check();
+    const open = page.getByRole('button', { name: kind === 'races' ? /^Usuń rasę z postaci:/ : /^Zarządzaj mocami:/ }).first();
+    await open.click();
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(open).toBeFocused();
+    await open.click();
+    if (kind === 'powers') await dialog.getByRole('button', { name: /^Usuń tę instancję: #1/ }).click();
+    await dialog.getByRole('button', { name: kind === 'races' ? 'Usuń rasę z postaci' : 'Usuń tę instancję', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByText('Ta postać nie ma elementów w tej kategorii.')).toBeVisible();
+    await expect(filter).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(filter).not.toBeChecked();
+  });
+}

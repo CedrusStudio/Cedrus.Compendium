@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from 'react';
+import { useOwnedDialogFocus } from './useOwnedDialogFocus';
 import { Button } from '@/ui/button';
 import { Badge } from '@/ui/badge';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/ui/dialog';
@@ -8,6 +9,7 @@ import { displayedText as t } from '@/common/translations';
 import type { CharacterScope } from './CompendiumCharacterScopeProvider';
 
 export function CharacterRaceAction({ scope, raceId, name }: { scope: CharacterScope; raceId: string; name: string }) {
+  const { trigger, onOpenAutoFocus, onCloseAutoFocus, trackRemoval } = useOwnedDialogFocus(scope.onlyOwned);
   const character = scope.character!;
   const currentId = character.membershipSnapshot?.raceId;
   const [openedAt, setOpenedAt] = useState<string | null>();
@@ -22,11 +24,12 @@ export function CharacterRaceAction({ scope, raceId, name }: { scope: CharacterS
   return <div className="flex flex-wrap items-center justify-center gap-2 p-2 sm:justify-start [overflow-wrap:anywhere]">
     {removing && <Badge variant="outline">{t.compendium_owned}</Badge>}
     <Dialog open={openedAt !== undefined && openedAt === currentId} onOpenChange={open => { if (!pending) setOpenedAt(open ? currentId : undefined); }}>
-      <DialogTrigger asChild>
+      <DialogTrigger asChild ref={trigger}>
         <Button type="button" variant="outline" className="h-auto min-h-10 max-w-full whitespace-normal"
           disabled={disabled} aria-label={`${verb}: ${name} → ${character.name}`}>{verb}</Button>
       </DialogTrigger>
-      <DialogContent aria-busy={pending} className="aria-busy:[&>button]:hidden">
+      <DialogContent onOpenAutoFocus={onOpenAutoFocus} onCloseAutoFocus={onCloseAutoFocus}
+        aria-busy={pending} className="aria-busy:[&>button]:hidden">
         <DialogHeader>
           <DialogTitle className="[overflow-wrap:anywhere]">{verb} · {character.name}</DialogTitle>
           <DialogDescription className="[overflow-wrap:anywhere]">
@@ -37,13 +40,9 @@ export function CharacterRaceAction({ scope, raceId, name }: { scope: CharacterS
         <DialogFooter className="flex-wrap">
           <DialogClose asChild><Button type="button" disabled={pending} variant="outline">{t.cancel}</Button></DialogClose>
           <Button type="button" className="h-auto min-h-10 whitespace-normal" disabled={disabled} aria-busy={pending}
-            onClick={() => {
-              void scope.setRace(removing ? null : raceId, proposed).then(saved => {
-                if (saved) setOpenedAt(undefined);
-                if (saved && removing && scope.onlyOwned) {
-                  requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-character-owned-filter]')?.focus());
-                }
-              });
+            onClick={async () => {
+              const saved = await trackRemoval(removing, scope.setRace(removing ? null : raceId, proposed));
+              if (saved) setOpenedAt(undefined);
             }}>{verb}</Button>
         </DialogFooter>
       </DialogContent>

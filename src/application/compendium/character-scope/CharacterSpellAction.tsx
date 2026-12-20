@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from 'react';
+import { useOwnedDialogFocus } from './useOwnedDialogFocus';
 import { toast } from 'sonner';
 import Link from 'next/link';
 import { Badge } from '@/ui/badge';
@@ -19,6 +20,7 @@ export function CreatePowerLink({ scope, onNavigate }: { scope: CharacterScope; 
 
 export function CharacterSpellAction({ scope, spellId, name }: { scope: CharacterScope; spellId: string; name: string }) {
   const [open, setOpen] = useState(false);
+  const { trigger, onOpenAutoFocus, onCloseAutoFocus, trackRemoval } = useOwnedDialogFocus(scope.onlyOwned);
   const character = scope.character!;
   const powers = character.membershipSnapshot?.powers ?? [];
   const count = powers.filter(power => power.spellsIds.includes(spellId)).length;
@@ -34,11 +36,12 @@ export function CharacterSpellAction({ scope, spellId, name }: { scope: Characte
       if (next) toast.dismiss('compendium-change');
       setOpen(next);
     }}>
-      <DialogTrigger asChild>
+      <DialogTrigger asChild ref={trigger}>
         <Button type="button" className="h-auto min-h-10 max-w-full whitespace-normal" disabled={disabled}
           variant="outline" aria-label={`${verb}: ${name} → ${character.name}`}>{verb}</Button>
       </DialogTrigger>
-      <DialogContent aria-busy={pending} className="grid-cols-[minmax(0,1fr)] [overflow-wrap:anywhere] aria-busy:[&>button]:hidden">
+      <DialogContent onOpenAutoFocus={onOpenAutoFocus} onCloseAutoFocus={onCloseAutoFocus}
+        aria-busy={pending} className="grid-cols-[minmax(0,1fr)] [overflow-wrap:anywhere] aria-busy:[&>button]:hidden">
         <DialogHeader>
           <DialogTitle>{name} · {character.name}</DialogTitle>
           <DialogDescription>{powers.length ? t.compendium_choose_power : t.compendium_needs_power}</DialogDescription>
@@ -54,11 +57,9 @@ export function CharacterSpellAction({ scope, spellId, name }: { scope: Characte
             <Button type="button" variant={present ? 'secondary' : 'outline'} className="h-auto min-h-10 whitespace-normal"
               disabled={disabled || ambiguous || powers[index]?.id !== power.id} aria-label={`${action}: ${label}`}
               onClick={async () => {
-                if (!await scope.setSpell(power.id, spellId, !present, `${name} · ${label}`)) return;
-                setOpen(false);
-                if (present && count === 1 && scope.onlyOwned) {
-                  requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-character-owned-filter]')?.focus());
-                }
+                const saved = await trackRemoval(present && count === 1,
+                  scope.setSpell(power.id, spellId, !present, `${name} · ${label}`));
+                if (saved) setOpen(false);
               }}>{action}</Button>
           </div>;
         })}
