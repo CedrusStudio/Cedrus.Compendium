@@ -90,7 +90,7 @@ describe('combat relation write performance', () => {
     const spell = { ...defaultSpell, id: 'spell', cooldown: undefined };
     const snapshot = membershipSnapshot({ spellsIds: ['spell'], powerSpecificationsIds: ['spec'] });
     mocks.character.mockResolvedValue({ ...snapshot, raceId: null, apiKeys: [] });
-    mocks.spell.mockResolvedValue([toSpellPersistenceModel({ ...spell, cooldown: 3 })]);
+    mocks.spell.mockResolvedValue([{ ...toSpellPersistenceModel({ ...spell, cooldown: 3 }), characterIds: ['character'] }]);
     await updateCharacterCombat('character', { ...combat(), powers: [{ ...defaultPower, id: 'power', powerSpecificationId: 'spec', spells: [spell] }] }, guard(snapshot));
     expect(data().spells.update[0].data.cooldown).toBe(0);
   });

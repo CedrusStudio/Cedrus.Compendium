@@ -10,6 +10,7 @@ import { editInput, editOperation, type EditOperation } from '@/domain/mcp/write
 import { membershipLimits } from '@/domain/characters/characterMembership';
 import { isCharacterVisible } from '@/persistence/characterVisibility';
 import { lockCatalogAssignment } from '@/persistence/characters/catalogAssignmentLock';
+import { spellReverseLinkMatches } from '@/persistence/characters/characterPowerSpellRepository';
 import { lockRaceForAssignment } from '@/persistence/characters/characterRaceRepository';
 import { CharacterMembershipError } from '@/persistence/characters/characterMembershipErrors';
 import { characterTransactionOptions } from '@/persistence/characters/characterTransactionOptions';
@@ -159,7 +160,11 @@ export async function applyEdit(id: string, revision: string, key: string) {
       ));
       try {
         if (assignedRace) await lockRaceForAssignment(tx, assignedRace);
-        for (const id of spellTargets) await lockCatalogAssignment(tx, 'spells', id);
+        for (const id of spellTargets) {
+          const spell = card.spells.find(item => item.id === id);
+          if (!spellReverseLinkMatches(card.id, true, spell?.characterIds)) throw stale();
+          await lockCatalogAssignment(tx, 'spells', id);
+        }
       } catch (error) {
         if (error instanceof CharacterMembershipError) throw stale();
         throw error;

@@ -5,6 +5,8 @@ import { expectPageFits } from './layout';
 async function chooseCharacter(page: Page, path: string) {
   await mockApplication(page);
   await page.goto(`/compendium/${path}`);
+  // The selector is server-rendered. Wait for the client controls before interacting.
+  await expect(page.getByRole('button', { name: 'Switch to jasny' })).toBeVisible();
   await page.getByRole('button', { name: 'Wybierz postać', exact: true }).click();
   await page.getByRole('region', { name: 'Wyszukaj postać' }).getByRole('button', { name: new RegExp(characterName) }).click();
 }
