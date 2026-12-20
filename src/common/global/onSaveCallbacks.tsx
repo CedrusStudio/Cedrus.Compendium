@@ -1,13 +1,20 @@
 import { displayedText } from "@/common/translations";
+import { isAxiosError } from 'axios';
 import { toast } from "sonner"
 
 function onError(error: Error, position?: "top-left" | "top-center" | "top-right" | "bottom-left" | "bottom-center" | "bottom-right") 
 {
+    const status = isAxiosError(error) ? error.response?.status : undefined;
+    const review = isAxiosError(error) && (status === 409 || !error.response)
+        && /^\/characters\/[^/]+\/(equipment|combat|details)$/.test(error.config?.url ?? '');
     toast(displayedText.error, {
         description: (
-            <pre className="mt-2 w-[320px] rounded-md bg-secondary p-4 text-primary">
-                <code>{error.message}</code>
-            </pre>
+            <div className="mt-2 min-w-0 max-w-full rounded-md bg-secondary p-3 text-primary [overflow-wrap:anywhere]">
+                {review && status === 409 ? displayedText.compendium_changed_elsewhere : error.message}
+                {review && <a className="mt-2 block underline" href={window.location.href} target="_blank" rel="noopener noreferrer">
+                    {displayedText.compendium_review_changes}
+                </a>}
+            </div>
         ),
         position
     });
@@ -17,7 +24,7 @@ function onSuccess(sideEffect: () => void, position?: "top-left" | "top-center" 
 {
     toast(displayedText.success, {
         description: (
-            <p className="mt-2 w-[320px] rounded-md bg-secondary p-4 text-primary">
+            <p className="mt-2 max-w-full rounded-md bg-secondary p-4 text-primary">
                 {displayedText.updatedSuccessfully}
             </p>
         ),

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
+import { membershipSnapshot } from '@/domain/characters/characterMembership';
 import { createPendingDraft } from '@/__tests__/fixtures/aiCharacterDraft';
 import { CharacterMembershipError, CharacterMembershipConflictError } from '@/persistence/characters/characterMembershipErrors';
 
@@ -27,11 +28,12 @@ function request(method: string, body: unknown, key: string | null = 'key-b', ra
 }
 const context = (id = 'character') => ({ params: Promise.resolve({ id }) });
 const sheet = createPendingDraft().proposal!;
+const equipmentMembership = { weaponsIds: [], armorsIds: [], shieldsIds: [], inventoryIds: [], mountsIds: [] };
 const updates = [
   { name: 'statistics', handle: statistics, write: repository.updateCharacterStatistics, body: sheet.statistics },
   { name: 'talents', handle: talents, write: repository.updateCharacterTalents, body: sheet.talents },
   { name: 'buffs', handle: buffs, write: repository.updateCharacterBuffs, body: sheet.buffs },
-  { name: 'equipment', handle: equipment, write: repository.updateCharacterEquipment, body: sheet.equipment },
+  { name: 'equipment', handle: equipment, write: repository.updateCharacterEquipment, body: { ...sheet.equipment, expectedMembership: equipmentMembership } },
 ];
 
 beforeEach(() => {
@@ -68,7 +70,7 @@ describe('character batch reads', () => {
   });
 });
 
-describe.each(updates)('character $name writes', ({ handle, write, body }) => {
+describe.each(updates)('character $name writes', ({ name, handle, write, body }) => {
   it.each([null, 'bad'])('requires a valid key (%s)', async key => {
     expect((await handle(request('PUT', body, key), context())).status).toBe(key ? 403 : 401);
     expect(write).not.toHaveBeenCalled();
@@ -82,11 +84,17 @@ describe.each(updates)('character $name writes', ({ handle, write, body }) => {
   });
 
   it('passes only the validated key and preserves the successful response', async () => {
-    write.mockResolvedValue(true);
+    const updated = membershipSnapshot({ weaponsIds: ['entry'] });
+    write.mockResolvedValue(name === 'equipment' ? updated : true);
     const response = await handle(request('PUT', body), context());
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ status: 200 });
-    expect(write).toHaveBeenCalledExactlyOnceWith('character', expect.any(Object), 'key-b');
+    if (name === 'equipment') {
+      expect(await response.json()).toEqual({ expectedMembership: updated });
+      expect(write).toHaveBeenCalledExactlyOnceWith('character', sheet.equipment, { apiKey: 'key-b', expectedMembership: equipmentMembership });
+    } else {
+      expect(await response.json()).toEqual({ status: 200 });
+      expect(write).toHaveBeenCalledExactlyOnceWith('character', expect.any(Object), 'key-b');
+    }
   });
 
   it('returns the same 404 for a missing or inaccessible character', async () => {
@@ -104,6 +112,14 @@ describe.each(updates)('character $name writes', ({ handle, write, body }) => {
     expect(response.status).toBe(500);
     expect(await response.json()).toEqual({ message: 'Server error' });
   });
+});
+
+it('rejects legacy and partial equipment snapshots instead of overwriting newer assignments', async () => {
+  for (const body of [sheet.equipment, { ...sheet.equipment, expectedMembership: { weaponsIds: [] } }]) {
+    const response = await equipment(request('PUT', body), context());
+    expect(response.status).toBe(400);
+  }
+  expect(repository.updateCharacterEquipment).not.toHaveBeenCalled();
 });
 
 describe('character deletion', () => {

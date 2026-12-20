@@ -1,8 +1,10 @@
-import type { MembershipKind, MembershipResult } from '@/domain/characters/characterMembership';
+import type { CompendiumMembershipKind, MembershipResult } from '@/domain/characters/characterMembership';
 import type { CharacterWithRelations } from '@/persistence/mappings/characterMapping';
 
-type MembershipField = MembershipKind | `${MembershipKind}Ids`;
-export type MembershipPatch = Partial<Pick<CharacterWithRelations, MembershipField>>;
+type MembershipRows = {
+  [K in CompendiumMembershipKind]: Omit<CharacterWithRelations[K][number], 'characterIds'>[];
+};
+export type MembershipPatch = Partial<MembershipRows & Pick<CharacterWithRelations, `${CompendiumMembershipKind}Ids`>>;
 export type MembershipWriteResult = MembershipResult & { characterPatch?: MembershipPatch };
 
 /** Only merge the confirmed category. Other sections retain their original snapshots. */
@@ -11,5 +13,6 @@ export function applyMembershipResult(character: CharacterWithRelations, result:
   const entries = result.characterPatch?.[result.kind];
   const ids = result.characterPatch?.[`${result.kind}Ids`];
   if (!entries || !ids) return undefined;
-  return { ...character, [result.kind]: entries, [`${result.kind}Ids`]: ids };
+  const rows = entries.map(entry => ({ ...entry, characterIds: [result.characterId] }));
+  return { ...character, [result.kind]: rows, [`${result.kind}Ids`]: ids };
 }

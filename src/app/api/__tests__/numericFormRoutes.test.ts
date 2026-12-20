@@ -118,7 +118,7 @@ const base = CreateEmptyCharacter({ name: 'Testowa postać', shortName: 'Test', 
 const characterSections = [
   { section: 'statistics', body: () => ({ characteristics: base.characteristics, attributes: base.attributes }), field: 'attributes.fencing.bonus', load: () => import('../characters/[id]/statistics/route') },
   { section: 'talents', body: () => ({ talents: [CreateDefaultTalent()] }), field: 'talents.0.bonus', load: () => import('../characters/[id]/talents/route') },
-  { section: 'equipment', body: () => ({ weapons: [CreateDefaultWeapon()], armors: [], shields: [], mounts: [], inventory: [] }), field: 'weapons.0.range', load: () => import('../characters/[id]/equipment/route') },
+  { section: 'equipment', body: () => ({ weapons: [CreateDefaultWeapon()], armors: [], shields: [], mounts: [], inventory: [], expectedMembership: { weaponsIds: [], armorsIds: [], shieldsIds: [], mountsIds: [], inventoryIds: [] } }), field: 'weapons.0.range', load: () => import('../characters/[id]/equipment/route') },
   { section: 'buffs', body: () => ({ buffProfiles: [createDefaultBuffProfile()], activeBuffProfileIds: [], stanceModifierProfiles: [], activeStanceModifierProfileIds: [], stateModifierProfiles: [], activeStateModifierProfileIds: [], otherModifierProfiles: [], activeOtherModifierProfileIds: [] }), field: 'buffProfiles.0.health.bonus', load: () => import('../characters/[id]/buffs/route') },
 ];
 

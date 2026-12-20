@@ -17,7 +17,7 @@ import { includeAllRelations } from '@/infrastructure/searchQueries/characters/a
 import { BuffsDto } from '@/persistence/schemas/characters/buffs/buffsSchema';
 import { CharacterValidationError } from '@/persistence/characters/characterErrors';
 import { characterVisibilityWhere } from '@/persistence/characterVisibility';
-import { membershipSnapshot, type CharacterMembershipSnapshot } from '@/domain/characters/characterMembership';
+import { membershipSnapshot, type CharacterMembershipSnapshot, type EquipmentMembership } from '@/domain/characters/characterMembership';
 import { rethrowMembershipConflict, withMembershipSnapshot, membershipSnapshotSelect, type GuardedCharacter } from './membershipSnapshot';
 import { perkHasChanges, perkSaveSelect } from './unchangedPerks';
 import type { Prisma } from '@prisma/client';
@@ -106,24 +106,10 @@ export async function updateCharacterTalents(id: string, characterTalents: Talen
   });
 }
 
-export async function updateCharacterEquipment(id: string, characterEquipment: EquipmentDto, apiKey: string)
-  : Promise<boolean>
+export async function updateCharacterEquipment(id: string, characterEquipment: EquipmentDto, guard: { expectedMembership: EquipmentMembership; apiKey: string })
 {
-  return withCharacterAccess(id, apiKey, async tx => {
-    const characterToUpdate = await tx.character.findUnique
-    ({
-      where: { id },
-      select:
-      {
-        weaponsIds: true,
-        armorsIds: true,
-        shieldsIds: true,
-        inventoryIds: true,
-        mountsIds: true
-      }
-    });
-
-    if (!characterToUpdate) return false;
+  return withMembershipSnapshot(id, guard.expectedMembership, guard.apiKey, async (tx, character) => {
+    const characterToUpdate = membershipSnapshot(character);
 
     const existingWeaponIds = await fetchExistingEntityIds(tx.weapon, characterEquipment.weapons, characterToUpdate.weaponsIds);
     const existingArmorIds = await fetchExistingEntityIds(tx.armor, characterEquipment.armors, characterToUpdate.armorsIds);
@@ -149,10 +135,11 @@ export async function updateCharacterEquipment(id: string, characterEquipment: E
     const updatedCharacter = await tx.character.update
     ({
       where: { id },
-      data: characterEquipmentPersistenceModel
+      data: characterEquipmentPersistenceModel,
+      select: membershipSnapshotSelect,
     });
 
-    return !!updatedCharacter;
+    return membershipSnapshot(updatedCharacter);
   });
 }
 

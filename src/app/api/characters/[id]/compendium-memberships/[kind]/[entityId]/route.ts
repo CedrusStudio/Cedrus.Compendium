@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
+import { isEquipmentKind } from '@/domain/characters/characterMembership';
 import { getValidatedApiKey } from '@/lib/apiKeyValidation';
-import { characterMembershipSchema, membershipParamsSchema } from '@/persistence/schemas/characters/characterMembershipSchema';
+import { characterMembershipSchema, equipmentMembershipCommandSchema, membershipParamsSchema } from '@/persistence/schemas/characters/characterMembershipSchema';
 import { setCharacterMembership } from '@/persistence/characters/characterMembershipRepository';
 import { CharacterMembershipError } from '@/persistence/characters/characterMembershipErrors';
 
@@ -8,10 +9,17 @@ export async function PUT(request: Request, context: { params: Promise<{ id: str
   const apiKey = getValidatedApiKey(request);
   if (typeof apiKey !== 'string') return apiKey;
   const params = membershipParamsSchema.safeParse(await context.params);
-  const body = characterMembershipSchema.safeParse(await request.json().catch(() => null));
-  if (!params.success || !body.success) return NextResponse.json({ message: 'Nieprawidłowe dane przypisania.' }, { status: 400 });
+  if (!params.success) return NextResponse.json({ message: 'Nieprawidłowe dane przypisania.' }, { status: 400 });
+  const { id, kind, entityId } = params.data;
+  const input = await request.json().catch(() => null);
   try {
-    const { id, kind, entityId } = params.data;
+    if (isEquipmentKind(kind)) {
+      const body = equipmentMembershipCommandSchema.safeParse(input);
+      if (!body.success) return NextResponse.json({ message: 'Nieprawidłowe dane przypisania lub brak migawki ekwipunku.' }, { status: 400 });
+      return NextResponse.json(await setCharacterMembership(id, kind, entityId, body.data.present, apiKey, body.data.expectedIds));
+    }
+    const body = characterMembershipSchema.safeParse(input);
+    if (!body.success) return NextResponse.json({ message: 'Nieprawidłowe dane przypisania.' }, { status: 400 });
     return NextResponse.json(await setCharacterMembership(id, kind, entityId, body.data.present, apiKey));
   } catch (error) {
     if (error instanceof CharacterMembershipError) return NextResponse.json({ message: error.message }, { status: error.status });

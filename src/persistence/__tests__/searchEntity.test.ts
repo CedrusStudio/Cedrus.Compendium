@@ -290,24 +290,53 @@ describe('search dispatch and pagination', () => {
     expect(maneuverFindMany).toHaveBeenCalledWith(expect.objectContaining({ where, take: 5 }));
   });
 
-  it('preserves relation includes on lookups by ID', async () => {
+  it('keeps catalog by-ID lookups free of reverse character associations', async () => {
     const spell = { id: 'spell-1', name: 'Ogień' };
-    spellFindUnique.mockResolvedValue(spell);
+    spellFindUnique.mockResolvedValue({
+      ...spell, characterIds: ['private'], characters: [{ id: 'private', apiKeys: ['other'] }],
+    });
     await expect(searchEntityById('spell-1', { entity: 'spell', include: { characters: true } })).resolves.toEqual(spell);
-    expect(spellFindUnique).toHaveBeenCalledWith({ where: { id: 'spell-1' }, include: { characters: true } });
-    const character = { id: 'character-1', apiKeys: ['KEY'], perks: [] };
-    characterFindUnique.mockResolvedValue(character);
+    expect(spellFindUnique).toHaveBeenCalledWith({ where: { id: 'spell-1' }, include: {} });
+  });
+
+  it('preserves authorized character fields and removes reverse associations from included catalog records', async () => {
+    const character = { id: 'character-1', apiKeys: ['KEY'], perksIds: ['perk'], perks: [{ id: 'perk' }] };
+    characterFindUnique.mockResolvedValue({
+      ...character, perks: [{ id: 'perk', characterIds: ['private'], characters: [{ apiKeys: ['other'] }] }],
+    });
     await expect(searchEntityById('character-1', { entity: 'character', include: { perks: true } }, 'KEY')).resolves.toEqual(character);
     expect(characterFindUnique).toHaveBeenCalledWith({ where: { id: 'character-1' }, include: { perks: true } });
+  });
+
+  it('omits reverse fields from typed catalog search and never consults them for filtering or sorting', async () => {
+    const maneuver = { id: 'maneuver-1', name: 'Pchnięcie' };
+    maneuverFindMany.mockResolvedValue([{ ...maneuver, characterIds: ['private'], characters: [{ id: 'private' }] }]);
+    await expect(searchEntity({
+      entity: 'maneuver', select: { id: true, name: true, characterIds: true, characters: true, _count: true },
+      search: { name: 'Pchnięcie', characterIds: ['private'] },
+      exclude: { characterIds: ['private'] },
+      sort: [{ 'characters.apiKeys': 'asc', name: 'asc' }],
+    })).resolves.toEqual([maneuver]);
+    expect(maneuverFindMany).toHaveBeenCalledWith(expect.objectContaining({
+      select: { id: true, name: true }, where: { name: { contains: 'Pchnięcie', mode: 'insensitive' } },
+      orderBy: [{ name: 'asc' }],
+    }));
+  });
+
+  it('removes reverse metadata from character list includes', async () => {
+    const character = { id: 'character-1', apiKeys: ['KEY'], weaponsIds: ['weapon'], weapons: [{ id: 'weapon' }] };
+    characterFindMany.mockResolvedValue([{ ...character, weapons: [{ id: 'weapon', characterIds: ['private'] }] }]);
+    await expect(searchEntity({ entity: 'character', include: { weapons: true } }, 'KEY')).resolves.toEqual([character]);
   });
 
   it('passes category aliases into the same aggregation as requirements and offset', async () => {
     loadTagFacetIndex.mockResolvedValue(buildTagFacetIndex('maneuvers', [
       { key: 'role', label: 'Rola', order: 0, entities: ['maneuvers'], selectionMode: 'multi', supportsNone: true },
     ], [{ tag: 'osłona', facetKey: 'role', aliases: [{ alias: 'zasłona', entities: ['maneuvers'] }] }]));
-    maneuverAggregate.mockResolvedValue([{ _id: 'maneuver-1', name: 'Pchnięcie' }]);
+    maneuverAggregate.mockResolvedValue([{ _id: 'maneuver-1', name: 'Pchnięcie', characterIds: ['private'] }]);
     await expect(searchEntity({
       entity: 'maneuver', requirementFilters: [{ kind: 'text', text: 'trening' }],
+      search: { characterIds: ['private'] }, sort: [{ characterIds: 'asc' }],
       tagFacetFilters: [{ facetKey: 'role', tags: ['osłona'] }], pagination: { pageNumber: 2, pageSize: 10 },
     })).resolves.toEqual([{ id: 'maneuver-1', name: 'Pchnięcie' }]);
     expect(loadTagFacetIndex).toHaveBeenCalledExactlyOnceWith('maneuvers');
@@ -315,6 +344,7 @@ describe('search dispatch and pagination', () => {
     const [query] = maneuverAggregate.mock.calls[0];
     expect(query.pipeline).toEqual(expect.arrayContaining([{ $skip: 10 }, { $limit: 10 }]));
     expect(query.pipeline[0].$match.$and).toContainEqual({ tags: { $in: ['osłona', 'zasłona'] } });
+    expect(JSON.stringify(query.pipeline)).not.toContain('characterIds');
   });
 
   it('converts aggregate spell costs after normalizing the database ID', async () => {

@@ -9,7 +9,67 @@ import { toSpell } from '@/persistence/mappings/spellMappings';
 import { buildRequirementSearchPipeline } from '@/persistence/requirementSearchPipeline';
 import { characterVisibilityWhere, isCharacterVisible, canUseMineOnlyVisibility, CharacterVisibilityWhere } from '@/persistence/characterVisibility';
 
+import { includeAllRelations } from '@/infrastructure/searchQueries/characters/allCharacterRelations';
+
 const CHARACTER_ENTITY = 'character';
+const characterRelations = Object.keys(includeAllRelations);
+const reverseCharacterFields = new Set(['characters', 'characterIds', '_count']);
+
+type SearchRow = Record<string, unknown>;
+
+/** Reverse lookups use the dedicated endpoint, which applies character visibility. */
+function isSearchFieldAllowed(field: string, allowApiKeys = false): boolean
+{
+  return field.split('.').every(part => !reverseCharacterFields.has(part) && (allowApiKeys || part !== 'apiKeys'));
+}
+
+function withoutPrivateSearchFields<T>(fields: Record<string, T>): Record<string, T>
+{
+  return Object.fromEntries(Object.entries(fields).filter(([field]) => isSearchFieldAllowed(field)));
+}
+
+function safeProjection(projection: Select, allowApiKeys = false): Select
+{
+  const result: Select = {};
+  for (const [field, value] of Object.entries(projection))
+  {
+    if (!isSearchFieldAllowed(field, allowApiKeys)) continue;
+    if (typeof value === 'boolean') result[field] = value;
+    else if (value && typeof value === 'object')
+    {
+      const nested = safeProjection(value);
+      if (Object.keys(nested).length > 0) result[field] = nested;
+    }
+  }
+  return result;
+}
+
+function safeMapping(payload: SearchByIdEntityPayload, includeFallback: Record<string, boolean>)
+{
+  return createMapping(
+    { select: payload.select && safeProjection(payload.select, payload.entity === CHARACTER_ENTITY) },
+    Object.fromEntries(Object.entries(includeFallback).filter(([field, value]) =>
+      isSearchFieldAllowed(field) && typeof value === 'boolean',
+    )),
+  );
+}
+
+function catalogSearchRow(row: SearchRow): SearchRow
+{
+  return withoutPrivateSearchFields(row);
+}
+
+function characterSearchRow(row: SearchRow): SearchRow
+{
+  const result = { ...row };
+  for (const relation of characterRelations)
+  {
+    const value = row[relation];
+    if (Array.isArray(value)) result[relation] = value.map(catalogSearchRow);
+    else if (value && typeof value === 'object') result[relation] = catalogSearchRow(value as SearchRow);
+  }
+  return result;
+}
 
 // Mongo aggregateRaw returns the id as `_id`; the app expects `id`.
 function normalizeRawDoc(doc: Record<string, unknown>): Record<string, unknown>
@@ -25,7 +85,8 @@ export async function searchEntityById<TMappedResult>(id: string, payload: Searc
   {
     const findByIdInput = createSearchByIdInput(id, payload, payload.include);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    return await (prisma[payload.entity as any] as any).findUnique(findByIdInput) as TMappedResult[];
+    const result: SearchRow | null = await (prisma[payload.entity as any] as any).findUnique(findByIdInput);
+    return (result && catalogSearchRow(result)) as unknown as TMappedResult[];
   }
 
   // Characters can be scoped to specific API keys. Mongo/Prisma `findUnique`
@@ -46,7 +107,7 @@ export async function searchEntityById<TMappedResult>(id: string, payload: Searc
 
   if (!apiKeysWasRequested) delete result.apiKeys;
 
-  return result as unknown as TMappedResult[];
+  return characterSearchRow(result) as unknown as TMappedResult[];
 }
 
 type FindByIdInput =
@@ -58,7 +119,7 @@ type FindByIdInput =
 
 function createSearchByIdInput(id: string, payload: SearchByIdEntityPayload, includeFallback: Record<string, boolean> = {}): FindByIdInput
 {
-  const mapping = createMapping(payload, includeFallback);
+  const mapping = safeMapping(payload, includeFallback);
 
   return {
     where: { id },
@@ -93,6 +154,9 @@ export async function searchEntity<TMappedResult>(payload: SearchEntityPayload, 
   // Wave 6.2: several filters may arrive at once (AND); `collectRequirementFilters`
   // folds the singular and plural payload fields into one list.
   const requirementFilters = collectRequirementFilters(payload);
+  const search = payload.search && withoutPrivateSearchFields(payload.search);
+  const exclude = payload.exclude && withoutPrivateSearchFields(payload.exclude);
+  const sort = payload.sort?.map(withoutPrivateSearchFields).filter(entry => Object.keys(entry).length > 0);
 
   // Wave 10.3: facet conditions are resolved ONCE, before the execution path is
   // chosen, and rendered for whichever path runs. Building them separately per
@@ -102,9 +166,9 @@ export async function searchEntity<TMappedResult>(payload: SearchEntityPayload, 
   if (requirementFilters.length > 0 && payload.entity !== CHARACTER_ENTITY)
   {
     const pipeline = buildRequirementSearchPipeline({
-      search: payload.search,
-      exclude: payload.exclude,
-      sort: payload.sort,
+      search,
+      exclude,
+      sort,
       offset: isOffsetPagination(payload.pagination) ? payload.pagination : undefined,
       requirementFilters,
       extraConditions: toMongoTagConditions(tagFacetConditions),
@@ -112,7 +176,7 @@ export async function searchEntity<TMappedResult>(payload: SearchEntityPayload, 
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const raw = await (prisma[payload.entity as any] as any).aggregateRaw({ pipeline });
-    const normalized = (Array.isArray(raw) ? raw : []).map((doc: Record<string, unknown>) => normalizeRawDoc(doc));
+    const normalized = (Array.isArray(raw) ? raw : []).map((doc: SearchRow) => catalogSearchRow(normalizeRawDoc(doc)));
 
     if (payload.entity === 'spell')
     {
@@ -124,16 +188,17 @@ export async function searchEntity<TMappedResult>(payload: SearchEntityPayload, 
     return normalized as unknown as TMappedResult[];
   }
 
-  const findInput = createSearchInput(payload, apiKey, payload.include, toPrismaTagConditions(tagFacetConditions));
+  const findInput = createSearchInput({ ...payload, search, exclude, sort }, apiKey, payload.include, toPrismaTagConditions(tagFacetConditions));
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const results = await (prisma[payload.entity as any] as any).findMany(findInput);
+  const results: SearchRow[] = await (prisma[payload.entity as any] as any).findMany(findInput);
+  const projected = results.map(payload.entity === CHARACTER_ENTITY ? characterSearchRow : catalogSearchRow);
 
   if (payload.entity === 'spell')
   {
-    return results.map(toSpell) as TMappedResult[];
+    return (projected as unknown as Parameters<typeof toSpell>[0][]).map(toSpell) as TMappedResult[];
   }
 
-  return results as TMappedResult[];
+  return projected as unknown as TMappedResult[];
 }
 
 // Type definitions for Prisma where clause structure
@@ -165,7 +230,7 @@ function createSearchInput(payload: SearchEntityPayload, apiKey: string | null |
   const includeFilters = createFiltering(payload);
   const excludeFilters = createExcludeFiltering(payload);
   const sorting = createSorting(payload);
-  const mapping = createMapping(payload, includeFallback);
+  const mapping = safeMapping(payload, includeFallback);
 
   // Build where clause with proper Prisma NOT syntax. Every active condition
   // (user filters, exclude filters, character-visibility) is collected and

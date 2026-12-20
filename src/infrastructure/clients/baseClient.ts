@@ -45,10 +45,9 @@ client.interceptors.request.use
 
     return config;
   },
-  (error) => 
-  {
-    return Promise.reject(error);
-  }
+  (error) => { throw error; },
+  // Capture the same access context the caller checked before issuing a write.
+  { synchronous: true }
 );
 
 // Add response interceptor for better error handling

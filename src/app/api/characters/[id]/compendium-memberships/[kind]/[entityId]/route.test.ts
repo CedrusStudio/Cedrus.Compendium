@@ -25,6 +25,18 @@ describe('PUT character compendium membership', () => {
     expect(response.status).toBe(200);
     expect(repository).toHaveBeenCalledWith('character', kind, 'entry', true, 'valid');
   });
+  it.each(['weapons', 'armors', 'shields', 'inventory', 'mounts'])('accepts a guarded desired state for %s', async kind => {
+    repository.mockResolvedValue({ characterId: 'character', kind: 'weapons', entityId: 'entry', present: true, changed: true });
+    const response = await PUT(request({ present: true, expectedIds: [] }), params(kind));
+    expect(response.status).toBe(200);
+    expect(repository).toHaveBeenCalledWith('character', kind, 'entry', true, 'valid', []);
+  });
+  it.each([{ present: true }, { present: true, expectedIds: null }, { present: false, expectedIds: [''] }])(
+    'rejects a missing or invalid equipment baseline', async body => {
+      expect((await PUT(request(body), params('inventory'))).status).toBe(400);
+      expect(repository).not.toHaveBeenCalled();
+    },
+  );
   it.each([{}, { present: 'true' }, { present: true, name: 'Changed' }, { toggle: true }])('rejects an invalid/over-specified body', async body => {
     expect((await PUT(request(body), params())).status).toBe(400);
     expect(repository).not.toHaveBeenCalled();

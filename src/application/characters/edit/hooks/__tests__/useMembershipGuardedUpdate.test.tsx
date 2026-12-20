@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { useMembershipGuardedUpdate } from '../useMembershipGuardedUpdate';
 import { membershipSnapshot } from '@/domain/characters/characterMembership';
 import type { Character } from '@/domain/characters/Character';
+import type { EquipmentDto } from '@/persistence/schemas/characters/equipment/equipmentSchema';
 import type { DetailsDto } from '@/persistence/schemas/characters/headerSchema';
 vi.mock('@/infrastructure/clients/charactersClient', () => ({ default: { updateMembershipSection: vi.fn() } }));
 import client from '@/infrastructure/clients/charactersClient';
@@ -19,6 +20,17 @@ describe('guarded editor snapshots', () => {
     expect(client.updateMembershipSection).toHaveBeenLastCalledWith('a', 'details', {}, { perksIds: ['old'] });
     await act(async () => result.current('a', {} as DetailsDto));
     expect(client.updateMembershipSection).toHaveBeenLastCalledWith('a', 'details', {}, { perksIds: ['saved'] });
+  });
+  it('guards equipment with all five original arrays even after refreshing an open editor', async () => {
+    const character = { id: 'a', membershipSnapshot: membershipSnapshot({ inventoryIds: ['old'] }) } as Character;
+    const updated = { ...character, membershipSnapshot: membershipSnapshot({ inventoryIds: ['old', 'new'] }) };
+    vi.mocked(client.updateMembershipSection).mockRejectedValueOnce(new Error('Conflict'));
+    const { result, rerender } = renderHook(({ value }) => useMembershipGuardedUpdate(value, 'equipment'), { initialProps: { value: character } });
+    rerender({ value: updated });
+    await expect(result.current('a', {} as EquipmentDto)).rejects.toThrow('Conflict');
+    expect(client.updateMembershipSection).toHaveBeenLastCalledWith('a', 'equipment', {}, {
+      weaponsIds: [], armorsIds: [], shieldsIds: [], inventoryIds: ['old'], mountsIds: [],
+    });
   });
   it('does not replace the snapshot after a conflict', async () => {
     const character = { id: 'a', membershipSnapshot: membershipSnapshot({ perksIds: ['old'] }) } as Character;

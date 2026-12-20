@@ -1,4 +1,10 @@
 import { randomUUID } from 'node:crypto';
+import { PrismaClient } from '@prisma/client';
+import { defaultWeapon } from '@/domain/characters/equipment/Weapon';
+import { defaultArmor } from '@/domain/characters/equipment/Armor';
+import { defaultShield } from '@/domain/characters/equipment/Shield';
+import { defaultInventoryItem } from '@/domain/characters/equipment/Item';
+import { defaultMount } from '@/domain/characters/equipment/Mount';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 const testUrl = vi.hoisted(() => {
@@ -15,7 +21,7 @@ const testUrl = vi.hoisted(() => {
 vi.mock('@/lib/env', () => ({ adminApiKeys: ['test-key'] }));
 
 import prisma from '@/lib/prisma';
-import { setCharacterMembership } from '../characterMembershipRepository';
+import { setCharacterMembership, setMembershipInTransaction } from '../characterMembershipRepository';
 import {
   updateCharacterCombat, updateCharacterDetails, updateCharacterStatistics, updateCharacterTalents,
   updateCharacterBuffs, updateCharacterEquipment, deleteCharacter, getCharactersVisibleToApiKeyByIds,
@@ -24,7 +30,7 @@ import { withCharacterAccess } from '../withCharacterAccess';
 import { createPendingDraft } from '@/__tests__/fixtures/aiCharacterDraft';
 import { toCharacterHeaderPersistenceModel, toCharacter } from '@/persistence/mappings/characterMapping';
 import { includeAllRelations } from '@/infrastructure/searchQueries/characters/allCharacterRelations';
-import { membershipSnapshot } from '@/domain/characters/characterMembership';
+import { equipmentKinds, equipmentLimits, membershipSnapshot, type EquipmentKind } from '@/domain/characters/characterMembership';
 import { CharacterMembershipConflictError } from '../characterMembershipErrors';
 import { defaultSpell, defaultPower } from '@/domain/characters/combat/Power';
 import { toSpellPersistenceModel } from '@/persistence/mappings/spellMappings';
@@ -32,6 +38,7 @@ import { toSpellPersistenceModel } from '@/persistence/mappings/spellMappings';
 describe.skipIf(!testUrl)('character membership against real MongoDB', () => {
   const characterIds: string[] = [];
   const entityIds: string[] = [];
+  const equipmentIds: string[] = [];
   const key = 'test-key';
   async function expectConflict(promise: Promise<unknown>) {
     try { await promise; throw new Error('Expected conflict'); } catch (error) {
@@ -57,12 +64,34 @@ describe.skipIf(!testUrl)('character membership against real MongoDB', () => {
     return id;
   }
 
+
+  async function createEquipmentEntry(kind: EquipmentKind) {
+    const { ulid } = await vi.importActual<typeof import('ulid')>('ulid');
+    const id = ulid();
+    const base = { id, name: 'Fikcyjny wpis', tags: [], characterIds: [] };
+    const args = { where: { id } };
+    equipmentIds.push(id);
+    switch (kind) {
+      case 'weapons': return { id, original: await prisma.weapon.create({ data: { ...defaultWeapon, ...base } }), read: () => prisma.weapon.findUniqueOrThrow(args) };
+      case 'armors': return { id, original: await prisma.armor.create({ data: { ...defaultArmor, ...base } }), read: () => prisma.armor.findUniqueOrThrow(args) };
+      case 'shields': return { id, original: await prisma.shield.create({ data: { ...defaultShield, ...base } }), read: () => prisma.shield.findUniqueOrThrow(args) };
+      case 'inventory': return { id, original: await prisma.inventoryItem.create({ data: { ...defaultInventoryItem, ...base } }), read: () => prisma.inventoryItem.findUniqueOrThrow(args) };
+      case 'mounts': return { id, original: await prisma.mount.create({ data: { ...defaultMount, ...base } }), read: () => prisma.mount.findUniqueOrThrow(args) };
+    }
+  }
+
   beforeAll(async () => { await prisma.$connect(); });
   afterAll(async () => {
     await prisma.character.deleteMany({ where: { id: { in: characterIds } } });
     const where = { id: { in: entityIds } };
     await Promise.all([prisma.maneuver.deleteMany({ where }), prisma.perk.deleteMany({ where }), prisma.stance.deleteMany({ where }), prisma.state.deleteMany({ where }),
       prisma.spell.deleteMany({ where }), prisma.powerSpecification.deleteMany({ where })]);
+    const equipmentWhere = { id: { in: equipmentIds } };
+    await Promise.all([
+      prisma.weapon.deleteMany({ where: equipmentWhere }), prisma.armor.deleteMany({ where: equipmentWhere }),
+      prisma.shield.deleteMany({ where: equipmentWhere }), prisma.inventoryItem.deleteMany({ where: equipmentWhere }),
+      prisma.mount.deleteMany({ where: equipmentWhere }),
+    ]);
     await prisma.$disconnect();
   });
 
@@ -76,7 +105,7 @@ describe.skipIf(!testUrl)('character membership against real MongoDB', () => {
       () => updateCharacterStatistics(hidden.id, data.statistics, key),
       () => updateCharacterTalents(hidden.id, data.talents, key),
       () => updateCharacterBuffs(hidden.id, data.buffs, key),
-      () => updateCharacterEquipment(hidden.id, data.equipment, key),
+      () => updateCharacterEquipment(hidden.id, data.equipment, { expectedMembership: membershipSnapshot(hidden), apiKey: key }),
       () => deleteCharacter(hidden.id, key),
     ];
     for (const operation of operations) {
@@ -92,7 +121,7 @@ describe.skipIf(!testUrl)('character membership against real MongoDB', () => {
       await updateCharacterStatistics(character.id, data.statistics, key);
       await updateCharacterTalents(character.id, data.talents, key);
       await updateCharacterBuffs(character.id, data.buffs, key);
-      await updateCharacterEquipment(character.id, data.equipment, key);
+      await updateCharacterEquipment(character.id, data.equipment, { expectedMembership: membershipSnapshot(character), apiKey: key });
       await deleteCharacter(character.id, key);
       expect(await prisma.character.findUnique({ where: { id: character.id } })).toBeNull();
     }
@@ -372,5 +401,183 @@ describe.skipIf(!testUrl)('character membership against real MongoDB', () => {
     expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1);
     expect(results.find(result => result.status === 'rejected')).toMatchObject({ reason: { status: 422 } });
     expect((await prisma.character.findUniqueOrThrow({ where: { id: character.id } })).stancesIds).toHaveLength(20);
+  });
+
+  describe('equipment membership and full forms', () => {
+    it.each(equipmentKinds)('updates both sides for %s and reconciles a replay after a lost response', async (kind) => {
+      const character = await createCharacter();
+      const entry = await createEquipmentEntry(kind);
+      const idsField = `${kind}Ids` as const;
+
+      // The write committed, but only the replay response is available to the caller.
+      await setCharacterMembership(character.id, kind, entry.id, true, key, []);
+      const result = await setCharacterMembership(character.id, kind, entry.id, true, key, []);
+      expect(result).toMatchObject({
+        changed: false,
+        characterPatch: { [idsField]: [entry.id], [kind]: [{ id: entry.id }] },
+      });
+      const reconnect = new PrismaClient({ datasourceUrl: testUrl });
+      try {
+        expect(await reconnect.character.findUniqueOrThrow({ where: { id: character.id } }))
+          .toEqual({ ...character, [idsField]: [entry.id] });
+      } finally {
+        await reconnect.$disconnect();
+      }
+      expect(await entry.read()).toEqual({ ...entry.original, characterIds: [character.id] });
+      const [fullCharacter] = await getCharactersVisibleToApiKeyByIds([character.id], key);
+      expect(fullCharacter.equipment[kind]).toEqual([expect.objectContaining({ id: entry.id })]);
+
+      await expect(setCharacterMembership(character.id, kind, entry.id, false, key, [entry.id]))
+        .resolves.toMatchObject({ changed: true, characterPatch: { [idsField]: [], [kind]: [] } });
+      await expect(setCharacterMembership(character.id, kind, entry.id, false, key, [entry.id]))
+        .resolves.toMatchObject({ changed: false });
+      expect(await entry.read()).toEqual(entry.original);
+      expect(await prisma.character.findUniqueOrThrow({ where: { id: character.id } })).toEqual(character);
+    });
+
+    it('uses the item ID for duplicate names and preserves the other character sharing the item', async () => {
+      const first = await createCharacter();
+      const second = await createCharacter(['other-owner']);
+      const item = await createEquipmentEntry('inventory');
+      const duplicate = await createEquipmentEntry('inventory');
+      expect(item.original.name).toBe(duplicate.original.name);
+      await setCharacterMembership(second.id, 'inventory', item.id, true, 'other-owner', []);
+      const result = await setCharacterMembership(first.id, 'inventory', item.id, true, key, []);
+      expect(result.characterPatch?.inventory?.[0]).not.toHaveProperty('characterIds');
+      expect(JSON.stringify(result.characterPatch)).not.toContain(second.id);
+      const otherBefore = await prisma.character.findUniqueOrThrow({ where: { id: second.id } });
+      await setCharacterMembership(first.id, 'inventory', item.id, false, key, [item.id]);
+      expect(await item.read()).toEqual({ ...item.original, characterIds: [second.id] });
+      expect(await duplicate.read()).toEqual(duplicate.original);
+      expect(await prisma.character.findUniqueOrThrow({ where: { id: second.id } })).toEqual(otherBefore);
+    });
+
+    it('rejects a missing target and detaches its orphaned legacy ID', async () => {
+      const character = await createCharacter();
+      const missing = randomUUID();
+      await prisma.character.update({ where: { id: character.id }, data: { inventoryIds: [missing] } });
+      await expect(setCharacterMembership(character.id, 'inventory', missing, true, key, [missing]))
+        .rejects.toMatchObject({ status: 404 });
+      expect((await prisma.character.findUniqueOrThrow({ where: { id: character.id } })).inventoryIds).toEqual([missing]);
+      await setCharacterMembership(character.id, 'inventory', missing, false, key, [missing]);
+      expect(await prisma.character.findUniqueOrThrow({ where: { id: character.id } })).toEqual(character);
+    });
+
+    it('enforces capacity across concurrent requests, replays at capacity and preserves over-limit records', async () => {
+      const character = await createCharacter();
+      const existing = Array.from({ length: equipmentLimits.weapons - 1 }, () => randomUUID());
+      await prisma.character.update({ where: { id: character.id }, data: { weaponsIds: existing } });
+      const a = await createEquipmentEntry('weapons');
+      const b = await createEquipmentEntry('weapons');
+      const results = await Promise.allSettled([
+        setCharacterMembership(character.id, 'weapons', a.id, true, key, existing),
+        setCharacterMembership(character.id, 'weapons', b.id, true, key, existing),
+      ]);
+      expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1);
+      expect(results.find(result => result.status === 'rejected')).toMatchObject({ reason: { status: 409 } });
+      const atCapacity = (await prisma.character.findUniqueOrThrow({ where: { id: character.id } })).weaponsIds;
+      const [added, rejected] = atCapacity.includes(a.id) ? [a, b] : [b, a];
+      expect(atCapacity).toEqual([...existing, added.id]);
+      expect(await added.read()).toEqual({ ...added.original, characterIds: [character.id] });
+      expect(await rejected.read()).toEqual(rejected.original);
+      await expect(setCharacterMembership(character.id, 'weapons', added.id, true, key, existing))
+        .resolves.toMatchObject({ changed: false });
+      await expect(setCharacterMembership(character.id, 'weapons', rejected.id, true, key, atCapacity))
+        .rejects.toMatchObject({ status: 422 });
+
+      const legacy = [...atCapacity, randomUUID(), randomUUID()];
+      await prisma.character.update({ where: { id: character.id }, data: { weaponsIds: legacy } });
+      await setCharacterMembership(character.id, 'weapons', added.id, false, key, legacy);
+      expect((await prisma.character.findUniqueOrThrow({ where: { id: character.id } })).weaponsIds)
+        .toEqual(legacy.filter(id => id !== added.id));
+      expect(await added.read()).toEqual(added.original);
+    });
+
+    it('rolls back both sides if a transaction fails after assigning an item', async () => {
+      const character = await createCharacter();
+      const item = await createEquipmentEntry('inventory');
+      await expect(prisma.$transaction(async tx => {
+        await setMembershipInTransaction(tx, character.id, 'inventory', item.id, true, key, []);
+        throw new Error('Abort synthetic equipment transaction');
+      })).rejects.toThrow('Abort synthetic equipment transaction');
+      expect(await prisma.character.findUniqueOrThrow({ where: { id: character.id } })).toEqual(character);
+      expect(await item.read()).toEqual(item.original);
+    });
+
+    it('rejects the MongoDB write conflict when access changes after the transaction read', async () => {
+      const character = await createCharacter([key]);
+      const item = await createEquipmentEntry('inventory');
+      let accessed!: () => void;
+      let resume!: () => void;
+      const accessRead = new Promise<void>(resolve => { accessed = resolve; });
+      const revoked = new Promise<void>(resolve => { resume = resolve; });
+      const transaction = prisma.$transaction(async tx => {
+        await tx.character.findUniqueOrThrow({ where: { id: character.id } });
+        accessed();
+        await revoked;
+        await setMembershipInTransaction(tx, character.id, 'inventory', item.id, true, key, []);
+      });
+      const rejected = expect(transaction).rejects.toMatchObject({ code: 'P2034' });
+      await accessRead;
+      try {
+        await prisma.character.update({ where: { id: character.id }, data: { apiKeys: ['other-owner'] } });
+      } finally {
+        resume();
+      }
+      await rejected;
+      await expect(setCharacterMembership(character.id, 'inventory', item.id, true, key, []))
+        .rejects.toMatchObject({ status: 404 });
+      expect(await prisma.character.findUniqueOrThrow({ where: { id: character.id } }))
+        .toEqual({ ...character, apiKeys: ['other-owner'] });
+      expect(await item.read()).toEqual(item.original);
+    });
+
+    it('checks route authorization, rejects legacy and stale forms, and saves after reloading', async () => {
+      const { NextRequest } = await import('next/server');
+      const { PUT: saveEquipment } = await import('@/app/api/characters/[id]/equipment/route');
+      const { PUT: saveMembership } = await import('@/app/api/characters/[id]/compendium-memberships/[kind]/[entityId]/route');
+      const character = await createCharacter([key]);
+      const hidden = await createCharacter(['other-owner']);
+      const item = await createEquipmentEntry('inventory');
+      const weapon = await createEquipmentEntry('weapons');
+      const route = 'http://localhost/api/characters/' + character.id;
+      const narrow = (id: string, apiKey: string, body: unknown) =>
+        saveMembership(new Request(route + '/compendium-memberships/inventory/' + item.id, {
+          method: 'PUT', headers: { 'x-api-key': apiKey }, body: JSON.stringify(body),
+        }), { params: Promise.resolve({ id, kind: 'inventory', entityId: item.id }) });
+      const full = (body: unknown) =>
+        saveEquipment(new NextRequest(route + '/equipment', {
+          method: 'PUT', headers: { 'x-api-key': key }, body: JSON.stringify(body),
+        }), { params: Promise.resolve({ id: character.id }) });
+      const form = { weapons: [weapon.original], armors: [], shields: [], inventory: [], mounts: [] };
+      const baseline = membershipSnapshot(character);
+      const expectedMembership = {
+        weaponsIds: baseline.weaponsIds, armorsIds: baseline.armorsIds, shieldsIds: baseline.shieldsIds,
+        inventoryIds: baseline.inventoryIds, mountsIds: baseline.mountsIds,
+      };
+      const assign = { present: true, expectedIds: [] };
+      expect((await narrow(character.id, '', assign)).status).toBe(401);
+      expect((await narrow(character.id, 'wrong-key', assign)).status).toBe(403);
+      expect((await narrow(hidden.id, key, assign)).status).toBe(404);
+      expect((await narrow(character.id, key, { present: true })).status).toBe(400);
+      expect((await narrow(character.id, key, assign)).status).toBe(200);
+      expect((await full(form)).status).toBe(400);
+      expect((await full({ ...form, expectedMembership })).status).toBe(409);
+      expect(await prisma.character.findUniqueOrThrow({ where: { id: character.id } }))
+        .toEqual({ ...character, inventoryIds: [item.id] });
+      expect(await weapon.read()).toEqual(weapon.original);
+
+      const [fresh] = await getCharactersVisibleToApiKeyByIds([character.id], key);
+      const saved = await full({
+        ...form, inventory: fresh.equipment.inventory, expectedMembership: { ...expectedMembership, inventoryIds: [item.id] },
+      });
+      expect(saved.status).toBe(200);
+      expect(await saved.json()).toMatchObject({ expectedMembership: { inventoryIds: [item.id], weaponsIds: [weapon.id] } });
+      expect(await prisma.character.findUniqueOrThrow({ where: { id: character.id } }))
+        .toEqual({ ...character, inventoryIds: [item.id], weaponsIds: [weapon.id] });
+      expect(await prisma.character.findUniqueOrThrow({ where: { id: hidden.id } })).toEqual(hidden);
+      expect(await item.read()).toEqual({ ...item.original, characterIds: [character.id] });
+      expect(await weapon.read()).toEqual({ ...weapon.original, characterIds: [character.id] });
+    });
   });
 });

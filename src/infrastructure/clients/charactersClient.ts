@@ -7,7 +7,7 @@ import { CopyCreateCharacterDto } from '@/persistence/schemas/characters/copyCha
 import { BuffsDto } from '@/persistence/schemas/characters/buffs/buffsSchema';
 import { type OwningEntity, type OwningCharacter } from '@/common/global/owningEntity';
 import client from '@/infrastructure/clients/baseClient';
-import type { CharacterMembershipSnapshot, MembershipKind } from '@/domain/characters/characterMembership';
+import type { CharacterMembershipSnapshot, CompendiumMembershipKind } from '@/domain/characters/characterMembership';
 import type { MembershipWriteResult } from '@/persistence/characters/characterMembershipResult';
 import { MAX_CHARACTER_IDS_PER_REQUEST } from '@/persistence/schemas/characters/characterIdsSchema';
 import type { Character } from '@/domain/characters/Character';
@@ -54,31 +54,19 @@ const charactersClient =
     },
 
     //Updates
-    setMembership: async (id: string, kind: MembershipKind, entityId: string, present: boolean): Promise<MembershipWriteResult> =>
+    setMembership: async (id: string, kind: CompendiumMembershipKind, entityId: string, present: boolean, expectedIds?: string[]): Promise<MembershipWriteResult> =>
     {
-        const response = await client.put(`${characterPathSegment}/${id}/compendium-memberships/${kind}/${encodeURIComponent(entityId)}`, { present });
+        const response = await client.put(`${characterPathSegment}/${id}/compendium-memberships/${kind}/${encodeURIComponent(entityId)}`, { present, expectedIds });
         return response.data;
     },
-    updateMembershipSection: async (id: string, section: 'combat' | 'details', data: CombatDto | DetailsDto, expectedMembership: Partial<CharacterMembershipSnapshot>): Promise<CharacterMembershipSnapshot> =>
+    updateMembershipSection: async (id: string, section: 'combat' | 'details' | 'equipment', data: CombatDto | DetailsDto | EquipmentDto, expectedMembership: Partial<CharacterMembershipSnapshot>): Promise<CharacterMembershipSnapshot> =>
     {
         const response = await client.put(`${characterPathSegment}/${id}/${section}`, { ...data, expectedMembership });
         return response.data.expectedMembership;
     },
-    updateDetails: async (id: string, characterData: DetailsDto): Promise<void> =>
-    {
-        await client.put(`${characterPathSegment}/${id}/details`, characterData);
-    },
-    updateCombat: async (id: string, characterData: CombatDto): Promise<void>  =>
-    {
-        await client.put(`${characterPathSegment}/${id}/combat`, characterData);
-    },
     updateStatistics: async (id: string, characterData: StatisticsDto): Promise<void> =>
     {
         await client.put(`${characterPathSegment}/${id}/statistics`, characterData);
-    },
-    updateEquipment: async (id: string, characterData: EquipmentDto): Promise<void> =>
-    {
-        await client.put(`${characterPathSegment}/${id}/equipment`, characterData);
     },
     updateTalents: async (id: string, talent: TalentsDto): Promise<void> =>
     {

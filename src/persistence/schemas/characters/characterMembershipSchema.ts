@@ -1,15 +1,20 @@
 import { z } from 'zod';
-import { membershipKinds } from '@/domain/characters/characterMembership';
+import { compendiumMembershipKinds, membershipKinds } from '@/domain/characters/characterMembership';
 
 export const membershipKindSchema = z.enum(membershipKinds);
 export const membershipParamsSchema = z.object({
   id: z.string().trim().min(1).max(200),
-  kind: membershipKindSchema,
+  kind: z.enum(compendiumMembershipKinds),
   entityId: z.string().trim().min(1).max(200),
 }).strict();
 export const characterMembershipSchema = z.object({ present: z.boolean() }).strict();
 
 const ids = z.array(z.string().min(1)).max(10_000);
+export const equipmentMembershipSchema = z.object({
+  weaponsIds: ids, armorsIds: ids, shieldsIds: ids, inventoryIds: ids, mountsIds: ids,
+}, { error: 'Brak lub nieprawidłowa migawka ekwipunku. Odśwież postać przed zapisem.' }).strict();
+export const equipmentMembershipCommandSchema = characterMembershipSchema.extend({ expectedIds: ids });
+
 export const detailsMembershipSchema = z.object({ perksIds: ids }).strict();
 export const combatMembershipSchema = z.object({
   maneuversIds: ids, stancesIds: ids, statesIds: ids,

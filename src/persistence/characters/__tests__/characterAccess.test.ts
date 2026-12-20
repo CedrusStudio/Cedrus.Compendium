@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { membershipSnapshot } from '@/domain/characters/characterMembership';
 import { Prisma } from '@prisma/client';
 import { createPendingDraft } from '@/__tests__/fixtures/aiCharacterDraft';
 import { CharacterMembershipError, CharacterMembershipConflictError } from '../characterMembershipErrors';
@@ -18,12 +19,13 @@ const tx = {
   weapon: { findMany: mocks.weapon },
 };
 const sheet = createPendingDraft().proposal!;
+const equipmentGuard = { apiKey: 'key-b', expectedMembership: membershipSnapshot({}) };
 const writes = [
   { name: 'delete', run: () => deleteCharacter('target', 'key-b') },
   { name: 'statistics', run: () => updateCharacterStatistics('target', sheet.statistics, 'key-b') },
   { name: 'talents', run: () => updateCharacterTalents('target', sheet.talents, 'key-b') },
   { name: 'buffs', run: () => updateCharacterBuffs('target', sheet.buffs, 'key-b') },
-  { name: 'equipment', run: () => updateCharacterEquipment('target', sheet.equipment, 'key-b') },
+  { name: 'equipment', run: () => updateCharacterEquipment('target', sheet.equipment, equipmentGuard) },
   { name: 'details', run: () => updateCharacterDetails('target', { ...sheet.header, perks: [] }, { apiKey: 'key-b', expectedMembership: {} }) },
   { name: 'combat', run: () => updateCharacterCombat('target', sheet.combat, { apiKey: 'key-b', expectedMembership: {} }) },
 ];
@@ -56,8 +58,8 @@ describe('atomic section writes', () => {
 
   it('uses the same transaction for equipment reads and nested writes', async () => {
     const empty = { ...sheet.equipment, weapons: [], armors: [], shields: [], inventory: [], mounts: [] };
-    await expect(updateCharacterEquipment('target', empty, 'key-b')).resolves.toBe(true);
-    expect(mocks.find).toHaveBeenCalledTimes(2);
+    await expect(updateCharacterEquipment('target', empty, equipmentGuard)).resolves.toEqual(membershipSnapshot({}));
+    expect(mocks.find).toHaveBeenCalledOnce();
     expect(mocks.update).toHaveBeenCalledOnce();
   });
 

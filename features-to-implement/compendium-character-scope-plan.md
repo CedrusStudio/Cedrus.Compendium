@@ -2,8 +2,7 @@
 
 Pierwsze wydanie zaimplementowano 18 października 2026 na gałęzi `codex/plan-compendium-character-scope`. Testy integracyjne
 poniżej dotyczą zapisu manewrów, atutów, postaw i stanów w tym zakresie.
-[Roadmapa](../ROADMAP.md#otwarte-prace) prowadzi dalsze akcje dla wyposażenia,
-zaklęć, mocy i ras. Ich propozycje i warunki zapisu zachowano w
+[Bieżący kontrakt zapisu](../docs/development.md#character-relationships) i [roadmapa](../ROADMAP.md#otwarte-prace) opisują stan rozszerzeń. Pierwotne propozycje zachowano w
 [zakresie kategorii](#4-zakres-kategorii-i-kolejność-udostępniania).
 
 ### Wynik implementacji
@@ -12,7 +11,7 @@ Gotowe: wspólny panel i sesyjny wybór postaci, status posiadania po ID, filtr 
 
 Ochrona zapisu używa **odczytu snapshotu i nested write w tej samej transakcji MongoDB**. Test rzeczywistego connectora wykazał, że filtr list nie obsługuje `isSet`; transakcyjny odczyt obsługuje również starsze dokumenty bez tablic ID. Nie było potrzeby wprowadzania liczników wersji ani backfillu. Osierocone ID, którego rekord biblioteki został wcześniej usunięty, jest odpinane osobną gałęzią w tej samej transakcji, ponieważ zwykłe Prisma `disconnect` ignoruje brakujący rekord.
 
-Weryfikacja: **1974 testy zakończone sukcesem, 12 pominiętych**, pełny TypeScript i build produkcyjny; osobno **10 testów integracyjnych** na odizolowanym lokalnym MongoDB z replikacją (domyślnie są wśród testów pomijanych). W przeglądarce sprawdzono panel, reset po zmianie klucza, przypisanie i odpięcie, pusty repertuar, zachowanie kontekstu/filtra przy zmianie kategorii oraz ich odtworzenie po przeładowaniu. Poniższe sekcje zachowują analizę wyjściową i specyfikację; rozszerzenia A/B są dalszym zakresem.
+Weryfikacja: **1974 testy zakończone sukcesem, 12 pominiętych**, pełny TypeScript i build produkcyjny; osobno **10 testów integracyjnych** na odizolowanym lokalnym MongoDB z replikacją (domyślnie są wśród testów pomijanych). W przeglądarce sprawdzono panel, reset po zmianie klucza, przypisanie i odpięcie, pusty repertuar, zachowanie kontekstu/filtra przy zmianie kategorii oraz ich odtworzenie po przeładowaniu. Poniższe sekcje zachowują analizę wyjściową i specyfikację; stan rozszerzeń prowadzi roadmapa.
 
 Powtórzenie integracji (wymaga dedykowanego lokalnego MongoDB z replikacją):
 
