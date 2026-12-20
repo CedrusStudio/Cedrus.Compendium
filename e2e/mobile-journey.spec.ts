@@ -24,14 +24,12 @@ async function selectCharacter(page: Page, name: RegExp) {
 test('M01 latest search combines name, rank and facet; return restores character scope', async ({ page }, testInfo) => {
   let releaseOldSearch!: () => void;
   const oldSearch = new Promise<void>(resolve => { releaseOldSearch = resolve; });
-  let oldRequested!: () => void;
-  const oldStarted = new Promise<void>(resolve => { oldRequested = resolve; });
+
   const result = 'Najnowszy atut';
   await page.route('**/api/search', async route => {
     const body: SearchEntityPayload = route.request().postDataJSON();
     if (body.entity !== 'perk') return route.fallback();
     if (body.search?.name === 'starszy') {
-      oldRequested();
       await oldSearch;
       return route.fulfill({ json: [perk('old', 'Stary wynik')] });
     }
@@ -41,9 +39,13 @@ test('M01 latest search combines name, rank and facet; return restores character
   });
   await page.goto(path);
   const search = page.getByRole('textbox', { name: 'Szukaj po nazwie...' });
-  await search.fill('starszy');
-  await oldStarted;
+  await expect(page.getByRole('button', { name: 'Switch to jasny' })).toBeVisible();
   try {
+    await Promise.all([
+      page.waitForRequest(request => new URL(request.url()).pathname === '/api/search' &&
+        request.postDataJSON()?.search?.name === 'starszy', { timeout: 10_000 }),
+      search.fill('starszy'),
+    ]);
     await search.fill('najnowszy');
     await page.getByRole('spinbutton', { name: 'ranga', exact: true }).fill('1');
     await page.getByRole('button', { name: 'Filtruj', exact: true }).click();
@@ -136,7 +138,7 @@ test('M03 validation, rejected draft and single successful retry at a short heig
     requests.push(route.request().method());
     if (requests.length > 1) return route.fallback();
     await failure;
-    await route.fulfill({ status: 409, json: { error: 'Kontrolowany konflikt formularza' } });
+    await route.fulfill({ status: 409, json: { message: 'Kontrolowany konflikt formularza' } });
   });
   const original = page.viewportSize()!;
   await page.goto(`/characters/${characterId}/edit?tab=character`);
@@ -163,6 +165,13 @@ test('M03 validation, rejected draft and single successful retry at a short heig
     expect(requests).toEqual(['PUT']);
   } finally { releaseFailure(); }
   await expect(save).toBeEnabled();
+  const rejection = page.getByText('Kontrolowany konflikt formularza', { exact: true });
+  await expect(rejection).toBeInViewport();
+  await expect.poll(() => rejection.evaluate(element => {
+    const bounds = element.getBoundingClientRect();
+    return bounds.left >= 0 && bounds.right <= innerWidth + 1;
+  })).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath('rejected-draft.png') });
   await expect(description).toHaveValue(text);
   const response = page.waitForResponse(item => item.url().endsWith('/details') && item.ok());
   await save.click();
@@ -176,8 +185,8 @@ test('M04 character selector scrolls locally and Escape returns focus after rota
   await page.goto(path);
   const trigger = page.getByRole('button', { name: 'Wybierz postać', exact: true });
   const dialog = page.getByRole('dialog');
-  await trigger.focus();
-  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Switch to jasny' })).toBeVisible();
+  await trigger.press('Enter');
   await expect(dialog).toBeVisible();
   await page.setViewportSize({ width: 844, height: 390 });
   await expectPageFits(page);
@@ -206,12 +215,14 @@ test('M05 empty perk search differs from an error and retry clears loading', asy
   await expect(error).toBeVisible();
   await expect(empty).toHaveCount(0);
   await expectPageFits(page);
+  await error.scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath('search-error.png') });
   fail = false;
   await page.getByRole('button', { name: 'Spróbuj ponownie', exact: true }).click();
   await expect(error).toHaveCount(0);
   await expect(empty).toBeVisible();
   await expectPageFits(page);
+  await empty.scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath('search-empty.png') });
 });
 
