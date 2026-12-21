@@ -10,12 +10,12 @@
 import { useQuery } from "@tanstack/react-query";
 import combatLabClient, { type SavedSimulationDto } from "@/infrastructure/clients/combatLabClient";
 import { useApiKey } from "@/common/hooks/useApiKey";
-import type { CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
+import { selectDefaultOffense, type CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { SimulationSummary } from "@/domain/combat-lab/simulation/RawResult";
 import { ManeuverBreakdown } from "./ManeuverBreakdown";
 import { OutcomeBreakdown } from "./OutcomeBreakdown";
 import { sharedCombatantIdNoticePl } from "@/domain/combat-lab/i18n/labels";
-import { toOffenseString } from "@/domain/characters/combat/Offense";
+import { formatSnapshotAttack, SnapshotPerks } from "../builder/SnapshotAttack";
 import { Button } from "@/common/components/ui/button";
 
 export function SimulationReport({ id }: { id: string })
@@ -74,13 +74,14 @@ export function SimulationReport({ id }: { id: string })
 
 function CombatantCard({ label, snapshot }: { label: string; snapshot: CombatantSnapshot })
 {
-  const offense = snapshot.defaultOffenseId ? snapshot.offenses.find(o => o.id === snapshot.defaultOffenseId) ?? snapshot.offenses[0] : snapshot.offenses[0];
+  const offense = selectDefaultOffense(snapshot);
   return (
     <div className="rounded border p-3 text-sm">
       <div className="text-xs text-muted-foreground">{label}</div>
       <div className="font-semibold">{snapshot.name}</div>
       <div>HP: {snapshot.maxHp}{snapshot.barrier > 0 ? ` (+${snapshot.barrier} bariery)` : ""}</div>
-      <div>Atak: {offense ? toOffenseString(offense.leadingWeapon) || "—" : "—"} · {snapshot.attackKind}</div>
+      <div>Atak: {offense ? formatSnapshotAttack(offense) : "—"} · {snapshot.attackKind}</div>
+      <SnapshotPerks snapshot={snapshot} />
       <div>Manewry: {snapshot.maneuvers.length}</div>
     </div>
   );

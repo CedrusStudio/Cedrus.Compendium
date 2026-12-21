@@ -11,6 +11,7 @@
  * is free to pass an already-duplicated character in.
  */
 
+import { canFocusOffense, readWarriorPerks, withWeaponFocus, type FocusContribution, type WarriorPerks } from "@/domain/characters/combat/warriorPerks";
 import type { Character } from "@/domain/characters/Character";
 import type { Defense } from "@/domain/characters/combat/Defense";
 import type { Offense } from "@/domain/characters/combat/Offense";
@@ -87,6 +88,8 @@ export type CombatantSnapshot =
   defaultDefenseId?: string;
   offenses: Offense[];
   defaultOffenseId?: string;
+  /** Informational: the numbers are already baked into the snapshot. */
+  warriorPerks?: WarriorPerks & { focusOffenseId?: string };
   maneuvers: ManeuverDefinition[];
   /** Castable damage spells resolved to combat actions (empty if none / no specs loaded). */
   spells: SnapshotSpell[];
@@ -139,6 +142,9 @@ export type SnapshotOptions =
   maneuverDefinitions?: ManeuverDefinition[];
   /** Basic-attack mode. Defaults to "melee". */
   attackKind?: AttackKind;
+  offenseId?: string;
+  /** Explicit comparison for one saved offense, never inferred from its bonuses. */
+  focusOffenseId?: string;
   /**
    * Per-simulation buffs (point 6). Replace WHICH of the character's own buff
    * profiles are active for this run — independent of what's toggled on the
@@ -231,6 +237,15 @@ export function toCombatantSnapshot(character: Character, options: SnapshotOptio
   const maneuvers =
     options.maneuverDefinitions ?? buffed.maneuvers.map(toManeuverDefinition);
 
+  const perks = readWarriorPerks(buffed.perks ?? []);
+  const defaultOffenseId = options.offenseId && buffed.offenses.some(o => o.id === options.offenseId)
+    ? options.offenseId : buffed.defaultOffenseId;
+  const selected = selectDefaultOffense({ offenses: buffed.offenses, defaultOffenseId });
+  const focusOffenseId = options.attackKind !== "rangedMagic" && perks.weaponFocus > 0
+    && (!options.offenseId || options.offenseId === selected?.id)
+    && selected?.id === options.focusOffenseId && canFocusOffense(buffed.offenses, options.focusOffenseId)
+    ? options.focusOffenseId : undefined;
+
   return {
     id: buffed.id,
     name: buffed.name,
@@ -240,8 +255,11 @@ export function toCombatantSnapshot(character: Character, options: SnapshotOptio
     lethalHealth: buffed.health.lethalHealth,
     defenses: buffed.defenses,
     defaultDefenseId: buffed.defaultDefenseId,
-    offenses: buffed.offenses,
-    defaultOffenseId: buffed.defaultOffenseId,
+    offenses: focusOffenseId
+      ? buffed.offenses.map(o => o === selected ? withWeaponFocus(o, perks.weaponFocus) : o)
+      : buffed.offenses,
+    defaultOffenseId,
+    ...(perks.greaterFencing || perks.weaponFocus ? { warriorPerks: { ...perks, focusOffenseId } } : {}),
     maneuvers,
     spells: buildSpells(buffed.powers, options.powerSpecifications, options.spellOffenseSelection),
     stance: options.stance,
@@ -260,13 +278,21 @@ export function toCombatantSnapshot(character: Character, options: SnapshotOptio
 }
 
 /** The offense a combatant leads with (default, or the first available). */
-export function selectDefaultOffense(snapshot: CombatantSnapshot): Offense | undefined
+export function selectDefaultOffense(snapshot: Pick<CombatantSnapshot, "offenses" | "defaultOffenseId">): Offense | undefined
 {
   if (snapshot.offenses.length === 0) return undefined;
   const byDefault = snapshot.defaultOffenseId
     ? snapshot.offenses.find(o => o.id === snapshot.defaultOffenseId)
     : undefined;
   return byDefault ?? snapshot.offenses[0];
+}
+
+/** Informational contribution after actual dice removal. No second application. */
+export function focusContribution(snapshot: CombatantSnapshot, offenseId: string, dice: number): FocusContribution | undefined
+{
+  const perks = snapshot.warriorPerks;
+  if (!perks?.weaponFocus || snapshot.attackKind === "rangedMagic") return undefined;
+  return { dice, grade: perks.weaponFocus, added: perks.focusOffenseId === offenseId };
 }
 
 /** The defense a combatant guards with (default, or the first available). */

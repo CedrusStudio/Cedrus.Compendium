@@ -45,3 +45,39 @@ effects with the authoring schema, followed by examples of each effect firing
 and failing to fire. Perks have no standalone Combat Lab effects field. Check
 whether a perk is already represented by effective character statistics before
 proposing any additional calculation.
+
+## W3 perk review
+
+The offline catalog marks the point at which to check each rank. `sheet` means
+check an entered statistic, `profile` means inspect an attack or defense setup,
+and `event` means the rule depends on an outcome or timing in combat. Use
+`manual` for mixed cases and unreviewed names or ranks. These labels help route
+a review. Only the two families below have W3 behavior in the application.
+
+| Held perk | Owner ruling and check |
+| --- | --- |
+| Większy Fechtunek I–XII | The base Fechtunek on the sheet already includes this perk. With rank VIII, a base of 8 and a separate +1 produce a test modifier of 9. Leave the entered parry value intact. |
+| Skupienie na Broni I–III | Players enter total weapon bonuses. By default the displayed share is assumed to be included. If the chosen physical profile omits the perk, explicitly add the rank once to each rolled weapon die. Count both weapons, including phantom and ranged dice. Exclude ordinary damage pools and spells. |
+
+Use the highest valid rank held on the character for each exact family name.
+The application cannot tell which bonuses went into a manual total. Only enable
+the comparison for a profile missing the entire perk. The character card and
+Combat Lab each have their own temporary choice. Switching attack profiles
+clears the choice. A missing or ambiguous profile cannot receive the extra
+bonus. The stored character and the printed profile keep the entered values.
+
+For two main-hand dice and one off-hand die, rank II represents +6 in the full
+profile. If a defense removes one of those dice, the contribution becomes +4
+before final damage mitigation. A miss earns no damage. The attack log uses
+the actual weapon dice. A weapon written as `2(k8+3)` receives +3 twice,
+while the damage pool `2k8+3` receives +3 once.
+
+Combat Lab saves the effective snapshot with its choice. Replay consumes this
+snapshot directly. The `duel-4` rules version also corrects the expected
+weapon damage used for AI decisions. Earlier summaries remain readable.
+Re-run earlier configurations under current rules to obtain a new result.
+
+See the [offline preparation steps](../scripts/README.md#guarded-content-change-sets)
+and [sheet-to-duel checks](../src/domain/combat-lab/engine/__tests__/warriorPerks.test.ts).
+Event-dependent perks still need separate rule decisions and implementation.
+Editing prose never grants a combat effect.

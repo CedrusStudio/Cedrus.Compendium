@@ -322,7 +322,7 @@ export type ForbiddenActionKind = "attack" | "maneuvers" | "stanceChange" | "spe
  * consumes one extra die roll.
  *   - "advantage"    → roll the whole offense twice, keep the higher total.
  *   - "disadvantage" → roll twice, keep the lower total.
- *   - "extraDie"     → add one weapon die of rank `grade` (k = grade × 2).
+ *   - "extraDie"     → add a separate damage die of rank `grade` (k = grade × 2).
  */
 export type RollModifierKind = "advantage" | "disadvantage" | "extraDie" | "meleeDamage";
 

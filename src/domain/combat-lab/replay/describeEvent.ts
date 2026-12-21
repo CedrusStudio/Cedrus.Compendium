@@ -4,6 +4,7 @@
  * (combatant id → display name) so the domain stays free of UI concerns.
  */
 
+import type { FocusContribution } from "@/domain/characters/combat/warriorPerks";
 import type { CombatEvent } from "@/domain/combat-lab/engine/CombatLog";
 import { STAT_BUFF_DEFENSE_DICE } from "@/domain/combat-lab/effects/statBuff";
 import {
@@ -18,6 +19,13 @@ export type NameLookup = (id: string) => string;
 
 const controlLabel = (control: string): string =>
   controlNounsPl[control as ControlKind] ?? control;
+
+function focusLabel(focus?: FocusContribution): string
+{
+  if (!focus) return "";
+  const origin = focus.added ? "doliczone" : "w profilu";
+  return ` (Skupienie na Broni ${origin} · ${focus.dice} × ${focus.grade} = +${focus.dice * focus.grade})`;
+}
 
 export function describeEvent(event: CombatEvent, nameOf: NameLookup): string
 {
@@ -38,11 +46,11 @@ export function describeEvent(event: CombatEvent, nameOf: NameLookup): string
       if (event.resistance > 0) parts.push(`odporność −${event.resistance}`);
       if (event.reduction > 0) parts.push(`redukcja −${event.reduction}`);
       const how = parts.length > 0 ? ` (${parts.join(", ")})` : "";
-      return `${nameOf(event.actorId)} atakuje ${nameOf(event.targetId)}: wyrzucono ${event.raw}${event.critical ? " (traf. kryt.)" : ""}, zredukowano ${event.reduced}${how} → zadano ${event.dealt} → ${event.remainingHp} HP`;
+      return `${nameOf(event.actorId)} atakuje ${nameOf(event.targetId)}: wyrzucono ${event.raw}${focusLabel(event.weaponFocus)}${event.critical ? " (traf. kryt.)" : ""}, zredukowano ${event.reduced}${how} → zadano ${event.dealt} → ${event.remainingHp} HP`;
     }
     case "rangedAttack":
       return event.hit
-        ? `${nameOf(event.actorId)} strzela do ${nameOf(event.targetId)}: trafienie (${event.attackRoll} vs ST ${event.st}), wyrzucono ${event.raw}${event.critical ? " (traf. kryt.)" : ""}, zredukowano ${event.reduced} → zadano ${event.dealt} → ${event.remainingHp} HP`
+        ? `${nameOf(event.actorId)} strzela do ${nameOf(event.targetId)}: trafienie (${event.attackRoll} vs ST ${event.st}), wyrzucono ${event.raw}${focusLabel(event.weaponFocus)}${event.critical ? " (traf. kryt.)" : ""}, zredukowano ${event.reduced} → zadano ${event.dealt} → ${event.remainingHp} HP`
         : `${nameOf(event.actorId)} strzela do ${nameOf(event.targetId)}: pudło (${event.attackRoll} vs ST ${event.st})`;
     case "spellCast":
       return event.hit

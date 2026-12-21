@@ -20,7 +20,8 @@ import {
   type CombatantSelection,
   type TempBuffKind,
 } from "@/application/combat-lab/builder/combatantSelection";
-import type { AttackKind } from "@/domain/combat-lab/engine/CombatantSnapshot";
+import { selectDefaultOffense, type AttackKind } from "@/domain/combat-lab/engine/CombatantSnapshot";
+import { canFocusOffense, readWarriorPerks } from "@/domain/characters/combat/warriorPerks";
 import { flattenEffects, type Effect } from "@/domain/combat-lab/effects/Effect";
 import { Card, CardContent, CardHeader, CardTitle } from "@/common/components/ui/card";
 import { Input } from "@/common/components/ui/input";
@@ -53,6 +54,7 @@ export function CombatantPicker({ title, value, onChange }: CombatantPickerProps
 {
   const [search, setSearch] = useState("");
   const shieldId = useId();
+  const focusId = useId();
   const [tempKind, setTempKind] = useState<TempBuffKind>("damage");
   const [tempValue, setTempValue] = useState(1);
   const { characters } = useSearchCharactersSummary(search, emptyUlid);
@@ -63,6 +65,10 @@ export function CombatantPicker({ title, value, onChange }: CombatantPickerProps
   const showShieldChoice = [value?.state, value?.stance, ...(value?.stanceRepertoire ?? [])]
     .some(mode => mode && Object.values(mode.variantsByGrade).some(requiresNoShield))
     || character?.maneuvers?.some(m => m.simulatable !== false && requiresNoShield(m.effects ?? []));
+  const focusGrade = readWarriorPerks(character?.perks ?? []).weaponFocus;
+  const offenseId = character?.offenses.find(o => o.id === value?.offenseId)?.id
+    ?? (character ? selectDefaultOffense(character)?.id : undefined);
+  const focusAvailable = canFocusOffense(character?.offenses ?? [], offenseId);
   const shieldAnswer = SHIELD_ANSWERS.find(answer => answer.usesShield === value?.usesShield);
 
   // Powers that have castable spells AND a specification offering >1 offense —
@@ -135,7 +141,7 @@ export function CombatantPicker({ title, value, onChange }: CombatantPickerProps
               <Label className="text-xs text-muted-foreground">Rodzaj ataku</Label>
               <Select
                 value={value.attackKind}
-                onValueChange={(kind) => onChange({ ...value, attackKind: kind as AttackKind })}
+                onValueChange={(kind) => onChange({ ...value, attackKind: kind as AttackKind, focusOffenseId: undefined })}
               >
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -150,8 +156,8 @@ export function CombatantPicker({ title, value, onChange }: CombatantPickerProps
               <div className="flex flex-col gap-1">
                 <Label className="text-xs text-muted-foreground">Ofensywa</Label>
                 <Select
-                  value={value.offenseId ?? character.defaultOffenseId ?? character.offenses[0]?.id}
-                  onValueChange={(id) => onChange({ ...value, offenseId: id })}
+                  value={offenseId}
+                  onValueChange={(id) => onChange({ ...value, offenseId: id, focusOffenseId: undefined })}
                 >
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -160,6 +166,25 @@ export function CombatantPicker({ title, value, onChange }: CombatantPickerProps
                     ))}
                   </SelectContent>
                 </Select>
+              </div>
+            )}
+
+            {focusGrade > 0 && offenseId && value.attackKind !== "rangedMagic" && (
+              <div className="space-y-1">
+                <label className="flex items-center gap-2 text-sm">
+                  <Checkbox
+                    aria-describedby={focusId}
+                    disabled={!focusAvailable}
+                    checked={focusAvailable && (!value.offenseId || value.offenseId === offenseId) && value.focusOffenseId === offenseId}
+                    onCheckedChange={checked => onChange({ ...value, offenseId, focusOffenseId: checked === true ? offenseId : undefined })}
+                  />
+                  Dolicz Skupienie na Broni (+{focusGrade} na kość broni)
+                </label>
+                <p id={focusId} className="text-xs text-muted-foreground">
+                  {focusAvailable
+                    ? "Tylko dla wybranego ataku w tej symulacji. Jeśli premia jest już w profilu, pozostaw pole puste."
+                    : "Profile ataku mają ten sam identyfikator. Nie można przypisać dodatkowej premii."}
+                </p>
               </div>
             )}
 

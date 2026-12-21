@@ -1,4 +1,5 @@
 import { effectsAuthoringSchema } from "@/domain/combat-lab/effects/effectAuthoringSchema";
+import { auditPerkMechanics } from "@/domain/data-quality/warriorPerkAudit";
 import { reviewDescription } from "@/domain/data-quality/warriorDescriptions";
 import { normalizeRequirementText } from "@/domain/requirements/normalizeRequirementText";
 import { classify, familyKey } from "./scope";
@@ -120,6 +121,7 @@ export function buildReview(source: Source, sourceRevision: string): CatalogRevi
       }
       return {
         id, kind, name, grade, description, ...review, ...usage.get(entry)!, mapping,
+        ...(kind === "Perk" ? { perkAudit: auditPerkMechanics(name, grade) } : {}),
         familyNotes: [], effectsJson: JSON.stringify(entry.effects ?? null, null, 2),
         metadata: metadata(entry), source: kind + ".json · SHA-256 " + source.hashes[kind],
       };

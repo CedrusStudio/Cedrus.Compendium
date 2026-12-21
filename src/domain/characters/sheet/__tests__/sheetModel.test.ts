@@ -238,13 +238,15 @@ describe('buildSheetModel — defenses and offenses', () =>
     expect(model.offenses[0].isDefault).toBe(true);
   });
 
-  it('formats dice and critical the way the app does', () =>
+  it('formats per-die weapon bonuses and flat damage bonuses on the printed sheet', () =>
   {
-    const [offense] = buildSheetModel(createCharacter(), { generatedOn }).offenses;
+    const character = createCharacter();
+    character.offenses[0]!.damageBonus.amount = 2;
+    const [offense] = buildSheetModel(character, { generatedOn }).offenses;
 
     expect(offense.leading).toBe('2(k12+3)');
     expect(offense.leadingCritical).toBe('10-12/+4');
-    expect(offense.damage).toBe('1k10+2');
+    expect(offense.damage).toBe('2k10+2');
     expect(offense.secondary).toBeUndefined();
     expect(offense.additionalDamage).toBeUndefined();
   });

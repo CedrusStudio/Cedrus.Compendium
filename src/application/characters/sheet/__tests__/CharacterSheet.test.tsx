@@ -76,6 +76,18 @@ describe('CharacterSheet', () =>
     expect(screen.getByText('11')).toBeInTheDocument();   // razem
   });
 
+  it('prints warrior perk effects while retaining the existing fencing total', () =>
+  {
+    const model = createModel({
+      perks: [{ id: 'fencing-perk', name: 'Większy Fechtunek', grade: 4, summary: '' }],
+    });
+    render(<CharacterSheet model={model} options={defaultSheetOptions} warriorPerks={{ greaterFencing: 4, weaponFocus: 3 }} />);
+
+    expect(screen.getByText(/Większy Fechtunek daje \+4 do bazowego Fechtunku/)).toBeInTheDocument();
+    expect(screen.getByText(/Skupienie na Broni daje \+3 obrażeń na kość broni/)).toBeInTheDocument();
+    expect(screen.getByText('11')).toBeInTheDocument();
+  });
+
   it('carries no fill-in widgets — it records data, it does not track a fight', () =>
   {
     const { container } = renderSheet(createModel());

@@ -1,4 +1,4 @@
-import { DamageOffense, toCriticalRangeString, toOffenseString, WeaponOffense } from "@/domain/characters/combat/Offense";
+import { DamageOffense, toCriticalRangeString, toDamageOffenseString, toOffenseString, WeaponOffense } from "@/domain/characters/combat/Offense";
 import { useCombatRolls } from '@/application/characters/combat/useCombatRolls';
 import { Character } from "@/domain/characters/Character";
 import { displayedText } from "@/common/translations";
@@ -59,8 +59,8 @@ export default function CharacterOffensesBattleView({ character, initiallyHideAd
       <p>
         <span className={`${colors.offense.leading}`}>{toOffenseString(leadingOffense)}</span>
         {secondaryOffense && <span className={`${colors.offense.secondary}`}>+{toOffenseString(secondaryOffense)}</span>}
-        {toOffenseString(damageBonus, true)}
-        {additionalDamageBonus && toOffenseString(additionalDamageBonus, true)}
+        {toDamageOffenseString(damageBonus, true)}
+        {additionalDamageBonus && toDamageOffenseString(additionalDamageBonus, true)}
       </p>
 
       <p>

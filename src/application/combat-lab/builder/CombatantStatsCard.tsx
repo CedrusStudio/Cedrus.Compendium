@@ -9,7 +9,7 @@
 import { ChevronDown } from "lucide-react";
 import type { CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import { selectDefaultOffense, selectDefaultDefense } from "@/domain/combat-lab/engine/CombatantSnapshot";
-import { toOffenseString } from "@/domain/characters/combat/Offense";
+import { formatSnapshotAttack, SnapshotPerks } from "./SnapshotAttack";
 import { getStatisticTotalTestValue } from "@/domain/characters/statistics/Statistic";
 import { describeManeuver } from "@/domain/combat-lab/effects/describeManeuver";
 import { Card, CardContent } from "@/common/components/ui/card";
@@ -63,13 +63,12 @@ export function CombatantStatsCard({ title, snapshot }: { title: string; snapsho
         {offense && (
           <div>
             <div className="text-xs font-medium text-muted-foreground">Atak</div>
-            <div>{toOffenseString(offense.leadingWeapon) || "—"}
-              {offense.secondaryWeapon ? ` + ${toOffenseString(offense.secondaryWeapon)}` : ""}
-              {offense.damageBonus.amount > 0 || offense.damageBonus.bonus !== 0 ? ` + ${toOffenseString(offense.damageBonus)}` : ""}
-            </div>
+            <div>{formatSnapshotAttack(offense)}</div>
             <div className="text-xs text-muted-foreground">krytyk: szansa {offense.leadingWeapon.critical.range}, siła {offense.leadingWeapon.critical.power}</div>
           </div>
         )}
+
+        <SnapshotPerks snapshot={snapshot} />
 
         {defense && (
           <div>
@@ -109,10 +108,7 @@ export function CombatantStatsCard({ title, snapshot }: { title: string; snapsho
               {snapshot.spells.map(s => (
                 <li key={s.id}>
                   <span className="font-medium">{s.name}</span>
-                  <span className="text-muted-foreground"> — {toOffenseString(s.offense.leadingWeapon) || "—"}
-                    {s.offense.damageBonus.amount > 0 || s.offense.damageBonus.bonus !== 0 ? ` + ${toOffenseString(s.offense.damageBonus)}` : ""}
-                    {` · koszt ${s.costEssence} esencji`}
-                    {s.cooldown ? ` · odnowienie ${s.cooldown}` : ""}</span>
+                  <span className="text-muted-foreground"> — {formatSnapshotAttack(s.offense)}</span>
                 </li>
               ))}
             </ul>

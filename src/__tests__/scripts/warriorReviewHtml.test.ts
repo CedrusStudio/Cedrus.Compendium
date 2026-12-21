@@ -71,6 +71,22 @@ describe('warrior catalog offline review', () => {
     expect(page.querySelector('#family')?.textContent).toContain('Brak rodzin')
   })
 
+  it('keeps the perk audit independent of simulation status and safely renders its notes', () => {
+    const page = open([
+      row({ name: 'Straż' }),
+      row({ kind: 'Perk', name: 'Riposta', mapping: 'not-modeled', perkAudit: { stage: 'event', note: '<b>Warunek</b>' } }),
+      row({ kind: 'Perk', name: 'Inny', mapping: 'not-modeled', perkAudit: { stage: 'manual', note: 'Do oceny' } }),
+    ])
+    select(page, 'perkStage', 'event')
+    expect(page.querySelector('#family h2')?.textContent).toBe('Riposta')
+    expect(page.querySelector('article')?.textContent).toContain('<b>Warunek</b>')
+    expect(page.querySelector('article b')).toBeNull()
+    select(page, 'mapping', 'present')
+    expect(page.querySelectorAll('article')).toHaveLength(0)
+    select(page, 'perkStage', '')
+    expect(page.querySelector('#family h2')?.textContent).toBe('Straż')
+  })
+
   it('paginates families and displays a selected result', () => {
     const page = open(Array.from({ length: 1800 }, (_, index) =>
       row({ name: 'Postawa ' + String(index).padStart(4, '0') })))

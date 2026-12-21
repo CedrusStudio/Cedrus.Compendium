@@ -1,5 +1,6 @@
 import { SheetModel } from "@/domain/characters/sheet/sheetModel";
 import { isSectionEnabled, SheetOptions } from "@/domain/characters/sheet/sheetOptions";
+import type { WarriorPerks } from "@/domain/characters/combat/warriorPerks";
 import HeaderSection from "@/application/characters/sheet/sections/HeaderSection";
 import StatsSection from "@/application/characters/sheet/sections/StatsSection";
 import VitalsSection from "@/application/characters/sheet/sections/VitalsSection";
@@ -19,6 +20,7 @@ type CharacterSheetProps =
 {
   model: SheetModel;
   options: SheetOptions;
+  warriorPerks?: WarriorPerks;
 };
 
 /**
@@ -33,7 +35,7 @@ type CharacterSheetProps =
  * Purely presentational: no state, no client boundary, no arithmetic. All of
  * that already happened in `buildSheetModel`.
  */
-export default function CharacterSheet({ model, options }: CharacterSheetProps)
+export default function CharacterSheet({ model, options, warriorPerks }: CharacterSheetProps)
 {
   return (
     <div className={options.symbolsOnly ? "sheet sheet-symbols-only" : "sheet"}>
@@ -51,7 +53,7 @@ export default function CharacterSheet({ model, options }: CharacterSheetProps)
         )
       }
 
-      {isSectionEnabled(options, 'perks') && <PerksSection perks={model.perks} />}
+      {isSectionEnabled(options, 'perks') && <PerksSection perks={model.perks} warriorPerks={warriorPerks} />}
       {isSectionEnabled(options, 'buffs') && <BuffsSection buffs={model.buffs} />}
       {isSectionEnabled(options, 'description') && <DescriptionSection header={model.header} />}
       {isSectionEnabled(options, 'notes') && <NotesSection />}

@@ -2,7 +2,7 @@ import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import type { Offense } from '@/domain/characters/combat/Offense';
+import type { Offense, WeaponOffense } from '@/domain/characters/combat/Offense';
 
 const offenseHeaderSpy = vi.fn();
 
@@ -38,19 +38,22 @@ vi.mock('@/application/characters/combat/offense/OffenseHeader', () => ({
     selectedOffenseIndex: number;
     setSelectedOffenseIndex: (index: number) => void;
     disableInfo?: boolean;
+    handleRoll: () => void;
+    totalResult: () => number;
   }) => {
     offenseHeaderSpy(props);
 
     return (
       <div>
-        <div data-testid='roll-button'>roll</div>
+        <button type='button' onClick={props.handleRoll}>Roll damage</button>
+        <output>{props.totalResult()}</output>
         {
           props.offenses.length > 1 && (
             <div data-testid='offense-select'>
               <span>{props.offenses[props.selectedOffenseIndex]?.name}</span>
               {
                 props.offenses.map((offense, index) => (
-                  <button key={offense.id} type='button' onClick={() => props.setSelectedOffenseIndex(index)}>
+                  <button key={offense.name} type='button' onClick={() => props.setSelectedOffenseIndex(index)}>
                     {offense.name}
                   </button>
                 ))
@@ -64,7 +67,19 @@ vi.mock('@/application/characters/combat/offense/OffenseHeader', () => ({
 }));
 
 vi.mock('@/application/characters/combat/offense/WeaponDamageWithCriticalSubcard', () => ({
-  WeaponDamageWithCriticalSubcard: ({ name }: { name: string }) => <div>{name}</div>,
+  WeaponDamageWithCriticalSubcard: ({ name, setOffense }: {
+    name: string;
+    setOffense: React.Dispatch<React.SetStateAction<WeaponOffense>>;
+  }) => (
+    <>
+      <button type="button" onClick={() => setOffense(weapon => ({ ...weapon, amount: weapon.amount + 1, bonus: weapon.bonus + 1 }))}>
+        Edit {name}
+      </button>
+      <button type="button" onClick={() => setOffense(weapon => ({ ...weapon, bonus: 0 }))}>
+        Zero {name} bonus
+      </button>
+    </>
+  ),
 }));
 
 vi.mock('@/application/characters/combat/offense/DamageBonusSubcard', () => ({
@@ -111,6 +126,7 @@ describe('OffenseCard', () => {
     render(<OffenseCard offenses={[createOffense()]} />);
 
     expect(screen.queryByTestId('offense-select')).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     expect(screen.getByText('Precise melee attack.')).toBeInTheDocument();
     const toggleButton = screen.getByRole('button', { name: 'Hide description' });
 
@@ -155,6 +171,132 @@ describe('OffenseCard', () => {
 
     expect(screen.getByText('Careful ranged attack.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Hide description' })).toBeInTheDocument();
+  });
+
+  it('compares weapon dice explicitly and clears the choice when switching sets', async () => {
+    const user = userEvent.setup();
+    const first = createOffense();
+    const second = createOffense({ id: 'offense-2', name: 'Bow Shot' });
+    render(<OffenseCard offenses={[first, second]} weaponFocus={3} />);
+
+    const latest = () => offenseHeaderSpy.mock.lastCall?.[0];
+    const toggle = () => screen.getByRole('checkbox', { name: /Dolicz Skupienie na Broni/ });
+    const selectedBonus = () => latest().preset.pools[0].bonus;
+
+    expect(toggle()).not.toBeChecked();
+    expect(selectedBonus()).toBe(2);
+    expect(screen.getByText('Domyślnie uwzględnione Skupienie na Broni +3 na kość × 1 = +3')).toBeInTheDocument();
+
+    await user.click(toggle());
+    expect(toggle()).toBeChecked();
+    expect(selectedBonus()).toBe(5);
+    expect(first.leadingWeapon.bonus).toBe(2);
+    expect(screen.getByText('Doliczone Skupienie na Broni +3 na kość × 1 = +3')).toBeInTheDocument();
+
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0);
+    try
+    {
+      await user.click(screen.getByRole('button', { name: 'Roll damage' }));
+      expect(screen.getByRole('status')).toHaveTextContent('7');
+    }
+    finally
+    {
+      random.mockRestore();
+    }
+
+    await user.click(toggle());
+    expect(selectedBonus()).toBe(2);
+    await user.click(toggle());
+    expect(selectedBonus()).toBe(5);
+
+    await user.click(screen.getByRole('button', { name: 'Bow Shot' }));
+    expect(toggle()).not.toBeChecked();
+    expect(selectedBonus()).toBe(2);
+    await user.click(screen.getByRole('button', { name: 'Sword Strike' }));
+    expect(toggle()).not.toBeChecked();
+    expect(selectedBonus()).toBe(2);
+  });
+
+  it('disables a comparison when the current profile ID becomes ambiguous', async () => {
+    const user = userEvent.setup();
+    const first = createOffense();
+    const duplicate = createOffense({ name: 'Bow Shot' });
+    const { rerender } = render(<OffenseCard offenses={[first]} weaponFocus={3} />);
+    await user.click(screen.getByRole('checkbox', { name: /Dolicz Skupienie na Broni/ }));
+    expect(offenseHeaderSpy.mock.lastCall?.[0].preset.pools[0].bonus).toBe(5);
+
+    rerender(<OffenseCard offenses={[first, duplicate]} weaponFocus={3} />);
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.getByText(/Kilka profili ma ten sam identyfikator/)).toBeInTheDocument();
+    expect(offenseHeaderSpy.mock.lastCall?.[0].preset.pools[0].bonus).toBe(2);
+
+    rerender(<OffenseCard offenses={[first]} weaponFocus={3} />);
+    expect(screen.getByRole('checkbox', { name: /Dolicz Skupienie na Broni/ })).not.toBeChecked();
+    expect(offenseHeaderSpy.mock.lastCall?.[0].preset.pools[0].bonus).toBe(2);
+  });
+
+  it('shows both weapon pools with independent die counts and total bonuses', async () => {
+    const user = userEvent.setup();
+    const first = createOffense();
+    const twoWeapons = createOffense({
+      secondaryWeapon: { ...first.leadingWeapon, amount: 2, bonus: -1, isPhantom: true },
+    });
+    render(<OffenseCard offenses={[twoWeapons]} weaponFocus={3} />);
+
+    expect(screen.getByText(/Liczba kości 1 .* łączna premia na kość \+2/)).toBeInTheDocument();
+    expect(screen.getByText(/Liczba kości 2 .* łączna premia na kość -1/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('checkbox', { name: /Dolicz Skupienie na Broni/ }));
+    expect(screen.getByText(/Liczba kości 1 .* łączna premia na kość \+5/)).toBeInTheDocument();
+    expect(screen.getByText(/Liczba kości 2 .* łączna premia na kość \+2/)).toBeInTheDocument();
+    expect(screen.getByText('Doliczone Skupienie na Broni +3 na kość × 2 = +6')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Edit Secondary' }));
+    expect(screen.getByText(/Liczba kości 3 .* łączna premia na kość \+3/)).toBeInTheDocument();
+    expect(screen.getByText('Doliczone Skupienie na Broni +3 na kość × 3 = +9')).toBeInTheDocument();
+  });
+
+  it('retains a flat pool when no weapon dice are rolled', async () => {
+    const user = userEvent.setup();
+    const profile = createOffense();
+    profile.leadingWeapon.amount = 0;
+    profile.damageBonus = { amount: 0, grade: 4, bonus: 5, isPhantom: false };
+    render(<OffenseCard offenses={[profile]} weaponFocus={2} />);
+    await user.click(screen.getByRole('checkbox', { name: /Dolicz Skupienie na Broni/ }));
+    expect(screen.getByRole('status')).toHaveTextContent(/^0$/);
+    await user.click(screen.getByRole('button', { name: 'Roll damage' }));
+    expect(screen.getByRole('status')).toHaveTextContent(/^5$/);
+  });
+
+  it('keeps the explicit increment separate from an edited weapon bonus and preserves die count', async () => {
+    const user = userEvent.setup();
+    render(<OffenseCard offenses={[createOffense()]} weaponFocus={2} />);
+    const toggle = screen.getByRole('checkbox', { name: /Dolicz Skupienie na Broni/ });
+    const latestPool = () => offenseHeaderSpy.mock.lastCall?.[0].preset.pools[0];
+
+    await user.click(toggle);
+    await user.click(screen.getByRole('button', { name: 'Edit Leading' }));
+    await user.click(screen.getByRole('button', { name: 'Zero Leading bonus' }));
+    expect(latestPool().bonus).toBe(2);
+    expect(screen.getByText('Doliczone Skupienie na Broni +2 na kość × 2 = +4')).toBeInTheDocument();
+
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0);
+    try
+    {
+      await user.click(screen.getByRole('button', { name: 'Roll damage' }));
+      expect(screen.getByRole('status')).toHaveTextContent('7');
+      await user.click(toggle);
+      expect(latestPool().bonus).toBe(0);
+      await user.click(screen.getByRole('button', { name: 'Roll damage' }));
+      expect(screen.getByRole('status')).toHaveTextContent('3');
+      await user.click(toggle);
+      expect(latestPool().bonus).toBe(2);
+      expect(screen.getByText('Doliczone Skupienie na Broni +2 na kość × 2 = +4')).toBeInTheDocument();
+    }
+    finally
+    {
+      random.mockRestore();
+    }
   });
 
   it('hides the description control when the selected offense has no description', () => {

@@ -10,7 +10,7 @@ export function renderReview(report: CatalogReview): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>Wojownicy · Przegląd katalogu W1</title>
+<title>Wojownicy · Przegląd katalogu i atutów</title>
 <style>
 * { box-sizing: border-box }
 body { margin: 0; overflow-wrap: anywhere; background: #f6f5f0; color: #192f34; font: 16px/1.5 system-ui, sans-serif }
@@ -54,7 +54,7 @@ footer { margin-top: 1.5rem; border-top: 1px solid #a5b7af; overflow-wrap: anywh
 </head>
 <body>
 <header><div class="wrap">
-<p class="eyebrow">Cedrus · Compendium / W1</p>
+<p class="eyebrow">Cedrus · Compendium / W1–W3</p>
 <h1>Wojownicy. Przegląd katalogu</h1>
 <p>Porównaj opisy, zapisane efekty i użycie poszczególnych rang. Propozycje i pytania wymagają przeglądu.</p>
 <div id="stats" class="stats"></div>
@@ -66,6 +66,7 @@ footer { margin-top: 1.5rem; border-top: 1px solid #a5b7af; overflow-wrap: anywh
 <label>Rodzaj<select id="kind"></select></label>
 <label>Zakres<select id="scope"></select></label>
 <label>Status zapisu efektów<select id="mapping"></select></label>
+<label>Etap naliczania atutu<select id="perkStage"></select></label>
 <label>Rodzaj przeglądu<select id="verify">
 <option value="">Wszystkie</option><option value="yes">Do sprawdzenia</option><option value="no">Brak oznaczenia</option>
 <option value="changes">Propozycje zmian</option><option value="effects">Uwagi o efektach</option><option value="questions">Pytania</option><option value="family">Uwagi o rangach</option>
@@ -98,9 +99,12 @@ const scopes = {
   linked: 'Powiązanie katalogowe', related: 'Inna ranga powiązanej rodziny',
   candidate: 'Kandydat wg tagów', other: 'Pozostałe'
 };
+const perkStages = {
+  sheet: 'Statystyki karty', profile: 'Profil lub warunek', event: 'Zdarzenie w walce', manual: 'Ocena ręczna'
+};
 const statuses = {
   present: 'Zapis obecny', unsupported: 'Zapis nieobsługiwany',
-  missing: 'Brak zapisu', invalid: 'Nieprawidłowy zapis', 'not-modeled': 'Poza modelem'
+  missing: 'Brak zapisu', invalid: 'Nieprawidłowy zapis', 'not-modeled': 'Bez osobnego pola efektów'
 };
 const pageSize = 12;
 const familyKey = row => JSON.stringify([row.kind, row.name]);
@@ -154,6 +158,10 @@ function showRank(parent, row, matches) {
   const badges = element(card, 'div', '', 'badges');
   element(badges, 'span', scopes[row.scope], 'badge');
   element(badges, 'span', statuses[row.mapping], 'badge');
+  if (row.perkAudit) {
+    element(badges, 'span', perkStages[row.perkAudit.stage], 'badge');
+    element(card, 'p', row.perkAudit.note);
+  }
   if (needsVerification(row)) element(badges, 'span', 'Do sprawdzenia', 'badge flag');
   if (!matches) element(badges, 'span', 'Poza filtrem', 'badge');
   element(card, 'p', 'Przypisania na kartach: ' + row.users + ' · w tym u wojowników: ' + row.warriors);
@@ -228,11 +236,13 @@ function filter() {
   const kind = byId('kind').value;
   const scope = byId('scope').value;
   const mapping = byId('mapping').value;
+  const perkStage = byId('perkStage').value;
   const verification = byId('verify').value;
   matchedRows = new Set(report.rows.filter(row =>
     (!kind || row.kind === kind)
     && (!scope || (scope === 'assigned' ? row.warriors > 0 : row.scope === scope))
     && (!mapping || row.mapping === mapping)
+    && (!perkStage || row.perkAudit?.stage === perkStage)
     && (!verification || reviewFilters[verification](row))
     && searchIndex.get(row).includes(query)
   ));
@@ -251,7 +261,7 @@ function filter() {
   showFamily();
 }
 
-for (const [id, options] of [['kind', kinds], ['scope', scopes], ['mapping', statuses]]) {
+for (const [id, options] of [['kind', kinds], ['scope', scopes], ['mapping', statuses], ['perkStage', perkStages]]) {
   const select = byId(id);
   element(select, 'option', 'Wszystkie').value = '';
   if (id === 'scope') element(select, 'option', 'Wszystkie na kartach wojowników').value = 'assigned';

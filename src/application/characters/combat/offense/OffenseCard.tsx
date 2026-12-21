@@ -8,6 +8,8 @@ import OffenseHeader from '@/application/characters/combat/offense/OffenseHeader
 import DamageBonusSubcard from '@/application/characters/combat/offense/DamageBonusSubcard';
 import { WeaponDamageWithCriticalSubcard } from '@/application/characters/combat/offense/WeaponDamageWithCriticalSubcard';
 import { useState } from 'react';
+import { canFocusOffense } from '@/domain/characters/combat/warriorPerks';
+import { WeaponFocusBreakdown } from '@/application/common/combat/WeaponFocusBreakdown';
 import { Button } from '@/ui/button';
 import { showHideIcon } from '@/common/icons';
 import { offensePreset } from '@/domain/diceRoller';
@@ -17,21 +19,24 @@ type OffenseCardProps =
 {
   offenses: Offense[];
   defaultOffenseId?: string;
+  weaponFocus?: number;
 };
 
-export default function OffenseCard({ offenses, defaultOffenseId }: OffenseCardProps)
+export default function OffenseCard({ offenses, defaultOffenseId, weaponFocus }: OffenseCardProps)
 {
   if (offenses.length === 0)
   {
     return null;
   }
 
-  return <OffenseCardContent offenses={offenses} defaultOffenseId={defaultOffenseId} />;
+  return <OffenseCardContent offenses={offenses} defaultOffenseId={defaultOffenseId} weaponFocus={weaponFocus} />;
 }
 
-function OffenseCardContent({ offenses, defaultOffenseId }: OffenseCardProps)
+function OffenseCardContent({ offenses, defaultOffenseId, weaponFocus = 0 }: OffenseCardProps)
 {
-  const { 
+  const [focusOffenseId, setFocusOffenseId] = useState<string>();
+  const {
+    effectiveOffense,
     totalResult,
     handleRoll, 
     handleWeaponReroll, 
@@ -54,9 +59,15 @@ function OffenseCardContent({ offenses, defaultOffenseId }: OffenseCardProps)
     setCurrentAdditionalDamageBonus,
     selectedOffenseIndex,
     setSelectedOffenseIndex
-  } = useCombatRolls(offenses, defaultOffenseId);
+  } = useCombatRolls(offenses, defaultOffenseId, { offenseId: focusOffenseId, grade: weaponFocus });
 
   const selectedOffense = offenses[selectedOffenseIndex];
+  const canCompareFocus = canFocusOffense(offenses, selectedOffense.id);
+  const focusApplied = canCompareFocus && focusOffenseId === selectedOffense.id;
+  if (focusOffenseId && (!focusApplied || weaponFocus <= 0))
+  {
+    setFocusOffenseId(undefined);
+  }
   const leadingOffense = selectedOffense.leadingWeapon;
   const secondaryOffense = selectedOffense.secondaryWeapon;
   const damageBonus = selectedOffense.damageBonus;
@@ -108,12 +119,46 @@ function OffenseCardContent({ offenses, defaultOffenseId }: OffenseCardProps)
         <OffenseHeader 
           offenses={offenses}
           selectedOffenseIndex={selectedOffenseIndex}
-          setSelectedOffenseIndex={setSelectedOffenseIndex}
+          setSelectedOffenseIndex={index =>
+          {
+            setFocusOffenseId(undefined);
+            setSelectedOffenseIndex(index);
+          }}
           totalResult={totalResult}
           handleRoll={handleRoll}
-          preset={offensePreset({ ...selectedOffense, leadingWeapon: currentLeadingOffense, secondaryWeapon: currentSecondaryOffense, damageBonus: currentDamageBonus, additionalDamageBonus: currentAdditionalDamageBonus }, dicePoolNames)}
+          preset={offensePreset(effectiveOffense, dicePoolNames)}
           disableInfo
         />
+        {weaponFocus > 0 && (
+          <div className="w-full space-y-2">
+            {canCompareFocus ? (
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="size-4 shrink-0"
+                  checked={focusApplied}
+                  onChange={event => setFocusOffenseId(event.target.checked ? selectedOffense.id : undefined)}
+                />
+                Dolicz Skupienie na Broni (+{weaponFocus} obrażeń na kość broni)
+              </label>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                Kilka profili ma ten sam identyfikator. Doliczanie premii jest niedostępne.
+              </p>
+            )}
+            {canCompareFocus && (
+              <p className="text-xs text-muted-foreground">
+                Dolicz premię tylko wtedy, gdy profil jej nie zawiera. Zmiana czyści wynik rzutu.
+              </p>
+            )}
+            <WeaponFocusBreakdown
+              leading={effectiveOffense.leadingWeapon}
+              secondary={effectiveOffense.secondaryWeapon}
+              grade={weaponFocus}
+              applied={focusApplied}
+            />
+          </div>
+        )}
       </CardHeader>
 
       <CardContent className='flex flex-col flex-1 gap-5 place-items-center place-content-center'>
@@ -130,6 +175,7 @@ function OffenseCardContent({ offenses, defaultOffenseId }: OffenseCardProps)
 
         <WeaponDamageWithCriticalSubcard 
           name={displayedText.leading}
+          showBonusBeforeFocus={focusApplied}
           weaponOffense={currentLeadingOffense}
           baseWeaponOffense={leadingOffense}
           rolls={leadingRolls}
@@ -143,6 +189,7 @@ function OffenseCardContent({ offenses, defaultOffenseId }: OffenseCardProps)
           currentSecondaryOffense && (
             <WeaponDamageWithCriticalSubcard 
               name={displayedText.secondary}
+              showBonusBeforeFocus={focusApplied}
               weaponOffense={currentSecondaryOffense}
               baseWeaponOffense={secondaryOffense as WeaponOffense}
               rolls={secondaryRolls}

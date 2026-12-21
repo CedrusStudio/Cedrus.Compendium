@@ -242,6 +242,7 @@ function executeAttack(
     const remainingHp = dealDamage(opponent, dealt);
     log.push({
       kind: "attack",
+      ...(result.weaponFocus && { weaponFocus: result.weaponFocus }),
       actorId: actor.snapshot.id,
       targetId: opponent.snapshot.id,
       raw: result.raw,
@@ -274,6 +275,7 @@ function executeAttack(
     const remainingHp = result.hit ? dealDamage(opponent, dealt) : opponent.currentHp;
     log.push({
       kind: "rangedAttack",
+      ...(result.weaponFocus && { weaponFocus: result.weaponFocus }),
       actorId: actor.snapshot.id,
       targetId: opponent.snapshot.id,
       hit: result.hit,

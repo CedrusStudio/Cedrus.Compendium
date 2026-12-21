@@ -7,6 +7,7 @@
  * `kind`) so logs can be persisted (`Json`) and streamed to the replay UI.
  */
 
+import type { FocusContribution } from "@/domain/characters/combat/warriorPerks";
 import type { StatusId, DamageType } from "@/domain/combat-lab/effects/Effect";
 import type { StatBuffDefenseRolls } from "@/domain/combat-lab/effects/statBuff";
 
@@ -24,8 +25,8 @@ export type CombatEvent =
   | { kind: "initiative"; order: { id: string; roll: number; tieBreaks?: number[] }[] }
   | { kind: "roundStart"; round: number }
   | { kind: "turnStart"; round: number; actorId: string }
-  | { kind: "attack"; actorId: string; targetId: string; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number; resistance: number; reduction: number; immunityDice: number }
-  | { kind: "rangedAttack"; actorId: string; targetId: string; hit: boolean; attackRoll: number; st: number; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number }
+  | { kind: "attack"; weaponFocus?: FocusContribution; actorId: string; targetId: string; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number; resistance: number; reduction: number; immunityDice: number }
+  | { kind: "rangedAttack"; weaponFocus?: FocusContribution; actorId: string; targetId: string; hit: boolean; attackRoll: number; st: number; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number }
   | { kind: "spellCast"; actorId: string; targetId: string; spellId: string; spellName: string; hit: boolean; attackRoll: number; st: number; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number; costEssence: number; remainingEssence: number }
   | { kind: "maneuver"; actorId: string; targetId: string; maneuverId: string; maneuverName: string }
   | { kind: "reaction"; actorId: string; targetId: string; maneuverId: string; maneuverName: string }

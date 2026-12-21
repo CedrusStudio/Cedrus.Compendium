@@ -21,6 +21,7 @@ export type CombatantSelection =
   usesShield?: boolean;
   /** Which offense profile to lead with (defaults to the character's default). */
   offenseId?: string;
+  focusOffenseId?: string;
   /** Which defense profile to guard with (defaults to the character's default). */
   defenseId?: string;
   /** Buff-profile ids active for this simulation (overrides the character's own). */
@@ -58,6 +59,8 @@ export function buildSnapshotFromSelection(character: Character, selection: Comb
 {
   const snapshot = toCombatantSnapshot(character, {
     attackKind: selection.attackKind,
+    offenseId: selection.offenseId,
+    focusOffenseId: selection.characterId === character.id ? selection.focusOffenseId : undefined,
     usesShield: selection.usesShield,
     overrideActiveBuffProfileIds: selection.activeBuffProfileIds,
     extraBuffProfiles: selection.extraBuffProfiles,
@@ -75,9 +78,6 @@ export function buildSnapshotFromSelection(character: Character, selection: Comb
 
   return {
     ...snapshot,
-    defaultOffenseId: selection.offenseId && snapshot.offenses.some(o => o.id === selection.offenseId)
-      ? selection.offenseId
-      : snapshot.defaultOffenseId,
     defaultDefenseId: selection.defenseId && snapshot.defenses.some(d => d.id === selection.defenseId)
       ? selection.defenseId
       : snapshot.defaultDefenseId,

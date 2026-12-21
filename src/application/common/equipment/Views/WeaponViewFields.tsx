@@ -4,7 +4,7 @@ import { displayedText } from '@/common/translations';
 import { Badge } from '@/common/components/ui/badge';
 import SummaryView from "@/application/common/SummaryView";
 import { type Weapon } from '@/domain/characters/equipment/Weapon';
-import { toCriticalRangeString, toOffenseString } from '@/domain/characters/combat/Offense';
+import { toCriticalRangeString, toDamageOffenseString, toOffenseString } from '@/domain/characters/combat/Offense';
 import { Label } from '@/common/components/ui/label';
 
 type WeaponViewProps =
@@ -14,7 +14,7 @@ type WeaponViewProps =
 
 export default function WeaponViewFields({ weapon }: WeaponViewProps)
 {
-  const damageBonusString = toOffenseString(weapon.damageBonus);
+  const damageBonusString = toDamageOffenseString(weapon.damageBonus);
 
   return (
     <div className="grid w-full min-w-0 gap-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">

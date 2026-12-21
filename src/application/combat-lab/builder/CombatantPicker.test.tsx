@@ -1,3 +1,5 @@
+import { defaultPerk } from "@/domain/characters/Perk";
+import { SnapshotPerks, formatSnapshotAttack } from "./SnapshotAttack";
 import { useState } from "react";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -26,6 +28,8 @@ vi.mock("@/application/combat-lab/hooks/useModeFamilies", () => ({
 const character = {
   ...CreateEmptyCharacter({ name: "Próbna postać", shortName: "Próbna", description: "", tags: [] }),
   states: [],
+  perks: [{ ...defaultPerk, id: "p", name: "Skupienie na Broni", grade: 2 }],
+  offenses: [makeOffense("sword", 2, 4, 1)],
 };
 const guarded: ModeFamily = {
   name: "Stan wymagający braku tarczy",
@@ -84,6 +88,50 @@ it("asks about shield use only for a state with the requirement and supports cha
 
   await user.click(screen.getByRole("button", { name: "Usuń tryb" }));
   expect(screen.queryByRole("radiogroup", { name: label })).not.toBeInTheDocument();
+});
+
+it("only adds the chosen comparison to the selected physical profile and includes it in the displayed snapshot", async () =>
+{
+  const user = userEvent.setup();
+  const updates = vi.fn<(selection: CombatantSelection | null) => void>();
+  const value = createSelection(character.id, character.name);
+  const { rerender } = render(<CombatantPicker title="A" value={value} onChange={updates} />);
+  const field = screen.getByRole("checkbox", { name: /Dolicz Skupienie na Broni/ });
+  expect(field).not.toBeChecked();
+  await user.click(field);
+  const next = updates.mock.lastCall![0]!;
+  expect(next.focusOffenseId).toBe("sword");
+  const enhanced = buildSnapshotFromSelection(character, next);
+  expect(formatSnapshotAttack(enhanced.offenses[0]!)).toBe("2(k8+3)");
+  expect(formatSnapshotAttack(buildSnapshotFromSelection(character, value).offenses[0]!)).toBe("2(k8+1)");
+  rerender(<SnapshotPerks snapshot={enhanced} />);
+  expect(screen.getByText(/łącznie \+4/)).toBeVisible();
+  rerender(<CombatantPicker title="A" value={{ ...next, attackKind: "rangedMagic" }} onChange={updates} />);
+  expect(screen.queryByRole("checkbox", { name: /Dolicz Skupienie na Broni/ })).toBeNull();
+});
+
+it("only enables Focus for the displayed fallback after the user confirms a new selection", async () =>
+{
+  const user = userEvent.setup();
+  const updates = vi.fn<(selection: CombatantSelection | null) => void>();
+  const stale = { ...createSelection(character.id, character.name), offenseId: "deleted", focusOffenseId: "sword" };
+  render(<CombatantPicker title="A" value={stale} onChange={updates} />);
+  const field = screen.getByRole("checkbox", { name: /Dolicz Skupienie na Broni/ });
+  expect(field).not.toBeChecked();
+  expect(buildSnapshotFromSelection(character, stale).warriorPerks?.focusOffenseId).toBeUndefined();
+  await user.click(field);
+  const next = updates.mock.lastCall![0]!;
+  expect(next).toMatchObject({ offenseId: "sword", focusOffenseId: "sword" });
+  expect(buildSnapshotFromSelection(character, next).offenses[0]!.leadingWeapon.bonus).toBe(3);
+});
+
+it("shows both hands and each flat pool separately", () =>
+{
+  const sword = makeOffense("sword", 2, 4, 1);
+  sword.secondaryWeapon = makeOffense("dagger", 1, 3, 2).leadingWeapon;
+  sword.damageBonus = { amount: 2, grade: 3, isPhantom: false, bonus: 3 };
+  sword.additionalDamageBonus = { amount: 0, grade: 0, isPhantom: false, bonus: -1 };
+  expect(formatSnapshotAttack(sword)).toBe("2(k8+1) + 1k6+2 + 2k6+3 -1");
 });
 
 it("also asks before a possible change into a guarded stance", () =>

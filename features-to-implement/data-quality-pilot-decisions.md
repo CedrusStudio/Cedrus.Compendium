@@ -41,8 +41,9 @@ IDs, wording, context and hashes. The proposal updates effect fields only.
 
 ### Simulation boundaries
 
-- `duel-3` retains historical summaries. A replay requires compatible rules and a
-  usable saved configuration. Logs can still render the earlier stance timing labels.
+- W2 introduced `duel-3`. The [W3 perk review](../docs/warrior-description-standard.md#w3-perk-review)
+  moves new runs to `duel-4` because per-die weapon bonuses can change AI choices.
+  Earlier summaries remain readable. Replay requires compatible rules and a usable configuration.
 - Top-level self stat and profile buffs with duration zero or one and sustained bans
   on a mode are ongoing. Explicit round-end grants, conditional effects, damage and
   independent timed effects fire on the wearer's turn. Reactions are simulated before

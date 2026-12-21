@@ -1,3 +1,5 @@
+import type { auditPerkMechanics } from "../../src/domain/data-quality/warriorPerkAudit";
+
 export const catalogKinds = ["Maneuver", "Stance", "State", "Perk"] as const;
 export type CatalogKind = typeof catalogKinds[number];
 export type Scope = "warrior" | "shared" | "linked" | "related" | "candidate" | "other";
@@ -18,6 +20,7 @@ export type ReviewRow = {
   users: number;
   warriors: number;
   mapping: Mapping;
+  perkAudit?: ReturnType<typeof auditPerkMechanics>;
   effectsJson: string;
   metadata: string[];
   source: string;

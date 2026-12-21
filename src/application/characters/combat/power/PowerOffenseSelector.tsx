@@ -1,7 +1,7 @@
 "use client";
 
 import { PowerSpecification } from '@/domain/characters/combat/Power';
-import { toCriticalRangeString, toOffenseString } from '@/domain/characters/combat/Offense';
+import { toCriticalRangeString, toDamageOffenseString, toOffenseString } from '@/domain/characters/combat/Offense';
 import { colors } from '@/common/colors';
 import { Button } from '@/ui/button';
 import { Badge } from '@/ui/badge';
@@ -27,7 +27,7 @@ export default function PowerOffenseSelector({ powerSpecification, selectedIndex
   if (!offense) return null;
 
   const attackString = toOffenseString(offense.spellOffense);
-  const damageString = toOffenseString(offense.spellDamage, true);
+  const damageString = toDamageOffenseString(offense.spellDamage, true);
   const criticalString = `${toCriticalRangeString(offense.spellOffense)}, ${offense.spellOffense.critical.power >= 0 ? "+" : ""}${offense.spellOffense.critical.power}`;
 
   const handlePrevious = () => 

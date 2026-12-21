@@ -22,7 +22,9 @@ export function expectedOffenseDamage(offense: Offense): number
 {
   const weapon = (o: DamageSpec & { critical?: { power: number; range: number } }): number =>
   {
-    const base = o.amount * expectedDie(o.grade) + o.bonus;
+    // handleWeaponDamageRolls adds the weapon bonus to each die, including
+    // both hands. Damage pools below instead have a single flat bonus.
+    const base = o.amount * (expectedDie(o.grade) + o.bonus);
     // Rough expected critical contribution: power * (range coverage / faces).
     const faces = Math.max(1, o.grade * 2);
     const critChance = o.critical ? Math.min(1, Math.max(0, (o.critical.range + 1) / faces)) : 0;

@@ -17,10 +17,10 @@ function spreadsheetCell(text: string | number)
 function csv(rows: ReviewRow[]): string
 {
   const header = ["Typ", "ID", "Nazwa", "Ranga", "Zakres", "Karty", "Wojownicy", "Stan efektów", "Oryginał",
-    "Propozycja", "Redakcja", "Pytania", "Kontrola efektów", "Porównanie rang", "Podstawa zakresu", "Metadane", "Efekty", "Źródło"];
+    "Propozycja", "Redakcja", "Pytania", "Kontrola efektów", "Porównanie rang", "Podstawa zakresu", "Metadane", "Efekty", "Źródło", "Etap naliczania atutu", "Uwagi o atucie"];
   const values = rows.map(r => [r.kind, r.id, r.name, r.grade, r.scope, r.users, r.warriors, r.mapping, r.description,
     r.proposal, ...[r.changes, r.questions, r.effectNotes, r.familyNotes, r.scopeReasons, r.metadata].map(items => items.join(" | ")),
-    r.effectsJson, r.source]);
+    r.effectsJson, r.source, r.perkAudit?.stage ?? "", r.perkAudit?.note ?? ""]);
   return "\ufeff" + [header, ...values].map(line => line.map(spreadsheetCell).join(";")).join("\r\n") + "\r\n";
 }
 

@@ -199,7 +199,8 @@ balance. Use a fresh snapshot when assessing current database content.
 ## Guarded content change sets
 
 The maintained write path covers `description`, `effects`, `simulatable` and
-`unsupportedReason` on Maneuver, Stance and State. Each bundle is one atomic batch of
+`unsupportedReason` on Maneuver, Stance and State. Perk accepts only editorial
+patches to `description`. Each bundle is one atomic batch of
 1–20 reviewed records, capped at 1 MiB. These are initial operating limits, not a measured
 throughput guarantee. No automatic splitting or retries occur. Larger work uses separate
 reviewed batches and journals; there is no cross-batch transaction.
@@ -233,6 +234,22 @@ candidates for Jager. Nothing runs against the database. The review must retain
 both pending decisions until the exact rows and verification evidence are assessed.
 The W1 editorial comparison remains a separate document. A changed source
 description, effect, rank inventory or activation context may require new review.
+
+For the [W3 perk review](../docs/warrior-description-standard.md#w3-perk-review),
+run the offline catalog command above to inspect ownership and review stages.
+Prepare the editorial proposal separately with `--perks` first.
+
+```powershell
+$revision = git rev-parse HEAD
+node --import ./scripts/ts-alias-hooks.mjs scripts/prepare-data-review.ts --perks --from-backup=backup/<snapshot> --source-revision=$revision --out=backup/review/perks.json
+```
+
+This draft covers fourteen ranks across Cios za ciosem, Riposta, Skupienie
+na Broni, Specjalizacja w Manewrach and Stalowy Opór. The generator checks
+the original wording and rank inventory for each family. Changed sources
+require review. Większy Fechtunek keeps its existing description. Both
+approval decisions remain pending, including for ranks with settled mechanics.
+Keep the draft private and expect validation to block unapproved rows.
 
 The pilot covers all reviewed ranks of Koci Instynkt, Stadne Wycie, Postawa Defensywna and
 Ostrość Umysłu. It preserves source prose and before values, nonlinear rank numbers and
@@ -347,6 +364,6 @@ for reuse. On a forced process kill, inspect the saved receipt before manually c
 its container. There is no global Docker prune, production URL option or production apply.
 
 The [pilot owner-decision worksheet](../features-to-implement/data-quality-pilot-decisions.md)
-records timing and damage-scope questions found by engine characterization. All thirteen
-pilot rows now carry unresolved decisions. Passing characterization tests records current
-behavior; it cannot approve the mappings or fill semantic checks automatically.
+records timing and damage-scope questions found by engine characterization and
+the subsequent W2 rulings. Passing tests establish current behavior. Each row
+still needs explicit review of its mapping and semantic evidence.

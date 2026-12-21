@@ -1,6 +1,6 @@
 "use client";
 
-import { DamageOffense, toOffenseString } from '@/domain/characters/combat/Offense';
+import { DamageOffense, toDamageOffenseString } from '@/domain/characters/combat/Offense';
 import { Badge } from '@/ui/badge';
 import VerticalChangeButtons from '@/common/components/buttons/VerticalChangeButtons';
 import { Checkbox } from '@/common/components/ui/checkbox';
@@ -38,7 +38,7 @@ export default function EditDamageBonusView({ damageOffense, setAmount, setGrade
     <div className='flex items-center'>
       <VerticalChangeButtons setValue={handleSetAmount} />
         <Badge className="h-5 min-w-5 rounded-full px-1 font-mono tabular-nums bg-blue-500">
-          {toOffenseString(damageOffense)}
+          {toDamageOffenseString(damageOffense)}
         </Badge>
       <VerticalChangeButtons setValue={handleSetGrade} />
       <VerticalChangeButtons setValue={setBonus} />

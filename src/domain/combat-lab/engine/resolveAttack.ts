@@ -10,7 +10,8 @@
  */
 
 import type { CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
-import { selectDefaultOffense } from "@/domain/combat-lab/engine/CombatantSnapshot";
+import type { FocusContribution } from "@/domain/characters/combat/warriorPerks";
+import { focusContribution, selectDefaultOffense } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import { rollMeleeDamage, stripCritical } from "@/domain/combat-lab/engine/rollOffense";
 import { resolveDamageReduction, type RoundDefense } from "@/domain/combat-lab/engine/damage";
 import type { RollModifierEffect } from "@/domain/combat-lab/effects/Effect";
@@ -36,6 +37,7 @@ export type AttackResolution =
   dealt: number;
   critical: boolean;
   breakdown: ReductionBreakdown;
+  weaponFocus?: FocusContribution;
 };
 
 export type AttackModifiers =
@@ -90,6 +92,7 @@ export function resolveAttack(
     reduced: rolled.total - dealt,
     dealt,
     critical: rolled.critical,
+    weaponFocus: focusContribution(attacker, baseOffense.id, rolled.weaponDice),
     breakdown: {
       resistance,
       reduction,

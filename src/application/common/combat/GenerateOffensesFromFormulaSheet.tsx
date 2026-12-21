@@ -13,7 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { typedZodResolver } from "@/common/global/validation";
 import { powerOffenseFormulaSchema, PowerOffenseFormulaDto, PowerSpecificationDto } from "@/persistence/schemas/characters/combat/powerSchema";
 import { CreateDefaultPowerOffenseFormula, generateOffensesFromFormula } from "@/domain/characters/combat/Power";
-import { toCriticalRangeString, toOffenseString } from "@/domain/characters/combat/Offense";
+import { toCriticalRangeString, toDamageOffenseString, toOffenseString } from "@/domain/characters/combat/Offense";
 import { costIcon, formulaIcon } from "@/common/icons";
 import { colors } from "@/common/colors";
 
@@ -111,7 +111,7 @@ export default function GenerateOffensesFromFormulaSheet({ replace }: GenerateOf
                       {previewOffenses.map((offense, i) =>
                       {
                         const offenseStr = toOffenseString(offense.spellOffense);
-                        const damageStr = toOffenseString(offense.spellDamage, false);
+                        const damageStr = toDamageOffenseString(offense.spellDamage, false);
                         const critStr = `${toCriticalRangeString(offense.spellOffense)} +${offense.spellOffense.critical.power}`;
                         return (
                           <TableRow key={i} className="hover:bg-muted/30 text-xs">

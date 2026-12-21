@@ -26,6 +26,7 @@ import MainCharacterButton from '@/application/personalization/MainCharacterButt
 import { createCharacterCopyHref } from '@/application/characters/add/characterCopyRoute';
 import CharacterBuffsView from '@/application/characters/buffs/CharacterBuffsView';
 import { applyActiveBuffProfile } from '@/domain/characters/buffs/applyBuffProfile';
+import { readWarriorPerks } from '@/domain/characters/combat/warriorPerks';
 import CharacterLoading from '@/application/characters/CharacterLoading';
 
 type CharacterViewProps = 
@@ -54,13 +55,14 @@ export default function CharacterView({ tab }: CharacterViewProps)
   if (isPending) return <CharacterLoading />;
   if (!character) return <NotFound subject={displayedText.character} />;
 
-    const effectiveCharacter = applyActiveBuffProfile(character);
+  const effectiveCharacter = applyActiveBuffProfile(character);
+  const warriorPerks = readWarriorPerks(character.perks);
 
   return (
     <div data-slot="character-layout" className='grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[20rem_minmax(0,1fr)]'>
 
         <aside aria-label="Statystyki postaci" className='hidden min-w-0 lg:block'>
-                        <StatisticsView character={effectiveCharacter} />
+                        <StatisticsView character={effectiveCharacter} greaterFencing={warriorPerks.greaterFencing} />
         </aside>
 
         <Tabs 
@@ -109,7 +111,7 @@ export default function CharacterView({ tab }: CharacterViewProps)
 
                     <DetailsView character={character} />
                     <div className="my-4 lg:hidden">
-                        <StatisticsView character={effectiveCharacter} />
+                        <StatisticsView character={effectiveCharacter} greaterFencing={warriorPerks.greaterFencing} />
                     </div>
                     
                 </TabsContent>
@@ -117,6 +119,7 @@ export default function CharacterView({ tab }: CharacterViewProps)
                 <TabsContent value="combat">
                     <CombatView
                       character={effectiveCharacter}
+                      weaponFocus={warriorPerks.weaponFocus}
                       selectedStanceId={selectedStanceId}
                       selectedStateId={selectedStateId}
                       onSelectedStanceIdChange={setSelectedStanceId}

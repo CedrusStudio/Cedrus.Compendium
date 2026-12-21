@@ -12,19 +12,19 @@ import { createCharacterCacheKeys } from "@/application/characters/edit/editForm
 import { useFormMutation } from "@/infrastructure/hooks/useFormMutation";
 import { BuffsDto } from "@/persistence/schemas/characters/buffs/buffsSchema";
 
-type ModifierProfilesFieldName = 'buffProfiles' | 'stanceModifierProfiles' | 'stateModifierProfiles' | 'otherModifierProfiles';
 type ActiveModifierProfileIdsFieldName = 'activeBuffProfileIds' | 'activeStanceModifierProfileIds' | 'activeStateModifierProfileIds' | 'activeOtherModifierProfileIds';
 
 type CombatViewProps =
 {
   character: Character;
+  weaponFocus?: number;
   selectedStanceId?: string;
   selectedStateId?: string;
   onSelectedStanceIdChange?: (modeId: string | undefined) => void;
   onSelectedStateIdChange?: (modeId: string | undefined) => void;
 };
 
-export default function CombatView({ character, selectedStanceId, selectedStateId, onSelectedStanceIdChange, onSelectedStateIdChange }: CombatViewProps)
+export default function CombatView({ character, weaponFocus, selectedStanceId, selectedStateId, onSelectedStanceIdChange, onSelectedStateIdChange }: CombatViewProps)
 {
   const hasStances = character.stances.length > 0;
   const hasStates = character.states.length > 0;
@@ -116,7 +116,7 @@ export default function CombatView({ character, selectedStanceId, selectedStateI
 
       <Activity mode={character.offenses.length > 0 ? "visible" : "hidden"}>
         <div className="lg:col-span-2 flex w-full">
-          <OffenseCard offenses={character.offenses} defaultOffenseId={character.defaultOffenseId} />
+          <OffenseCard key={character.id} offenses={character.offenses} defaultOffenseId={character.defaultOffenseId} weaponFocus={weaponFocus} />
         </div>
       </Activity>
 

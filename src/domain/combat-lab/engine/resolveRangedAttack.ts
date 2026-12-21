@@ -15,7 +15,8 @@
  */
 
 import type { CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
-import { selectDefaultOffense } from "@/domain/combat-lab/engine/CombatantSnapshot";
+import type { FocusContribution } from "@/domain/characters/combat/warriorPerks";
+import { focusContribution, selectDefaultOffense } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { Offense } from "@/domain/characters/combat/Offense";
 import type { DamageType, RollModifierEffect } from "@/domain/combat-lab/effects/Effect";
 import { applyImmunity, rollOffenseWithModifiers, stripCritical } from "@/domain/combat-lab/engine/rollOffense";
@@ -35,6 +36,7 @@ export type RangedAttackResolution =
   reduced: number;
   dealt: number;
   critical: boolean;
+  weaponFocus?: FocusContribution;
 };
 
 export type RangedAttackOptions =
@@ -100,6 +102,7 @@ export function resolveRangedAttack(
     reduced: rolled.total - dealt,
     dealt,
     critical: rolled.critical,
+    weaponFocus: options.offenseOverride ? undefined : focusContribution(attacker, baseOffense.id, rolled.weaponDice),
   };
 }
 

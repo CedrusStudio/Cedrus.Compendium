@@ -42,8 +42,10 @@ export type Critical =
   range: number;
 }
 
-export function toOffenseString(offense: { amount: number; grade: number; bonus: number, isPhantom?: boolean }, usePlusSignWhenDiceIsPresent?: boolean): string
+export function toOffenseString(offense: { amount: number; grade: number; bonus: number; isPhantom?: boolean; critical?: Critical }, usePlusSignWhenDiceIsPresent?: boolean): string
 {
+  if (offense.amount <= 0 && offense.critical) return "";
+
   const bonusValueWithSign = offense.bonus !== 0 ? `${offense.bonus >=0 ? "+" : ""}${offense.bonus}` : "";
 
   if (offense.grade <= 0 || offense.amount <= 0) 
@@ -52,6 +54,15 @@ export function toOffenseString(offense: { amount: number; grade: number; bonus:
   }
 
   return `${usePlusSignWhenDiceIsPresent ? "+" : ""}${offense.amount}${offense.amount > 1 ? "(" : ""}k${offense.grade * 2}${offense.isPhantom ? "w" : ""}${bonusValueWithSign}${offense.amount > 1 ? ")" : ""}`;
+}
+
+export function toDamageOffenseString(offense: DamageOffense, usePlusSignWhenDiceIsPresent?: boolean): string
+{
+  const bonus = offense.bonus === 0 ? "" : `${offense.bonus > 0 ? "+" : ""}${offense.bonus}`;
+  if (offense.amount <= 0 || offense.grade <= 0) return bonus;
+
+  const prefix = usePlusSignWhenDiceIsPresent ? "+" : "";
+  return `${prefix}${offense.amount}k${offense.grade * 2}${offense.isPhantom ? "w" : ""}${bonus}`;
 }
 
 export function toCriticalRangeString(weaponOffense: WeaponOffense): string

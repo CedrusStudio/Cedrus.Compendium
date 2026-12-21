@@ -5,8 +5,10 @@
 ## Otwarte prace
 
 Tabela zbiera otwarte prace produktowe i brakujące potwierdzenia odbioru.
-Kolejność realizacji ustala właściciel produktu. W Combat Lab bieżący zakres W2
-obejmuje wojowników. Zmiany w katalogu nadal wymagają osobnego zatwierdzenia.
+Kolejność realizacji ustala właściciel produktu. Po manewrach i postawach W2
+[etap W3](docs/warrior-description-standard.md#w3-perk-review) obejmuje rozliczanie
+Większego Fechtunku i Skupienia na Broni. Propozycje zmian opisów atutów czekają
+na osobne zatwierdzenie.
 
 | Pozycja | Gdzie | Skala |
 |---|---|---|

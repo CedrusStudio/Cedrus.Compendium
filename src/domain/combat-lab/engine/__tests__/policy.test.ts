@@ -9,6 +9,13 @@ import { createDefaultBuffProfile } from "@/domain/characters/buffs/BuffProfile"
 import { statEffectToProfile } from "@/domain/combat-lab/effects/statBuff";
 import type { ManeuverDefinition } from "@/domain/combat-lab/effects/ManeuverDefinition";
 
+function flatOffense(id: string, bonus: number)
+{
+  const offense = makeOffense(id, 0, 0);
+  offense.damageBonus.bonus = bonus;
+  return offense;
+}
+
 const maneuver = (id: string, effects: Effect[]): ManeuverDefinition => ({
   id, name: id, grade: 1, description: "", price: 1, tags: [],
   castTime: "Standardowa", cooldown: 1, cost: { castTime: "Standardowa" }, hardRequirements: [], effects,
@@ -51,14 +58,14 @@ describe("physical attack damage in the policies", () => {
     const opponent = createRuntime(makeSnapshot("B"));
     const spell: Action = {
       kind: "spell",
-      spell: { id: "s", name: "Czar", offense: makeOffense("s", 0, 0, 9), costEssence: 0, castTime: "Standardowa" },
+      spell: { id: "s", name: "Czar", offense: flatOffense("s", 9), costEssence: 0, castTime: "Standardowa" },
     };
     const physicalDamage = -2;
     const profile = statEffectToProfile({ type: "stat", mode: "self", duration: 1, physicalDamage });
 
     for (const attackKind of ["melee", "rangedPhysical", "rangedMagic"] as const)
     {
-      const self = createRuntime(makeSnapshot("A", { attackKind, offense: makeOffense("o", 0, 0, 10) }));
+      const self = createRuntime(makeSnapshot("A", { attackKind, offense: flatOffense("o", 10) }));
       self.activeBuffs.push({ profile, physicalDamage, modeSlot: "stance", remaining: 1 });
       const basic: Action = { kind: attackKind === "melee" ? "attack" : "ranged" };
       const expected = attackKind === "rangedMagic" ? basic : spell;
@@ -76,9 +83,9 @@ describe("expectedManeuverValue", () => {
   function combatants()
   {
     return {
-      self: createRuntime(makeSnapshot("A", { maxHp: 20, offense: makeOffense("self", 0, 0, 10) })),
+      self: createRuntime(makeSnapshot("A", { maxHp: 20, offense: flatOffense("self", 10) })),
       opponent: createRuntime(makeSnapshot("B", {
-        offense: makeOffense("target", 0, 0, 20),
+        offense: flatOffense("target", 20),
         attributes: { fortitude: { value: 10, grade: 3, bonus: 0, testBonus: 0 } },
       })),
     };

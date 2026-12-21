@@ -1,4 +1,4 @@
-import { DamageOffense, toOffenseString } from '@/domain/characters/combat/Offense';
+import { DamageOffense, toDamageOffenseString } from '@/domain/characters/combat/Offense';
 import { Badge } from '@/ui/badge';
 import VerticalChangeButtons from '@/common/components/buttons/VerticalChangeButtons';
 import RollsView from '@/application/characters/combat/offense/RollsView';
@@ -18,7 +18,7 @@ type DamageBonusSubcardViewProps =
 export default function DamageBonusSubcard({ damageBonus, currentDamageBonus, damageBonusRolls, handleDamageOffenseReroll, setCurrentDamageBonus, setDamageBonusRolls }: DamageBonusSubcardViewProps)
 {
   return (
-    <Subcard name='Bonus' className='col-span-3' callback={() => setCurrentDamageBonus(damageBonus)} childrenInfo={<span className='font-normal text-lg'>{toOffenseString(damageBonus)}</span> } > 
+    <Subcard name='Bonus' className='col-span-3' callback={() => setCurrentDamageBonus(damageBonus)} childrenInfo={<span className='font-normal text-lg'>{toDamageOffenseString(damageBonus)}</span> } >
       <DamageBonusView 
         damageOffense={currentDamageBonus} 
         rolls={damageBonusRolls} 
@@ -62,7 +62,7 @@ function DamageBonusView({ damageOffense, rolls, onReroll, setAmount, setGrade, 
       <div className='flex place-items-center'>
         <VerticalChangeButtons setValue={setAmount} />
           <Badge className="h-5 min-w-5 rounded-full px-1 font-mono tabular-nums bg-blue-500">
-            {toOffenseString(damageOffense)}
+            {toDamageOffenseString(damageOffense)}
           </Badge>
         <VerticalChangeButtons setValue={setGrade} />
         <VerticalChangeButtons setValue={setBonus} />

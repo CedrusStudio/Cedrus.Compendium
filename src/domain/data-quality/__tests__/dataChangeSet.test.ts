@@ -107,3 +107,28 @@ it("binds parsed plugin output to persistence and journal identity", () =>
   expect(prepared.rows[0]!.afterHash).not.toBe(prepared.rows[0]!.expectedHash);
   expect(prepared.batchHash).not.toBe(prepareDataChangeSet({ ...batch, batchId: "new-review" }).batchHash);
 });
+
+it("blocks Perk mappings even with valid effects and passing verification", () =>
+{
+  const batch = mapping();
+  batch.rows[0]!.collection = "Perk";
+  expect(() => prepareDataChangeSet(batch)).toThrow("Perk changes require a ready editorial review.");
+});
+
+it.each([
+  { description: "Corrected", effects: null },
+  { description: "Corrected", simulatable: null },
+  { description: "Corrected", unsupportedReason: null },
+  { description: "Corrected", price: 2 },
+  { description: "   " },
+])("rejects unsafe Perk patches (%#)", proposed =>
+{
+  const batch = approvedReview(reviewRecords(), "Perk");
+  expect(() => prepareDataChangeSet({ ...batch, rows: [{ ...batch.rows[0], proposed }] })).toThrow();
+});
+
+it("blocks non-null simulation fields in the before values of a Perk review", () =>
+{
+  const batch = approvedReview([{ ...reviewRecords()[0], effects: [] }], "Perk");
+  expect(() => prepareDataChangeSet(batch)).toThrow("Perk does not support simulation fields.");
+});

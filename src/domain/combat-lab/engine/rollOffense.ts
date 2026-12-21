@@ -103,7 +103,7 @@ function removeDice(offense: Offense, immunity: number, extra: { amount: number;
 
 export function rollMeleeDamage(
   offense: Offense, immunity: number, random: RandomSource, mods: RollModifierEffect[],
-): { total: number; critical: boolean }
+): { total: number; critical: boolean; weaponDice: number }
 {
   const additions = mods.flatMap(mod => mod.modifier === "meleeDamage"
     ? [{ amount: mod.grade ? 1 : 0, grade: mod.grade ?? 0, bonus: mod.bonus ?? 0, isPhantom: false }]
@@ -115,7 +115,7 @@ export function rollMeleeDamage(
 /**
  * Roll an offense applying T2b roll modifiers deterministically:
  *   - advantage/disadvantage → roll the whole offense twice, keep higher/lower total;
- *   - extraDie → add one weapon die of rank `grade` on top.
+ *   - extraDie → add a separate damage die of rank `grade` on top.
  * Shared by melee (`resolveAttack`) and ranged (`resolveRangedAttack`) so both
  * behave identically. Extra rolls consume additional draws from the seeded rng.
  */
@@ -124,7 +124,7 @@ export function rollOffenseWithModifiers(
   random: RandomSource,
   rollMods: RollModifierEffect[],
   additions: readonly DamageSpec[] = [],
-): { total: number; critical: boolean }
+): { total: number; critical: boolean; weaponDice: number }
 {
   const hasAdvantage = rollMods.some(m => m.modifier === "advantage");
   const hasDisadvantage = rollMods.some(m => m.modifier === "disadvantage");
@@ -157,7 +157,7 @@ export function rollOffenseWithModifiers(
     }
   }
 
-  return { total, critical: chosen.critical };
+  return { total, critical: chosen.critical, weaponDice: offense.leadingWeapon.amount + (offense.secondaryWeapon?.amount ?? 0) };
 }
 
 /**
