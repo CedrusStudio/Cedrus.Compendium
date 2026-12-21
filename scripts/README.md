@@ -183,6 +183,32 @@ This command has no write or approval mode. Confirm live identity and content
 before using the [guarded change procedure](#guarded-content-change-sets) on
 supported collections. Extending bulk editing to perks remains separate.
 
+## Warrior stance study (W6)
+
+Run from the repository root with installed local dependencies. Use a new
+directory under the ignored `backup/` tree. It needs no database, saved cards
+or Workbench installation. First run the [semantics checks](../src/domain/combat-lab/engine/__tests__/warriorBalanceSemantics.test.ts).
+
+```powershell
+node node_modules/vitest/vitest.mjs run src/domain/combat-lab/engine/__tests__/warriorBalanceSemantics.test.ts src/__tests__/scripts/warriorBalance.test.ts
+if ($LASTEXITCODE) { throw 'Check the study assumptions' }
+node --import ./scripts/ts-alias-hooks.mjs scripts/study-warriors.ts --out=backup/w6-run-01
+```
+
+The [collector](warrior-balance/collect.ts) refuses an existing output
+directory. Require a final `receipt.json` with both phases. Each contains
+`outcomes.csv`, first-seed traces and three Workbench inputs. Within each
+seed, `role` is the focal slot and `first` is the actual initiative indicator.
+Use `win` for elimination only. The three limit results are `pointsWin`,
+`pointsLoss` and `draw`. The two HP columns measure losses.
+
+For either phase, run an installed Workbench CLI with
+`analysis experiment --scenario <file>` on `paired.json` (knockouts),
+`limits.json` (timeouts) and `factorial.json` (interaction in knockout counts).
+In Designer import `paired.json` in **Plan a study**, set 5 percentage points,
+run and reopen the saved study. Keep phase outputs separate. See the
+[decision and limitations](../docs/warrior-balance.md).
+
 ## Effect authoring validation
 
 New effect writes from the compendium editor, its maneuver/stance/state APIs and the

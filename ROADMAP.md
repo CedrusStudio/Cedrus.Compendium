@@ -12,8 +12,10 @@ na osobne zatwierdzenie. [Etap W4](docs/warrior-round.md) ujednolica rozliczanie
 rundy i obrony na karcie oraz w Combat Lab. [Etap W5](docs/warrior-round.md#complex-rules-and-coverage)
 pokazuje zakres symulacji złożonych zasad. Ręcznego rozliczenia nadal wymagają
 m.in. premie po testach wymuszonych przez przeciwnika, osłony i efekty grupowe.
-W6 ma porównać postawy przy dwóch poziomach pancerza i po zamianie stron.
-Przed porównaniem trzeba sprawdzić, czy wybrane efekty rzeczywiście działają.
+[W6](docs/warrior-balance.md) porównuje postawy III rangi przy ochronie 2 i 6.
+Przewaga zmienia stronę wraz z ochroną. Rekomendacja dla tej próby to utrzymanie
+obu cen. Pozostaje sprawdzenie wielu źródeł obrażeń i osobna decyzja o mapowaniu
+efektów w katalogu.
 
 | Pozycja | Gdzie | Skala |
 |---|---|---|
