@@ -1,40 +1,33 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { createHash } from "node:crypto";
-import { z } from "zod";
-import { Prisma } from "@prisma/client";
 import { DataChangeInputError, contentHash, contentCollections, reviewSnapshot, type PreparedChangeSet } from "@/domain/data-quality/dataChangeSet";
 import type { ChangeDirection, ContentStore } from "@/application/data-quality/dataChangeService";
 import type { BackupEvidence } from "./fileChangeJournal";
 
-const manifestSchema = z.strictObject({
-  createdAt: z.iso.datetime(), totalDocuments: z.number().int().min(0),
-  collections: z.array(z.strictObject({ model: z.string().regex(/^[A-Za-z][A-Za-z0-9]*$/), count: z.number().int().min(0) })).min(1),
-});
+import { BackupSnapshotError, readBackupSnapshot } from "./backupSnapshot";
 
 /** Uses only compendium records; private collections are verified by count and
  * discarded. Nothing from them is included in the returned store or journal.
  */
 export function readReviewBackup(directory: string)
 {
-  const rawManifest = readFileSync(resolve(directory, "_manifest.json"), "utf8");
-  const manifest = manifestSchema.parse(JSON.parse(rawManifest));
-  const models = manifest.collections.map(item => item.model);
-  const requiredModels = Prisma.dmmf.datamodel.models.map(model => model.name);
-  if (new Set(models).size !== models.length || requiredModels.some(model => !models.includes(model))) throw new DataChangeInputError("Backup manifest has missing or duplicate application collections.");
   const collectionHashes: Record<string, string> = {};
   const collections = new Map<string, Record<string, unknown>[]>();
-  let count = 0;
-  for (const entry of manifest.collections)
+  let manifest: ReturnType<typeof readBackupSnapshot>;
+  try
   {
-    const bytes = readFileSync(resolve(directory, `${entry.model}.json`));
-    const records: unknown = JSON.parse(bytes.toString("utf8"));
-    if (!Array.isArray(records) || records.length !== entry.count) throw new DataChangeInputError(`Backup count mismatch: ${entry.model}.`);
-    count += records.length;
-    collectionHashes[entry.model] = createHash("sha256").update(bytes).digest("hex");
-    if (contentCollections.includes(entry.model as typeof contentCollections[number])) collections.set(entry.model, records);
+    manifest = readBackupSnapshot(directory, {
+      onCollection(model, records, hash)
+      {
+        collectionHashes[model] = hash;
+        if (contentCollections.includes(model as typeof contentCollections[number])) collections.set(model, records);
+      },
+    });
   }
-  if (count !== manifest.totalDocuments) throw new DataChangeInputError("Backup manifest total mismatch.");
+  catch (error)
+  {
+    if (error instanceof BackupSnapshotError) throw new DataChangeInputError(error.message);
+    throw error;
+  }
+
   const evidence: BackupEvidence = { createdAt: manifest.createdAt, manifestHash: contentHash(manifest), collectionHashes };
   const store: ContentStore = {
     async read(collection, id)

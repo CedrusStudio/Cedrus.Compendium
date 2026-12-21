@@ -33,11 +33,37 @@ schema is a separate operation against a database.
 For bulk changes to Combat Lab content, follow the
 [guarded content change procedure](#guarded-content-change-sets).
 
-## Kopie zapasowe i diagnostyka
+## MongoDB backups
+
+Run `npm run backup-mongodb` from the repository root. Node loads an optional
+`.env` for the backup process. An existing `DATABASE_CONNECTION_STRING` in
+the environment takes precedence. The export writes a new timestamped directory
+under the Git-ignored `backup/` directory and publishes `_manifest.json` after
+writing all model files. If the run fails, keep or discard the incomplete
+directory separately and run the export again to create a fresh directory.
+
+The exporter accepts either `--out=<directory>` or `--out <directory>` once.
+Use the direct Node commands for paths, including in PowerShell.
+
+```powershell
+node --env-file-if-exists=.env --import tsx scripts/backup-mongodb.ts '--out=backup/custom exports'
+node --import tsx scripts/verify-mongodb-backup.ts 'backup/<timestamp>'
+```
+
+The verifier reads only files in the selected export and uses the generated
+Prisma client metadata to identify the expected models (currently 22).
+Use the client generated from the same model set as the snapshot. It requires
+the complete manifest and model files, verifies each collection count and the
+total, and exits with code 1 on failure. The reported counts cover Prisma-visible
+documents. The exporter reads collections sequentially, so writes during the
+export can leave collections reflecting different points in time. Verification
+checks structure and counts. A changed record with the same count can still pass.
+See [database schema changes](#database-schema-changes) for restore limitations.
+
+## Diagnostyka
 
 | Komenda | Co robi |
 |---|---|
-| `backup-mongodb` | Eksport JSON kolekcji reprezentowanych przez modele w wygenerowanym kliencie Prisma, razem z manifestem w `backup/<timestamp>/`. Katalog jest poza gitem. |
 | `diag-requirements` | Stan wymagań w bazie: liczniki per kolekcja, docelowa baza, podgląd rekordu, `process.argv` (weryfikacja, czy flagi doszły). |
 | `diag-apikeys` | Rozkład `apiKeys` na postaciach — kto co widzi. |
 | `diag-duplicate-shortnames` | Kolizje `shortName` postaci. |
