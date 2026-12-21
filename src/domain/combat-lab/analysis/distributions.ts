@@ -7,7 +7,7 @@
  */
 
 import { aggregateResults } from "@/domain/combat-lab/simulation/aggregateResults";
-import type { RawResult, SimulationSummary } from "@/domain/combat-lab/simulation/RawResult";
+import type { RawResult } from "@/domain/combat-lab/simulation/RawResult";
 import type { CombatEndReason } from "@/domain/combat-lab/engine/CombatLog";
 
 export type CountBucket = { label: string; count: number };
@@ -18,13 +18,12 @@ export type SimulationStatistics =
   rounds: CountBucket[];
   /** Winner remaining-hp binned into ranges. */
   winnerHp: CountBucket[];
-  /** How the loser died. */
+  /** Causes of combatant eliminations. */
   deathCauses: CountBucket[];
   /** How fights ended (knockout / lethal / timeout / draw). */
   reasons: CountBucket[];
   /** Most-used maneuvers (descending, top N). */
   maneuverUsage: CountBucket[];
-  summary: SimulationSummary;
   total: number;
 };
 
@@ -39,12 +38,11 @@ export function computeStatistics(results: RawResult[], maneuverTopN = 10): Simu
     deathCauses: topCounts(summary.deathCauses),
     reasons: REASON_ORDER.filter(reason => summary.reasons[reason]).map(reason => ({ label: reason, count: summary.reasons[reason] })),
     maneuverUsage: topCounts(summary.maneuverUsage, maneuverTopN),
-    summary,
     total: results.length,
   };
 }
 
-function roundsDistribution(results: RawResult[]): CountBucket[]
+export function roundsDistribution(results: RawResult[]): CountBucket[]
 {
   const counts = new Map<number, number>();
   for (const r of results) counts.set(r.rounds, (counts.get(r.rounds) ?? 0) + 1);
@@ -53,7 +51,7 @@ function roundsDistribution(results: RawResult[]): CountBucket[]
     .map(([round, count]) => ({ label: String(round), count }));
 }
 
-function winnerHpDistribution(results: RawResult[], bins = 8): CountBucket[]
+export function winnerHpDistribution(results: RawResult[], bins = 8): CountBucket[]
 {
   const values = results.map(r => r.winnerRemainingHp).filter((v): v is number => v !== null);
   if (values.length === 0) return [];

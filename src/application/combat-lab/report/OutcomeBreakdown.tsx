@@ -10,7 +10,7 @@ export function OutcomeBreakdown({ summary }: { summary: OutcomeSummary })
   // and "timeout" for both point wins and ties at the round cap.
   const singleEliminationFights = reasons.knockout + reasons.lethal;
   const pointWins = reasons.timeout - (draws - reasons.draw);
-  const deaths = eliminationCount ?? singleEliminationFights + 2 * reasons.draw;
+  const eliminatedCount = eliminationCount ?? singleEliminationFights + 2 * reasons.draw;
   const causes = eliminationCount === undefined
     ? []
     : Object.entries(summary.deathCauses).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
@@ -28,18 +28,18 @@ export function OutcomeBreakdown({ summary }: { summary: OutcomeSummary })
         <p className="mt-1 text-muted-foreground">Po limicie decyduje liczba pozostałych HP.</p>
       </section>
       <section>
-        <h4 className="mb-1 font-medium">Przyczyny śmierci</h4>
-        <p className="text-muted-foreground">Zgony: {deaths}</p>
+        <h4 className="mb-1 font-medium">Przyczyny eliminacji</h4>
+        <p className="text-muted-foreground">Wyeliminowani uczestnicy: {eliminatedCount}</p>
         {causes.length > 0 && (
           <ul className="text-muted-foreground">
             {causes.map(([cause, uses]) => (
               <li key={cause}>
-                {deathCauseLabelsPl[cause as keyof typeof deathCauseLabelsPl] ?? cause}: {uses} / {deaths}
+                {deathCauseLabelsPl[cause as keyof typeof deathCauseLabelsPl] ?? cause}: {uses} / {eliminatedCount}
               </li>
             ))}
           </ul>
         )}
-        {deaths > 0 && eliminationCount === undefined && (
+        {eliminatedCount > 0 && eliminationCount === undefined && (
           <p className="text-muted-foreground">Przyczyny niedostępne dla tego zapisu.</p>
         )}
       </section>

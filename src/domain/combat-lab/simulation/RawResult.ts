@@ -53,7 +53,7 @@ export type SimulationSummary =
   reasons: Record<CombatEndReason, number>;
   /** Number of eliminated combatants. Absent in older saved summaries. */
   eliminationCount?: number;
-  /** Death-cause histogram over eliminated combatants. */
+  /** Elimination-cause histogram over eliminated combatants. */
   deathCauses: Record<string, number>;
   /** Aggregate maneuver usage across all fights. */
   maneuverUsage: Record<string, number>;

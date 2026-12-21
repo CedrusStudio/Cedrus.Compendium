@@ -1,38 +1,23 @@
 "use client";
 
-/**
- * Statistics dashboard for a run's results — histograms/breakdowns rendered with
- * recharts (BarChart), with outcome counts and maneuver detail.
- */
+/** Round-count and winner-HP histograms for a run. */
 
 import { useMemo } from "react";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 import type { RawResult } from "@/domain/combat-lab/simulation/RawResult";
-import { computeStatistics, type CountBucket } from "@/domain/combat-lab/analysis/distributions";
-import { ManeuverBreakdown } from "@/application/combat-lab/report/ManeuverBreakdown";
-import { OutcomeBreakdown } from "@/application/combat-lab/report/OutcomeBreakdown";
+import { roundsDistribution, winnerHpDistribution, type CountBucket } from "@/domain/combat-lab/analysis/distributions";
 import { Card, CardContent, CardHeader, CardTitle } from "@/common/components/ui/card";
 import { ChartValues } from './ChartValues';
 
 export function StatisticsDashboard({ results }: { results: RawResult[] })
 {
-  const stats = useMemo(() => computeStatistics(results), [results]);
+  const rounds = useMemo(() => roundsDistribution(results), [results]);
+  const winnerHp = useMemo(() => winnerHpDistribution(results), [results]);
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-      <BarPanel title="Długość walk (rundy)" data={stats.rounds} color="#3b82f6" />
-      <BarPanel title="HP zwycięzcy" data={stats.winnerHp} color="#10b981" />
-      <Card className="lg:col-span-2">
-        <CardContent>
-          <OutcomeBreakdown summary={stats.summary} />
-          <ManeuverBreakdown uses={stats.summary.maneuverUses} />
-        </CardContent>
-      </Card>
-      {!stats.summary.maneuverUses && stats.maneuverUsage.length > 0 && (
-        <div className="lg:col-span-2">
-          <BarPanel title="Najczęściej używane manewry" data={stats.maneuverUsage} color="#f59e0b" />
-        </div>
-      )}
+      <BarPanel title="Długość walk (rundy)" data={rounds} color="#3b82f6" />
+      <BarPanel title="HP zwycięzcy" data={winnerHp} color="#10b981" />
     </div>
   );
 }

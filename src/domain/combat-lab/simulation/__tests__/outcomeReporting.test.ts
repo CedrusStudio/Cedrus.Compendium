@@ -12,7 +12,7 @@ import { summarizeCombat } from "@/domain/combat-lab/simulation/summarizeCombat"
 
 describe("reporting combat outcomes", () => {
   it.each([{ hp: 40, wins: 0, draws: 10 }, { hp: 41, wins: 1, draws: 0 }])(
-    "reports round limits at $hp HP without attributing deaths (P14, P20)",
+    "reports round limits at $hp HP without recording eliminations (P14, P20)",
     ({ hp, wins, draws }) => {
       const a = makeSnapshot("A", { maxHp: hp, defense: makeDefense("a", { protection: 50 }) });
       const b = makeSnapshot("B", { maxHp: 40, defense: makeDefense("b", { protection: 50 }) });
