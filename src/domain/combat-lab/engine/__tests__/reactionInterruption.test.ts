@@ -256,6 +256,20 @@ describe("elimination after other effects within a turn", () =>
 
 describe("elimination causes", () =>
 {
+  it("records no lethal hit for a shielded target that starts at the lethal threshold", () =>
+  {
+    const a = makeSnapshot("A", { initiativeValue: 20, offense: flatOffense(10) });
+    const b = makeSnapshot("B", { maxHp: 0, barrier: 10 });
+    const { events } = runCombat(a, b, { seed: 7 });
+
+    expect(events.find(event => event.kind === "attack")).toMatchObject({
+      actorId: "A", targetId: "B", dealt: 10, remainingHp: 0,
+    });
+    expect(events.at(-1)).toEqual({
+      kind: "combatEnd", reason: "knockout", winnerId: "A", rounds: 1, eliminations: [{ targetId: "B" }],
+    });
+  });
+
   it("points to the first damage crossing the lethal threshold in an effect batch", () =>
   {
     const a = makeSnapshot("A", {

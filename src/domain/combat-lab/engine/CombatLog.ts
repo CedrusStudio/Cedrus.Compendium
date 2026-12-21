@@ -83,16 +83,21 @@ export class CombatLogBuilder
   private findLethalDamageEvent(targetId: string, lethalHp: number): number | undefined
   {
     let causeEventIndex: number | undefined;
-    // Find the start of the final lethal HP interval. A recovery in the same
-    // effect batch invalidates any earlier crossing of the threshold.
+    // Find the final crossing of the lethal threshold from higher HP. An
+    // earlier recovery starts a new interval. Initial HP can already be lethal.
     for (let index = this.events.length - 1; index >= 0; index--)
     {
       const event = this.events[index]!;
+      if (event.kind === "combatStart")
+      {
+        const target = event.combatants.find(combatant => combatant.id === targetId);
+        return target && target.maxHp > lethalHp ? causeEventIndex : undefined;
+      }
       if (!("remainingHp" in event) || event.targetId !== targetId) continue;
-      if (event.remainingHp > lethalHp) break;
+      if (event.remainingHp > lethalHp) return causeEventIndex;
       if (event.kind !== "heal") causeEventIndex = index;
     }
-    return causeEventIndex;
+    return undefined;
   }
 
   build(): CombatLog
