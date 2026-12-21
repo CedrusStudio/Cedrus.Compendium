@@ -89,6 +89,8 @@ export function runCombat(
       log.push({ kind: "turnStart", round, actorId: actor.snapshot.id });
 
       tickStatuses(actor, random, log);
+      checkLethalHealth(actor, log);
+      checkDownedRounds(actor, log);
       tickControls(actor);
       tickBuffs(actor);
       tickMultipliers(actor);
@@ -202,7 +204,8 @@ function takeTurn(
     });
     applyEffects(action.maneuver.effects, actor, opponent, { random, log });
     recordAction(actor, action);
-    checkDeaths(actor, opponent, log);
+    checkLethalHealthForBoth(actor, opponent, log);
+    checkDownedRounds(opponent, log);
     if (!canAct(actor) || !opponent.alive) return;
   }
 
@@ -237,7 +240,8 @@ function takeTurn(
 
       executeAttack(actor, opponent, chosen, random, log, distanceST);
       recordAction(actor, chosen);
-      checkDeaths(actor, opponent, log);
+      checkLethalHealthForBoth(actor, opponent, log);
+      checkDownedRounds(opponent, log);
       if (!canAct(actor) || !opponent.alive) return;
     }
   }
@@ -288,7 +292,7 @@ function offerStanceChange(
   if (effects.length > 0)
   {
     applyEffects(effects, actor, opponent, { random, log });
-    checkDeaths(actor, opponent, log);
+    checkLethalHealthForBoth(actor, opponent, log);
   }
 }
 
@@ -442,7 +446,7 @@ function reactToAttack(
   });
   applyEffects(choice.maneuver.effects, defender, attacker, { random, log });
   recordAction(defender, choice);
-  checkDeaths(attacker, defender, log);
+  checkLethalHealthForBoth(attacker, defender, log);
 }
 
 function tickStatuses(
@@ -476,7 +480,6 @@ function tickStatuses(
   }
 
   runtime.statuses = survivors;
-  checkDeath(runtime, log);
 }
 
 function tickControls(runtime: CombatantRuntime): void
@@ -528,7 +531,7 @@ function autoCastModes(actor: CombatantRuntime, opponent: CombatantRuntime, rand
     if (effects.length === 0) continue;
 
     applyEffects(effects, actor, opponent, { random, log });
-    checkDeaths(actor, opponent, log);
+    checkLethalHealthForBoth(actor, opponent, log);
     if (!actor.alive || !opponent.alive) return;
   }
 }
@@ -554,23 +557,32 @@ function applyDownedProgress(runtime: CombatantRuntime): void
   }
 }
 
-function checkDeaths(actor: CombatantRuntime, opponent: CombatantRuntime, log: CombatLogBuilder): void
+function checkLethalHealthForBoth(actor: CombatantRuntime, opponent: CombatantRuntime, log: CombatLogBuilder): void
 {
-  checkDeath(actor, log);
-  checkDeath(opponent, log);
+  checkLethalHealth(actor, log);
+  checkLethalHealth(opponent, log);
 }
 
-function checkDeath(runtime: CombatantRuntime, log: CombatLogBuilder): void
+function checkLethalHealth(runtime: CombatantRuntime, log: CombatLogBuilder): void
 {
   if (!runtime.alive || runtime.currentHp > 0) return;
 
   const { lethalHealth, lethalRounds } = runtime.snapshot;
   const lethalHp = lethalRounds <= 0 ? 0 : -Math.max(0, lethalHealth);
-  const reachedLethalHp = runtime.currentHp <= lethalHp;
-  if (!reachedLethalHp && runtime.roundsDowned < lethalRounds) return;
+  if (runtime.currentHp > lethalHp) return;
 
   runtime.alive = false;
-  log.recordElimination(runtime.snapshot.id, reachedLethalHp ? lethalHp : undefined);
+  log.recordElimination(runtime.snapshot.id, lethalHp);
+}
+
+// Keep the downed timer at the turn-start and active-action checkpoints.
+// Applying an unrelated effect between those checkpoints cannot expire it.
+function checkDownedRounds(runtime: CombatantRuntime, log: CombatLogBuilder): void
+{
+  if (!runtime.alive || runtime.currentHp > 0 || runtime.roundsDowned < runtime.snapshot.lethalRounds) return;
+
+  runtime.alive = false;
+  log.recordElimination(runtime.snapshot.id);
 }
 
 function decideOutcome(state: CombatState, fallbackReason: CombatEndReason): { winnerId: string | null; reason: CombatEndReason }

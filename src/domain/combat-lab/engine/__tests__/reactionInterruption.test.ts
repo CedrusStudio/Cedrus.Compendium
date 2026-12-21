@@ -289,13 +289,25 @@ describe("elimination causes", () =>
     expect(events.at(-1)).toMatchObject({ eliminations: [{ targetId: "B", causeEventIndex }] });
   });
 
-  it("records elapsed downed rounds without attributing them to an earlier hit", () =>
+  it.each(["neither", "A", "B"])("preserves the downed timer and its cause when %s has a passive stance", (stanceOwner) =>
   {
-    const a = makeSnapshot("A", { initiativeValue: 20, offense: flatOffense(10) });
-    const b = makeSnapshot("B", { maxHp: 10, lethalHealth: 30, lethalRounds: 1 });
-    const { events } = runCombat(a, b, { seed: 7 });
+    const stance = mode("Passive defense", [{ type: "stat", mode: "self", duration: 1, protection: 1 }]);
+    const a = {
+      ...makeSnapshot("A", { initiativeValue: 20, offense: flatOffense(10) }),
+      stance: stanceOwner === "A" ? stance : undefined,
+    };
+    const b = {
+      ...makeSnapshot("B", { maxHp: 10, lethalHealth: 30, lethalRounds: 1, maneuvers: [maneuver([damage(1)])] }),
+      stance: stanceOwner === "B" ? stance : undefined,
+    };
+    const { events } = runCombat(a, b, { seed: 7, policyB: greedyDamagePolicy });
+    const attacks = events.filter(event => event.kind === "attack");
 
-    expect(events.find(event => event.kind === "attack")).toMatchObject({ targetId: "B", remainingHp: 0 });
+    expect(attacks).toMatchObject([
+      { actorId: "A", targetId: "B", remainingHp: 0 },
+      { actorId: "A", targetId: "B", remainingHp: stanceOwner === "B" ? -9 : -10 },
+    ]);
+    expect(events.filter(event => event.kind === "reaction")).toMatchObject([{ actorId: "B", targetId: "A" }]);
     expect(events.at(-1)).toEqual({
       kind: "combatEnd", reason: "knockout", winnerId: "A", rounds: 2, eliminations: [{ targetId: "B" }],
     });
