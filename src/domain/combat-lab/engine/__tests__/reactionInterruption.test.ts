@@ -6,6 +6,7 @@ import type { CombatEvent } from "@/domain/combat-lab/engine/CombatLog";
 import type { CombatantSnapshot, SnapshotMode, SnapshotSpell } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import { greedyDamagePolicy, valuePolicy, type ActionPolicy } from "@/domain/combat-lab/engine/ai/policy";
 import { runCombat } from "@/domain/combat-lab/engine/runCombat";
+import { COMBAT_RULES_VERSION } from "@/domain/combat-lab/persistence/SavedSimulation";
 import { reproduceFight } from "@/domain/combat-lab/persistence/reproduceFight";
 
 function afterFirstTurnStart(events: CombatEvent[]): CombatEvent[]
@@ -100,6 +101,7 @@ describe("pre-attack reactions", () =>
     const b = makeSnapshot("B", { maxHp: 10, maneuvers: [maneuver([damage(15)])] });
     const fight = runCombat(a, b, { seed: 0, policyA: valuePolicy, policyB: valuePolicy, maxRounds: 100 });
     const reproduced = reproduceFight({
+      rulesVersion: COMBAT_RULES_VERSION,
       a, b, policyA: { name: "value" }, policyB: { name: "value" }, count: 1, seedStart: 0, maxRounds: 100,
     }, 0);
 
