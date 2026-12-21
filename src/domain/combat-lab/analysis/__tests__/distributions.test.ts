@@ -22,12 +22,12 @@ describe("computeStatistics()", () => {
 
   it("counts death causes and end reasons", () => {
     const results = [
-      fakeResult({ deathCause: "weapon", reason: "knockout" }),
-      fakeResult({ deathCause: "bleeding", reason: "knockout" }),
+      fakeResult({ deathCause: "weapon", reason: "knockout", eliminationCauses: ["weapon"] }),
+      fakeResult({ deathCause: "bleeding", reason: "knockout", eliminationCauses: ["bleeding"] }),
       fakeResult({ deathCause: "weapon", reason: "timeout", winnerId: null }),
     ];
     const stats = computeStatistics(results);
-    expect(stats.deathCauses.find(b => b.label === "weapon")?.count).toBe(2);
+    expect(stats.deathCauses.find(b => b.label === "weapon")?.count).toBe(1);
     expect(stats.reasons.find(b => b.label === "knockout")?.count).toBe(2);
     expect(stats.reasons.find(b => b.label === "timeout")?.count).toBe(1);
   });

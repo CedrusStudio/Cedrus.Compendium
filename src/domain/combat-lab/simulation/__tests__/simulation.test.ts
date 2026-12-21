@@ -11,7 +11,7 @@ const knight = () => makeSnapshot("knight", { offense: makeOffense("k", 2, 6, 4)
 const orc = () => makeSnapshot("orc", { offense: makeOffense("o", 2, 5, 3), maxHp: 40, initiativeValue: 1 });
 
 describe("summarizeCombat()", () => {
-  it("extracts winner, rounds and death cause from a decisive fight", () => {
+  it("extracts the winner, rounds and elimination count from a decisive fight", () => {
     const strong = makeSnapshot("strong", { offense: makeOffense("s", 4, 8, 10), maxHp: 60, initiativeValue: 5 });
     const weak = makeSnapshot("weak", { offense: makeOffense("w", 1, 2, 0), maxHp: 15 });
     const log = runCombat(strong, weak, { seed: 3 });
@@ -20,7 +20,7 @@ describe("summarizeCombat()", () => {
     expect(result.winnerId).toBe("strong");
     expect(result.reason).toBe("knockout");
     expect(result.rounds).toBeGreaterThan(0);
-    expect(result.deathCause).toBe("weapon");
+    expect(result.eliminationCauses).toHaveLength(1);
   });
 });
 

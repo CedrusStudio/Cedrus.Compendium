@@ -6,7 +6,11 @@
  */
 
 import type { SimulationSummary } from "@/domain/combat-lab/simulation/RawResult";
+import { sharedCombatantIdNoticePl } from "@/domain/combat-lab/i18n/labels";
 import { Card, CardContent, CardHeader, CardTitle } from "@/common/components/ui/card";
+
+import { ManeuverBreakdown } from "@/application/combat-lab/report/ManeuverBreakdown";
+import { OutcomeBreakdown } from "@/application/combat-lab/report/OutcomeBreakdown";
 
 export type SimulationSummaryViewProps =
 {
@@ -19,17 +23,27 @@ export type SimulationSummaryViewProps =
 
 export function SimulationSummaryView({ summary, nameA, nameB, idA, idB }: SimulationSummaryViewProps)
 {
+  const hasDistinctSides = idA !== idB;
   const pct = (v: number | undefined) => `${((v ?? 0) * 100).toFixed(1)}%`;
   return (
     <Card>
       <CardHeader><CardTitle className="text-base">Wyniki ({summary.count} walk)</CardTitle></CardHeader>
       <CardContent className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <Stat label={`Win Rate — ${nameA}`} value={pct(summary.winRates[idA])} />
-        <Stat label={`Win Rate — ${nameB}`} value={pct(summary.winRates[idB])} />
-        <Stat label="Remisy" value={`${summary.draws}`} />
+        {hasDistinctSides ? (
+          <>
+            <Stat label={`Win Rate — ${nameA}`} value={pct(summary.winRates[idA])} />
+            <Stat label={`Win Rate — ${nameB}`} value={pct(summary.winRates[idB])} />
+          </>
+        ) : (
+          <p className="col-span-full text-sm text-muted-foreground">{sharedCombatantIdNoticePl}</p>
+        )}
         <Stat label="Śr. liczba rund" value={summary.averageRounds.toFixed(1)} />
-        <Stat label="Śr. HP zwycięzcy" value={summary.averageWinnerHp.toFixed(1)} />
+        {hasDistinctSides && <Stat label="Śr. HP zwycięzcy" value={summary.averageWinnerHp.toFixed(1)} />}
         <Stat label="Najczęstszy manewr" value={summary.mostUsedManeuver ?? "—"} />
+      </CardContent>
+      <CardContent>
+        <OutcomeBreakdown summary={summary} />
+        {hasDistinctSides && <ManeuverBreakdown uses={summary.maneuverUses} />}
       </CardContent>
     </Card>
   );

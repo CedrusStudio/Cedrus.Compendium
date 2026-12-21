@@ -10,8 +10,15 @@
 import type { CombatEndReason } from "@/domain/combat-lab/engine/CombatLog";
 import type { StatusId } from "@/domain/combat-lab/effects/Effect";
 
-/** What ultimately felled the loser. */
+/** Cause of an elimination, or "none" when the event is unknown. */
 export type DeathCause = "weapon" | "ability" | StatusId | "none";
+
+export type ManeuverUse = {
+  side: "A" | "B";
+  kind: "maneuver" | "reaction";
+  name: string;
+  count: number;
+};
 
 export type RawResult =
 {
@@ -21,7 +28,11 @@ export type RawResult =
   rounds: number;
   /** Winner's hp at the end (null on draw/timeout with no winner). */
   winnerRemainingHp: number | null;
+  /** Single cause retained by the existing per-fight CSV format. */
   deathCause: DeathCause;
+  /** One cause per eliminated combatant, including both sides of an elimination draw. */
+  eliminationCauses?: DeathCause[];
+  maneuverUses?: ManeuverUse[];
   /** How many times each maneuver (by name) was used across the whole fight. */
   maneuverUsage: Record<string, number>;
   /** How many times each spell (by name) was cast across the whole fight. */
@@ -40,10 +51,14 @@ export type SimulationSummary =
   averageWinnerHp: number;
   /** End-reason histogram. */
   reasons: Record<CombatEndReason, number>;
-  /** Death-cause histogram. */
+  /** Number of eliminated combatants. Absent in older saved summaries. */
+  eliminationCount?: number;
+  /** Elimination-cause histogram over eliminated combatants. */
   deathCauses: Record<string, number>;
   /** Aggregate maneuver usage across all fights. */
   maneuverUsage: Record<string, number>;
+  /** Counts split by side and whether the maneuver was used as a reaction. */
+  maneuverUses?: ManeuverUse[];
   /** Most-used maneuver name (null if none used). */
   mostUsedManeuver: string | null;
   /** Aggregate spell usage across all fights (empty if no casters). */

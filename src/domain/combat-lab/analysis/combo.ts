@@ -11,6 +11,8 @@
 
 import type { CombatLog } from "@/domain/combat-lab/engine/CombatLog";
 
+import { isManeuverUse } from "@/domain/combat-lab/simulation/maneuverUses";
+
 export type ComboNode = { id: string; label: string; count: number };
 export type ComboEdge = { id: string; from: string; to: string; count: number };
 export type ComboGraph = { nodes: ComboNode[]; edges: ComboEdge[]; fights: number };
@@ -26,7 +28,7 @@ export function computeComboGraph(logs: CombatLog[]): ComboGraph
 
     for (const event of log.events)
     {
-      if (event.kind !== "maneuver" && event.kind !== "reaction") continue;
+      if (!isManeuverUse(event)) continue;
 
       const name = event.maneuverName;
       nodeCounts.set(name, (nodeCounts.get(name) ?? 0) + 1);

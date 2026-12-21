@@ -6,7 +6,9 @@
  */
 
 import type { CombatEndReason } from "@/domain/combat-lab/engine/CombatLog";
-import type { RawResult, SimulationSummary } from "@/domain/combat-lab/simulation/RawResult";
+import type { ManeuverUse, RawResult, SimulationSummary } from "@/domain/combat-lab/simulation/RawResult";
+import { unattributedEliminationCauses } from "@/domain/combat-lab/simulation/eliminationCauses";
+import { addManeuverUse } from "@/domain/combat-lab/simulation/maneuverUses";
 
 const emptyReasons = (): Record<CombatEndReason, number> => ({
   knockout: 0,
@@ -21,10 +23,13 @@ export function aggregateResults(results: RawResult[]): SimulationSummary
   const winCounts: Record<string, number> = {};
   const reasons = emptyReasons();
   const deathCauses: Record<string, number> = {};
-  const maneuverUsage: Record<string, number> = {};
+  const maneuverUsage = new Map<string, number>();
+  const maneuverUses = new Map<string, ManeuverUse>();
+  let hasDetailedManeuverUses = true;
   const spellUsage: Record<string, number> = {};
 
   let draws = 0;
+  let eliminationCount = 0;
   let roundsTotal = 0;
   let winnerHpTotal = 0;
   let decisiveCount = 0;
@@ -33,11 +38,25 @@ export function aggregateResults(results: RawResult[]): SimulationSummary
   {
     roundsTotal += result.rounds;
     reasons[result.reason] += 1;
-    deathCauses[result.deathCause] = (deathCauses[result.deathCause] ?? 0) + 1;
+    const causes = result.eliminationCauses ?? unattributedEliminationCauses(result.reason);
+    eliminationCount += causes.length;
+    for (const cause of causes)
+    {
+      deathCauses[cause] = (deathCauses[cause] ?? 0) + 1;
+    }
+
+    if (result.maneuverUses)
+    {
+      for (const use of result.maneuverUses) addManeuverUse(maneuverUses, use);
+    }
+    else
+    {
+      hasDetailedManeuverUses = false;
+    }
 
     for (const [name, uses] of Object.entries(result.maneuverUsage))
     {
-      maneuverUsage[name] = (maneuverUsage[name] ?? 0) + uses;
+      maneuverUsage.set(name, (maneuverUsage.get(name) ?? 0) + uses);
     }
 
     for (const [name, uses] of Object.entries(result.spellUsage ?? {}))
@@ -66,6 +85,7 @@ export function aggregateResults(results: RawResult[]): SimulationSummary
     winRates[id] = count > 0 ? wins / count : 0;
   }
 
+  const usageByName = Object.fromEntries(maneuverUsage);
   return {
     count,
     winRates,
@@ -73,9 +93,11 @@ export function aggregateResults(results: RawResult[]): SimulationSummary
     averageRounds: count > 0 ? roundsTotal / count : 0,
     averageWinnerHp: decisiveCount > 0 ? winnerHpTotal / decisiveCount : 0,
     reasons,
+    eliminationCount,
     deathCauses,
-    maneuverUsage,
-    mostUsedManeuver: pickMostUsed(maneuverUsage),
+    maneuverUsage: usageByName,
+    ...(hasDetailedManeuverUses && { maneuverUses: [...maneuverUses.values()] }),
+    mostUsedManeuver: pickMostUsed(usageByName),
     spellUsage,
     mostUsedSpell: pickMostUsed(spellUsage),
     schemaVersion: 1,
