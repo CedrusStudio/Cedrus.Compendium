@@ -25,8 +25,13 @@ export type SavedPolicy =
   config?: unknown;
 };
 
+/** Bump on simulation rule changes, independently of the result's JSON schema. */
+export const COMBAT_RULES_VERSION = "duel-2";
+
 export type SavedSimulationConfiguration =
 {
+  /** Absent on historical runs, which retain their original aggregates. */
+  rulesVersion?: string;
   a: CombatantSnapshot;
   b: CombatantSnapshot;
   count: number;

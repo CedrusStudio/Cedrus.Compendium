@@ -8,6 +8,7 @@
  * (Next.js / Turbopack bundles this automatically.)
  */
 
+import { COMBAT_RULES_VERSION } from "@/domain/combat-lab/persistence/SavedSimulation";
 import { runSimulation } from "@/domain/combat-lab/simulation/runSimulation";
 import { resolvePolicy } from "@/application/combat-lab/worker/policyResolver";
 import type {
@@ -27,6 +28,10 @@ ctx.addEventListener("message", (event: MessageEvent<SimulationWorkerRequest>) =
 
   try
   {
+    if (request.rulesVersion !== undefined && request.rulesVersion !== COMBAT_RULES_VERSION)
+    {
+      throw new Error("Simulation rules version mismatch.");
+    }
     const { results, summary } = runSimulation(
       {
         a: request.a,
@@ -36,6 +41,7 @@ ctx.addEventListener("message", (event: MessageEvent<SimulationWorkerRequest>) =
         policyA: resolvePolicy(request.policyA),
         policyB: resolvePolicy(request.policyB),
         maxRounds: request.maxRounds,
+        distanceST: request.distanceST,
       },
       (completed, total) => post({ type: "progress", completed, total }),
     );

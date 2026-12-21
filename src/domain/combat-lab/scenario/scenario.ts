@@ -12,6 +12,7 @@
 
 import type { CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { ActionPolicy } from "@/domain/combat-lab/engine/ai/policy";
+import { duelParticipants } from "@/domain/combat-lab/engine/participants";
 import { runSimulation } from "@/domain/combat-lab/simulation/runSimulation";
 import { applyOverrides, NO_OVERRIDES, type ParameterOverrides } from "@/domain/combat-lab/tuning/parameters";
 
@@ -98,6 +99,7 @@ export function compareScenarios(
   onProgress?: (done: number, total: number) => void,
 ): ScenarioReport
 {
+  ({ a, b } = duelParticipants(a, b));
   let done = 0;
   const rows: ScenarioOutcome[] = scenarios.map(scenario =>
   {
@@ -110,6 +112,7 @@ export function compareScenarios(
       policyA: options.policyA,
       policyB: options.policyB,
       maxRounds: applied.maxRounds,
+      distanceST: applied.distanceST,
     });
     done += 1;
     onProgress?.(done, scenarios.length);

@@ -24,7 +24,8 @@ import { StatisticsDashboard } from "@/application/combat-lab/analysis/Statistic
 import { downloadCsv } from "@/application/combat-lab/export/downloadCsv";
 import { rawResultsToCsv } from "@/domain/combat-lab/export/toCsv";
 import { reproduceFight } from "@/domain/combat-lab/persistence/reproduceFight";
-import type { SavedSimulationConfiguration } from "@/domain/combat-lab/persistence/SavedSimulation";
+import { duelParticipants } from "@/domain/combat-lab/engine/participants";
+import { COMBAT_RULES_VERSION, type SavedSimulationConfiguration } from "@/domain/combat-lab/persistence/SavedSimulation";
 import type { PolicySpec } from "@/application/combat-lab/worker/simulationMessages";
 import { pluginPolicies } from "@/domain/combat-lab/plugins/registry";
 import combatLabClient from "@/infrastructure/clients/combatLabClient";
@@ -112,12 +113,13 @@ export function SimulationRunner()
   const previewA = useMemo(() => (charA && selA ? buildSnapshotFromSelection(charA, selWithSpecs(selA, specsA)!) : null), [charA, selA, specsA]);
   const previewB = useMemo(() => (charB && selB ? buildSnapshotFromSelection(charB, selWithSpecs(selB, specsB)!) : null), [charB, selB, specsB]);
 
-  const input: RunInput | null = previewA && previewB && selA && selB ? {
+  const participants = previewA && previewB ? duelParticipants(previewA, previewB) : null;
+  const input: RunInput | null = participants && selA && selB ? {
     configuration: {
-      a: previewA, b: previewB, count, seedStart: 0,
+      ...participants, rulesVersion: COMBAT_RULES_VERSION, count, seedStart: 0,
       policyA: buildPolicySpec(policyA, scriptA), policyB: buildPolicySpec(policyB, scriptB),
     },
-    nameA: selA.characterName, nameB: selB.characterName, includeResults: collectStats,
+    nameA: participants.a.name, nameB: participants.b.name, includeResults: collectStats,
   } : null;
   const ready = Boolean(input && validCount && charA?.id === selA?.characterId && charB?.id === selB?.characterId);
   const config = completed?.input.configuration;

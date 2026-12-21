@@ -71,7 +71,9 @@ export type SnapshotMode =
 
 export type CombatantSnapshot =
 {
+  /** Participant key. For repeated cards sourceCharacterId preserves the original key. */
   id: string;
+  sourceCharacterId?: string;
   name: string;
   /** Full health pool at the start of the fight. */
   maxHp: number;

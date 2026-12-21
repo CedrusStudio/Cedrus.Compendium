@@ -15,6 +15,7 @@
 
 import type { CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { ActionPolicy } from "@/domain/combat-lab/engine/ai/policy";
+import { duelParticipants } from "@/domain/combat-lab/engine/participants";
 import { runSimulation } from "@/domain/combat-lab/simulation/runSimulation";
 
 export type SynergyElement =
@@ -53,6 +54,7 @@ export function computeSynergy(
   onProgress?: (done: number, total: number) => void,
 ): SynergyReport
 {
+  ({ a: subject, b: opponent } = duelParticipants(subject, opponent));
   const modes = ([["stance", subject.stance], ["state", subject.state]] as const)
     .filter((entry): entry is readonly ["stance" | "state", NonNullable<CombatantSnapshot["stance"]>] => entry[1] !== undefined);
 

@@ -11,9 +11,16 @@ import type { StatusId, DamageType } from "@/domain/combat-lab/effects/Effect";
 
 export type CombatEndReason = "knockout" | "lethal" | "timeout" | "draw";
 
+export type CombatElimination =
+{
+  targetId: string;
+  /** Index in CombatLog.events of the lethal hit or tick, when recorded. */
+  causeEventIndex?: number;
+};
+
 export type CombatEvent =
   | { kind: "combatStart"; seed: number; combatants: { id: string; name: string; maxHp: number }[] }
-  | { kind: "initiative"; order: { id: string; roll: number }[] }
+  | { kind: "initiative"; order: { id: string; roll: number; tieBreaks?: number[] }[] }
   | { kind: "roundStart"; round: number }
   | { kind: "turnStart"; round: number; actorId: string }
   | { kind: "attack"; actorId: string; targetId: string; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number; resistance: number; reduction: number; immunityDice: number }
@@ -38,7 +45,7 @@ export type CombatEvent =
   | { kind: "chanceRolled"; sourceId: string; chance: number; passed: boolean }
   | { kind: "pass"; actorId: string; reason: string }
   | { kind: "turnEnd"; round: number; actorId: string }
-  | { kind: "combatEnd"; reason: CombatEndReason; winnerId: string | null; rounds: number };
+  | { kind: "combatEnd"; reason: CombatEndReason; winnerId: string | null; rounds: number; eliminations?: CombatElimination[] };
 
 export type CombatLog =
 {
@@ -52,12 +59,45 @@ export type CombatLog =
 export class CombatLogBuilder
 {
   private readonly events: CombatEvent[] = [];
+  private readonly eliminations: CombatElimination[] = [];
 
   constructor(private readonly seed: number) {}
 
   push(event: CombatEvent): void
   {
     this.events.push(event);
+  }
+
+  recordElimination(targetId: string, lethalHp?: number): void
+  {
+    const causeEventIndex = lethalHp === undefined ? undefined : this.findLethalDamageEvent(targetId, lethalHp);
+    this.eliminations.push(causeEventIndex === undefined ? { targetId } : { targetId, causeEventIndex });
+  }
+
+  finish(reason: CombatEndReason, winnerId: string | null, rounds: number): CombatLog
+  {
+    this.push({ kind: "combatEnd", reason, winnerId, rounds, eliminations: [...this.eliminations] });
+    return this.build();
+  }
+
+  private findLethalDamageEvent(targetId: string, lethalHp: number): number | undefined
+  {
+    let causeEventIndex: number | undefined;
+    // Find the final crossing of the lethal threshold from higher HP. An
+    // earlier recovery starts a new interval. Initial HP can already be lethal.
+    for (let index = this.events.length - 1; index >= 0; index--)
+    {
+      const event = this.events[index]!;
+      if (event.kind === "combatStart")
+      {
+        const target = event.combatants.find(combatant => combatant.id === targetId);
+        return target && target.maxHp > lethalHp ? causeEventIndex : undefined;
+      }
+      if (!("remainingHp" in event) || event.targetId !== targetId) continue;
+      if (event.remainingHp > lethalHp) return causeEventIndex;
+      if (event.kind !== "heal") causeEventIndex = index;
+    }
+    return undefined;
   }
 
   build(): CombatLog

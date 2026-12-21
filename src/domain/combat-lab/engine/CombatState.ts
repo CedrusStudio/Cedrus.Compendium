@@ -194,10 +194,10 @@ export function livingCombatants(state: CombatState): CombatantRuntime[]
   return state.combatants.filter(c => c.alive);
 }
 
-/** A combatant can act unless it is knocked out or under a hard control. */
+/** A combatant can act while conscious and free from hard control. */
 export function canAct(runtime: CombatantRuntime): boolean
 {
-  if (!runtime.alive) return false;
+  if (!runtime.alive || runtime.currentHp <= 0) return false;
   return !runtime.controls.some(c => c.control === "stun");
 }
 

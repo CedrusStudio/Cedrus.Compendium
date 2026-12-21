@@ -25,7 +25,7 @@ export function describeEvent(event: CombatEvent, nameOf: NameLookup): string
     case "combatStart":
       return `Początek walki: ${event.combatants.map(c => nameOf(c.id)).join(" vs ")}`;
     case "initiative":
-      return `Inicjatywa: ${event.order.map(o => `${nameOf(o.id)} (${o.roll})`).join(", ")}`;
+      return `Inicjatywa: ${event.order.map(o => `${nameOf(o.id)} (${[o.roll, ...(o.tieBreaks ?? [])].join(" → ")})`).join(", ")}`;
     case "roundStart":
       return `— Runda ${event.round} —`;
     case "turnStart":

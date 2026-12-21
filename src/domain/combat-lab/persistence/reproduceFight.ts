@@ -1,33 +1,19 @@
 /**
  * Reproduce a single fight from a saved simulation. Because the engine is
- * deterministic, the stored `configuration` + a seed fully determine the fight —
- * so Combat Replay can open any fight from a saved run without any logs having
- * been persisted.
+ * deterministic within a rules version, the stored configuration and seed
+ * can reconstruct a log only when the matching rules are available.
  */
 
-import type { SavedSimulationConfiguration, SavedPolicy } from "@/domain/combat-lab/persistence/SavedSimulation";
+import { COMBAT_RULES_VERSION, type SavedSimulationConfiguration } from "@/domain/combat-lab/persistence/SavedSimulation";
 import type { CombatLog } from "@/domain/combat-lab/engine/CombatLog";
-import type { ActionPolicy } from "@/domain/combat-lab/engine/ai/policy";
-import { greedyDamagePolicy, valuePolicy, basicAttackPolicy, scriptedPolicy } from "@/domain/combat-lab/engine/ai/policy";
-import { getPolicyPlugin } from "@/domain/combat-lab/plugins/registry";
+import { resolvePolicy } from "@/domain/combat-lab/engine/ai/resolvePolicy";
 import { runCombat } from "@/domain/combat-lab/engine/runCombat";
 
-export function resolveSavedPolicy(policy: SavedPolicy | undefined): ActionPolicy | undefined
+export { resolvePolicy as resolveSavedPolicy };
+
+export function canReplay(configuration: SavedSimulationConfiguration): boolean
 {
-  if (!policy) return undefined;
-  switch (policy.name)
-  {
-    case "greedyDamage":
-      return greedyDamagePolicy;
-    case "value":
-      return valuePolicy;
-    case "basicAttack":
-      return basicAttackPolicy;
-    case "scripted":
-      return scriptedPolicy(policy.sequence ?? []);
-    default:
-      return getPolicyPlugin(policy.name)?.create(policy.config);
-  }
+  return configuration.rulesVersion === COMBAT_RULES_VERSION && configuration.a.id !== configuration.b.id;
 }
 
 /**
@@ -36,10 +22,11 @@ export function resolveSavedPolicy(policy: SavedPolicy | undefined): ActionPolic
  */
 export function reproduceFight(configuration: SavedSimulationConfiguration, seed: number): CombatLog
 {
+  if (!canReplay(configuration)) throw new Error("Simulation requires a matching rules version and distinct participants.");
   return runCombat(configuration.a, configuration.b, {
     seed,
-    policyA: resolveSavedPolicy(configuration.policyA),
-    policyB: resolveSavedPolicy(configuration.policyB),
+    policyA: resolvePolicy(configuration.policyA),
+    policyB: resolvePolicy(configuration.policyB),
     maxRounds: configuration.maxRounds,
     distanceST: configuration.distanceST,
   });

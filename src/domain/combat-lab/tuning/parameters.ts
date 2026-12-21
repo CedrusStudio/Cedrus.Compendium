@@ -14,6 +14,7 @@ import type { ActionPolicy } from "@/domain/combat-lab/engine/ai/policy";
 import type { BuffProfile } from "@/domain/characters/buffs/BuffProfile";
 import { createDefaultBuffProfile } from "@/domain/characters/buffs/BuffProfile";
 import { applyOffenseBuff, applyDefenseBuff } from "@/domain/characters/buffs/applyBuffProfile";
+import { duelParticipants } from "@/domain/combat-lab/engine/participants";
 import { runSimulation } from "@/domain/combat-lab/simulation/runSimulation";
 
 export type ParameterOverrides =
@@ -106,6 +107,7 @@ export function compareTuning(
   options: TuningOptions,
 ): TuningResult
 {
+  ({ a: subject, b: opponent } = duelParticipants(subject, opponent));
   const baseline = statsFor(subject, opponent, options);
   const tuned = statsFor(applyOverrides(subject, overrides), opponent, options);
   return { baseline, tuned, winRateDelta: tuned.winRate - baseline.winRate, count: options.count };
