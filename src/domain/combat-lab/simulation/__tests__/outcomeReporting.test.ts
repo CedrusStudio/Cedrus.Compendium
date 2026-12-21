@@ -51,19 +51,19 @@ describe("reporting combat outcomes", () => {
     expect(computeComboGraph([log]).nodes).toEqual([{ id: "Riposta", label: "Riposta", count: 1 }]);
   });
 
-  it("uses the attack that reduced HP instead of a later ineffective hit", () => {
+  it("leaves the cause unknown in an older log even when HP fell on the final turn", () => {
     const result = summarizeCombat({
       seed: 1, schemaVersion: 1, events: [
         combatStart,
-        { kind: "damage", sourceId: "a", targetId: "b", amount: 15, remainingHp: -5, damageType: "zwyczajne" },
-        { kind: "attack", actorId: "a", targetId: "b", raw: 3, reduced: 3, dealt: 0, critical: false, remainingHp: -5,
-          resistance: 0, reduction: 3, immunityDice: 0 },
+        { kind: "turnStart", actorId: "b", round: 1 },
+        { kind: "statusTick", targetId: "b", status: "bleeding", amount: 10, remainingHp: 0 },
         { kind: "combatEnd", reason: "knockout", winnerId: "a", rounds: 1 },
       ],
     });
 
-    expect(result.deathCause).toBe("ability");
-    expect(result.eliminationCauses).toEqual(["ability"]);
+    expect(result.deathCause).toBe("none");
+    expect(result.eliminationCauses).toEqual(["none"]);
+    expect(aggregateResults([result]).eliminationCount).toBe(1);
   });
 
   it.each([{ causeEventIndex: 1, expected: "ability" }, { causeEventIndex: undefined, expected: "none" }])(
@@ -87,13 +87,20 @@ describe("reporting combat outcomes", () => {
     },
   );
 
-  it("counts two eliminated combatants in a mutual-elimination draw", () => {
+  it.each([
+    { recorded: true, expected: { ability: 1, bleeding: 1 } },
+    { recorded: false, expected: { none: 2 } },
+  ])("counts both eliminated combatants in a draw (recorded causes: $recorded)", ({ recorded, expected }) => {
+    const end = {
+      kind: "combatEnd", reason: "draw", winnerId: null, rounds: 1,
+      ...(recorded && { eliminations: [{ targetId: "a", causeEventIndex: 1 }, { targetId: "b", causeEventIndex: 2 }] }),
+    } satisfies CombatEvent & { eliminations?: { targetId: string; causeEventIndex: number }[] };
     const result = summarizeCombat({
       seed: 1, schemaVersion: 1, events: [
         combatStart,
         { kind: "damage", sourceId: "b", targetId: "a", amount: 15, remainingHp: -5, damageType: "zwyczajne" },
         { kind: "statusTick", targetId: "b", status: "bleeding", amount: 10, remainingHp: 0 },
-        { kind: "combatEnd", reason: "draw", winnerId: null, rounds: 1 },
+        end,
       ],
     });
     const summary = aggregateResults([result]);
@@ -101,7 +108,7 @@ describe("reporting combat outcomes", () => {
     expect(summary.draws).toBe(1);
     expect(summary.count).toBe(1);
     expect(summary.eliminationCount).toBe(2);
-    expect(summary.deathCauses).toEqual({ ability: 1, bleeding: 1 });
+    expect(summary.deathCauses).toEqual(expected);
   });
 });
 

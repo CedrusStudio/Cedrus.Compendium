@@ -12,7 +12,7 @@ export function summarizeCombat(log: CombatLog): RawResult
   const end = log.events.find(e => e.kind === "combatEnd");
   const start = log.events.find(e => e.kind === "combatStart");
   const winnerId = end?.winnerId ?? null;
-  const eliminationCauses = getEliminationCauses(log.events, start, end);
+  const eliminationCauses = getEliminationCauses(log.events, end);
 
   const maneuverUsage = new Map<string, number>();
   const maneuverUses = new Map<string, ManeuverUse>();

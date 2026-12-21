@@ -6,7 +6,8 @@
  */
 
 import type { CombatEndReason } from "@/domain/combat-lab/engine/CombatLog";
-import type { DeathCause, ManeuverUse, RawResult, SimulationSummary } from "@/domain/combat-lab/simulation/RawResult";
+import type { ManeuverUse, RawResult, SimulationSummary } from "@/domain/combat-lab/simulation/RawResult";
+import { unattributedEliminationCauses } from "@/domain/combat-lab/simulation/eliminationCauses";
 import { addManeuverUse } from "@/domain/combat-lab/simulation/maneuverUses";
 
 const emptyReasons = (): Record<CombatEndReason, number> => ({
@@ -37,7 +38,7 @@ export function aggregateResults(results: RawResult[]): SimulationSummary
   {
     roundsTotal += result.rounds;
     reasons[result.reason] += 1;
-    const causes = result.eliminationCauses ?? legacyEliminationCauses(result.reason);
+    const causes = result.eliminationCauses ?? unattributedEliminationCauses(result.reason);
     eliminationCount += causes.length;
     for (const cause of causes)
     {
@@ -101,13 +102,6 @@ export function aggregateResults(results: RawResult[]): SimulationSummary
     mostUsedSpell: pickMostUsed(spellUsage),
     schemaVersion: 1,
   };
-}
-
-function legacyEliminationCauses(reason: CombatEndReason): DeathCause[]
-{
-  // Legacy raw results may contain a false attribution from a zero-damage hit.
-  if (reason === "timeout") return [];
-  return reason === "draw" ? ["none", "none"] : ["none"];
 }
 
 function pickMostUsed(usage: Record<string, number>): string | null
