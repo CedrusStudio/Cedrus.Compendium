@@ -54,7 +54,7 @@ export const resourceLabelsPl: Record<ResourceKind, string> = {
 export const deathCauseLabelsPl: Record<DeathCause, string> = {
   weapon: "broń",
   ability: "zdolność",
-  none: "brak",
+  none: "nieustalona",
   bleeding: "krwawienie",
   poisoned: "zatrucie",
   burning: "podpalenie",
@@ -65,6 +65,8 @@ export const deathCauseLabelsPl: Record<DeathCause, string> = {
   slow: "spowolnienie",
   marked: "naznaczenie",
 };
+
+export const sharedCombatantIdNoticePl = "Wspólny identyfikator postaci. Brak wiarygodnego podziału wyniku na strony.";
 
 /** Polish plural of "runda" after a count (1 rundę / 2-4 rundy / else rund). */
 export function roundsLabelPl(duration: number): string

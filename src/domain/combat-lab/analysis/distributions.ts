@@ -6,7 +6,8 @@
  * rates would need a richer `RawResult` (future).
  */
 
-import type { RawResult } from "@/domain/combat-lab/simulation/RawResult";
+import { aggregateResults } from "@/domain/combat-lab/simulation/aggregateResults";
+import type { RawResult, SimulationSummary } from "@/domain/combat-lab/simulation/RawResult";
 import type { CombatEndReason } from "@/domain/combat-lab/engine/CombatLog";
 
 export type CountBucket = { label: string; count: number };
@@ -23,6 +24,7 @@ export type SimulationStatistics =
   reasons: CountBucket[];
   /** Most-used maneuvers (descending, top N). */
   maneuverUsage: CountBucket[];
+  summary: SimulationSummary;
   total: number;
 };
 
@@ -30,12 +32,14 @@ const REASON_ORDER: CombatEndReason[] = ["knockout", "lethal", "timeout", "draw"
 
 export function computeStatistics(results: RawResult[], maneuverTopN = 10): SimulationStatistics
 {
+  const summary = aggregateResults(results);
   return {
     rounds: roundsDistribution(results),
     winnerHp: winnerHpDistribution(results),
-    deathCauses: countBy(results.map(r => r.deathCause)),
-    reasons: reasonsDistribution(results),
-    maneuverUsage: maneuverUsageTop(results, maneuverTopN),
+    deathCauses: topCounts(summary.deathCauses),
+    reasons: REASON_ORDER.filter(reason => summary.reasons[reason]).map(reason => ({ label: reason, count: summary.reasons[reason] })),
+    maneuverUsage: topCounts(summary.maneuverUsage, maneuverTopN),
+    summary,
     total: results.length,
   };
 }
@@ -74,34 +78,10 @@ function winnerHpDistribution(results: RawResult[], bins = 8): CountBucket[]
   return buckets;
 }
 
-function reasonsDistribution(results: RawResult[]): CountBucket[]
+function topCounts(counts: Record<string, number>, limit = Infinity): CountBucket[]
 {
-  const counts: Record<string, number> = {};
-  for (const r of results) counts[r.reason] = (counts[r.reason] ?? 0) + 1;
-  return REASON_ORDER.filter(reason => counts[reason]).map(reason => ({ label: reason, count: counts[reason]! }));
-}
-
-function maneuverUsageTop(results: RawResult[], topN: number): CountBucket[]
-{
-  const usage: Record<string, number> = {};
-  for (const r of results)
-  {
-    for (const [name, uses] of Object.entries(r.maneuverUsage))
-    {
-      usage[name] = (usage[name] ?? 0) + uses;
-    }
-  }
-  return Object.entries(usage)
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .slice(0, topN)
-    .map(([name, count]) => ({ label: name, count }));
-}
-
-function countBy(values: string[]): CountBucket[]
-{
-  const counts: Record<string, number> = {};
-  for (const v of values) counts[v] = (counts[v] ?? 0) + 1;
   return Object.entries(counts)
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, limit)
     .map(([label, count]) => ({ label, count }));
 }
