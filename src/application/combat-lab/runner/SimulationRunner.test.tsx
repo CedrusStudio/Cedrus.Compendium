@@ -83,6 +83,22 @@ describe('simulation runner result ownership', () => {
     }), summary));
   });
 
+  it('saves the same distinct participants that the worker used for two copies of one card', async () => {
+    const user = await ready();
+    await user.click(within(screen.getByRole('group', { name: 'Postać B' })).getByRole('button', { name: 'Aldara' }));
+    await user.click(screen.getByRole('button', { name: 'Uruchom symulację' }));
+    const [request] = WorkerDouble.last().postMessage.mock.calls[0]!;
+    expect(request.a.id).not.toBe(request.b.id);
+    expect([request.a.sourceCharacterId, request.b.sourceCharacterId]).toEqual(['a', 'a']);
+    expect(request.rulesVersion).toBeTruthy();
+    act(() => { WorkerDouble.last().emit(done); });
+    await user.click(await screen.findByRole('button', { name: 'Zapisz bieg' }));
+    await waitFor(() => expect(transport.save).toHaveBeenCalledWith(
+      'Aldara (A) vs Aldara (B)',
+      expect.objectContaining({ a: request.a, b: request.b, rulesVersion: request.rulesVersion }), summary,
+    ));
+  });
+
   it('prevents repeated saves while pending and after success', async () => {
     const user = await complete();
     let finish!: (value: string) => void;

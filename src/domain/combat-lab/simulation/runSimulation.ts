@@ -23,6 +23,7 @@ export type SimulationRequest =
   policyA?: ActionPolicy;
   policyB?: ActionPolicy;
   maxRounds?: number;
+  distanceST?: number;
 };
 
 export type SimulationRun =
@@ -78,6 +79,7 @@ export function runSimulationChunk(
       policyA: request.policyA,
       policyB: request.policyB,
       maxRounds: request.maxRounds,
+      distanceST: request.distanceST,
     });
     results[i] = summarizeCombat(log);
     const completed = i + 1;

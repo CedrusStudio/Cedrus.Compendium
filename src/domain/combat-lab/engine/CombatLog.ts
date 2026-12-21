@@ -20,7 +20,7 @@ export type CombatElimination =
 
 export type CombatEvent =
   | { kind: "combatStart"; seed: number; combatants: { id: string; name: string; maxHp: number }[] }
-  | { kind: "initiative"; order: { id: string; roll: number }[] }
+  | { kind: "initiative"; order: { id: string; roll: number; tieBreaks?: number[] }[] }
   | { kind: "roundStart"; round: number }
   | { kind: "turnStart"; round: number; actorId: string }
   | { kind: "attack"; actorId: string; targetId: string; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number; resistance: number; reduction: number; immunityDice: number }

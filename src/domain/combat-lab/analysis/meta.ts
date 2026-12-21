@@ -9,6 +9,7 @@
  */
 
 import type { MatchupEntry } from "@/domain/combat-lab/analysis/matchup";
+import { rosterParticipants } from "@/domain/combat-lab/engine/participants";
 import { runSimulation } from "@/domain/combat-lab/simulation/runSimulation";
 
 export type MetaRankEntry = { id: string; name: string; averageWinRate: number };
@@ -47,6 +48,7 @@ export type MetaOptions =
 
 export function computeMeta(entries: MatchupEntry[], options: MetaOptions, onProgress?: (done: number, total: number) => void): MetaReport
 {
+  entries = rosterParticipants(entries);
   const n = entries.length;
   const winSum = new Array<number>(n).fill(0);
   const roleCount = new Array<number>(n).fill(0);

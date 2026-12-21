@@ -10,6 +10,7 @@
 
 import type { CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { ActionPolicy } from "@/domain/combat-lab/engine/ai/policy";
+import { rosterParticipants } from "@/domain/combat-lab/engine/participants";
 import { runSimulation } from "@/domain/combat-lab/simulation/runSimulation";
 
 export type MatchupEntry =
@@ -53,6 +54,7 @@ export function computeMatchupMatrix(
   onProgress?: (done: number, total: number) => void,
 ): MatchupMatrix
 {
+  entries = rosterParticipants(entries);
   const n = entries.length;
   const combatants = entries.map(e => ({ id: e.snapshot.id, name: e.snapshot.name }));
   const winRates: (number | null)[][] = entries.map(() => new Array<number | null>(n).fill(null));

@@ -19,7 +19,8 @@ import { CombatLogBuilder } from "@/domain/combat-lab/engine/CombatLog";
 import type { CombatState, CombatantRuntime } from "@/domain/combat-lab/engine/CombatState";
 import { createRuntime, canAct, isStaggered, activeBuffProfiles, tickForbiddenTags, tickForbiddenActions } from "@/domain/combat-lab/engine/CombatState";
 import { createRng } from "@/domain/combat-lab/rng/Rng";
-import { getStatisticTotalTestValue } from "@/domain/characters/statistics/Statistic";
+import { orderDuel } from "./initiative";
+import { duelParticipants } from "./participants";
 import { resolveAttack } from "@/domain/combat-lab/engine/resolveAttack";
 import { resolveRangedAttack, rangedCategory, DISTANCE_ST } from "@/domain/combat-lab/engine/resolveRangedAttack";
 import { dealDamage, reduceDamage, bypassesBarrier, applyDamageMultipliers } from "@/domain/combat-lab/engine/damage";
@@ -56,8 +57,9 @@ export function runCombat(
   const random = rng.next;
   const log = new CombatLogBuilder(options.seed);
 
-  const runtimeA = createRuntime(snapshotA);
-  const runtimeB = createRuntime(snapshotB);
+  const { a, b } = duelParticipants(snapshotA, snapshotB);
+  const runtimeA = createRuntime(a);
+  const runtimeB = createRuntime(b);
   const policies = new Map<string, ActionPolicy>([
     [runtimeA.snapshot.id, options.policyA ?? greedyDamagePolicy],
     [runtimeB.snapshot.id, options.policyB ?? basicAttackPolicy],
@@ -71,9 +73,7 @@ export function runCombat(
     combatants: state.combatants.map(c => ({ id: c.snapshot.id, name: c.snapshot.name, maxHp: c.snapshot.maxHp })),
   });
 
-  rollInitiative(state, rng.nextIntInclusive.bind(rng));
-  const order = [...state.combatants].sort(byInitiative);
-  log.push({ kind: "initiative", order: order.map(c => ({ id: c.snapshot.id, roll: c.initiativeRoll })) });
+  const order = orderDuel(runtimeA, runtimeB, rng, log);
 
   let endReason: CombatEndReason = "timeout";
 
@@ -138,23 +138,6 @@ export function runCombat(
 
   const { winnerId, reason } = decideOutcome(state, endReason);
   return log.finish(reason, winnerId, state.round);
-}
-
-function rollInitiative(state: CombatState, rollInclusive: (min: number, max: number) => number): void
-{
-  for (const combatant of state.combatants)
-  {
-    const stat = combatant.snapshot.initiative;
-    const die = rollInclusive(1, Math.max(1, stat.grade * 2));
-    combatant.initiativeRoll = die + getStatisticTotalTestValue(stat);
-  }
-}
-
-function byInitiative(a: CombatantRuntime, b: CombatantRuntime): number
-{
-  if (b.initiativeRoll !== a.initiativeRoll) return b.initiativeRoll - a.initiativeRoll;
-  // Deterministic tie-break by id so ordering is stable and reproducible.
-  return a.snapshot.id < b.snapshot.id ? -1 : 1;
 }
 
 function firstLivingOpponent(state: CombatState, self: CombatantRuntime): CombatantRuntime | undefined

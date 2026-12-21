@@ -27,6 +27,8 @@ export type SimulationWorkerRequest =
   policyA?: PolicySpec;
   policyB?: PolicySpec;
   maxRounds?: number;
+  distanceST?: number;
+  rulesVersion?: string;
   /**
    * When false, the worker returns only the summary (not the potentially huge
    * `RawResult[]`). Default true.
