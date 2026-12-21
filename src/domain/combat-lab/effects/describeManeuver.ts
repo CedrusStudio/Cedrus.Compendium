@@ -246,6 +246,7 @@ export function describeManeuver(definition: ManeuverDefinition): string
     parts.push(`Wymaga: ${definition.hardRequirements.map(requirementLabels).join(", ")}.`);
   }
 
+  if (definition.warrior) parts.push(definition.description);
   if (definition.effects.length > 0)
   {
     const clauses = definition.effects.map(describeEffect);

@@ -9,6 +9,7 @@
  * reduction.
  */
 
+import type { WarriorDiceDetails, WarriorDiceModifiers } from "./warriorDice";
 import type { CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { FocusContribution } from "@/domain/characters/combat/warriorPerks";
 import type { FollowUpStrikeRoll } from "@/domain/characters/combat/followUpStrike";
@@ -42,6 +43,7 @@ export type AttackResolution =
   critical: boolean;
   breakdown: ReductionBreakdown;
   weaponFocus?: FocusContribution;
+  warriorDice?: WarriorDiceDetails;
   followUpStrike?: FollowUpStrikeRoll;
   followUpStrikePending?: true;
 };
@@ -61,6 +63,9 @@ export type AttackModifiers =
   defenseSpent?: RoundDefense;
   /** Roll modifiers (T2b) queued for this attack (advantage / extra die …). */
   rollMods?: RollModifierEffect[];
+  warriorDice?: WarriorDiceModifiers;
+  /** A flat modifier on this physical hit, applied once before defense. */
+  damageDelta?: number;
   /** Attacker's crits are suppressed this attack ("nie można zadać krytyka"). */
   suppressCrit?: boolean;
 };
@@ -90,13 +95,15 @@ export function resolveAttack(
     : modifiers.suppressCrit ? stripCritical(buffedOffense) : buffedOffense;
   const defense = defenseForHit(defender, modifiers.defenderBuffs ?? [], !!modifiers.defenderStaggered, modifiers.disabledGuards);
   const followUpStrikeRank = attacker.attackKind === "melee" ? attacker.followUpStrike : undefined;
-  const rolled = rollMeleeDamage(offense, defense?.immunity ?? 0, random, modifiers.rollMods ?? [], followUpStrikeRank);
-  const afterCritical = applyCriticalDamageReduction(rolled.total, rolled.criticalBonus, defender.criticalReduction ?? 0);
+  const rolled = rollMeleeDamage(offense, defense?.immunity ?? 0, random, modifiers.rollMods ?? [], followUpStrikeRank, modifiers.warriorDice);
+  const raw = modifiers.damageDelta ? Math.max(0, rolled.total + modifiers.damageDelta) : rolled.total;
+  const afterCritical = applyCriticalDamageReduction(raw, rolled.criticalBonus, defender.criticalReduction ?? 0);
   const { dealt, resistance, reduction } = resolveDamageReduction(afterCritical, defense, "zwyczajne", modifiers.defenseSpent);
 
   return {
-    raw: rolled.total,
-    reduced: rolled.total - dealt,
+    raw,
+    reduced: raw - dealt,
+    ...(rolled.warriorDice && { warriorDice: rolled.warriorDice }),
     dealt,
     critical: rolled.critical,
     weaponFocus: focusContribution(attacker, baseOffense.id, rolled.weaponDice),
@@ -106,7 +113,7 @@ export function resolveAttack(
       resistance,
       reduction,
       immunityDice: rolled.removedDice,
-      ...(afterCritical < rolled.total && { criticalReduction: rolled.total - afterCritical }),
+      ...(afterCritical < raw && { criticalReduction: raw - afterCritical }),
     },
   };
 }

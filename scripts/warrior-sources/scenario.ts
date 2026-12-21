@@ -1,5 +1,6 @@
 import type { ManeuverDefinition } from "@/domain/combat-lab/effects/ManeuverDefinition";
 import type { ActionPolicy } from "@/domain/combat-lab/engine/ai/policy";
+import { isDuel6CompatibleSnapshot } from "@/domain/combat-lab/persistence/reproduceFight";
 import { runCombat } from "@/domain/combat-lab/engine/runCombat";
 import { fighter, study as baseline } from "../warrior-balance/scenario";
 
@@ -36,6 +37,7 @@ export function configurations(cooldown: Cooldown)
       const opponent = fighter("opponent", 5, "none");
       opponent.offenses[0]!.damageBonus.bonus -= 6;
       opponent.maneuvers = [source(variant, cooldown)];
+      if (!isDuel6CompatibleSnapshot(opponent)) throw new Error("W7 requires duel-6 inputs");
       return {
         armor, stance, role, variant, cooldown,
         fight: (seed: number) => runCombat(role === "A" ? focal : opponent, role === "A" ? opponent : focal, {

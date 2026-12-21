@@ -1,0 +1,249 @@
+import { followUpStrikeDamageGrade, followUpStrikeTrigger, type FollowUpStrikeRoll } from "@/domain/characters/combat/followUpStrike";
+import { calculateCriticalDamage, roll, type Offense, type WeaponOffense } from "@/domain/characters/combat/Offense";
+import type { DamageSpec, RollModifierEffect } from "@/domain/combat-lab/effects/Effect";
+import type { RandomSource } from "@/domain/combat-lab/rng/Rng";
+
+export type PreciseStrikeRank = 1 | 2 | 3 | 4;
+
+type PreciseStrikeChoice = PreciseStrikeRank | ((damageEligible: boolean) => PreciseStrikeRank | undefined);
+
+export type WarriorDiceModifiers =
+{
+  echo?: true;
+  preciseStrike?: PreciseStrikeChoice;
+  zeal?: true;
+};
+
+export type WarriorDicePool =
+  | "leadingWeapon"
+  | "secondaryWeapon"
+  | "damageBonus"
+  | "additionalDamageBonus"
+  | "maneuverDamage"
+  | "extraDie"
+  | "followUpStrike";
+
+type DieLocation = { pool: WarriorDicePool; index: number; grade: number };
+
+export type WarriorDiceDetails =
+{
+  echo?: DieLocation & { faces: [number, number]; kept: number };
+  preciseStrike?: {
+    rank: PreciseStrikeRank;
+    rerolls: (DieLocation & { before: number; after: number; kept: number })[];
+  };
+  zeal?: { dice: number; bonus: number };
+};
+
+type OffenseDie = DieLocation & { weapon?: WeaponOffense };
+type RolledOffenseDie = OffenseDie & { face: number };
+
+function dieLocation({ pool, index, grade }: OffenseDie): DieLocation
+{
+  return { pool, index, grade };
+}
+
+function criticalDamage({ weapon }: Pick<OffenseDie, "weapon">, face: number): number
+{
+  return weapon ? calculateCriticalDamage(weapon, face) : 0;
+}
+
+function damageFromFace(die: Pick<OffenseDie, "weapon">, face: number): number
+{
+  return face + criticalDamage(die, face);
+}
+
+function faceDamageValues(die: Pick<OffenseDie, "grade" | "weapon">): number[]
+{
+  return Array.from({ length: Math.max(1, die.grade * 2) }, (_, index) => damageFromFace(die, index + 1));
+}
+
+type OffenseDice = { dice: OffenseDie[]; flatBonus: number };
+
+export function offenseDice(offense: Offense, additions: readonly DamageSpec[]): OffenseDice
+{
+  const dice: OffenseDie[] = [];
+  function add(pool: WarriorDicePool, spec: DamageSpec, weapon?: WeaponOffense, offset = 0)
+  {
+    for (let index = 0; index < spec.amount; index++)
+    {
+      dice.push({ pool, index: offset + index, grade: spec.grade, ...(weapon && { weapon }) });
+    }
+  }
+
+  add("leadingWeapon", offense.leadingWeapon, offense.leadingWeapon);
+  if (offense.secondaryWeapon) add("secondaryWeapon", offense.secondaryWeapon, offense.secondaryWeapon);
+  add("damageBonus", offense.damageBonus);
+  if (offense.additionalDamageBonus) add("additionalDamageBonus", offense.additionalDamageBonus);
+
+  let flatBonus = offense.damageBonus.bonus + (offense.additionalDamageBonus?.bonus ?? 0);
+  let index = 0;
+  for (const addition of additions)
+  {
+    const start = dice.length;
+    add("maneuverDamage", addition, undefined, index);
+    index += dice.length - start;
+    flatBonus += addition.bonus;
+  }
+  return { dice, flatBonus };
+}
+
+export function summarizeWarriorBlow(dice: readonly RolledOffenseDie[], flatBonus: number)
+{
+  let total = flatBonus;
+  let criticalBonus = 0;
+  const leadingRolls: [number, boolean][] = [];
+  const secondaryRolls: [number, boolean][] = [];
+  for (const die of dice)
+  {
+    const critical = criticalDamage(die, die.face);
+    total += die.face + (die.weapon?.bonus ?? 0) + critical;
+    criticalBonus += Math.max(0, critical);
+    if (die.pool === "leadingWeapon") leadingRolls.push([die.face, critical > 0]);
+    if (die.pool === "secondaryWeapon") secondaryRolls.push([die.face, critical > 0]);
+  }
+  return { total, criticalBonus, leadingRolls, secondaryRolls };
+}
+
+export function expectedEchoGain(grade: number, weapon?: WeaponOffense): number
+{
+  const values = faceDamageValues({ grade, weapon });
+  const faces = values.length;
+  // The higher face lands at index i in 2i + 1 equally likely pairs.
+  return values.reduce((gain, value, index) => gain + (2 * index + 1 - faces) * value, 0) / (faces * faces);
+}
+
+export function selectEchoDie(dice: readonly OffenseDie[]): OffenseDie | undefined
+{
+  let best: OffenseDie | undefined;
+  let bestGain = -Infinity;
+  for (const die of dice)
+  {
+    if (die.grade <= 0) continue;
+    const gain = expectedEchoGain(die.grade, die.weapon);
+    if (gain <= bestGain) continue;
+    best = die;
+    bestGain = gain;
+  }
+  return best;
+}
+
+export function rollWarriorBlow(dice: readonly OffenseDie[], echoDie: OffenseDie | undefined, random: RandomSource)
+{
+  let echo: WarriorDiceDetails["echo"];
+  const rolledDice = dice.map(die =>
+  {
+    const first = roll(die.grade, random);
+    if (die !== echoDie) return { ...die, face: first };
+    const second = roll(die.grade, random);
+    const kept = Math.max(first, second);
+    echo = { ...dieLocation(die), faces: [first, second], kept };
+    return { ...die, face: kept };
+  });
+
+  return { dice: rolledDice, echo };
+}
+
+function rerollGain(die: RolledOffenseDie): number
+{
+  const current = damageFromFace(die, die.face);
+  const values = faceDamageValues(die);
+  return values.reduce((sum, damage) => sum + damage - current, 0) / values.length;
+}
+
+export function preciseStrike(
+  dice: RolledOffenseDie[],
+  choice: PreciseStrikeChoice,
+  random: RandomSource,
+): WarriorDiceDetails["preciseStrike"]
+{
+  const profitable = dice
+    .filter(die => die.grade > 0)
+    .map(die => ({ die, gain: rerollGain(die) }))
+    .filter(({ gain }) => gain > 0);
+  if (!profitable.length) return undefined;
+
+  const rank = typeof choice === "function" ? choice(profitable.some(({ die }) => !die.weapon)) : choice;
+  if (!rank) return undefined;
+
+  const candidates = profitable
+    .filter(({ die }) => rank !== 1 || !die.weapon)
+    .sort((a, b) => b.gain - a.gain)
+    .map(({ die }) => die);
+  const selected = rank === 3
+    ? [candidates.find(die => die.weapon), candidates.find(die => !die.weapon)]
+      .filter((die): die is RolledOffenseDie => die !== undefined)
+    : candidates.slice(0, rank === 4 ? 2 : 1);
+  if (!selected.length) return undefined;
+
+  const rerolls = selected.map(die =>
+  {
+    const before = die.face;
+    const after = roll(die.grade, random);
+    die.face = after;
+    return { ...dieLocation(die), before, after, kept: after };
+  });
+  return { rank, rerolls };
+}
+
+export function zealBonus(dice: readonly RolledOffenseDie[]): WarriorDiceDetails["zeal"]
+{
+  const count = dice.filter(die => die.grade > 0).length;
+  return count ? { dice: count, bonus: count } : undefined;
+}
+
+// Preserve the legacy random stream when a warrior rule does not need the faces.
+// Advantage selects a candidate before any optional reroll. A follow-up can only
+// be triggered once, using the final weapon faces.
+export function rollWarriorAttack(
+  offense: Offense, random: RandomSource, mods: RollModifierEffect[], additions: readonly DamageSpec[],
+  followUpRank: number | undefined, rules: WarriorDiceModifiers,
+)
+{
+  const { dice, flatBonus } = offenseDice(offense, additions);
+  const extra: OffenseDie[] = [];
+  for (const mod of mods)
+    if (mod.modifier === "extraDie") extra.push({ pool: "extraDie", index: extra.length, grade: Math.max(1, mod.grade ?? 3) });
+  const echoDie = rules.echo ? selectEchoDie([...dice, ...extra]) : undefined;
+  let blow = rollWarriorBlow(dice, echoDie, random);
+  const advantage = mods.some(m => m.modifier === "advantage");
+  if (advantage || mods.some(m => m.modifier === "disadvantage"))
+  {
+    const second = rollWarriorBlow(dice, echoDie, random);
+    const firstTotal = summarizeWarriorBlow(blow.dice, flatBonus).total;
+    const secondTotal = summarizeWarriorBlow(second.dice, flatBonus).total;
+    if (advantage ? secondTotal > firstTotal : secondTotal < firstTotal) blow = second;
+  }
+  const extras = rollWarriorBlow(extra, echoDie, random);
+  const retained = [...blow.dice, ...extras.dice];
+  const echo = blow.echo ?? extras.echo;
+  const preciseChoice = rules.preciseStrike;
+  let reroll = preciseChoice ? preciseStrike(retained, preciseChoice, random) : undefined;
+  const result = summarizeWarriorBlow(retained, flatBonus);
+  const grade = followUpStrikeDamageGrade(followUpRank);
+  const trigger = grade ? followUpStrikeTrigger(result.leadingRolls, result.secondaryRolls) : "none";
+  let followUpStrike: FollowUpStrikeRoll | undefined;
+  if (grade && trigger === "single")
+  {
+    const die: RolledOffenseDie = { pool: "followUpStrike", index: 0, grade, face: roll(grade, random) };
+    // This damage die is eligible only if Precise Strike did not reroll the main blow.
+    if (preciseChoice && !reroll) reroll = preciseStrike([die], preciseChoice, random);
+    followUpStrike = { grade, roll: die.face };
+    retained.push(die);
+  }
+  const zeal = rules.zeal ? zealBonus(retained) : undefined;
+  const details: WarriorDiceDetails = {
+    ...(echo && { echo }),
+    ...(reroll && { preciseStrike: reroll }),
+    ...(zeal && { zeal }),
+  };
+  return {
+    total: result.total + (followUpStrike?.roll ?? 0) + (zeal?.bonus ?? 0),
+    critical: result.criticalBonus > 0,
+    criticalBonus: result.criticalBonus,
+    weaponDice: result.leadingRolls.length + result.secondaryRolls.length,
+    ...(followUpStrike && { followUpStrike }),
+    ...(trigger === "manual" && { followUpStrikePending: true as const }),
+    ...((echo || reroll || zeal) && { warriorDice: details }),
+  };
+}

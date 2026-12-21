@@ -1,0 +1,112 @@
+import type { ManeuverDefinition } from "../effects/ManeuverDefinition";
+import type { ActionPolicy } from "./ai/policy";
+import type { CombatLogBuilder } from "./CombatLog";
+import type { CombatantRuntime } from "./CombatState";
+import { activeBuffProfiles, isStaggered } from "./CombatState";
+import { selectDefaultOffense } from "./CombatantSnapshot";
+import { availableRerolls, recordAction, type Action } from "./actionEconomy";
+import { defenseForHit, effectiveOffense, effectiveSkills } from "./buffs";
+import { applyImmunity } from "./rollOffense";
+import { expectedEchoGain, type PreciseStrikeRank, type WarriorDiceDetails, type WarriorDiceModifiers } from "./warriorDice";
+import { statEffectToProfile } from "../effects/statBuff";
+
+type ManeuverAction = Extract<Action, { kind: "maneuver" }>;
+
+export function prepareStrike(
+  actor: CombatantRuntime, opponent: CombatantRuntime, policy: ActionPolicy, supplement?: ManeuverDefinition,
+)
+{
+  const rerolls = actor.snapshot.maneuvers.some(m => m.warrior === "preciseStrike")
+    ? availableRerolls(actor) : [];
+  let reroll: ManeuverAction | undefined;
+  let consulted = false;
+  function chooseReroll(damageEligible: boolean): PreciseStrikeRank | undefined
+  {
+    if (consulted) return;
+    const eligible = rerolls.filter(action => action.maneuver.grade !== 1 || damageEligible);
+    if (!eligible.length) return;
+    consulted = true;
+    const pick = policy.chooseAction(actor, opponent, [{ kind: "pass" }, ...eligible]);
+    if (pick.kind !== "maneuver" || !eligible.some(a => a.maneuver === pick.maneuver)) return;
+    const rank = pick.maneuver.grade;
+    if (rank === 1 || rank === 2 || rank === 3 || rank === 4)
+    {
+      reroll = pick;
+      return rank;
+    }
+  }
+
+  const revenge = supplement?.warrior === "revenge" ? supplement.grade : 0;
+  const guardPenalty = actor.guardPenalty ?? 0;
+  const dice: WarriorDiceModifiers = {};
+  if (supplement?.warrior === "echo") dice.echo = true;
+  if (supplement?.warrior === "zeal") dice.zeal = true;
+  if (rerolls.length) dice.preciseStrike = chooseReroll;
+  const warriorDice = dice.zeal || dice.echo || dice.preciseStrike ? dice : undefined;
+  if (!guardPenalty && !revenge && !warriorDice) return;
+  return { selectedReroll: () => reroll, revenge, guardPenalty, modifiers: { warriorDice, damageDelta: revenge - guardPenalty } };
+}
+
+/** A policy can authorize a reroll. The actual choice to reroll is made after seeing the faces. */
+export function finishStrike(
+  strike: ReturnType<typeof prepareStrike>, actor: CombatantRuntime, opponent: CombatantRuntime,
+  dice: WarriorDiceDetails | undefined, hit: boolean, log: CombatLogBuilder,
+)
+{
+  if (!strike) return {};
+  const selected = strike.selectedReroll();
+  if (selected && dice?.preciseStrike)
+  {
+    const { maneuver } = selected;
+    recordAction(actor, selected);
+    log.push({
+      kind: "maneuver", actorId: actor.snapshot.id, targetId: opponent.snapshot.id,
+      maneuverId: maneuver.id, maneuverName: maneuver.name, castTime: maneuver.castTime, cooldown: maneuver.cooldown,
+    });
+  }
+  if (strike.guardPenalty) actor.guardPenalty = undefined;
+  return {
+    ...(dice && { warriorDice: dice }),
+    ...(hit && strike.revenge && { revenge: strike.revenge }),
+    ...(strike.guardPenalty && { guardPenalty: strike.guardPenalty }),
+  };
+}
+
+/** A pre-reaction estimate. The resolved attack uses the surviving dice after the response. */
+export function warriorScore(
+  self: CombatantRuntime, opponent: CombatantRuntime, maneuver: ManeuverDefinition, includeDefense: boolean,
+): number
+{
+  if (maneuver.warrior === "guard") return includeDefense && !self.guardPenalty ? guardValue(self) : 0;
+  if (maneuver.warrior === "revenge") return maneuver.grade;
+  if (maneuver.warrior === "preciseStrike") return maneuver.grade;
+  const base = selectDefaultOffense(self.snapshot);
+  if (!base) return 0;
+  const current = effectiveOffense(base, activeBuffProfiles(self, self.snapshot.attackKind));
+  const guard = defenseForHit(opponent.snapshot, activeBuffProfiles(opponent), isStaggered(opponent));
+  const pools = applyImmunity(current, guard?.immunity ?? 0);
+  const weapons = [pools.leadingWeapon, pools.secondaryWeapon];
+  const damage = [pools.damageBonus, pools.additionalDamageBonus];
+  if (maneuver.warrior === "zeal")
+    return [...weapons, ...damage].reduce((sum, p) => sum + (p?.amount ?? 0), 0);
+  return Math.max(
+    ...weapons.map(p => p?.amount ? expectedEchoGain(p.grade, p) : 0),
+    ...damage.map(p => p?.amount ? expectedEchoGain(p.grade) : 0),
+  );
+}
+
+// Preserve the amount at declaration. Later changes to the statistic cannot change the cost.
+function guardValue(actor: CombatantRuntime): number
+{
+  const { fencing } = effectiveSkills(actor.snapshot.skills, activeBuffProfiles(actor)).attributes;
+  return Math.max(0, fencing.value + fencing.bonus);
+}
+
+export function declareGuard(actor: CombatantRuntime): number
+{
+  const amount = guardValue(actor);
+  const profile = statEffectToProfile({ type: "stat", mode: "self", parry: amount, duration: 1, roundEnd: true });
+  actor.activeBuffs.push({ profile, remaining: 1, roundEnd: true });
+  actor.guardPenalty = (actor.guardPenalty ?? 0) + amount;
+  return amount;
+}

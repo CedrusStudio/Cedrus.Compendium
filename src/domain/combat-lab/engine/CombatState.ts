@@ -19,6 +19,8 @@ export type ActiveStatus =
   status: StatusId;
   remaining: number;
   stacks: number;
+  /** The source responsible for a damaging status in a duel. */
+  sourceId?: string;
   /** Per-round damage, copied from the applying `StatusEffect` if any. */
   tick?: DamageTick;
 };
@@ -106,6 +108,10 @@ export type CombatantRuntime =
    * and consumed (cleared) by the next attack. Transient, not duration-based.
    */
   rollMods: RollModifierEffect[];
+  /** The next physical attack pays this debt, even across a round boundary. */
+  guardPenalty?: number;
+  /** Combatant IDs are duel identities, including mirror matches. */
+  hurtBy?: Set<string>;
   /** Outcome of this combatant's most recent attack (for onCritical / onDamageDealt conditions). */
   lastAttack?: { critical: boolean; dealt: number };
   /** Spendable resource pool (essence), seeded from the snapshot. */

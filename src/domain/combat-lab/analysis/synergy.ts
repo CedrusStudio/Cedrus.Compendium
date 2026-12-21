@@ -59,7 +59,7 @@ export function computeSynergy(
 ): SynergyReport
 {
   ({ a: subject, b: opponent } = duelParticipants(subject, opponent));
-  const maneuvers = subject.maneuvers.filter(m => !maneuverOmission(m));
+  const maneuvers = subject.maneuvers.filter(m => !maneuverOmission(m, subject));
   const modes = ([["stance", subject.stance], ["state", subject.state]] as const)
     .filter((entry): entry is readonly ["stance" | "state", NonNullable<CombatantSnapshot["stance"]>] => entry[1] !== undefined && !modeOmission(entry[1]));
 

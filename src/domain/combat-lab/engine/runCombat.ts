@@ -25,6 +25,8 @@ import { eliminationThreshold } from "@/domain/characters/combat/FightingAbility
 import { defenseTrace } from "./defenseTrace";
 import { dealDamage, resolveDamageReduction, bypassesBarrier, applyDamageMultipliers } from "@/domain/combat-lab/engine/damage";
 import { applyEffects } from "@/domain/combat-lab/engine/applyEffect";
+import type { ManeuverDefinition } from "../effects/ManeuverDefinition";
+import { declareGuard, finishStrike, prepareStrike } from "./warriorRuntime";
 import { clawsDice, usesClaws } from "./graspingClaws";
 import { beginRoundModes, turnModeEffects } from "./roundModes";
 import { availableProactiveManeuvers, availableReactiveManeuvers, availableSpells, isActionForbidden, availableAttack, recordAction, endRoundLedger, type Action } from "@/domain/combat-lab/engine/actionEconomy";
@@ -149,13 +151,17 @@ function takeTurn(
   const policy = policies.get(actor.snapshot.id)!;
   // A standard maneuver accompanies a weapon attack. A full-round maneuver
   // occupies the whole standard phase. Initiative never creates a second budget.
-  const maneuvers = availableProactiveManeuvers(actor);
+  let supplement: ManeuverDefinition | undefined;
+  const maneuvers = availableProactiveManeuvers(actor, opponent);
   if (maneuvers.length && maxActionsPerTurn > 0)
   {
     const pick = policy.chooseAction(actor, opponent, [{ kind: "pass" }, ...maneuvers]);
     if (pick.kind === "maneuver" && maneuvers.some(a => a.kind === "maneuver" && a.maneuver === pick.maneuver))
     {
       const { maneuver } = pick;
+      if (maneuver.warrior) supplement = maneuver;
+      // Spend the opportunity on declaration. A later counterattack can open a fresh one.
+      if (maneuver.warrior === "revenge") actor.hurtBy?.delete(opponent.snapshot.id);
       recordAction(actor, pick);
       log.push({
         kind: "maneuver", actorId: actor.snapshot.id, targetId: opponent.snapshot.id,
@@ -163,10 +169,10 @@ function takeTurn(
       });
       applyEffects(maneuver.effects, actor, opponent, {
         random, log,
-        beforeDamage(source, target)
+        beforeDamage(source, target, parryAllowed)
         {
           if (!canAct(source) || isStaggered(source)) return false;
-          reactToAttack(target, source, policies, random, log);
+          reactToAttack(target, source, policies, random, log, parryAllowed);
           return canAct(source) && !isStaggered(source) && target.alive && !isActionForbidden(source, "maneuvers");
         },
         onDamage: target => checkLethalHealth(target, log),
@@ -193,14 +199,14 @@ function takeTurn(
     const pick = options.length > 1 ? policy.chooseAction(actor, opponent, options) : options[0]!;
     const chosen = options.find(a => a.kind === pick.kind
       && (a.kind !== "spell" || (pick.kind === "spell" && pick.spell === a.spell))) ?? options[0]!;
-    reactToAttack(opponent, actor, policies, random, log);
+    reactToAttack(opponent, actor, policies, random, log, chosen.kind === "attack");
     if (!canAct(actor) || !opponent.alive) return;
     const legal = chosen.kind === "spell"
       ? availableSpells(actor).some(a => a.spell === chosen.spell)
       : !!availableAttack(actor);
     if (!legal) return;
 
-    executeAttack(actor, opponent, chosen, random, log, distanceST);
+    executeAttack(actor, opponent, chosen, random, log, distanceST, policy, supplement);
     recordAction(actor, chosen);
     checkLethalHealthForBoth(actor, opponent, log);
     if (!canAct(actor) || !opponent.alive) return;
@@ -216,12 +222,16 @@ function executeAttack(
   random: () => number,
   log: CombatLogBuilder,
   distanceST: number,
+  policy: ActionPolicy,
+  supplement?: ManeuverDefinition,
 ): void
 {
   const before = { ...opponent.defenseSpent };
   const barrier = opponent.barrier;
   const staggered = isStaggered(actor);
   const suppressCrit = actor.critSuppressedRemaining > 0 || actor.activeBuffs.some(b => (b.modeSlot || b.roundEnd) && b.suppressCrit && modeApplies(actor, b));
+  const strike = action.kind === "spell" || actor.snapshot.attackKind === "rangedMagic"
+    ? undefined : prepareStrike(actor, opponent, policy, supplement);
   if (action.kind === "attack")
   {
     // The defender has reacted. Read current immunity and stagger before the single hit.
@@ -236,14 +246,17 @@ function executeAttack(
       defenderBuffs: activeBuffProfiles(opponent),
       defenseSpent: opponent.defenseSpent,
       rollMods,
+      ...strike?.modifiers,
       suppressCrit,
     });
     actor.rollMods = []; // consumed by this attack
     const dealt = applyDamageMultipliers(result.dealt, attackMultipliers(actor, opponent));
     actor.lastAttack = { critical: result.critical, dealt };
-    const remainingHp = dealDamage(opponent, dealt);
+    const effects = finishStrike(strike, actor, opponent, result.warriorDice, true, log);
+    const remainingHp = dealDamage(opponent, dealt, false, actor.snapshot.id);
     log.push({
       kind: "attack", castTime: "Standardowa",
+      ...effects,
       ...(claws && { claws }),
       ...(result.followUpStrike && { followUpStrike: result.followUpStrike }),
       ...(result.followUpStrikePending && { followUpStrikePending: result.followUpStrikePending }),
@@ -275,14 +288,17 @@ function executeAttack(
       defenderBuffs: activeBuffProfiles(opponent),
       defenseSpent: opponent.defenseSpent,
       rollMods: actor.rollMods,
+      ...strike?.modifiers,
       suppressCrit,
     });
     actor.rollMods = []; // consumed by this attack
     const dealt = result.hit ? applyDamageMultipliers(result.dealt, attackMultipliers(actor, opponent)) : 0;
     actor.lastAttack = { critical: result.critical, dealt };
-    const remainingHp = result.hit ? dealDamage(opponent, dealt) : opponent.currentHp;
+    const effects = finishStrike(strike, actor, opponent, result.warriorDice, result.hit, log);
+    const remainingHp = result.hit ? dealDamage(opponent, dealt, false, actor.snapshot.id) : opponent.currentHp;
     log.push({
       kind: "rangedAttack", castTime: "Standardowa",
+      ...effects,
       ...(staggered && kind === "rangedPhysical" && { staggered }),
       ...(result.breakdown && {
         immunityRemoved: result.breakdown.immunityDice,
@@ -319,7 +335,7 @@ function executeAttack(
     actor.rollMods = []; // consumed by this cast
     const dealt = result.hit ? applyDamageMultipliers(result.dealt, attackMultipliers(actor, opponent)) : 0;
     actor.lastAttack = { critical: result.critical, dealt };
-    const remainingHp = result.hit ? dealDamage(opponent, dealt) : opponent.currentHp;
+    const remainingHp = result.hit ? dealDamage(opponent, dealt, false, actor.snapshot.id) : opponent.currentHp;
     // Essence is deducted in recordAction (called right after); report the value it will hold.
     const remainingEssence = actor.resources.essence - action.spell.costEssence;
     log.push({
@@ -353,6 +369,7 @@ function reactToAttack(
   policies: Map<string, ActionPolicy>,
   random: () => number,
   log: CombatLogBuilder,
+  parryAllowed: boolean,
 ): void
 {
   // A reaction never opens another reaction window. One immediate and
@@ -360,13 +377,16 @@ function reactToAttack(
   const policy = policies.get(defender.snapshot.id)!;
   for (let i = 0; i < 2; i++)
   {
-    const reactive = availableReactiveManeuvers(defender);
+    const reactive = availableReactiveManeuvers(defender).filter(choice =>
+      parryAllowed || choice.kind !== "maneuver" || choice.maneuver.warrior !== "guard");
     if (!reactive.length) return;
     const choice = policy.chooseAction(defender, attacker, [{ kind: "pass" }, ...reactive]);
     if (choice.kind !== "maneuver" || !reactive.some(a => a.kind === "maneuver" && a.maneuver === choice.maneuver)) return;
     const { maneuver } = choice;
     recordAction(defender, choice);
+    const guardParry = maneuver.warrior === "guard" ? declareGuard(defender) : undefined;
     log.push({
+      ...(guardParry !== undefined && { guardParry }),
       kind: "reaction", actorId: defender.snapshot.id, targetId: attacker.snapshot.id,
       maneuverId: maneuver.id, maneuverName: maneuver.name, castTime: maneuver.castTime, cooldown: maneuver.cooldown,
     });
@@ -394,7 +414,7 @@ function tickStatuses(
       const before = { ...runtime.defenseSpent };
       const barrier = runtime.barrier;
       const { dealt, resistance } = resolveDamageReduction(amount, defense, status.tick.damageType, runtime.defenseSpent);
-      const remainingHp = dealDamage(runtime, dealt, bypassesBarrier(status.tick.damageType));
+      const remainingHp = dealDamage(runtime, dealt, bypassesBarrier(status.tick.damageType), status.sourceId);
       log.push({ kind: "statusTick", targetId: runtime.snapshot.id, status: status.status, amount, remainingHp,
         defense: defenseTrace(runtime, before, barrier, resistance) });
       checkLethalHealth(runtime, log);

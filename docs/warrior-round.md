@@ -3,10 +3,10 @@
 W4 implements the owner's rulings on [combat](../public/data/rulebook/system-walki.json),
 [conditions](../public/data/rulebook/podstawy.json) and
 [health](../public/data/rulebook/zdrowie-i-regeneracja.json). W4 introduced `duel-5`.
-[W5](#complex-rules-and-coverage) introduced `duel-6`. Older summaries remain
-readable. Replay requires the current rules version and distinct participants
-in the saved configuration. Start a new simulation to replay earlier selections
-under the current rules.
+[W5](#complex-rules-and-coverage) introduced `duel-6`.
+[W8](warrior-maneuvers.md#replay-compatibility) uses `duel-7` for new runs
+and can replay frozen `duel-6` selections. Replay requires distinct participants.
+Older summaries remain readable. Start a new selection for current rules.
 
 ## Running a fight
 
@@ -58,7 +58,9 @@ and replaying an existing configuration are different operations.
   counts only weapon dice actually rolled. New physical weapon profiles
   start with critical power one. Existing values, including zero, stay intact.
   Critical reduction only affects the critical contribution.
-- The Lab policy reserves immediate physical maneuvers for reactions. A damage
+- The Lab policy reserves immediate physical maneuvers for reactions.
+  [Precyzyjny Cios](warrior-maneuvers.md#reviewed-rules) spends the
+  attacker's over-immediate slot after the damage roll. A damage
   effect from a timed condition or passive mode is outside the separate
   maneuver window. Melee has no independent accuracy test. The simulator
   interprets supplied spell attack profiles as damaging attacks. Utility

@@ -68,11 +68,15 @@ export function reduceDamage(
  * Subtract damage from a runtime, consuming the barrier pool first (unless
  * bypassed), then hp. Mutates the runtime and returns the hp remaining.
  */
-export function dealDamage(runtime: CombatantRuntime, amount: number, bypassBarrier = false): number
+export function dealDamage(runtime: CombatantRuntime, amount: number, bypassBarrier = false, sourceId?: string): number
 {
   const damage = splitHealthDamage(amount, runtime.barrier, bypassBarrier);
   runtime.barrier -= damage.barrierLoss;
   runtime.currentHp -= damage.hpLoss;
+  // Only an actual wound can unlock Odwet. A second wound refreshes the same opportunity.
+  if (damage.hpLoss > 0 && sourceId && sourceId !== runtime.snapshot.id &&
+    runtime.snapshot.maneuvers.some(m => m.warrior === "revenge"))
+    (runtime.hurtBy ??= new Set<string>()).add(sourceId);
   return runtime.currentHp;
 }
 

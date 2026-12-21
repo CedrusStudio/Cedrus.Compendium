@@ -63,7 +63,8 @@ gave the following results.
 | 13 | W5 exclusions, including Jager. |
 | 34 | Additional manual cases with incomplete targeting, requirements, costs or timing. |
 
-Two passes through the selection builder created 1,986 single-round duels.
+These counts describe W7 before the [W8 maneuver review](warrior-maneuvers.md#coverage-and-limits).
+Two passes through the W7 selection builder created 1,986 single-round duels.
 With the declaration 30 ranks were used, without it 29. With it, 963 ranks
 required manual treatment. First assigning W5 exclusions gives 27 W5, 34
 additional W7, one other explicit exclusion and 901 remaining with no mapped

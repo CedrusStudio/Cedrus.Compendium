@@ -1,9 +1,10 @@
 import { canUseCombatAction, type CombatAction } from "@/domain/characters/combat/CombatActions";
 import type { ManeuverDefinition } from "@/domain/combat-lab/effects/ManeuverDefinition";
 import type { ForbiddenActionKind } from "@/domain/combat-lab/effects/Effect";
-import type { SnapshotMode, SnapshotSpell } from "@/domain/combat-lab/engine/CombatantSnapshot";
+import { effectiveOffense } from "./buffs";
+import { selectDefaultOffense, type SnapshotMode, type SnapshotSpell } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { CombatantRuntime } from "@/domain/combat-lab/engine/CombatState";
-import { canAct, isStaggered, modeApplies } from "@/domain/combat-lab/engine/CombatState";
+import { activeBuffProfiles, canAct, isStaggered, modeApplies } from "@/domain/combat-lab/engine/CombatState";
 
 export type Action =
   | { kind: "attack" }
@@ -26,23 +27,31 @@ export function actionCost(runtime: CombatantRuntime, action: Exclude<Action, { 
 
 function canManeuver(runtime: CombatantRuntime, maneuver: ManeuverDefinition): boolean
 {
-  return maneuver.simulatable !== false && maneuver.effects.length > 0
+  return maneuver.simulatable !== false && (maneuver.effects.length > 0 || !!maneuver.warrior)
     && canUseCombatAction(actionCost(runtime, { kind: "maneuver", maneuver }), runtime.actions)
     && !isTagForbidden(runtime, maneuver.tags, "maneuvers");
 }
 
 export function isReactiveManeuver(maneuver: ManeuverDefinition): boolean
 {
-  return maneuver.castTime === "Natychmiastowa" || maneuver.castTime === "Nadnatychmiastowa";
+  return maneuver.warrior !== "preciseStrike" &&
+    (maneuver.castTime === "Natychmiastowa" || maneuver.castTime === "Nadnatychmiastowa");
 }
 
-export function availableProactiveManeuvers(runtime: CombatantRuntime): Action[]
+export function availableProactiveManeuvers(runtime: CombatantRuntime, opponent?: CombatantRuntime): Action[]
 {
   if (!canAct(runtime) || isStaggered(runtime) || isActionForbidden(runtime, "maneuvers")) return [];
 
   const actions: Action[] = [];
   for (const maneuver of runtime.snapshot.maneuvers)
   {
+    if (maneuver.warrior)
+    {
+      if (maneuver.warrior === "preciseStrike" || maneuver.warrior === "guard") continue;
+      if (!hasPhysicalAttack(runtime)) continue;
+      if ((maneuver.warrior === "echo" || maneuver.warrior === "zeal") && !hasDamageDie(runtime)) continue;
+      if (maneuver.warrior === "revenge" && (!opponent || !runtime.hurtBy?.has(opponent.snapshot.id))) continue;
+    }
     if (runtime.snapshot.attackKind !== "melee"
       && maneuver.effects.some(e => e.type === "roll" && e.modifier === "meleeDamage")) continue;
     if (!isReactiveManeuver(maneuver) && canManeuver(runtime, maneuver))
@@ -51,6 +60,33 @@ export function availableProactiveManeuvers(runtime: CombatantRuntime): Action[]
     }
   }
   return actions;
+}
+
+// Eligibility at declaration. A later reaction may still remove the chosen die.
+function hasDamageDie(runtime: CombatantRuntime): boolean
+{
+  if (runtime.rollMods.some(m => m.modifier === "extraDie" ||
+    (runtime.snapshot.attackKind === "melee" && m.modifier === "meleeDamage" && m.grade))) return true;
+  const base = selectDefaultOffense(runtime.snapshot);
+  if (!base) return false;
+  const current = effectiveOffense(base, activeBuffProfiles(runtime, runtime.snapshot.attackKind));
+  return [current.leadingWeapon, current.secondaryWeapon, current.damageBonus, current.additionalDamageBonus]
+    .some(pool => pool && pool.amount > 0 && pool.grade > 0);
+}
+
+function hasPhysicalAttack(runtime: CombatantRuntime): boolean
+{
+  return runtime.snapshot.attackKind !== "rangedMagic" && runtime.snapshot.offenses.length > 0
+    && !!availableAttack(runtime);
+}
+
+/** Offered to the attacker, never to the defender as a reaction. Charge only an actual reroll. */
+export function availableRerolls(runtime: CombatantRuntime): Extract<Action, { kind: "maneuver" }>[]
+{
+  if (!hasPhysicalAttack(runtime) || isStaggered(runtime) || isActionForbidden(runtime, "maneuvers")) return [];
+  return runtime.snapshot.maneuvers
+    .filter(m => m.warrior === "preciseStrike" && canManeuver(runtime, m))
+    .map(maneuver => ({ kind: "maneuver", maneuver }));
 }
 
 /** Whether a `forbidAction` ban currently locks this kind of action. */
@@ -139,10 +175,10 @@ export function availableAttack(runtime: CombatantRuntime): Extract<Action, { ki
   if (canUseCombatAction(actionCost(runtime, action), runtime.actions)) return action;
 }
 
-export function availableActions(runtime: CombatantRuntime): Action[]
+export function availableActions(runtime: CombatantRuntime, opponent?: CombatantRuntime): Action[]
 {
   const attack = availableAttack(runtime);
-  return [...(attack ? [attack] : []), ...availableProactiveManeuvers(runtime),
+  return [...(attack ? [attack] : []), ...availableProactiveManeuvers(runtime, opponent),
     ...availableReactiveManeuvers(runtime), ...availableSpells(runtime)];
 }
 

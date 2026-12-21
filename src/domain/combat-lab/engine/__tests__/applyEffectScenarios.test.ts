@@ -32,7 +32,7 @@ describe('combat effects and their targets', () => {
       { type: 'control', control: 'stun', duration: 4 },
     ], source, target, context);
     expect(target.statuses).toEqual([
-      { status: 'poisoned', remaining: 6, stacks: 4, tick },
+      { status: 'poisoned', remaining: 6, stacks: 4, tick, sourceId: source.snapshot.id },
       { status: 'marked', remaining: 4, stacks: 1, tick: undefined },
     ]);
     expect(target.controls).toEqual([{ control: 'stun', remaining: 4 }, { control: 'root', remaining: 1 }]);

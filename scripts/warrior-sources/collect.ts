@@ -1,6 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { COMBAT_RULES_VERSION } from "@/domain/combat-lab/persistence/SavedSimulation";
+import { COMBAT_RULES_VERSION, DUEL_6_RULES_VERSION } from "@/domain/combat-lab/persistence/SavedSimulation";
 import { configurations, study, type Cooldown, type Variant } from "./scenario";
 import { observe, verifyPair } from "./observe";
 
@@ -70,7 +70,7 @@ function collectPhase(phase: keyof typeof study.phases, cooldown: Cooldown, dire
   }
   writeFileSync(join(directory, "outcomes.csv"), csv.join("\n") + "\n", { flag: "wx" });
   const plan = {
-    population: study.id + " " + phase + " CD" + cooldown + ", " + COMBAT_RULES_VERSION + ". Synthetic 47 HP melee, focal armor 2 or 6, opponent armor 5.",
+    population: study.id + " " + phase + " CD" + cooldown + ", " + DUEL_6_RULES_VERSION + ". Synthetic 47 HP melee, focal armor 2 or 6, opponent armor 5.",
     source: "model", stopping_rule: "fixed",
   };
   for (const [file, units, metric, threshold] of [
@@ -106,7 +106,8 @@ function collectPhase(phase: keyof typeof study.phases, cooldown: Cooldown, dire
 /** Never resume into existing evidence. A failed phase cannot produce a completion receipt. */
 export function collectStudy(directory: string)
 {
-  if (COMBAT_RULES_VERSION !== "duel-6") throw new Error("Requalify the W7 study for this engine version");
+  // duel-7 preserves these frozen duel-6 fixtures. Reject new mechanics in the scenario.
+  if (COMBAT_RULES_VERSION !== "duel-7") throw new Error("Requalify the W7 study for this engine version");
   mkdirSync(directory);
   const counts: Record<string, number> = {};
   for (const phase of Object.keys(study.phases) as (keyof typeof study.phases)[])
@@ -119,7 +120,7 @@ export function collectStudy(directory: string)
       counts[key] = collectPhase(phase, cooldown, target);
     }
   }
-  const receipt = { study, rules: COMBAT_RULES_VERSION, counts };
+  const receipt = { study, rules: DUEL_6_RULES_VERSION, counts };
   exportJson(directory, "receipt", receipt);
   return receipt;
 }

@@ -16,6 +16,10 @@ Tabela triażu, szacunki i propozycje modelu w §2–4 oraz §7–8 dotyczą teg
 
 Każdy manewr po analizie trafia do jednego z trzech stanów — a **„niesymulowalny" jest pełnoprawnym, docelowym wynikiem**, nie porażką:
 
+W [W8](../docs/warrior-maneuvers.md) Combat Lab rozpoznaje też 12 sprawdzonych
+rang z pustym `effects[]` przy tworzeniu nowego pojedynku. Stan katalogu
+i zakres symulacji sprawdzaj osobno.
+
 1. **Zmapowany** — ma `effects[]` i ocenioną zgodność z zasadami. Przy porównywaniu pojedynków sprawdź [zakres symulacji](../docs/warrior-round.md#complex-rules-and-coverage). W5 i [W7](../docs/warrior-sources.md) pomijają wybrane błędne mapowania także wtedy, gdy katalog zawiera efekty.
 2. **Do zmapowania** — rozpoznany, mechanika jasna, ale wymaga typu efektu, którego jeszcze nie zbudowano (klasa B/C z planu edytora). Czeka w kolejce.
 3. **Niesymulowalny** — `simulatable = false` + `unsupportedReason`. Świadomie poza symulacją, bo mechanika wychodzi poza model walki 1‑na‑1 (podsystemy: choroby/trucizny, esencja, many, cooldowny cudzych manewrów, środowisko/pozycja, wierzchowce, narracja).

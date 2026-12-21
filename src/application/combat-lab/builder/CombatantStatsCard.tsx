@@ -131,7 +131,7 @@ export function CombatantStatsCard({ title, snapshot }: { title: string; snapsho
                   <span className="font-medium">{m.name}</span>
                   {m.simulatable === false
                     ? <span className="text-amber-600"> — niesymulowalny{m.unsupportedReason ? ` (${m.unsupportedReason})` : ""}</span>
-                    : m.effects.length === 0
+                    : m.effects.length === 0 && !m.warrior
                       ? <span className="text-amber-600"> — brak efektów (nie zostanie użyty)</span>
                       : <span className="text-muted-foreground"> — {describeManeuver(m)}</span>}
                 </li>

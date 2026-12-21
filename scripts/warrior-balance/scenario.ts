@@ -3,6 +3,7 @@ import { groupModeFamilies } from "@/domain/combat-lab/effects/ModeDefinition";
 import { effectsAuthoringSchema } from "@/domain/combat-lab/effects/effectAuthoringSchema";
 import { basicAttackPolicy } from "@/domain/combat-lab/engine/ai/policy";
 import { toCombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
+import { isDuel6CompatibleSnapshot } from "@/domain/combat-lab/persistence/reproduceFight";
 import { runCombat } from "@/domain/combat-lab/engine/runCombat";
 import { selectMode } from "@/domain/combat-lab/engine/selectMode";
 import { ruleNotes } from "@/domain/combat-lab/engine/ruleCoverage";
@@ -57,6 +58,7 @@ export function fighter(id: "focal" | "opponent", protection: Armor | 5, stance:
     }],
     defaultOffenseId: "sword",
   }, { stance: stanceFor(stance), usesShield: false, attackKind: "melee" });
+  if (!isDuel6CompatibleSnapshot(result)) throw new Error("W6 requires duel-6 inputs");
   if (result.maxHp !== study.hp || ruleNotes(result).length || Boolean(result.stance) !== (stance !== "none"))
     throw new Error("Unexpected health or stance coverage in the W6 profile");
   return result;

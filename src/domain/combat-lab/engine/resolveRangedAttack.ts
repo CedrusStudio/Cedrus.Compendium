@@ -14,6 +14,7 @@
  * Randomness is injected. Only damage on a hit can spend the optional round ledger.
  */
 
+import type { WarriorDiceDetails, WarriorDiceModifiers } from "./warriorDice";
 import type { CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { FocusContribution } from "@/domain/characters/combat/warriorPerks";
 import { focusContribution, selectDefaultOffense } from "@/domain/combat-lab/engine/CombatantSnapshot";
@@ -39,6 +40,7 @@ export type RangedAttackResolution =
   dealt: number;
   critical: boolean;
   weaponFocus?: FocusContribution;
+  warriorDice?: WarriorDiceDetails;
   breakdown?: ReductionBreakdown;
 };
 
@@ -59,6 +61,9 @@ export type RangedAttackOptions =
   defenseSpent?: RoundDefense;
   /** Roll modifiers (T2b) applied to the DAMAGE roll on a hit. */
   rollMods?: RollModifierEffect[];
+  warriorDice?: WarriorDiceModifiers;
+  /** A flat modifier on this physical hit, applied once before defense. */
+  damageDelta?: number;
   /** Override the attacker's offense (e.g. a spell's resolved offense) instead of the default weapon. */
   offenseOverride?: Offense;
   /** Attacker's crits are suppressed this attack ("nie można zadać krytyka"). */
@@ -96,20 +101,23 @@ export function resolveRangedAttack(
     : options.suppressCrit ? stripCritical(buffedOffense) : buffedOffense;
   const defense = defenseForHit(defender, options.defenderBuffs ?? [], !!options.defenderStaggered, options.disabledGuards);
   const { offense: rolledOffense, removedDice } = applyImmunityWithCount(offense, defense?.immunity ?? 0);
-  const rolled = rollOffenseWithModifiers(rolledOffense, random, options.rollMods ?? []);
-  const afterCritical = applyCriticalDamageReduction(rolled.total, rolled.criticalBonus, defender.criticalReduction ?? 0);
+  const rolled = rollOffenseWithModifiers(rolledOffense, random, options.rollMods ?? [], [], undefined,
+    physical ? options.warriorDice : undefined);
+  const raw = physical && options.damageDelta ? Math.max(0, rolled.total + options.damageDelta) : rolled.total;
+  const afterCritical = applyCriticalDamageReduction(raw, rolled.criticalBonus, defender.criticalReduction ?? 0);
   const { dealt, resistance, reduction } = resolveDamageReduction(afterCritical, defense, options.category, options.defenseSpent);
 
   return {
     hit: true,
     attackRoll,
     st,
-    raw: rolled.total,
-    reduced: rolled.total - dealt,
+    raw,
+    reduced: raw - dealt,
+    ...(rolled.warriorDice && { warriorDice: rolled.warriorDice }),
     dealt,
     critical: rolled.critical,
     breakdown: { resistance, reduction, immunityDice: removedDice,
-      ...(afterCritical < rolled.total && { criticalReduction: rolled.total - afterCritical }) },
+      ...(afterCritical < raw && { criticalReduction: raw - afterCritical }) },
     weaponFocus: options.offenseOverride ? undefined : focusContribution(attacker, baseOffense.id, rolled.weaponDice),
   };
 }

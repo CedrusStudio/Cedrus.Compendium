@@ -4,6 +4,7 @@
  * (combatant id → display name) so the domain stays free of UI concerns.
  */
 
+import { warriorDetails } from "./warriorDetails";
 import { actionCostLabel } from "@/domain/characters/combat/CombatActions";
 import { describeDefense } from "@/domain/combat-lab/engine/defenseTrace";
 import type { FocusContribution } from "@/domain/characters/combat/warriorPerks";
@@ -63,6 +64,7 @@ export function describeEvent(event: CombatEvent, nameOf: NameLookup): string
     const name = perk === "riposte" ? "Riposta" : "Stalowy Opór";
     description += ` · ${name} (ranga ${rank}, ${nameOf(wearerId)} wobec ${nameOf(initiatorId)}) · moment i premia do rozliczenia ręcznego`;
   }
+  description += warriorDetails(event);
   if ("defense" in event) description += describeDefense(event.defense);
   if (event.kind === "turnEnd" && event.determinationLeft !== undefined)
     description += event.determinationLeft ? ` · pozostałe tury walki ${event.determinationLeft}` : " · koniec Determinacji, postać wypada z walki";

@@ -22,6 +22,12 @@ w aktualnych profilach obu stron. Policz kości pozostałe po oszołomieniu
 i niewrażliwości. Uwzględnij kości widmowe. Pomiń kości dodane chwilowo.”
 Review the mapping when changing this text.
 
+[W8](warrior-maneuvers.md) applies this standard to 12 ranks. For a die
+choice, state when the player chooses, which dice qualify and which result
+stands. For a counterattack or defense, identify the opponent, the condition
+that opens the opportunity and the event that consumes it. Keep the original
+description and the proposed text side by side during review.
+
 The W1 review uses complete wording patterns and preserves captured values. Proposals outside those patterns retain the source wording. The review records unresolved decisions separately from the description so that a phrasing change cannot settle the scope of damage, duration, target identity or timing by implication. Even an already standardized description can raise a review question.
 
 Effect notes are prompts for review of stored mappings. They compare selected readable modifiers with top-level stat fields and flag specific targeting or test-stat differences. For mappings made entirely of flat stat and damage entries, the review also flags possible gaps in defensive dice, penalties, scaling, target restrictions, area, choices, costs and event timing. Check these against the rest of the catalog entry, which can record limits separately. Wrapped, custom and conditional effects require semantic review. A report without effect notes provides no evidence of mechanical equivalence. W1 generates editorial proposals for owner review and does not apply them.

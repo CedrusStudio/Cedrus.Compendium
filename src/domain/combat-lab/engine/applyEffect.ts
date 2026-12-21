@@ -36,7 +36,7 @@ export type EffectContext =
   log: CombatLogBuilder;
   modeSlot?: "stance" | "state";
   /** Only a maneuver can open an interrupt window. Propagated through nested effects. */
-  beforeDamage?: (source: CombatantRuntime, target: CombatantRuntime) => boolean;
+  beforeDamage?: (source: CombatantRuntime, target: CombatantRuntime, parryAllowed: boolean) => boolean;
   /** An interrupted hit cancels the rest of that maneuver, including nested branches. */
   interrupted?: boolean;
   onDamage?: (target: CombatantRuntime) => void;
@@ -97,7 +97,7 @@ function applyEffect(
     case "damage":
     {
       if (!target.alive) return;
-      if (source !== target && ctx.beforeDamage && !ctx.beforeDamage(source, target))
+      if (source !== target && ctx.beforeDamage && !ctx.beforeDamage(source, target, effect.damageType === "zwyczajne"))
       {
         ctx.interrupted = true;
         return;
@@ -107,7 +107,7 @@ function applyEffect(
       const before = { ...target.defenseSpent };
       const previousBarrier = target.barrier;
       const { dealt, resistance } = resolveDamageReduction(raw, defense, effect.damageType, target.defenseSpent);
-      const remainingHp = dealDamage(target, dealt, bypassesBarrier(effect.damageType));
+      const remainingHp = dealDamage(target, dealt, bypassesBarrier(effect.damageType), source.snapshot.id);
       ctx.log.push({
         kind: "damage",
         sourceId: source.snapshot.id,
@@ -143,11 +143,16 @@ function applyEffect(
       {
         existing.remaining = Math.max(existing.remaining, effect.duration);
         existing.stacks += stacks;
-        if (effect.tick) existing.tick = effect.tick;
+        if (effect.tick)
+        {
+          existing.tick = effect.tick;
+          existing.sourceId = source.snapshot.id;
+        }
       }
       else
       {
-        target.statuses.push({ status: effect.status, remaining: effect.duration, stacks, tick: effect.tick });
+        target.statuses.push({ status: effect.status, remaining: effect.duration, stacks, tick: effect.tick,
+          ...(effect.tick && { sourceId: source.snapshot.id }) });
       }
       ctx.log.push({
         kind: "statusApplied",

@@ -16,7 +16,10 @@ m.in. premie po testach wymuszonych przez przeciwnika, osłony i efekty grupowe.
 Przewaga zmienia stronę wraz z ochroną. Rekomendacja dla tej próby to utrzymanie
 obu cen. [W7](docs/warrior-sources.md) pokazuje, jak błędne podzielenie ciosu
 zawyża skuteczność obrony. Dla nowych pojedynków Lab poprawia lub pomija
-sprawdzone stare efekty. Nadal trzeba zatwierdzić zmiany w katalogu, uzupełnić
+sprawdzone stare efekty. [W8](docs/warrior-maneuvers.md) dodaje 12 rang
+pięciu manewrów. Na wspólnym profilu bez deklaracji szponów Lab obsługuje
+163 z 598 rozpoznanych przypisań na kartach wojowników z kopii W1.
+Nadal trzeba zatwierdzić zmiany w katalogu, uzupełnić
 brakujące efekty i sprawdzić wybrane zestawy na sesji z graczami.
 
 | Pozycja | Gdzie | Skala |

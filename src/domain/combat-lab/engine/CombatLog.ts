@@ -7,6 +7,7 @@
  * `kind`) so logs can be persisted (`Json`) and streamed to the replay UI.
  */
 
+import type { WarriorDiceDetails } from "./warriorDice";
 import type { DefenseTrace } from "./defenseTrace";
 import type { OpponentPerkTrigger } from "./opponentMemory";
 import type { CastTime } from "@/domain/characters/Castable";
@@ -24,6 +25,7 @@ export type CombatElimination =
   causeEventIndex?: number;
 };
 
+type PhysicalReceipt = { warriorDice?: WarriorDiceDetails; revenge?: number; guardPenalty?: number };
 type ActionReceipt = { castTime?: CastTime; cooldown?: number };
 type HitReceipt = { defense?: DefenseTrace; staggered?: boolean; immunityRemoved?: number };
 
@@ -32,11 +34,11 @@ export type CombatEvent =
   | { kind: "initiative"; order: { id: string; roll: number; tieBreaks?: number[] }[] }
   | { kind: "roundStart"; round: number }
   | { kind: "turnStart"; round: number; actorId: string }
-  | HitReceipt & ActionReceipt & { kind: "attack"; claws?: { own: number; opponent: number }; weaponFocus?: FocusContribution; followUpStrike?: FollowUpStrikeRoll; followUpStrikePending?: true; actorId: string; targetId: string; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number; resistance: number; reduction: number; immunityDice: number }
-  | HitReceipt & ActionReceipt & { kind: "rangedAttack"; weaponFocus?: FocusContribution; actorId: string; targetId: string; hit: boolean; attackRoll: number; st: number; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number }
+  | HitReceipt & PhysicalReceipt & ActionReceipt & { kind: "attack"; claws?: { own: number; opponent: number }; weaponFocus?: FocusContribution; followUpStrike?: FollowUpStrikeRoll; followUpStrikePending?: true; actorId: string; targetId: string; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number; resistance: number; reduction: number; immunityDice: number }
+  | HitReceipt & PhysicalReceipt & ActionReceipt & { kind: "rangedAttack"; weaponFocus?: FocusContribution; actorId: string; targetId: string; hit: boolean; attackRoll: number; st: number; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number }
   | HitReceipt & ActionReceipt & { kind: "spellCast"; actorId: string; targetId: string; spellId: string; spellName: string; hit: boolean; attackRoll: number; st: number; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number; costEssence: number; remainingEssence: number }
   | ActionReceipt & { kind: "maneuver"; actorId: string; targetId: string; maneuverId: string; maneuverName: string }
-  | ActionReceipt & { kind: "reaction"; actorId: string; targetId: string; maneuverId: string; maneuverName: string }
+  | ActionReceipt & { kind: "reaction"; guardParry?: number; actorId: string; targetId: string; maneuverId: string; maneuverName: string }
   | HitReceipt & { kind: "damage"; sourceId: string; targetId: string; amount: number; damageType: DamageType; remainingHp: number }
   | { kind: "heal"; sourceId: string; targetId: string; amount: number; remainingHp: number }
   | { kind: "statusApplied"; sourceId: string; targetId: string; status: StatusId; duration: number; stacks: number }

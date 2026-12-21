@@ -21,6 +21,10 @@ analizatorów i zapisanych biegów prowadzi `/combat-lab`.
 - [Obrażenia z manewru](../docs/warrior-sources.md) pokazują, kiedy premia
   wchodzi do ciosu, jak zadeklarować użycie szponów i jak podział trafienia
   zmienia skuteczność obrony.
+- [Manewry W8](../docs/warrior-maneuvers.md) obejmują Odwet, Gardę, Zapał
+  Wojownika, Echo Ciosu i Precyzyjny Cios. Nowe biegi korzystają z `duel-7`.
+  [Porównanie opisów](../scripts/README.md#warrior-maneuver-review-w8)
+  tworzy propozycje offline. Katalog zachowuje pierwotne dane.
 - [Kontrole deweloperskie](../docs/development.md#verification) opisują dobór
   testów. [Testy przeglądarkowe](../e2e/README.md) obejmują analizatory po
   nawigacji i rzeczywisty worker z kontrolowanym API.

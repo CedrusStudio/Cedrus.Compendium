@@ -38,6 +38,8 @@ export type ActionCost =
 export type ManeuverDefinition = Maneuver &
 {
   effects: Effect[];
+  /** Reviewed snapshot-only rule. A raw catalog row cannot enable it directly. */
+  warrior?: "revenge" | "guard" | "zeal" | "echo" | "preciseStrike";
   hardRequirements: MechanicalRequirement[];
   cost: ActionCost;
 };
@@ -53,10 +55,12 @@ export function toManeuverDefinition(maneuver: Maneuver): ManeuverDefinition
 {
   const effects = maneuver.simulatable === false ? [] : (maneuver.effects ?? []);
 
-  return {
+  const definition: ManeuverDefinition = {
     ...maneuver,
     effects,
     hardRequirements: [],
     cost: { castTime: maneuver.castTime },
   };
+  delete definition.warrior;
+  return definition;
 }

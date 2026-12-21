@@ -242,6 +242,27 @@ The separate reference enumeration, grouped summaries and the audit of the
 private W1 export belong to the local evidence bundle. Its review script
 pins the source revision and verifies input hashes before replay.
 
+## Warrior maneuver review (W8)
+
+Use an existing verified W1 export. Supply the original catalog revision
+from its receipt and an unused output path under an existing directory
+outside the export. Record the current generator revision separately.
+
+```powershell
+git rev-parse HEAD
+node --import ./scripts/ts-alias-hooks.mjs scripts/review-warrior-maneuvers.ts --from-backup=backup/<snapshot> --source-revision=<40-hex-catalog-revision> --out=backup/w8-review-01.json
+if ($LASTEXITCODE) { throw 'Incomplete W8 review' }
+node node_modules/vitest/vitest.mjs run src/__tests__/scripts/warriorManeuverReview.test.ts src/domain/combat-lab/engine/__tests__/warriorRoster.test.ts src/domain/combat-lab/engine/__tests__/warriorRuntime.test.ts src/domain/combat-lab/engine/__tests__/warriorDice.test.ts src/domain/combat-lab/persistence/__tests__/warriorReplay.test.ts
+```
+
+[The offline tool](review-warrior-maneuvers.ts) reads only `Maneuver.json`.
+It rejects changed inventories, duplicate identities, unexpected descriptions
+or timing and populated effect definitions. Compare the original `description`
+with `proposal` for all 12 ranks and check the input hash, price, requirements,
+replacement and cooldown. Keep the draft private. It has no database write
+operation. See [W8 decisions and replay](../docs/warrior-maneuvers.md) for
+coverage and the difference between selecting and using a maneuver.
+
 ## Effect authoring validation
 
 New effect writes from the compendium editor, its maneuver/stance/state APIs and the

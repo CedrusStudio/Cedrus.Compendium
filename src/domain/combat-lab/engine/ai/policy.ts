@@ -5,6 +5,7 @@
  * choice affects balance (v1.0, "dominujące strategie").
  */
 
+import { warriorScore } from "../warriorRuntime";
 import { estimatedEffects } from "../graspingClaws";
 import { modeApplies, type CombatantRuntime } from "@/domain/combat-lab/engine/CombatState";
 import type { Action } from "@/domain/combat-lab/engine/actionEconomy";
@@ -102,6 +103,7 @@ function damageScore(self: CombatantRuntime, opponent: CombatantRuntime, action:
   if (action.kind === "attack" || action.kind === "ranged") return basicAttackDamage(self);
   if (action.kind === "maneuver")
   {
+    if (action.maneuver.warrior) return warriorScore(self, opponent, action.maneuver, false);
     // Direct damage PLUS the extra attack damage from any self-buffs it applies.
     const effects = estimatedEffects(self, opponent, action.maneuver.effects);
     return expectedEffectDamage(effects) + selfOffenseGain(self, effects);
@@ -124,6 +126,7 @@ function valueScore(self: CombatantRuntime, opponent: CombatantRuntime, action: 
   if (action.kind === "attack" || action.kind === "ranged") return basicAttackDamage(self);
   if (action.kind === "maneuver")
   {
+    if (action.maneuver.warrior) return warriorScore(self, opponent, action.maneuver, true);
     return expectedManeuverValue(self, opponent, estimatedEffects(self, opponent, action.maneuver.effects));
   }
   if (action.kind === "spell")

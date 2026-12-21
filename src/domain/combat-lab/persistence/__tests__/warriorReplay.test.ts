@@ -1,0 +1,88 @@
+import { describe, expect, it } from "vitest";
+import { defaultManeuver } from "@/domain/characters/combat/Maneuver";
+import { toManeuverDefinition } from "../../effects/ManeuverDefinition";
+import { makeOffense, makeSnapshot } from "../../engine/__tests__/engineFixtures";
+import { duelManeuver } from "../../engine/ruleCoverage";
+import { canReplay, isDuel6CompatibleSnapshot, reproduceFight } from "../reproduceFight";
+import { COMBAT_RULES_VERSION, DUEL_6_RULES_VERSION, type SavedSimulationConfiguration } from "../SavedSimulation";
+
+const legacyZeal = toManeuverDefinition({
+  ...defaultManeuver,
+  id: "zeal",
+  name: "Zapał Wojownika",
+  cooldown: 4,
+  description: "Dodaje +1 do obrażeń kości broni i kości obrażeń.",
+});
+
+function legacyConfiguration(): SavedSimulationConfiguration
+{
+  return {
+    rulesVersion: DUEL_6_RULES_VERSION,
+    a: { ...makeSnapshot("card:A", {
+      initiativeValue: 30, offense: makeOffense("sword", 2, 1), maneuvers: [legacyZeal],
+    }), sourceCharacterId: "card" },
+    b: { ...makeSnapshot("card:B"), sourceCharacterId: "card" },
+    count: 1,
+    seedStart: 0,
+    maxRounds: 1,
+    policyA: { name: "scripted", sequence: [legacyZeal.name] },
+  };
+}
+
+describe("W8 saved combat replay", () =>
+{
+  it("replays duel-6 using its frozen effects without projecting a matching legacy description", () =>
+  {
+    const saved = legacyConfiguration();
+
+    expect(canReplay(saved)).toBe(true);
+    const { events } = reproduceFight(saved, saved.seedStart);
+    expect(events.some(event => event.kind === "maneuver")).toBe(false);
+    expect(events.find(event => event.kind === "attack")).toMatchObject({
+      kind: "attack", actorId: "card:A", targetId: "card:B", raw: 2,
+    });
+  });
+
+  it("records the new rules version and replays its warrior marker after serialization", () =>
+  {
+    const legacy = legacyConfiguration();
+    const saved: SavedSimulationConfiguration = {
+      ...legacy,
+      rulesVersion: COMBAT_RULES_VERSION,
+      a: { ...legacy.a, maneuvers: [duelManeuver(legacyZeal)] },
+    };
+    const restored: SavedSimulationConfiguration = JSON.parse(JSON.stringify(saved));
+
+    expect(saved.rulesVersion).toBe("duel-7");
+    expect(canReplay(restored)).toBe(true);
+    const { events } = reproduceFight(restored, restored.seedStart);
+    expect(events.find(event => event.kind === "maneuver")).toMatchObject({ maneuverId: legacyZeal.id });
+    expect(events.find(event => event.kind === "attack")).toMatchObject({
+      kind: "attack", actorId: "card:A", targetId: "card:B", raw: 4,
+      warriorDice: { zeal: { dice: 2, bonus: 2 } },
+    });
+  });
+
+  it.each(["a", "b"] as const)("rejects a warrior marker on side %s of a duel-6 replay", side =>
+  {
+    const saved = legacyConfiguration();
+    saved[side] = { ...saved[side], maneuvers: [duelManeuver(legacyZeal)] };
+
+    expect(isDuel6CompatibleSnapshot(saved[side])).toBe(false);
+    expect(canReplay(saved)).toBe(false);
+    expect(() => reproduceFight(saved, saved.seedStart)).toThrow(/rules version/);
+  });
+
+  it.each([DUEL_6_RULES_VERSION, COMBAT_RULES_VERSION])("rejects colliding or empty participant IDs for %s", rulesVersion =>
+  {
+    const saved = { ...legacyConfiguration(), rulesVersion };
+
+    expect(canReplay({ ...saved, b: { ...saved.b, id: saved.a.id } })).toBe(false);
+    expect(canReplay({ ...saved, b: { ...saved.b, id: "" } })).toBe(false);
+  });
+
+  it.each([undefined, "duel-5", "duel-8"])("does not replay the unsupported version %s", rulesVersion =>
+  {
+    expect(canReplay({ ...legacyConfiguration(), rulesVersion })).toBe(false);
+  });
+});

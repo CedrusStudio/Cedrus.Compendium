@@ -1,3 +1,5 @@
+import { flattenEffects } from "../effects/Effect";
+import { prepareWarriorManeuver } from "./warriorManeuvers";
 import { prepareClaws } from "./graspingClaws";
 import { reviewLegacyDamage } from "./legacyManeuverDamage";
 import { hasForcedTest } from "./opponentMemory";
@@ -9,15 +11,18 @@ import type { CombatantSnapshot, SnapshotMode } from "./CombatantSnapshot";
 export function duelManeuver(maneuver: ManeuverDefinition, claws = false): ManeuverDefinition
 {
   const review = reviewComplexRule("Maneuver", maneuver);
-  if (review?.support !== "manual") return prepareClaws(reviewLegacyDamage(maneuver), claws);
+  if (review?.support !== "manual") return prepareWarriorManeuver(prepareClaws(reviewLegacyDamage(maneuver), claws));
   return { ...maneuver, effects: [], simulatable: false, unsupportedReason: review.reason };
 }
 
-export function maneuverOmission(maneuver: ManeuverDefinition): string | undefined
+export function maneuverOmission(maneuver: ManeuverDefinition, snapshot?: CombatantSnapshot): string | undefined
 {
   if (maneuver.simulatable === false)
     return maneuver.unsupportedReason || "Manewr oznaczony jako nieobsługiwany.";
-  if (!maneuver.effects.length) return "Brak zapisanych efektów. Manewr nie uczestniczy w symulacji.";
+  if (snapshot && maneuver.warrior && maneuver.warrior !== "guard"
+    && (snapshot.attackKind === "rangedMagic" || !snapshot.offenses.length))
+    return "Ten manewr wymaga fizycznego profilu ataku wręcz lub dystansowego.";
+  if (!maneuver.effects.length && !maneuver.warrior) return "Brak zapisanych efektów. Manewr nie uczestniczy w symulacji.";
 }
 
 export function modeOmission(mode: SnapshotMode): string | undefined
@@ -49,7 +54,19 @@ export function ruleNotes(snapshot: CombatantSnapshot, opponent?: CombatantSnaps
   });
   for (const maneuver of snapshot.maneuvers)
   {
-    const reason = maneuverOmission(maneuver);
+    const reason = maneuverOmission(maneuver, snapshot);
+    if (!reason && maneuver.warrior === "preciseStrike" && maneuver.grade >= 3 &&
+      snapshot.attackKind === "melee" && snapshot.followUpStrike)
+      notes.push({
+        name: maneuver.name, grade: maneuver.grade, area: "doubles", support: "partial",
+        reason: "Po przerzucie broni Lab nie przenosi wolnego przerzutu na nową kość z Ciosu za ciosem. Sprawdź ten przypadek ręcznie.",
+      });
+    if (!reason && maneuver.warrior === "guard" && snapshot.maneuvers.some(other =>
+      other.simulatable !== false && flattenEffects(other.effects).some(effect => effect.type === "damage")))
+      notes.push({
+        name: maneuver.name, grade: maneuver.grade, area: "cost", support: "partial",
+        reason: "Lab odejmuje koszt Gardy od ataku bronią. Sprawdź kolejność ręcznie, jeśli wcześniej wystąpi samodzielny atak manewrem.",
+      });
     if (!reason) continue;
     notes.push({
       name: maneuver.name, grade: maneuver.grade, support: "manual", reason,

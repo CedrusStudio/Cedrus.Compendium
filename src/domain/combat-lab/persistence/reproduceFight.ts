@@ -4,16 +4,35 @@
  * can reconstruct a log only when the matching rules are available.
  */
 
-import { COMBAT_RULES_VERSION, type SavedSimulationConfiguration } from "@/domain/combat-lab/persistence/SavedSimulation";
+import { COMBAT_RULES_VERSION, DUEL_6_RULES_VERSION, type SavedSimulationConfiguration } from "@/domain/combat-lab/persistence/SavedSimulation";
+import type { CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { CombatLog } from "@/domain/combat-lab/engine/CombatLog";
 import { resolvePolicy } from "@/domain/combat-lab/engine/ai/resolvePolicy";
 import { runCombat } from "@/domain/combat-lab/engine/runCombat";
 
 export { resolvePolicy as resolveSavedPolicy };
 
+function hasReplayIdentity(snapshot: CombatantSnapshot): boolean
+{
+  return typeof snapshot?.id === "string" && snapshot.id.trim() !== "" && Array.isArray(snapshot.maneuvers);
+}
+
+/** Duel-6 replays use frozen effects. A warrior marker requires duel-7. */
+export function isDuel6CompatibleSnapshot(snapshot: CombatantSnapshot): boolean
+{
+  return hasReplayIdentity(snapshot) && snapshot.maneuvers.every(maneuver =>
+    maneuver != null && typeof maneuver === "object" && !("warrior" in maneuver));
+}
+
 export function canReplay(configuration: SavedSimulationConfiguration): boolean
 {
-  return configuration.rulesVersion === COMBAT_RULES_VERSION && configuration.a.id !== configuration.b.id;
+  const { a, b, rulesVersion } = configuration;
+  if (a?.id === b?.id) return false;
+
+  if (rulesVersion === COMBAT_RULES_VERSION)
+    return hasReplayIdentity(a) && hasReplayIdentity(b);
+
+  return rulesVersion === DUEL_6_RULES_VERSION && isDuel6CompatibleSnapshot(a) && isDuel6CompatibleSnapshot(b);
 }
 
 /**
