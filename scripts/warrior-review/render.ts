@@ -1,3 +1,4 @@
+import { complexReviewAreas, complexReviewStatuses } from '../../src/domain/data-quality/warriorComplexReview'
 import type { CatalogReview } from './types.ts'
 
 export function renderReview(report: CatalogReview): string {
@@ -54,19 +55,22 @@ footer { margin-top: 1.5rem; border-top: 1px solid #a5b7af; overflow-wrap: anywh
 </head>
 <body>
 <header><div class="wrap">
-<p class="eyebrow">Cedrus · Compendium / W1–W3</p>
+<p class="eyebrow">Cedrus · Compendium</p>
 <h1>Wojownicy. Przegląd katalogu</h1>
 <p>Porównaj opisy, zapisane efekty i użycie poszczególnych rang. Propozycje i pytania wymagają przeglądu.</p>
 <div id="stats" class="stats"></div>
 </div></header>
 <main class="wrap">
 <noscript>Włącz JavaScript, aby przeglądać zapisany katalog.</noscript>
+<p>Brak obsługi oznacza lukę w ocenie skuteczności. Pojedynek nie pozwala ocenić siły reguł grupowych. Kandydaci wynikają z treści opisów i wymagają sprawdzenia.</p>
 <section class="filters" aria-label="Filtry katalogu">
 <label>Wyszukaj<input id="search" type="search" placeholder="Nazwa, opis lub identyfikator"></label>
 <label>Rodzaj<select id="kind"></select></label>
 <label>Zakres<select id="scope"></select></label>
 <label>Status zapisu efektów<select id="mapping"></select></label>
 <label>Etap naliczania atutu<select id="perkStage"></select></label>
+<label>Obszar złożonej reguły<select id="complexArea"></select></label>
+<label>Ocena obsługi reguły<select id="complexStatus"></select></label>
 <label>Rodzaj przeglądu<select id="verify">
 <option value="">Wszystkie</option><option value="yes">Do sprawdzenia</option><option value="no">Brak oznaczenia</option>
 <option value="changes">Propozycje zmian</option><option value="effects">Uwagi o efektach</option><option value="questions">Pytania</option><option value="family">Uwagi o rangach</option>
@@ -104,14 +108,17 @@ const perkStages = {
 };
 const statuses = {
   present: 'Zapis obecny', unsupported: 'Zapis nieobsługiwany',
-  missing: 'Brak zapisu', invalid: 'Nieprawidłowy zapis', 'not-modeled': 'Bez osobnego pola efektów'
+  missing: 'Brak zapisu', invalid: 'Nieprawidłowy zapis', incomplete: 'Niepełny zapis', 'not-modeled': 'Bez osobnego pola efektów'
 };
+const complexAreas = ${JSON.stringify(complexReviewAreas)};
+const complexStatuses = ${JSON.stringify(complexReviewStatuses)};
+const effectGaps = ['missing', 'unsupported', 'invalid', 'incomplete'];
 const pageSize = 12;
 const familyKey = row => JSON.stringify([row.kind, row.name]);
 const searchable = text => text.toLocaleLowerCase('pl').normalize('NFD')
   .replace(/[\\u0300-\\u036f]/g, '').replace(/ł/g, 'l').trim();
 const needsVerification = row => row.familyNotes.length > 0 || row.questions.length > 0 || row.effectNotes.length > 0
-  || ['missing', 'unsupported', 'invalid'].includes(row.mapping);
+  || effectGaps.includes(row.mapping) || row.complexRules.some(rule => rule.status !== 'modeled');
 const reviewFilters = {
   yes: needsVerification,
   no: row => !needsVerification(row),
@@ -157,7 +164,7 @@ function showRank(parent, row, matches) {
   element(card, 'h3', 'Ranga ' + row.grade);
   const badges = element(card, 'div', '', 'badges');
   element(badges, 'span', scopes[row.scope], 'badge');
-  element(badges, 'span', statuses[row.mapping], 'badge');
+  element(badges, 'span', statuses[row.mapping], effectGaps.includes(row.mapping) ? 'badge flag' : 'badge');
   if (row.perkAudit) {
     element(badges, 'span', perkStages[row.perkAudit.stage], 'badge');
     element(card, 'p', row.perkAudit.note);
@@ -175,6 +182,12 @@ function showRank(parent, row, matches) {
   list(card, 'Zmiany', row.changes);
   list(card, 'Pytania do weryfikacji', row.questions);
   list(card, 'Uwagi o efektach', row.effectNotes);
+  for (const rule of row.complexRules) {
+    const group = element(card, 'section');
+    element(group, 'h4', complexAreas[rule.area] + ' · ' + complexStatuses[rule.status]);
+    element(group, 'p', rule.reason);
+    element(group, 'p', rule.impact);
+  }
 
   const recorded = element(card, 'details');
   element(recorded, 'summary', 'Zapisane efekty · ' + statuses[row.mapping]);
@@ -203,6 +216,8 @@ function showFamily() {
   const first = ranks[0];
   element(detail, 'h2', first.name);
   element(detail, 'p', kinds[first.kind] + ' · Rangi w rodzinie: ' + ranks.length);
+  const areas = new Set(ranks.flatMap(row => row.complexRules.map(rule => complexAreas[rule.area])));
+  if (areas.size) element(detail, 'p', Array.from(areas).join(' · '));
   const notes = Array.from(new Set(ranks.flatMap(row => row.familyNotes)));
   list(detail, 'Uwagi o rodzinie', notes);
   for (const row of ranks) showRank(detail, row, matchedRows.has(row));
@@ -237,12 +252,16 @@ function filter() {
   const scope = byId('scope').value;
   const mapping = byId('mapping').value;
   const perkStage = byId('perkStage').value;
+  const complexArea = byId('complexArea').value;
+  const complexStatus = byId('complexStatus').value;
   const verification = byId('verify').value;
   matchedRows = new Set(report.rows.filter(row =>
     (!kind || row.kind === kind)
     && (!scope || (scope === 'assigned' ? row.warriors > 0 : row.scope === scope))
     && (!mapping || row.mapping === mapping)
     && (!perkStage || row.perkAudit?.stage === perkStage)
+    && ((!complexArea && !complexStatus) || row.complexRules.some(rule =>
+      (!complexArea || rule.area === complexArea) && (!complexStatus || rule.status === complexStatus)))
     && (!verification || reviewFilters[verification](row))
     && searchIndex.get(row).includes(query)
   ));
@@ -261,7 +280,8 @@ function filter() {
   showFamily();
 }
 
-for (const [id, options] of [['kind', kinds], ['scope', scopes], ['mapping', statuses], ['perkStage', perkStages]]) {
+for (const [id, options] of [['kind', kinds], ['scope', scopes], ['mapping', statuses], ['perkStage', perkStages],
+  ['complexArea', complexAreas], ['complexStatus', complexStatuses]]) {
   const select = byId(id);
   element(select, 'option', 'Wszystkie').value = '';
   if (id === 'scope') element(select, 'option', 'Wszystkie na kartach wojowników').value = 'assigned';

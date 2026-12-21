@@ -1,5 +1,6 @@
 "use client";
 
+import { readEventPerks } from "@/domain/characters/combat/complexRules";
 import { Character } from "@/domain/characters/Character";
 import OffenseCard from "@/application/characters/combat/offense/OffenseCard";
 import ModesCard from "@/application/characters/combat/ModesCard";
@@ -237,7 +238,7 @@ function CombatViewContent({
 
       <Activity mode={effectiveCharacter.offenses.length > 0 ? "visible" : "hidden"}>
         <div className="lg:col-span-2 flex w-full">
-          <OffenseCard key={resetCount} offenses={effectiveCharacter.offenses} defaultOffenseId={effectiveCharacter.defaultOffenseId} weaponFocus={weaponFocus} staggered={staggered} />
+          <OffenseCard key={resetCount} offenses={effectiveCharacter.offenses} defaultOffenseId={effectiveCharacter.defaultOffenseId} weaponFocus={weaponFocus} staggered={staggered} followUpStrike={readEventPerks(character.perks).ranks.followUpStrike} />
         </div>
       </Activity>
 

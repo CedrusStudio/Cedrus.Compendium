@@ -9,6 +9,7 @@ import DamageBonusSubcard from '@/application/characters/combat/offense/DamageBo
 import { WeaponDamageWithCriticalSubcard } from '@/application/characters/combat/offense/WeaponDamageWithCriticalSubcard';
 import { useState } from 'react';
 import { canFocusOffense } from '@/domain/characters/combat/warriorPerks';
+import { followUpStrikeDamageGrade } from '@/domain/characters/combat/followUpStrike';
 import { WeaponFocusBreakdown } from '@/application/common/combat/WeaponFocusBreakdown';
 import { Button } from '@/ui/button';
 import { showHideIcon } from '@/common/icons';
@@ -21,26 +22,33 @@ type OffenseCardProps =
   offenses: Offense[];
   defaultOffenseId?: string;
   weaponFocus?: number;
+  followUpStrike?: number;
+  melee?: boolean;
   staggered?: boolean;
 };
 
-export default function OffenseCard({ offenses, defaultOffenseId, weaponFocus, staggered }: OffenseCardProps)
+export default function OffenseCard(props: OffenseCardProps)
 {
-  if (offenses.length === 0)
+  if (props.offenses.length === 0)
   {
     return null;
   }
 
-  return <OffenseCardContent offenses={offenses} defaultOffenseId={defaultOffenseId} weaponFocus={weaponFocus} staggered={staggered} />;
+  return <OffenseCardContent {...props} />;
 }
 
-function OffenseCardContent({ offenses, defaultOffenseId, weaponFocus = 0, staggered = false }: OffenseCardProps)
+function OffenseCardContent({ offenses, defaultOffenseId, weaponFocus = 0, followUpStrike, melee, staggered = false }: OffenseCardProps)
 {
   const combat = useCombatRound();
   const [staggerWeapon, setStaggerWeapon] = useState<WeaponSlot>('leadingWeapon');
   const [focusOffenseId, setFocusOffenseId] = useState<string>();
+  const [meleeSelected, setMeleeSelected] = useState(false);
+  const followUpGrade = melee === false ? undefined : followUpStrikeDamageGrade(followUpStrike);
+  const meleeAttack = melee ?? meleeSelected;
   const {
     effectiveOffense,
+    followUpStrike: rolledFollowUpStrike,
+    followUpStrikePending,
     totalResult,
     handleRoll, 
     handleWeaponReroll, 
@@ -63,7 +71,13 @@ function OffenseCardContent({ offenses, defaultOffenseId, weaponFocus = 0, stagg
     setCurrentAdditionalDamageBonus,
     selectedOffenseIndex,
     setSelectedOffenseIndex
-  } = useCombatRolls(offenses, defaultOffenseId, { offenseId: focusOffenseId, grade: weaponFocus }, staggered ? { weapon: staggerWeapon } : undefined);
+  } = useCombatRolls(
+    offenses,
+    defaultOffenseId,
+    { offenseId: focusOffenseId, grade: weaponFocus },
+    staggered ? { weapon: staggerWeapon } : undefined,
+    meleeAttack ? followUpStrike : undefined,
+  );
 
   const selectedOffense = offenses[selectedOffenseIndex];
   const canCompareFocus = canFocusOffense(offenses, selectedOffense.id);
@@ -92,6 +106,7 @@ function OffenseCardContent({ offenses, defaultOffenseId, weaponFocus = 0, stagg
   {
     setPreviousOffense(selectedOffense);
     setIsDescriptionVisible(true);
+    if (previousOffense.id !== selectedOffense.id) setMeleeSelected(false);
   }
 
   return (
@@ -126,6 +141,7 @@ function OffenseCardContent({ offenses, defaultOffenseId, weaponFocus = 0, stagg
           setSelectedOffenseIndex={index =>
           {
             setFocusOffenseId(undefined);
+            setMeleeSelected(false);
             setStaggerWeapon('leadingWeapon');
             setSelectedOffenseIndex(index);
           }}
@@ -160,6 +176,24 @@ function OffenseCardContent({ offenses, defaultOffenseId, weaponFocus = 0, stagg
           >
             Zapisz atak
           </Button>
+        )}
+        {followUpGrade && (
+          <div className="w-full space-y-1">
+            {melee === undefined && (
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="size-4 shrink-0"
+                  checked={meleeSelected}
+                  onChange={event => setMeleeSelected(event.target.checked)}
+                />
+                Broń do walki wręcz
+              </label>
+            )}
+            <p className="text-sm">Cios za ciosem · dodatkowa kość k{followUpGrade * 2} przy dublecie w rzucie na karcie</p>
+            {rolledFollowUpStrike && <p className="text-sm">Dodatkowe obrażenia z dubletu +{rolledFollowUpStrike.roll}</p>}
+            {followUpStrikePending && <p className="text-sm">Cios za ciosem · układ kości wymaga ręcznego rozliczenia</p>}
+          </div>
         )}
         {weaponFocus > 0 && (
           <div className="w-full space-y-2">
@@ -213,7 +247,7 @@ function OffenseCardContent({ offenses, defaultOffenseId, weaponFocus = 0, stagg
           rolls={leadingRolls}
           setRolls={setLeadingRolls}
           setOffense={setCurrentLeadingOffense}
-          handleWeaponReroll={handleWeaponReroll}
+          handleWeaponReroll={(index, weapon, setRolls) => handleWeaponReroll(index, weapon, setRolls, 'leadingWeapon')}
           resetCallback={() => setCurrentLeadingOffense(leadingOffense)}
         />
             
@@ -227,7 +261,7 @@ function OffenseCardContent({ offenses, defaultOffenseId, weaponFocus = 0, stagg
               rolls={secondaryRolls}
               setRolls={setSecondaryRolls}
               setOffense={weaponOffense => setCurrentSecondaryOffense(weaponOffense as WeaponOffense)}
-              handleWeaponReroll={handleWeaponReroll}
+              handleWeaponReroll={(index, weapon, setRolls) => handleWeaponReroll(index, weapon, setRolls, 'secondaryWeapon')}
               resetCallback={() => setCurrentSecondaryOffense(secondaryOffense)}
             />
           ) 

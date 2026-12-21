@@ -26,7 +26,8 @@ export function actionCost(runtime: CombatantRuntime, action: Exclude<Action, { 
 
 function canManeuver(runtime: CombatantRuntime, maneuver: ManeuverDefinition): boolean
 {
-  return canUseCombatAction(actionCost(runtime, { kind: "maneuver", maneuver }), runtime.actions)
+  return maneuver.simulatable !== false && maneuver.effects.length > 0
+    && canUseCombatAction(actionCost(runtime, { kind: "maneuver", maneuver }), runtime.actions)
     && !isTagForbidden(runtime, maneuver.tags, "maneuvers");
 }
 
@@ -127,7 +128,7 @@ export function availableStanceChanges(runtime: CombatantRuntime): Action[]
   const current = runtime.activeStance?.mode.name;
 
   return repertoire
-    .filter((stance) => stance.name !== current && !isTagForbidden(runtime, stance.tags, "stances"))
+    .filter((stance) => stance.review?.support !== "manual" && stance.name !== current && !isTagForbidden(runtime, stance.tags, "stances"))
     .map((stance): Action => ({ kind: "stanceChange", stance }));
 }
 

@@ -181,6 +181,8 @@ export type StatBuffEffect =
   /** One dodge bonus die rolled on application (k = grade × 2). */
   dodgeDieGrade?: number;
   protection?: number;
+  /** Shared flat reduction, distinct from armor and resistance. */
+  reductionBonus?: number;
   resistance?: number;
   /** Niewrażliwość — removes attacker dice before the roll. */
   immunity?: number;
@@ -514,37 +516,41 @@ export function isEffectOfType<T extends EffectType>(
 }
 
 /**
- * Recursively collect every effect, flattening `chance.then` branches. Used by
- * analysers (which effects a maneuver can ever produce) and the Rules Validator.
+ * Collect effects and their nested branches. An optional predicate can stop
+ * descent while keeping the parent effect in the result.
  */
-export function flattenEffects(effects: Effect[]): Effect[]
+export function flattenEffects(
+  effects: Effect[],
+  includeChildren: (effect: Effect) => boolean = () => true,
+): Effect[]
 {
   const result: Effect[] = [];
 
   for (const effect of effects)
   {
     result.push(effect);
+    if (!includeChildren(effect)) continue;
     if (effect.type === "chance")
     {
-      result.push(...flattenEffects(effect.then));
+      result.push(...flattenEffects(effect.then, includeChildren));
     }
     else if (effect.type === "contested")
     {
-      result.push(...flattenEffects(effect.onWin));
-      if (effect.perMargin) result.push(...flattenEffects([effect.perMargin.effect]));
+      result.push(...flattenEffects(effect.onWin, includeChildren));
+      if (effect.perMargin) result.push(...flattenEffects([effect.perMargin.effect], includeChildren));
     }
     else if (effect.type === "save")
     {
-      result.push(...flattenEffects(effect.onFail));
-      if (effect.perMarginOfFailure) result.push(...flattenEffects([effect.perMarginOfFailure.effect]));
+      result.push(...flattenEffects(effect.onFail, includeChildren));
+      if (effect.perMarginOfFailure) result.push(...flattenEffects([effect.perMarginOfFailure.effect], includeChildren));
     }
     else if (effect.type === "when")
     {
-      result.push(...flattenEffects(effect.then));
+      result.push(...flattenEffects(effect.then, includeChildren));
     }
     else if (effect.type === "scale")
     {
-      result.push(...flattenEffects([effect.effect]));
+      result.push(...flattenEffects([effect.effect], includeChildren));
     }
   }
 

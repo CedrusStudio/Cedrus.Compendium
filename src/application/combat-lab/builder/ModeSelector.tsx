@@ -6,6 +6,8 @@
  * `SnapshotMode` carrying every rank's effects so a rank-up can swap variants.
  */
 
+import { selectMode } from "@/domain/combat-lab/engine/selectMode";
+import { StanceVariant } from "./StanceVariant";
 import { useState } from "react";
 import { useModeFamilies, type ModeKind } from "@/application/combat-lab/hooks/useModeFamilies";
 import type { SnapshotMode } from "@/domain/combat-lab/engine/CombatantSnapshot";
@@ -34,7 +36,7 @@ export function ModeSelector({ kind, value, onChange, ownModes }: { kind: ModeKi
   const shownFamilies = onlyOwn && hasOwn ? families.filter(f => ownByName.has(f.name)) : families;
 
   const toMode = (family: ModeFamily, grade: number): SnapshotMode =>
-    ({ name: family.name, baseGrade: grade, variantsByGrade: family.variantsByGrade, tags: family.tags });
+    selectMode(kind, family, grade);
 
   const current = value ? families.find(f => f.name === value.name) : undefined;
 
@@ -94,6 +96,7 @@ export function ModeSelector({ kind, value, onChange, ownModes }: { kind: ModeKi
           )}
         </>
       )}
+      {value && kind === "stance" && <StanceVariant mode={value} onChange={onChange} />}
     </div>
   );
 }

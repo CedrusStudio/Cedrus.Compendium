@@ -74,11 +74,12 @@ while the damage pool `2k8+3` receives +3 once.
 
 Combat Lab saves the effective snapshot with its choice. Replay consumes this
 snapshot directly. W3 introduced `duel-4` to account for expected weapon
-damage in AI decisions. [W4](warrior-round.md) uses `duel-5` and considers
+damage in AI decisions. [W4](warrior-round.md) introduced `duel-5` and considers
 per-die bonuses when choosing dice to remove. Earlier summaries remain readable.
 Re-run earlier configurations under current rules to obtain a new result.
 
 See the [offline preparation steps](../scripts/README.md#guarded-content-change-sets)
 and [sheet-to-duel checks](../src/domain/combat-lab/engine/__tests__/warriorPerks.test.ts).
-Event-dependent perks still need separate rule decisions and implementation.
+[W5](warrior-round.md#complex-rules-and-coverage) adds partial event handling in
+`duel-6`. Validate changed wording against the reviewed ranks before adoption.
 Editing prose never grants a combat effect.

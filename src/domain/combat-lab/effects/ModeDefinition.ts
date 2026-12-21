@@ -8,6 +8,7 @@
  * the active record. A `ModeFamily` bundles a name's variants keyed by grade.
  */
 
+import { reviewedWarlord } from "@/domain/characters/combat/warlord";
 import type { Mode } from "@/domain/characters/combat/Mode";
 import type { Effect } from "@/domain/combat-lab/effects/Effect";
 
@@ -24,6 +25,7 @@ export type ModeFamily =
   variantsByGrade: Record<number, Effect[]>;
   /** Sorted list of the grades that exist (ascending). */
   grades: number[];
+  warlordGrades?: number[];
   /** Union of the tags across the family's records — read by tag bans (Amok). */
   tags: string[];
 };
@@ -52,11 +54,21 @@ export function groupModeFamilies(modes: Mode[]): ModeFamily[]
   // forbids defensive stances), and ranks of one stance share their character
   // even when a single record was tagged sloppily.
   const tagsByName = new Map<string, Set<string>>();
+  const reviewed: number[] = [];
 
   for (const mode of modes)
   {
     const def = toModeDefinition(mode);
     const variants = byName.get(mode.name) ?? {};
+    if (mode.name === "Postawa Wojmistrza")
+    {
+      if (mode.grade in variants)
+      {
+        const index = reviewed.indexOf(mode.grade);
+        if (index >= 0) reviewed.splice(index, 1);
+      }
+      else if (mode.simulatable !== false && reviewedWarlord(mode)) reviewed.push(mode.grade);
+    }
     variants[mode.grade] = def.effects;
     byName.set(mode.name, variants);
 
@@ -70,6 +82,7 @@ export function groupModeFamilies(modes: Mode[]): ModeFamily[]
     variantsByGrade,
     grades: Object.keys(variantsByGrade).map(Number).sort((a, b) => a - b),
     tags: [...(tagsByName.get(name) ?? [])],
+    ...(name === "Postawa Wojmistrza" && { warlordGrades: reviewed }),
   }));
 }
 

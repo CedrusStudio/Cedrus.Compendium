@@ -27,6 +27,7 @@ import { roll } from "@/domain/characters/combat/Offense";
 import { resolveContestedTest, resolveSaveTest } from "@/domain/combat-lab/engine/resolveContestedTest";
 import { countScaleSource, scaleTimes, resolveDamageSpecGrade } from "@/domain/combat-lab/engine/scaleSource";
 import { defenseTrace } from "./defenseTrace";
+import { opponentPerkTrigger, trackOpponentTestSkills } from "./opponentMemory";
 import { getEffectPlugin } from "@/domain/combat-lab/plugins/registry";
 
 export type EffectContext =
@@ -357,14 +358,18 @@ function applyEffect(
       // Obie strony przez `effectiveSkills`: `mode: "target"` nakłada profil
       // o ujemnych wartościach na przeciwnika, więc debuff celu liczy się tak
       // samo jak buff źródła.
+      const defenderSkills = trackOpponentTestSkills(source, target);
       const res = resolveContestedTest(
         effectiveSkills(source.snapshot.skills, activeBuffProfiles(source)),
         effectiveSkills(target.snapshot.skills, activeBuffProfiles(target)),
         effect,
         ctx.random,
+        defenderSkills,
       );
+      const opponentPerk = opponentPerkTrigger(source, target, defenderSkills, res.win);
       ctx.log.push({
         kind: "contestedTest",
+        ...(opponentPerk && { opponentPerk }),
         sourceId: source.snapshot.id,
         targetId: target.snapshot.id,
         attackerResult: res.attackerResult,
@@ -395,8 +400,13 @@ function applyEffect(
       // onFail effects hit the saver, scaled by the margin of failure.
       const saver = effect.who === "self" ? source : target;
       const saverSkills = effectiveSkills(saver.snapshot.skills, activeBuffProfiles(saver));
-      const res = resolveSaveTest(saverSkills, effect, ctx.random);
-      ctx.log.push({ kind: "saveTest", targetId: saver.snapshot.id, roll: res.roll, st: res.st, failMargin: res.failMargin, failed: res.failed });
+      const selectedSkills = trackOpponentTestSkills(source, saver);
+      const res = resolveSaveTest(saverSkills, effect, ctx.random, selectedSkills);
+      const opponentPerk = opponentPerkTrigger(source, saver, selectedSkills, res.failed);
+      ctx.log.push({
+        kind: "saveTest", targetId: saver.snapshot.id, roll: res.roll, st: res.st, failMargin: res.failMargin, failed: res.failed,
+        ...(opponentPerk && { opponentPerk }),
+      });
       if (res.failed)
       {
         applyEffects(effect.onFail, source, saver, ctx);

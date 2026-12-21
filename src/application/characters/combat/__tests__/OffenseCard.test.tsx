@@ -217,6 +217,57 @@ describe('OffenseCard', () => {
     expect(selectedBonus()).toBe(2);
   });
 
+  it('previews Cios za ciosem and resets the explicit melee choice when changing profiles', async () => {
+    const user = userEvent.setup();
+    const first = createOffense();
+    const second = createOffense({ id: 'offense-2', name: 'Bow Shot' });
+    render(<OffenseCard offenses={[first, second]} followUpStrike={2} />);
+
+    const meleeChoice = screen.getByRole('checkbox', { name: 'Broń do walki wręcz' });
+    expect(meleeChoice).not.toBeChecked();
+    expect(screen.getByText(/Cios za ciosem.*k6/)).toBeInTheDocument();
+
+    await user.click(meleeChoice);
+    expect(meleeChoice).toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Bow Shot' }));
+    expect(meleeChoice).not.toBeChecked();
+  });
+
+  it('adds and displays the bonus die when the selected melee attack rolls a pair', async () => {
+    const user = userEvent.setup();
+    const baseOffense = createOffense();
+    const meleeOffense = {
+      ...baseOffense,
+      leadingWeapon: { ...baseOffense.leadingWeapon, amount: 2 },
+      damageBonus: { ...baseOffense.damageBonus, amount: 0 },
+    };
+    render(<OffenseCard offenses={[meleeOffense]} followUpStrike={2} />);
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0);
+    try
+    {
+      const roll = screen.getByRole('button', { name: 'Roll damage' });
+      await user.click(roll);
+      expect(screen.getByRole('status')).toHaveTextContent('6');
+      expect(screen.queryByText(/Dodatkowe obrażenia z dubletu/)).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole('checkbox', { name: 'Broń do walki wręcz' }));
+      await user.click(roll);
+      expect(screen.getByRole('status')).toHaveTextContent('7');
+      expect(screen.getByText('Dodatkowe obrażenia z dubletu +1')).toBeInTheDocument();
+    }
+    finally
+    {
+      random.mockRestore();
+    }
+  });
+
+  it('hides Cios za ciosem for an explicitly ranged profile', () => {
+    render(<OffenseCard offenses={[createOffense()]} followUpStrike={2} melee={false} />);
+
+    expect(screen.queryByRole('checkbox', { name: 'Broń do walki wręcz' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Cios za ciosem/)).not.toBeInTheDocument();
+  });
+
   it('disables a comparison when the current profile ID becomes ambiguous', async () => {
     const user = userEvent.setup();
     const first = createOffense();

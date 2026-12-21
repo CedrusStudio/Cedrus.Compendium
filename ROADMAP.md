@@ -9,8 +9,11 @@ Kolejność realizacji ustala właściciel produktu. Po manewrach i postawach W2
 [etap W3](docs/warrior-description-standard.md#w3-perk-review) obejmuje rozliczanie
 Większego Fechtunku i Skupienia na Broni. Propozycje zmian opisów atutów czekają
 na osobne zatwierdzenie. [Etap W4](docs/warrior-round.md) ujednolica rozliczanie
-rundy i obrony na karcie oraz w Combat Lab. Kolejny krok W5 obejmuje złożone
-manewry wymagające wyboru gracza lub pamięci wcześniejszych zdarzeń.
+rundy i obrony na karcie oraz w Combat Lab. [Etap W5](docs/warrior-round.md#complex-rules-and-coverage)
+pokazuje zakres symulacji złożonych zasad. Ręcznego rozliczenia nadal wymagają
+m.in. premie po testach wymuszonych przez przeciwnika, osłony i efekty grupowe.
+W6 ma porównać postawy przy dwóch poziomach pancerza i po zamianie stron.
+Przed porównaniem trzeba sprawdzić, czy wybrane efekty rzeczywiście działają.
 
 | Pozycja | Gdzie | Skala |
 |---|---|---|

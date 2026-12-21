@@ -100,6 +100,7 @@ export function statEffectToProfile(effect: StatBuffEffect, defenseRolls: StatBu
   profile.defense.parry = (effect.parry ?? 0) + (defenseRolls.parry ?? 0);
   profile.defense.dodge = (effect.dodge ?? 0) + (defenseRolls.dodge ?? 0);
   if (effect.protection) profile.defense.protection = effect.protection;
+  if (effect.reductionBonus) profile.defense.bonus = effect.reductionBonus;
   if (effect.resistance) profile.defense.resistance = effect.resistance;
   if (effect.immunity) profile.defense.immunity = effect.immunity;
 
@@ -136,6 +137,7 @@ export function statEffectDeltas(effect: StatBuffEffect): [string, number][]
     ["parowanie", effect.parry ?? 0],
     ["unik", effect.dodge ?? 0],
     ["pancerz", effect.protection ?? 0],
+    ["redukcja", effect.reductionBonus ?? 0],
     ["odporność", effect.resistance ?? 0],
     ["niewrażliwość", effect.immunity ?? 0],
     ["obrażenia", effect.damage ?? 0],

@@ -19,6 +19,7 @@ import { usePowerSpecifications } from "@/application/combat-lab/hooks/usePowerS
 import type { PowerSpecification } from "@/domain/characters/combat/Power";
 import { type SimulationOutcome, useSimulation } from "@/application/combat-lab/hooks/useSimulation";
 import { CombatReplay } from "@/application/combat-lab/replay/CombatReplay";
+import { RuleCoverage } from "../report/RuleCoverage";
 import { SimulationSummaryView } from "@/application/combat-lab/runner/SimulationSummaryView";
 import { StatisticsDashboard } from "@/application/combat-lab/analysis/StatisticsDashboard";
 import { downloadCsv } from "@/application/combat-lab/export/downloadCsv";
@@ -102,7 +103,8 @@ export function SimulationRunner()
   const fieldId = useId();
   useEffect(() => {
     mounted.current = true;
-    return () => { mounted.current = false; generation.current++; };
+    const runGeneration = generation;
+    return () => { mounted.current = false; runGeneration.current++; };
   }, []);
   const [replaySeed, setReplaySeed] = useState(0);
   const [saveName, setSaveName] = useState("");
@@ -227,6 +229,8 @@ export function SimulationRunner()
       {summary && config && completed && (
         <section aria-label={displayedText.simulationCompleted} className="flex flex-col gap-6">
           {changedSettings && <p role="status" className="text-sm text-muted-foreground">{displayedText.simulationSettingsChanged}</p>}
+          <RuleCoverage snapshot={config.a} opponent={config.b} />
+          <RuleCoverage snapshot={config.b} opponent={config.a} />
           <SimulationSummaryView summary={summary} nameA={completed.input.nameA} nameB={completed.input.nameB} idA={config.a.id} idB={config.b.id} />
 
           {results && results.length > 0 && (

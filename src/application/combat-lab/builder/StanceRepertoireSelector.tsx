@@ -10,6 +10,8 @@
  * behaviour exactly.
  */
 
+import { selectMode } from "@/domain/combat-lab/engine/selectMode";
+import { StanceVariant } from "./StanceVariant";
 import { useState } from "react";
 import { useModeFamilies } from "@/application/combat-lab/hooks/useModeFamilies";
 import type { SnapshotMode } from "@/domain/combat-lab/engine/CombatantSnapshot";
@@ -37,7 +39,7 @@ export function StanceRepertoireSelector({ active, value, onChange }: StanceRepe
 
   const add = (family: ModeFamily, grade: number) =>
   {
-    onChange([...value, { name: family.name, baseGrade: grade, variantsByGrade: family.variantsByGrade, tags: family.tags }]);
+    onChange([...value, selectMode("stance", family, grade)]);
     setSearch("");
   };
 
@@ -62,20 +64,31 @@ export function StanceRepertoireSelector({ active, value, onChange }: StanceRepe
           </div>
         )}
 
+      {value.map((stance, index) => (
+        <StanceVariant key={stance.name} mode={stance} onChange={next => onChange(value.map((s, i) => i === index ? next : s))} />
+      ))}
       <Input placeholder="Dodaj postawę…" value={search} onChange={(event) => setSearch(event.target.value)} className="h-8" />
 
       {search.trim().length > 0 && (
         <div className="max-h-40 overflow-y-auto rounded border">
           {shown.length === 0 && <p className="px-3 py-1.5 text-xs text-muted-foreground">Brak wyników.</p>}
           {shown.map((family) => (
-            <button
-              key={family.name}
-              type="button"
-              className="block w-full px-3 py-1 text-left text-sm hover:bg-muted/60"
-              onClick={() => add(family, family.grades[0] ?? 1)}
-            >
-              {family.name} <span className="text-xs text-muted-foreground">(rangi {family.grades.join(", ")})</span>
-            </button>
+            <div key={family.name}>
+              {family.warlordGrades?.length ? family.grades.map(rank => (
+                <button key={rank} type="button" className="block w-full px-3 py-1 text-left text-sm hover:bg-muted/60"
+                  onClick={() => add(family, rank)}>
+                  {family.name} · ranga {rank}
+                </button>
+              )) : (
+              <button
+                type="button"
+                className="block w-full px-3 py-1 text-left text-sm hover:bg-muted/60"
+                onClick={() => add(family, family.grades[0] ?? 1)}
+              >
+                {family.name} <span className="text-xs text-muted-foreground">(rangi {family.grades.join(", ")})</span>
+              </button>
+              )}
+            </div>
           ))}
         </div>
       )}

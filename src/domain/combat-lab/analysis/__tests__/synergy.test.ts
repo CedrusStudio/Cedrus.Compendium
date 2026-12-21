@@ -82,6 +82,20 @@ describe("computeSynergy()", () => {
     expect(fireball!.contribution).toBeGreaterThan(0);
   });
 
+  it("separates unavailable rules from a measured zero and does not schedule fake comparisons", () => {
+    const group = { ...damageManeuver("Stadne Wycie", 10), effects: [], simulatable: false, unsupportedReason: "Brak stada" };
+    const manual = { ...damageManeuver("unmapped", 1), effects: [] };
+    const subject = { ...makeSnapshot("s", { maneuvers: [group, manual, damageManeuver("real", 0)] }),
+      stance: { name: "Ściana z tarcz", baseGrade: 3, variantsByGrade: { 3: [] } } };
+    const steps: number[][] = [];
+    const result = computeSynergy(subject, makeSnapshot("o", { maneuvers: [manual] }), { count: 5 },
+      (done, total) => steps.push([done, total]));
+    expect(result.elements).toMatchObject([{ id: "real", contribution: 0 }]);
+    expect(result.subjectNotes.map(n => n.name)).toEqual(["Stadne Wycie", "unmapped", "Ściana z tarcz"]);
+    expect(result.opponentNotes).toMatchObject([{ name: "unmapped", support: "manual" }]);
+    expect(steps).toEqual([[1, 2], [2, 2]]);
+  });
+
   it("is deterministic", () => {
     const build = () => makeSnapshot("s", { maneuvers: [damageManeuver("a", 10)], initiativeValue: 3 });
     const opp = () => makeSnapshot("o");

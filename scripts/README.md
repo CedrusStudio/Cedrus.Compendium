@@ -162,6 +162,13 @@ matching rank. The detail pane keeps every rank in view and marks ranks outside
 the filters. A sheet assignment measures membership, not observed use in combat.
 A populated effect can still be wrong. See the [description standard](../docs/warrior-description-standard.md).
 
+For [W5](../docs/warrior-round.md#complex-rules-and-coverage), combine
+**Obszar złożonej reguły** with **Ocena obsługi reguły**. Both must match the
+same rule on one rank. Inspect the reason and impact before comparing characters.
+**Kandydat z opisu** flags wording for inspection only. A rank can have several
+areas, so count unique ranks when reporting coverage. The offline view covers
+the catalog. The duel report also checks the actual opponent and selected variant.
+
 - `review.json` retains catalog IDs, exact source wording, suggested text, questions,
   effect notes, raw stored effects, family observations and source file digests.
 - `review.csv` quotes spreadsheet cells and prefixes formula-like text with an

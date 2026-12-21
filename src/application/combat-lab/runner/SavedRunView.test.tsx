@@ -22,7 +22,7 @@ function show(rulesVersion?: string, bId = 'b') {
 }
 
 describe('saved run compatibility', () => {
-  it.each([undefined, 'duel-2', 'duel-3', 'duel-4', 'unknown'])('keeps the original summary without replay for %s', version => {
+  it.each([undefined, 'duel-2', 'duel-3', 'duel-4', 'duel-5', 'unknown'])('keeps the original summary without replay for %s', version => {
     show(version);
     expect(screen.getByText('Stored summary')).toBeVisible();
     expect(screen.getByRole('status')).toHaveTextContent('Wynik historyczny');

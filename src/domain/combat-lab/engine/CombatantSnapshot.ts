@@ -11,6 +11,9 @@
  * is free to pass an already-duplicated character in.
  */
 
+import { readEventPerks, type ComplexRule, type EventPerks, type RuleNote } from "@/domain/characters/combat/complexRules";
+import type { WarlordChoice } from "@/domain/characters/combat/warlord";
+import { duelManeuver } from "./ruleCoverage";
 import { canFocusOffense, readWarriorPerks, withWeaponFocus, type FocusContribution, type WarriorPerks } from "@/domain/characters/combat/warriorPerks";
 import type { Character } from "@/domain/characters/Character";
 import type { Defense } from "@/domain/characters/combat/Defense";
@@ -62,6 +65,9 @@ export type SnapshotMode =
   name: string;
   baseGrade: number;
   variantsByGrade: Record<number, Effect[]>;
+  review?: ComplexRule;
+  warlordChoice?: WarlordChoice;
+  warlordGrades?: number[];
   /**
    * Library tags of this mode. Carried into the simulation only so tag bans can
    * see them — Amok forbids „defensywne" stances, and the tag is the library's
@@ -70,8 +76,9 @@ export type SnapshotMode =
   tags?: string[];
 };
 
-export type CombatantSnapshot =
+export type CombatantSnapshot = EventPerks &
 {
+  eventNotes?: RuleNote[];
   /** Participant key. For repeated cards sourceCharacterId preserves the original key. */
   id: string;
   sourceCharacterId?: string;
@@ -138,8 +145,8 @@ export type SnapshotOptions =
 {
   /**
    * Override the maneuver definitions (with authored `effects`). If omitted,
-   * the character's plain maneuvers are lifted with empty effects — they still
-   * participate in the action economy but produce no mechanical effect.
+   * the character's maneuvers are lifted with their authored effects.
+   * Entries without an executable effect remain visible in coverage reports.
    */
   maneuverDefinitions?: ManeuverDefinition[];
   /** Basic-attack mode. Defaults to "melee". */
@@ -237,19 +244,34 @@ export function toCombatantSnapshot(character: Character, options: SnapshotOptio
     buffed = applyBuffProfiles(buffed, options.extraBuffProfiles);
   }
 
-  const maneuvers =
-    options.maneuverDefinitions ?? buffed.maneuvers.map(toManeuverDefinition);
-
+  const maneuvers = (options.maneuverDefinitions ?? buffed.maneuvers.map(toManeuverDefinition)).map(duelManeuver);
+  const { ranks, notes } = readEventPerks(buffed.perks);
   const perks = readWarriorPerks(buffed.perks ?? []);
   const defaultOffenseId = options.offenseId && buffed.offenses.some(o => o.id === options.offenseId)
     ? options.offenseId : buffed.defaultOffenseId;
   const selected = selectDefaultOffense({ offenses: buffed.offenses, defaultOffenseId });
+  for (const note of notes)
+  {
+    if (note.area !== "doubles" || note.support === "manual") continue;
+    if (options.attackKind && options.attackKind !== "melee")
+    {
+      note.support = "manual";
+      note.reason = "Wybrany atak nie jest atakiem wręcz. Premia za dublet nie zadziała.";
+    }
+    else if (!selected || selected.leadingWeapon.amount + (selected.secondaryWeapon?.amount ?? 0) < 2)
+    {
+      note.support = "manual";
+      note.reason = "Wybrany profil ma mniej niż dwie kości broni. Kości dodatkowych obrażeń nie tworzą dubletu.";
+    }
+  }
   const focusOffenseId = options.attackKind !== "rangedMagic" && perks.weaponFocus > 0
     && (!options.offenseId || options.offenseId === selected?.id)
     && selected?.id === options.focusOffenseId && canFocusOffense(buffed.offenses, options.focusOffenseId)
     ? options.focusOffenseId : undefined;
 
   return {
+    ...ranks,
+    ...(notes.length ? { eventNotes: notes } : {}),
     id: buffed.id,
     name: buffed.name,
     maxHp: calculateTotalHealthForCharacter(buffed),

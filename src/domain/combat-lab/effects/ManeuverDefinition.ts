@@ -45,10 +45,9 @@ export type ManeuverDefinition = Maneuver &
 /**
  * Lift a `Maneuver` into a `ManeuverDefinition`, deriving `cost` from its
  * `castTime`. Authored `effects` flow straight through; a maneuver explicitly
- * marked `simulatable === false` is lifted with NO effects so the engine keeps
- * it in the action economy but it never produces a mechanical result (and the
- * policies never pick it). Legacy maneuvers with no authored effects also get
- * an empty list — the same "present but inert" behaviour as before.
+ * marked `simulatable === false` is retained for coverage reporting but excluded
+ * from legal actions. Legacy maneuvers with no authored effects also get an
+ * empty list.
  */
 export function toManeuverDefinition(maneuver: Maneuver): ManeuverDefinition
 {

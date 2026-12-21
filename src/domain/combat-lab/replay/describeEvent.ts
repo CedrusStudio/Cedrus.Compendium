@@ -45,6 +45,19 @@ export function describeEvent(event: CombatEvent, nameOf: NameLookup): string
   }
   if ("staggered" in event && event.staggered) description += " · oszołomienie, bez krytyków";
   if ("immunityRemoved" in event && event.immunityRemoved) description += ` · niewrażliwość −${event.immunityRemoved}k`;
+  if (event.kind === "attack" && event.followUpStrike)
+  {
+    const { grade, roll } = event.followUpStrike;
+    description += ` · Cios za ciosem k${grade * 2} → +${roll} obr.`;
+  }
+  if (event.kind === "attack" && event.followUpStrikePending)
+    description += " · Cios za ciosem · układ kości wymaga ręcznego rozliczenia";
+  if ("opponentPerk" in event && event.opponentPerk)
+  {
+    const { perk, rank, initiatorId, wearerId } = event.opponentPerk;
+    const name = perk === "riposte" ? "Riposta" : "Stalowy Opór";
+    description += ` · ${name} (ranga ${rank}, ${nameOf(wearerId)} wobec ${nameOf(initiatorId)}) · moment i premia do rozliczenia ręcznego`;
+  }
   if ("defense" in event) description += describeDefense(event.defense);
   if (event.kind === "turnEnd" && event.determinationLeft !== undefined)
     description += event.determinationLeft ? ` · pozostałe tury walki ${event.determinationLeft}` : " · koniec Determinacji, postać wypada z walki";

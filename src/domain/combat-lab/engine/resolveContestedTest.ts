@@ -27,16 +27,23 @@ function statOf(skills: Skills, ref: SkillRef): Statistic
 }
 
 /** Alternatives: pick the stat maximising (total test value + grade). */
-function pickTerm(skills: Skills, term: PoolTerm): Statistic
+function pickTerm(skills: Skills, term: PoolTerm, selected?: SkillRef[]): Statistic
 {
   let best = ZERO;
+  let bestRef: SkillRef | undefined;
   let bestScore = -Infinity;
   for (const ref of term.anyOf)
   {
     const stat = statOf(skills, ref);
     const score = getStatisticTotalTestValue(stat) + stat.grade;
-    if (score > bestScore) { bestScore = score; best = stat; }
+    if (score > bestScore)
+    {
+      bestScore = score;
+      best = stat;
+      bestRef = ref;
+    }
   }
+  if (bestRef) selected?.push(bestRef);
   return best;
 }
 
@@ -47,9 +54,9 @@ export function rollTestSide(skills: Skills, side: TestSide, random: RandomSourc
   return rollSide(skills, side, random);
 }
 
-function rollSide(skills: Skills, side: TestSide, random: RandomSource): number
+function rollSide(skills: Skills, side: TestSide, random: RandomSource, selected?: SkillRef[]): number
 {
-  const chosen = side.pool.map(term => pickTerm(skills, term));
+  const chosen = side.pool.map(term => pickTerm(skills, term, selected));
   const value = chosen.reduce((sum, s) => sum + getStatisticTotalTestValue(s), 0) + (side.modifier ?? 0);
   const maxGrade = chosen.reduce((g, s) => Math.max(g, s.grade), 1) + (side.dieGradeDelta ?? 0);
   const grade = Math.max(1, maxGrade);
@@ -88,10 +95,11 @@ export function resolveContestedTest(
   defenderSkills: Skills,
   effect: ContestedTestEffect,
   random: RandomSource,
+  selectedDefenderSkills?: SkillRef[],
 ): ContestedResolution
 {
   const attackerResult = rollSide(attackerSkills, effect.attacker, random);
-  const defenderResult = rollSide(defenderSkills, effect.defender, random);
+  const defenderResult = rollSide(defenderSkills, effect.defender, random, selectedDefenderSkills);
   const margin = attackerResult - defenderResult;
   return { attackerResult, defenderResult, margin, win: margin > 0 };
 }
@@ -103,9 +111,10 @@ export function resolveSaveTest(
   saverSkills: Skills,
   effect: SaveTestEffect,
   random: RandomSource,
+  selectedSkills?: SkillRef[],
 ): SaveResolution
 {
-  const roll = rollSide(saverSkills, effect.pool, random);
+  const roll = rollSide(saverSkills, effect.pool, random, selectedSkills);
   const failMargin = Math.max(0, effect.st - roll);
   return { roll, st: effect.st, failMargin, failed: roll < effect.st };
 }

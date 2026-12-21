@@ -239,6 +239,8 @@ function executeAttack(
     const remainingHp = dealDamage(opponent, dealt);
     log.push({
       kind: "attack", castTime: "Standardowa",
+      ...(result.followUpStrike && { followUpStrike: result.followUpStrike }),
+      ...(result.followUpStrikePending && { followUpStrikePending: result.followUpStrikePending }),
       defense: defenseTrace(opponent, before, barrier, result.breakdown.resistance, result.breakdown.criticalReduction),
       ...(staggered && { staggered }),
       ...(result.weaponFocus && { weaponFocus: result.weaponFocus }),

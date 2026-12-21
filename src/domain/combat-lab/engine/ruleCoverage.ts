@@ -1,0 +1,61 @@
+import { hasForcedTest } from "./opponentMemory";
+import { reviewComplexRule, type RuleNote } from "@/domain/characters/combat/complexRules";
+import type { ManeuverDefinition } from "../effects/ManeuverDefinition";
+import type { CombatantSnapshot, SnapshotMode } from "./CombatantSnapshot";
+
+/** Keep the source in the character editor. Quarantine incomplete projections in the duel only. */
+export function duelManeuver(maneuver: ManeuverDefinition): ManeuverDefinition
+{
+  const review = reviewComplexRule("Maneuver", maneuver);
+  if (review?.support !== "manual") return maneuver;
+  return { ...maneuver, effects: [], simulatable: false, unsupportedReason: review.reason };
+}
+
+export function maneuverOmission(maneuver: ManeuverDefinition): string | undefined
+{
+  if (maneuver.simulatable === false)
+    return maneuver.unsupportedReason || "Manewr oznaczony jako nieobsługiwany.";
+  if (!maneuver.effects.length) return "Brak zapisanych efektów. Manewr nie uczestniczy w symulacji.";
+}
+
+export function modeOmission(mode: SnapshotMode): string | undefined
+{
+  if (!mode.variantsByGrade[mode.baseGrade]?.length)
+    return mode.review?.reason ?? "Brak efektu dla wybranej rangi. Lab nie wylicza jej wpływu.";
+}
+
+/** This is evidence for one frozen selection. Never infer support for an old run from today's catalog. */
+export function ruleNotes(snapshot: CombatantSnapshot, opponent?: CombatantSnapshot): RuleNote[]
+{
+  const notes = (snapshot.eventNotes ?? []).map(note => {
+    if (!opponent || note.area !== "opponent" || note.support === "manual") return note;
+    const fencing = note.name === "Riposta";
+    if (hasForcedTest(opponent, fencing ? "fencing" : "strength")) return note;
+    return {
+      ...note, support: "manual" as const,
+      reason: `Wybrany przeciwnik nie ma zapisanego efektu wymuszającego test ${fencing ? "Fechtunku" : "Siły"}. W tym pojedynku nie da się ocenić atutu.`,
+    };
+  });
+  for (const maneuver of snapshot.maneuvers)
+  {
+    const reason = maneuverOmission(maneuver);
+    if (!reason) continue;
+    notes.push({
+      name: maneuver.name, grade: maneuver.grade, support: "manual", reason,
+      area: reviewComplexRule("Maneuver", maneuver)?.area ?? "unmapped",
+    });
+  }
+  for (const mode of [snapshot.stance, snapshot.state, ...(snapshot.stanceOptions ?? [])])
+  {
+    if (!mode) continue;
+    const review = mode.review;
+    const reason = modeOmission(mode);
+    if (!reason && !review) continue;
+    if (notes.some(note => note.name === mode.name && note.grade === mode.baseGrade && note.reason === (reason ?? review?.reason))) continue;
+    notes.push({
+      name: mode.name, grade: mode.baseGrade, area: review?.area ?? "unmapped",
+      support: reason ? "manual" : review!.support, reason: reason ?? review!.reason,
+    });
+  }
+  return notes;
+}

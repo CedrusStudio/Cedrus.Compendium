@@ -11,6 +11,7 @@
 
 import type { CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { FocusContribution } from "@/domain/characters/combat/warriorPerks";
+import type { FollowUpStrikeRoll } from "@/domain/characters/combat/followUpStrike";
 import { focusContribution, selectDefaultOffense } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import { applyStaggerToOffense, stripCritical } from "@/domain/characters/combat/Offense";
 import { applyCriticalDamageReduction } from "@/domain/characters/combat/DefenseResolution";
@@ -41,6 +42,8 @@ export type AttackResolution =
   critical: boolean;
   breakdown: ReductionBreakdown;
   weaponFocus?: FocusContribution;
+  followUpStrike?: FollowUpStrikeRoll;
+  followUpStrikePending?: true;
 };
 
 export type AttackModifiers =
@@ -86,7 +89,8 @@ export function resolveAttack(
   const offense = modifiers.attackerStaggered ? applyStaggerToOffense(buffedOffense)
     : modifiers.suppressCrit ? stripCritical(buffedOffense) : buffedOffense;
   const defense = defenseForHit(defender, modifiers.defenderBuffs ?? [], !!modifiers.defenderStaggered, modifiers.disabledGuards);
-  const rolled = rollMeleeDamage(offense, defense?.immunity ?? 0, random, modifiers.rollMods ?? []);
+  const followUpStrikeRank = attacker.attackKind === "melee" ? attacker.followUpStrike : undefined;
+  const rolled = rollMeleeDamage(offense, defense?.immunity ?? 0, random, modifiers.rollMods ?? [], followUpStrikeRank);
   const afterCritical = applyCriticalDamageReduction(rolled.total, rolled.criticalBonus, defender.criticalReduction ?? 0);
   const { dealt, resistance, reduction } = resolveDamageReduction(afterCritical, defense, "zwyczajne", modifiers.defenseSpent);
 
@@ -96,6 +100,8 @@ export function resolveAttack(
     dealt,
     critical: rolled.critical,
     weaponFocus: focusContribution(attacker, baseOffense.id, rolled.weaponDice),
+    ...(rolled.followUpStrike && { followUpStrike: rolled.followUpStrike }),
+    ...(rolled.followUpStrikePending && { followUpStrikePending: rolled.followUpStrikePending }),
     breakdown: {
       resistance,
       reduction,

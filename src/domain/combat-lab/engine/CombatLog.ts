@@ -8,8 +8,10 @@
  */
 
 import type { DefenseTrace } from "./defenseTrace";
+import type { OpponentPerkTrigger } from "./opponentMemory";
 import type { CastTime } from "@/domain/characters/Castable";
 import type { FocusContribution } from "@/domain/characters/combat/warriorPerks";
+import type { FollowUpStrikeRoll } from "@/domain/characters/combat/followUpStrike";
 import type { StatusId, DamageType } from "@/domain/combat-lab/effects/Effect";
 import type { StatBuffDefenseRolls } from "@/domain/combat-lab/effects/statBuff";
 
@@ -30,7 +32,7 @@ export type CombatEvent =
   | { kind: "initiative"; order: { id: string; roll: number; tieBreaks?: number[] }[] }
   | { kind: "roundStart"; round: number }
   | { kind: "turnStart"; round: number; actorId: string }
-  | HitReceipt & ActionReceipt & { kind: "attack"; weaponFocus?: FocusContribution; actorId: string; targetId: string; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number; resistance: number; reduction: number; immunityDice: number }
+  | HitReceipt & ActionReceipt & { kind: "attack"; weaponFocus?: FocusContribution; followUpStrike?: FollowUpStrikeRoll; followUpStrikePending?: true; actorId: string; targetId: string; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number; resistance: number; reduction: number; immunityDice: number }
   | HitReceipt & ActionReceipt & { kind: "rangedAttack"; weaponFocus?: FocusContribution; actorId: string; targetId: string; hit: boolean; attackRoll: number; st: number; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number }
   | HitReceipt & ActionReceipt & { kind: "spellCast"; actorId: string; targetId: string; spellId: string; spellName: string; hit: boolean; attackRoll: number; st: number; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number; costEssence: number; remainingEssence: number }
   | ActionReceipt & { kind: "maneuver"; actorId: string; targetId: string; maneuverId: string; maneuverName: string }
@@ -47,8 +49,8 @@ export type CombatEvent =
   | { kind: "multiplier"; sourceId: string; targetId: string; multiplierTarget: "damageDealt" | "damageTaken"; factor: number; duration: number }
   | { kind: "stanceRank"; actorId: string; delta: number; duration: number; target: "stance" | "state" }
   | { kind: "stanceChange"; actorId: string; from: string | null; to: string; grade: number; timing: "roundStart" | "beforeAttack" | "afterAttack" }
-  | { kind: "contestedTest"; sourceId: string; targetId: string; attackerResult: number; defenderResult: number; margin: number; win: boolean }
-  | { kind: "saveTest"; targetId: string; roll: number; st: number; failMargin: number; failed: boolean }
+  | { kind: "contestedTest"; sourceId: string; targetId: string; attackerResult: number; defenderResult: number; margin: number; win: boolean; opponentPerk?: OpponentPerkTrigger }
+  | { kind: "saveTest"; targetId: string; roll: number; st: number; failMargin: number; failed: boolean; opponentPerk?: OpponentPerkTrigger }
   | { kind: "chanceRolled"; sourceId: string; chance: number; passed: boolean }
   | { kind: "pass"; actorId: string; reason: string }
   | { kind: "turnEnd"; round: number; actorId: string; determinationLeft?: number }

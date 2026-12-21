@@ -1,4 +1,5 @@
 import { effectsAuthoringSchema } from "@/domain/combat-lab/effects/effectAuthoringSchema";
+import { inspectComplexRules, inspectIncompleteEffects } from "@/domain/data-quality/warriorComplexReview";
 import { auditPerkMechanics } from "@/domain/data-quality/warriorPerkAudit";
 import { reviewDescription } from "@/domain/data-quality/warriorDescriptions";
 import { normalizeRequirementText } from "@/domain/requirements/normalizeRequirementText";
@@ -28,7 +29,9 @@ function inspectEffects(entry: Entry, notes: string[]): Mapping
     return "missing";
   }
   if (entry.simulatable == null) notes.push("Zapisano efekty bez jawnej kwalifikacji.");
-  return "present";
+  const omissions = inspectIncompleteEffects(entry.description, parsed.data);
+  notes.push(...omissions);
+  return omissions.length ? "incomplete" : "present";
 }
 
 function digitTokens(text: string): string
@@ -121,6 +124,7 @@ export function buildReview(source: Source, sourceRevision: string): CatalogRevi
       }
       return {
         id, kind, name, grade, description, ...review, ...usage.get(entry)!, mapping,
+        complexRules: inspectComplexRules(kind, entry),
         ...(kind === "Perk" ? { perkAudit: auditPerkMechanics(name, grade) } : {}),
         familyNotes: [], effectsJson: JSON.stringify(entry.effects ?? null, null, 2),
         metadata: metadata(entry), source: kind + ".json · SHA-256 " + source.hashes[kind],

@@ -2,8 +2,8 @@
 
 W4 implements the owner's rulings on [combat](../public/data/rulebook/system-walki.json),
 [conditions](../public/data/rulebook/podstawy.json) and
-[health](../public/data/rulebook/zdrowie-i-regeneracja.json). Combat Lab uses
-`duel-5`. Older summaries remain readable. Start a new simulation to obtain a
+[health](../public/data/rulebook/zdrowie-i-regeneracja.json). W4 introduced `duel-5`.
+[W5](#complex-rules-and-coverage) uses `duel-6`. Older summaries remain readable. Start a new simulation to obtain a
 replay with the current timing and die selection. The original characters,
 descriptions and recorded runs remain unchanged.
 
@@ -64,3 +64,41 @@ See the [shared action budget](../src/domain/characters/combat/CombatActions.ts)
 [round examples](../src/domain/combat-lab/engine/__tests__/roundContract.test.ts),
 [die examples](../src/domain/combat-lab/engine/__tests__/weaponDiceRules.test.ts)
 and [browser walkthrough](../e2e/warrior-round.spec.ts).
+
+## Complex rules and coverage
+
+W5 qualifies a [limited set of families](../src/domain/characters/combat/complexRules.ts).
+Use the [offline catalog](../scripts/README.md#guarded-content-change-sets) to inspect
+each rank and its original text. Check **Zakres symulacji** for both participants
+before comparing results. The notes refer to the selected characters and modes
+saved with the run. Absence of a note does not certify every legacy effect.
+
+- **Pominięto** means the indicated effect is absent. New duel snapshots suppress
+  reviewed invalid projections, including attacks inferred from examples in Jager
+  and ally bonuses in Wezwanie Do Natarcia. Empty or excluded maneuvers and
+  unavailable stance switches cannot consume actions. An omitted option has
+  no score in the synergy comparison. A measured change of zero is a different result.
+- **Częściowo** identifies the subset used in the simulation. Its score can
+  change when the missing part is resolved. Compare runs with the same coverage.
+- Review original assignments on character sheets. The reverse lists in the
+  catalog can disagree. A text pattern alone never grants a combat bonus.
+  Review the event perk and stance guards again before adopting revised wording.
+
+### What can be reproduced
+
+| Rule | Supported scenario | Limit on interpretation |
+| --- | --- | --- |
+| Cios za ciosem | One pair of equal natural results on the same melee weapon adds one damage die, k4/k6/k8 by rank. On the sheet, explicitly mark the attack as melee. | Count weapon dice that remain in the chosen roll, before bonuses. Extra damage cannot trigger another die. Triples, multiple pairs and matches across weapons require manual resolution. |
+| Riposta and Stalowy Opór | A lost fencing test or won strength test forced by an opponent records the perk, rank and forcing participant in replay. | The bonus and its duration remain manual. Without a recorded effect capable of forcing the test, this matchup cannot evaluate the perk. |
+| Postawa Wojmistrza | Compare fixed strategies in Combat Lab. Rank I gives +1/+1. For ranks II–V choose the higher damage or higher reduction variant in the initial stance and any switch options. | The scenario adds damage once per physical hit and increases the round reduction pool. Each re-entry uses the same choice. With no choice for II–V the bonuses are omitted. This is a scenario assumption pending a ruling. |
+| Ściana z tarcz | Inspect the rank and reason for exclusion. | Cover on both sides, shield orientation, movement and incoming fire require a spatial scenario. |
+| Stadne Wycie and group attacks | Identify allies, targets and shared limits needed for a separate encounter. | A duel cannot determine the strength of a group or the value of an area effect. |
+
+For a controlled comparison change one option, keep the same opponent and seed,
+then inspect the replay for the event that would trigger the benefit. A missing
+trigger provides no evidence about the size of the bonus.
+
+See the [duel tests](../src/domain/combat-lab/engine/__tests__/complexDuels.test.ts),
+[opponent tests](../src/domain/combat-lab/engine/__tests__/opponentMemory.test.ts),
+[dice tests](../src/domain/combat-lab/engine/__tests__/followUpStrike.test.ts) and
+[browser walkthrough](../e2e/warrior-complex.spec.ts).

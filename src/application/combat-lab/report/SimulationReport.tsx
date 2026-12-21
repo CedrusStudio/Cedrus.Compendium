@@ -15,6 +15,7 @@ import type { SimulationSummary } from "@/domain/combat-lab/simulation/RawResult
 import { ManeuverBreakdown } from "./ManeuverBreakdown";
 import { OutcomeBreakdown } from "./OutcomeBreakdown";
 import { sharedCombatantIdNoticePl } from "@/domain/combat-lab/i18n/labels";
+import { RuleCoverage } from "./RuleCoverage";
 import { formatSnapshotAttack, SnapshotPerks } from "../builder/SnapshotAttack";
 import { Button } from "@/common/components/ui/button";
 
@@ -51,8 +52,8 @@ export function SimulationReport({ id }: { id: string })
         </header>
 
         <section className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-2 print:grid-cols-2">
-          <CombatantCard label="Combatant A" snapshot={configuration.a} />
-          <CombatantCard label="Combatant B" snapshot={configuration.b} />
+          <CombatantCard label="Combatant A" snapshot={configuration.a} opponent={configuration.b} />
+          <CombatantCard label="Combatant B" snapshot={configuration.b} opponent={configuration.a} />
         </section>
 
         <section className="mb-4">
@@ -72,7 +73,7 @@ export function SimulationReport({ id }: { id: string })
   );
 }
 
-function CombatantCard({ label, snapshot }: { label: string; snapshot: CombatantSnapshot })
+function CombatantCard({ label, snapshot, opponent }: { label: string; snapshot: CombatantSnapshot; opponent: CombatantSnapshot })
 {
   const offense = selectDefaultOffense(snapshot);
   return (
@@ -82,6 +83,7 @@ function CombatantCard({ label, snapshot }: { label: string; snapshot: Combatant
       <div>HP: {snapshot.maxHp}{snapshot.barrier > 0 ? ` (+${snapshot.barrier} bariery)` : ""}</div>
       <div>Atak: {offense ? formatSnapshotAttack(offense) : "—"} · {snapshot.attackKind}</div>
       <SnapshotPerks snapshot={snapshot} />
+      <RuleCoverage snapshot={snapshot} opponent={opponent} />
       {!!snapshot.criticalReduction && <p className="text-xs">Redukcja obrażeń krytycznych {snapshot.criticalReduction} na trafienie</p>}
       <div>Manewry: {snapshot.maneuvers.length}</div>
     </div>

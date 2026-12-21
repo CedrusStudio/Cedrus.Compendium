@@ -9,6 +9,7 @@
 import { ChevronDown } from "lucide-react";
 import type { CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import { selectDefaultOffense, selectDefaultDefense } from "@/domain/combat-lab/engine/CombatantSnapshot";
+import { RuleCoverage } from "../report/RuleCoverage";
 import { formatSnapshotAttack, SnapshotPerks } from "./SnapshotAttack";
 import { getStatisticTotalTestValue } from "@/domain/characters/statistics/Statistic";
 import { describeManeuver } from "@/domain/combat-lab/effects/describeManeuver";
@@ -141,6 +142,7 @@ export function CombatantStatsCard({ title, snapshot }: { title: string; snapsho
           </CardContent>
         </CollapsibleContent>
       </Collapsible>
+      <RuleCoverage snapshot={snapshot} />
     </Card>
   );
 }

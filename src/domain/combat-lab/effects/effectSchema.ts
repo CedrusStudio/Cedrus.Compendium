@@ -135,6 +135,7 @@ export const effectSchema: z.ZodType<Effect> = z.lazy(() =>
       parryDieGrade: z.literal(allowedDiceGrades).optional(),
       dodgeDieGrade: z.literal(allowedDiceGrades).optional(),
       protection: z.number().int().optional(),
+      reductionBonus: z.number().int().optional(),
       resistance: z.number().int().optional(),
       immunity: z.number().int().optional(),
       damage: z.number().int().optional(),

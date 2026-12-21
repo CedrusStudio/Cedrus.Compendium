@@ -1,9 +1,10 @@
+import type { ComplexRuleReview } from "../../src/domain/data-quality/warriorComplexReview";
 import type { auditPerkMechanics } from "../../src/domain/data-quality/warriorPerkAudit";
 
 export const catalogKinds = ["Maneuver", "Stance", "State", "Perk"] as const;
 export type CatalogKind = typeof catalogKinds[number];
 export type Scope = "warrior" | "shared" | "linked" | "related" | "candidate" | "other";
-export type Mapping = "present" | "unsupported" | "missing" | "invalid" | "not-modeled";
+export type Mapping = "present" | "incomplete" | "unsupported" | "missing" | "invalid" | "not-modeled";
 export type ReviewRow = {
   kind: CatalogKind;
   id: string;
@@ -20,6 +21,7 @@ export type ReviewRow = {
   users: number;
   warriors: number;
   mapping: Mapping;
+  complexRules: ComplexRuleReview[];
   perkAudit?: ReturnType<typeof auditPerkMechanics>;
   effectsJson: string;
   metadata: string[];

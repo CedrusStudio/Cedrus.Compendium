@@ -14,10 +14,12 @@ import {
   expectedWeaponDie,
   handleWeaponDamageRolls,
   handleDamageOffenseRolls,
+  roll,
   type DamageOffense,
   type Offense,
   type WeaponOffense,
 } from "@/domain/characters/combat/Offense";
+import { followUpStrikeDamageGrade, followUpStrikeTrigger, type FollowUpStrikeRoll } from "@/domain/characters/combat/followUpStrike";
 import type { DamageSpec, RollModifierEffect } from "@/domain/combat-lab/effects/Effect";
 import type { RandomSource } from "@/domain/combat-lab/rng/Rng";
 
@@ -42,6 +44,11 @@ export type OffenseRollBreakdown =
  */
 export function rollOffense(offense: Offense, random: RandomSource): OffenseRollBreakdown
 {
+  return rollOffensePools(offense, random).breakdown;
+}
+
+function rollOffensePools(offense: Offense, random: RandomSource)
+{
   const leadingResult = handleWeaponDamageRolls(offense.leadingWeapon, random);
   const secondaryResult = offense.secondaryWeapon
     ? handleWeaponDamageRolls(offense.secondaryWeapon, random)
@@ -54,7 +61,7 @@ export function rollOffense(offense: Offense, random: RandomSource): OffenseRoll
   const criticalBonus = leadingCriticals * offense.leadingWeapon.critical.power
     + secondaryCriticals * (offense.secondaryWeapon?.critical.power ?? 0);
 
-  return {
+  const breakdown: OffenseRollBreakdown = {
     total: leadingResult.total + secondaryResult.total + damageBonusResult.total + additionalDamageBonusResult.total,
     leading: leadingResult.total,
     secondary: secondaryResult.total,
@@ -63,6 +70,7 @@ export function rollOffense(offense: Offense, random: RandomSource): OffenseRoll
     critical: criticalBonus > 0,
     criticalBonus,
   };
+  return { breakdown, leadingRolls: leadingResult.rolls, secondaryRolls: secondaryResult.rolls };
 }
 
 /**
@@ -120,15 +128,21 @@ function removeDice(offense: Offense, immunity: number, extra: DamageOffense[]):
   return { offense: next, removedDice: requested - toRemove };
 }
 
+type ModifiedOffenseRoll = Pick<OffenseRollBreakdown, "total" | "critical" | "criticalBonus"> & {
+  weaponDice: number;
+  followUpStrike?: FollowUpStrikeRoll;
+  followUpStrikePending?: true;
+};
+
 export function rollMeleeDamage(
-  offense: Offense, immunity: number, random: RandomSource, mods: RollModifierEffect[],
-): { total: number; critical: boolean; criticalBonus: number; weaponDice: number; removedDice: number }
+  offense: Offense, immunity: number, random: RandomSource, mods: RollModifierEffect[], followUpStrikeRank?: number,
+): ModifiedOffenseRoll & { removedDice: number }
 {
   const additions = mods.flatMap(mod => mod.modifier === "meleeDamage"
     ? [{ amount: mod.grade ? 1 : 0, grade: mod.grade ?? 0, bonus: mod.bonus ?? 0, isPhantom: false }]
     : []);
   const effective = removeDice(offense, immunity, additions);
-  return { ...rollOffenseWithModifiers(effective.offense, random, mods, additions), removedDice: effective.removedDice };
+  return { ...rollOffenseWithModifiers(effective.offense, random, mods, additions, followUpStrikeRank), removedDice: effective.removedDice };
 }
 
 /**
@@ -136,14 +150,16 @@ export function rollMeleeDamage(
  *   - advantage/disadvantage → roll the whole offense twice, keep higher/lower total;
  *   - extraDie → add a separate damage die of rank `grade` on top.
  * Shared by melee (`resolveAttack`) and ranged (`resolveRangedAttack`) so both
- * behave identically. Extra rolls consume additional draws from the seeded rng.
+ * behave identically. A melee perk checks the weapon faces of the selected blow.
+ * Extra rolls consume additional draws from the seeded rng.
  */
 export function rollOffenseWithModifiers(
   offense: Offense,
   random: RandomSource,
   rollMods: RollModifierEffect[],
   additions: readonly DamageSpec[] = [],
-): { total: number; critical: boolean; criticalBonus: number; weaponDice: number }
+  followUpStrikeRank?: number,
+): ModifiedOffenseRoll
 {
   const hasAdvantage = rollMods.some(m => m.modifier === "advantage");
   const hasDisadvantage = rollMods.some(m => m.modifier === "disadvantage");
@@ -152,9 +168,9 @@ export function rollOffenseWithModifiers(
   // modifier still grants its single roll after the winning blow is selected.
   function rollBlow()
   {
-    const result = rollOffense(offense, random);
-    for (const extra of additions) result.total += rollDamageSpec(extra, random);
-    return result;
+    const blow = rollOffensePools(offense, random);
+    for (const extra of additions) blow.breakdown.total += rollDamageSpec(extra, random);
+    return blow;
   }
 
   const first = rollBlow();
@@ -163,11 +179,11 @@ export function rollOffenseWithModifiers(
   {
     const second = rollBlow();
     chosen = hasAdvantage
-      ? (second.total > first.total ? second : first)
-      : (second.total < first.total ? second : first);
+      ? (second.breakdown.total > first.breakdown.total ? second : first)
+      : (second.breakdown.total < first.breakdown.total ? second : first);
   }
 
-  let total = chosen.total;
+  let total = chosen.breakdown.total;
   for (const mod of rollMods)
   {
     if (mod.modifier === "extraDie")
@@ -176,7 +192,17 @@ export function rollOffenseWithModifiers(
     }
   }
 
-  return { total, critical: chosen.critical, criticalBonus: chosen.criticalBonus, weaponDice: offense.leadingWeapon.amount + (offense.secondaryWeapon?.amount ?? 0) };
+  const followUpGrade = followUpStrikeDamageGrade(followUpStrikeRank);
+  const trigger = followUpGrade ? followUpStrikeTrigger(chosen.leadingRolls, chosen.secondaryRolls) : "none";
+  const followUpStrike = followUpGrade && trigger === "single" ? { grade: followUpGrade, roll: roll(followUpGrade, random) } : undefined;
+  return {
+    total: total + (followUpStrike?.roll ?? 0),
+    critical: chosen.breakdown.critical,
+    criticalBonus: chosen.breakdown.criticalBonus,
+    weaponDice: offense.leadingWeapon.amount + (offense.secondaryWeapon?.amount ?? 0),
+    ...(followUpStrike && { followUpStrike }),
+    ...(trigger === "manual" && { followUpStrikePending: true as const }),
+  };
 }
 
 /** Roll a bare `DamageSpec` (used by damage effects). Reuses the flat-bonus path. */

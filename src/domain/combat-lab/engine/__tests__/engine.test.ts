@@ -402,7 +402,7 @@ describe("stagger (oszołomienie)", () => {
     const maneuver = {
       id: "m", name: "Cios", grade: 1, description: "", price: 1, tags: [],
       castTime: "Standardowa" as const, cooldown: 0, cost: { castTime: "Standardowa" as const },
-      hardRequirements: [], effects: [],
+      hardRequirements: [], effects: [{ type: "stat" as const, mode: "self" as const, duration: 1, parry: 1 }],
     };
     const runtime = createRuntime(makeSnapshot("s", { maneuvers: [maneuver] }));
     expect(availableActions(runtime).some(a => a.kind === "maneuver")).toBe(true);
