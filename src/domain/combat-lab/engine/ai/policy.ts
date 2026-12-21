@@ -5,13 +5,13 @@
  * choice affects balance (v1.0, "dominujące strategie").
  */
 
-import type { CombatantRuntime } from "@/domain/combat-lab/engine/CombatState";
+import { modeApplies, type CombatantRuntime } from "@/domain/combat-lab/engine/CombatState";
 import type { Action } from "@/domain/combat-lab/engine/actionEconomy";
 import { selectDefaultOffense, type SnapshotMode } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import { expectedOffenseDamage, expectedEffectDamage } from "@/domain/combat-lab/engine/ai/expectedDamage";
-import { expectedManeuverValue } from "@/domain/combat-lab/engine/ai/policyValue";
-import { statEffectToProfile } from "@/domain/combat-lab/effects/statBuff";
+import { expectedManeuverValue, expectedStatProfile } from "@/domain/combat-lab/engine/ai/policyValue";
 import { applyOffenseBuff } from "@/domain/characters/buffs/applyBuffProfile";
+import { canApplyStatEffect } from "@/domain/combat-lab/effects/statBuff";
 import type { Effect } from "@/domain/combat-lab/effects/Effect";
 
 export interface ActionPolicy
@@ -54,8 +54,10 @@ function selfOffenseGain(self: CombatantRuntime, effects: Effect[]): number
   let gain = 0;
   for (const effect of effects)
   {
-    const profile = effect.type === "stat" && effect.mode === "self"
-      ? statEffectToProfile(effect)
+    if (effect.type === "roll" && effect.modifier === "meleeDamage" && self.snapshot.attackKind === "melee")
+      gain += effect.grade ? effect.grade + 0.5 : effect.bonus ?? 0;
+    const profile = effect.type === "stat" && effect.mode === "self" && canApplyStatEffect(effect, self.snapshot.usesShield)
+      ? expectedStatProfile(effect, self)
       : effect.type === "buff"
         ? self.snapshot.buffProfiles.find(p => p.id === effect.profile.profileId)
         : undefined;
@@ -68,8 +70,7 @@ function selfOffenseGain(self: CombatantRuntime, effects: Effect[]): number
  * What switching stance is worth: the candidate's effects minus the ones the
  * combatant already gets from the stance it is standing in. A swap is only
  * chosen when it beats staying put, because "pass" scores 0 — so a fighter
- * never fidgets between equivalent stances, which would burn the movement and
- * churn the log for nothing.
+ * never fidgets between equivalent stances at round start.
  */
 function stanceChangeScore(self: CombatantRuntime, stance: SnapshotMode, value: (effects: Effect[]) => number): number
 {
@@ -82,13 +83,22 @@ function stanceChangeScore(self: CombatantRuntime, stance: SnapshotMode, value: 
   return value(candidate) - value(current);
 }
 
+function basicAttackDamage(self: CombatantRuntime): number
+{
+  const offense = selectDefaultOffense(self.snapshot);
+  if (!offense) return 0;
+
+  const physicalDamage = self.snapshot.attackKind === "rangedMagic"
+    ? 0
+    : self.activeBuffs
+      .filter(buff => modeApplies(self, buff))
+      .reduce((sum, buff) => sum + (buff.physicalDamage ?? 0), 0);
+  return expectedOffenseDamage(offense) + physicalDamage;
+}
+
 function damageScore(self: CombatantRuntime, _opponent: CombatantRuntime, action: Action): number
 {
-  if (action.kind === "attack" || action.kind === "ranged")
-  {
-    const offense = selectDefaultOffense(self.snapshot);
-    return offense ? expectedOffenseDamage(offense) : 0;
-  }
+  if (action.kind === "attack" || action.kind === "ranged") return basicAttackDamage(self);
   if (action.kind === "maneuver")
   {
     // Direct damage PLUS the extra attack damage from any self-buffs it applies.
@@ -109,11 +119,7 @@ function damageScore(self: CombatantRuntime, _opponent: CombatantRuntime, action
 
 function valueScore(self: CombatantRuntime, opponent: CombatantRuntime, action: Action): number
 {
-  if (action.kind === "attack" || action.kind === "ranged")
-  {
-    const offense = selectDefaultOffense(self.snapshot);
-    return offense ? expectedOffenseDamage(offense) : 0;
-  }
+  if (action.kind === "attack" || action.kind === "ranged") return basicAttackDamage(self);
   if (action.kind === "maneuver")
   {
     return expectedManeuverValue(self, opponent, action.maneuver.effects);

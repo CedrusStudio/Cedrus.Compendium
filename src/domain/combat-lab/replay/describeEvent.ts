@@ -5,6 +5,7 @@
  */
 
 import type { CombatEvent } from "@/domain/combat-lab/engine/CombatLog";
+import { STAT_BUFF_DEFENSE_DICE } from "@/domain/combat-lab/effects/statBuff";
 import {
   statusLabelsPl,
   damageTypeLabelsPl,
@@ -56,7 +57,7 @@ export function describeEvent(event: CombatEvent, nameOf: NameLookup): string
       return `${nameOf(event.actorId)}: ranga ${event.target === "state" ? "stanu" : "postawy"} ${event.delta >= 0 ? "+" : ""}${event.delta} (${event.duration} r.)`;
     case "stanceChange":
     {
-      const when = event.timing === "beforeAttack" ? "przed atakiem" : "po ataku";
+      const when = event.timing === "roundStart" ? "na początku rundy" : event.timing === "beforeAttack" ? "przed atakiem" : "po ataku";
       const from = event.from ? `z „${event.from}" ` : "";
       return `${nameOf(event.actorId)} zmienia postawę ${from}na „${event.to}" (ranga ${event.grade}, ${when})`;
     }
@@ -81,7 +82,16 @@ export function describeEvent(event: CombatEvent, nameOf: NameLookup): string
     case "resource":
       return `${nameOf(event.targetId)}: ${resourceLabelsPl[event.resource as keyof typeof resourceLabelsPl] ?? event.resource} ${event.delta >= 0 ? "+" : ""}${event.delta}`;
     case "buff":
-      return `${nameOf(event.targetId)}: ${event.mode === "buff" ? "wzmocnienie" : "osłabienie"} (${event.duration} rund)`;
+    {
+      const rolls = STAT_BUFF_DEFENSE_DICE.flatMap(({ stat, label }) =>
+      {
+        const value = event.rolledDefense?.[stat];
+        return value === undefined ? [] : [`${label} +${value}`];
+      });
+      const bonus = rolls.length > 0 ? `, rzut: ${rolls.join(", ")}` : "";
+      const window = event.roundEnd ? "do końca rundy" : `${event.duration} rund`;
+      return `${nameOf(event.targetId)}: ${event.mode === "buff" ? "wzmocnienie" : "osłabienie"} (${window}${bonus})`;
+    }
     case "contestedTest":
       return `Test sporny ${nameOf(event.sourceId)} vs ${nameOf(event.targetId)}: ${event.attackerResult} vs ${event.defenderResult} (margines ${event.margin >= 0 ? "+" : ""}${event.margin}) → ${event.win ? "wygrana" : "przegrana"}`;
     case "saveTest":

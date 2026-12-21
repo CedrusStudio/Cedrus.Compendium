@@ -1,22 +1,20 @@
 /**
  * Resolve a basic MELEE weapon attack: roll the attacker's offense, reduce by
- * the defender's defense. Pure — returns numbers only; the caller applies them
- * to runtime state and logs. Randomness is injected (deterministic).
+ * the defender's defense. The caller applies HP changes and logs. Randomness
+ * is injected, and an optional ledger tracks spent defense for the round.
  *
  * Rulebook: melee has NO to-hit roll — you roll damage dice (after the
  * defender's Niewrażliwość removes dice) and subtract reduction. Dodge/parry are
  * damage reduction, not a miss chance. Melee deals "zwyczajne" damage → full
- * reduction. (Ranged attacks DO have a precyzja to-hit test and deal
- * "bezpośrednie" damage — see plan; not yet modelled.)
+ * reduction.
  */
 
 import type { CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
-import { selectDefaultOffense, selectDefaultDefense } from "@/domain/combat-lab/engine/CombatantSnapshot";
-import { applyImmunity, rollOffenseWithModifiers, stripCritical } from "@/domain/combat-lab/engine/rollOffense";
-import { reduceDamage, halveGuards } from "@/domain/combat-lab/engine/damage";
+import { selectDefaultOffense } from "@/domain/combat-lab/engine/CombatantSnapshot";
+import { rollMeleeDamage, stripCritical } from "@/domain/combat-lab/engine/rollOffense";
+import { resolveDamageReduction, type RoundDefense } from "@/domain/combat-lab/engine/damage";
 import type { RollModifierEffect } from "@/domain/combat-lab/effects/Effect";
-import { effectiveOffense, effectiveDefense } from "@/domain/combat-lab/engine/buffs";
-import { calculateSelectedReduction } from "@/domain/characters/combat/Defense";
+import { effectiveOffense, defenseForHit } from "@/domain/combat-lab/engine/buffs";
 import type { BuffProfile } from "@/domain/characters/buffs/BuffProfile";
 import type { RandomSource } from "@/domain/combat-lab/rng/Rng";
 
@@ -50,6 +48,8 @@ export type AttackModifiers =
   attackerBuffs?: BuffProfile[];
   /** Active buff/debuff profiles on the defender (raise/lower the defense). */
   defenderBuffs?: BuffProfile[];
+  /** Optional ledger shared by all damage sources against this defender this round. */
+  defenseSpent?: RoundDefense;
   /** Roll modifiers (T2b) queued for this attack (advantage / extra die …). */
   rollMods?: RollModifierEffect[];
   /** Attacker's crits are suppressed this attack ("nie można zadać krytyka"). */
@@ -78,17 +78,12 @@ export function resolveAttack(
   // earlier this turn) and adjust the defender's defense.
   const buffedOffense = effectiveOffense(baseOffense, modifiers.attackerBuffs ?? []);
   const offense = modifiers.suppressCrit ? stripCritical(buffedOffense) : buffedOffense;
-  const rawDefense = selectDefaultDefense(defender);
-  const buffedDefense = rawDefense ? effectiveDefense(rawDefense, modifiers.defenderBuffs ?? []) : undefined;
-  const defense = buffedDefense && modifiers.defenderStaggered ? halveGuards(buffedDefense) : buffedDefense;
+  const defense = defenseForHit(defender, modifiers.defenderBuffs ?? [], !!modifiers.defenderStaggered);
 
   // Niewrażliwość removes attacker dice before the roll; stagger removes one more.
-  const diceToRemove = (buffedDefense?.immunity ?? 0) + (modifiers.attackerStaggered ? 1 : 0);
-  const rolledOffense = diceToRemove > 0 ? applyImmunity(offense, diceToRemove) : offense;
-
-  // Roll modifiers (T2b): advantage/disadvantage/extraDie — shared with ranged.
-  const rolled = rollOffenseWithModifiers(rolledOffense, random, modifiers.rollMods ?? []);
-  const dealt = reduceDamage(rolled.total, defense, "zwyczajne");
+  const diceToRemove = (defense?.immunity ?? 0) + (modifiers.attackerStaggered ? 1 : 0);
+  const rolled = rollMeleeDamage(offense, diceToRemove, random, modifiers.rollMods ?? []);
+  const { dealt, resistance, reduction } = resolveDamageReduction(rolled.total, defense, "zwyczajne", modifiers.defenseSpent);
 
   return {
     raw: rolled.total,
@@ -96,8 +91,8 @@ export function resolveAttack(
     dealt,
     critical: rolled.critical,
     breakdown: {
-      resistance: Math.max(0, defense?.resistance ?? 0),
-      reduction: defense ? calculateSelectedReduction(defense, "full") : 0,
+      resistance,
+      reduction,
       immunityDice: diceToRemove,
     },
   };

@@ -7,7 +7,7 @@
 
 import type { Effect } from "@/domain/combat-lab/effects/Effect";
 import { statusLabelsPl, controlNounsPl } from "@/domain/combat-lab/i18n/labels";
-import { STAT_BUFF_ATTRIBUTES, STAT_BUFF_CHARACTERISTICS, statBuffLabel } from "@/domain/combat-lab/effects/statBuff";
+import { FENCING_TEST_LABEL, PHYSICAL_DAMAGE_LABEL, STAT_BUFF_ATTRIBUTES, STAT_BUFF_CHARACTERISTICS, STAT_BUFF_DEFENSE_DICE, statBuffLabel } from "@/domain/combat-lab/effects/statBuff";
 
 export type FieldKind = "number" | "check" | "enum" | "text";
 
@@ -28,8 +28,8 @@ export const STATUS_IDS = ["bleeding", "poisoned", "burning", "stagger", "stun",
 export const CONTROL_KINDS = ["stun", "root", "disarm", "silence"] as const;
 export const RESOURCE_KINDS = ["essence", "action"] as const;
 export const RESOURCE_LABELS: Record<string, string> = { essence: "esencja", action: "akcja" };
-export const ROLL_MODIFIERS = ["advantage", "disadvantage", "extraDie"] as const;
-export const ROLL_MOD_LABELS: Record<string, string> = { advantage: "przewaga (2 rzuty, wyższy)", disadvantage: "utrudnienie (2 rzuty, niższy)", extraDie: "dodatkowa kość" };
+export const ROLL_MODIFIERS = ["advantage", "disadvantage", "extraDie", "meleeDamage"] as const;
+export const ROLL_MOD_LABELS: Record<string, string> = { advantage: "przewaga (2 rzuty, wyższy)", disadvantage: "utrudnienie (2 rzuty, niższy)", extraDie: "dodatkowa kość", meleeDamage: "obrażenia najbliższego ciosu" };
 export const STAT_MODE_LABELS: Record<string, string> = { self: "na siebie (wzmocnienie)", target: "na cel (osłabienie)" };
 export const MULTIPLIER_TARGETS = ["damageDealt", "damageTaken"] as const;
 export const MULTIPLIER_TARGET_LABELS: Record<string, string> = { damageDealt: "zadawane obrażenia", damageTaken: "otrzymywane obrażenia" };
@@ -99,10 +99,16 @@ export const EFFECT_TYPE_META: Record<string, EffectTypeMeta> = {
   stat: { label: "Wzmocnienie / Obrona", simple: true, fields: [
     { path: "mode", label: "na kogo", kind: "enum", options: ["self", "target"], optLabels: STAT_MODE_LABELS, def: "self" },
     { path: "duration", label: "czas (rundy)", kind: "number", def: 1 },
+    { path: "refreshGroup", label: "grupa odświeżania premii do końca rundy (np. koci-instynkt)", kind: "text" },
+    { path: "requiresNoShield", label: "wykonawca musi walczyć bez tarczy", kind: "check" },
+    { path: "roundEnd", label: "do końca bieżącej rundy (zamiast czasu)", kind: "check" },
     { path: "block", label: "blok", kind: "number" }, { path: "parry", label: "parowanie", kind: "number" },
     { path: "dodge", label: "unik", kind: "number" }, { path: "protection", label: "pancerz", kind: "number" },
+    ...STAT_BUFF_DEFENSE_DICE.map(({ field, label }) => ({ path: field, label: `${label} (ranga kości, k = ranga×2)`, kind: "number" as const })),
     { path: "resistance", label: "odporność", kind: "number" }, { path: "immunity", label: "niewrażliwość", kind: "number" },
-    { path: "damage", label: "obrażenia", kind: "number" }, { path: "diceGrade", label: "ranga kości", kind: "number" },
+    { path: "damage", label: "obrażenia", kind: "number" },
+    { path: "physicalDamage", label: PHYSICAL_DAMAGE_LABEL, kind: "number" },
+    { path: "diceGrade", label: "ranga kości", kind: "number" },
     { path: "critPower", label: "siła krytyka", kind: "number" }, { path: "critRange", label: "szansa krytyka", kind: "number" },
     { path: "critDisabled", label: "nie może krytować", kind: "check", def: false },
     { path: "barrier", label: "bariera", kind: "number" },
@@ -110,6 +116,7 @@ export const EFFECT_TYPE_META: Record<string, EffectTypeMeta> = {
     // z której korzysta `statEffectToProfile`, więc nowa cecha w modelu postaci
     // pojawia się tu sama, zamiast czekać, aż ktoś dopisze ją w trzecim miejscu.
     ...statBuffStatFields(),
+    { path: "fencingTest", label: FENCING_TEST_LABEL, kind: "number" },
   ] },
   multiplier: { label: "Mnożnik obrażeń (%)", simple: true, fields: [
     { path: "mode", label: "na kogo", kind: "enum", options: ["self", "target"], optLabels: STAT_MODE_LABELS, def: "self" },
@@ -140,6 +147,7 @@ export const EFFECT_TYPE_META: Record<string, EffectTypeMeta> = {
   roll: { label: "Modyfikator rzutu", simple: true, fields: [
     { path: "modifier", label: "rodzaj", kind: "enum", options: ROLL_MODIFIERS, optLabels: ROLL_MOD_LABELS, def: "advantage" },
     { path: "grade", label: "ranga kości (dodatkowa)", kind: "number" },
+    { path: "bonus", label: "stała premia do ciosu zamiast kości", kind: "number" },
   ] },
   status: { label: "Status", simple: true, fields: [
     { path: "status", label: "status", kind: "enum", options: STATUS_IDS, optLabels: statusOptLabels, def: "bleeding" },

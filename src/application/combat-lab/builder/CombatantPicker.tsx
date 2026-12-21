@@ -6,7 +6,7 @@
  * RUN (per-simulation buffs, point 6). Controlled via `value` / `onChange`.
  */
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { emptyUlid } from "@/common/global/pagination";
 import { useSearchCharactersSummary } from "@/application/characters/hooks/useSearchCharactersSummary";
 import { useCharacterById } from "@/application/combat-lab/hooks/useCharacterById";
@@ -21,11 +21,13 @@ import {
   type TempBuffKind,
 } from "@/application/combat-lab/builder/combatantSelection";
 import type { AttackKind } from "@/domain/combat-lab/engine/CombatantSnapshot";
+import { flattenEffects, type Effect } from "@/domain/combat-lab/effects/Effect";
 import { Card, CardContent, CardHeader, CardTitle } from "@/common/components/ui/card";
 import { Input } from "@/common/components/ui/input";
 import { Button } from "@/common/components/ui/button";
 import { Checkbox } from "@/common/components/ui/checkbox";
 import { Label } from "@/common/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/common/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/common/components/ui/select";
 
 const ATTACK_KIND_LABELS: Record<AttackKind, string> = {
@@ -33,6 +35,12 @@ const ATTACK_KIND_LABELS: Record<AttackKind, string> = {
   rangedPhysical: "Dystans fizyczny (łuk/kusza)",
   rangedMagic: "Dystans magiczny",
 };
+
+const SHIELD_ANSWERS = [
+  { id: "unknown", label: "Bez deklaracji", usesShield: undefined },
+  { id: "shield", label: "Używa tarczy", usesShield: true },
+  { id: "no-shield", label: "Nie używa tarczy", usesShield: false },
+] as const;
 
 export type CombatantPickerProps =
 {
@@ -44,11 +52,18 @@ export type CombatantPickerProps =
 export function CombatantPicker({ title, value, onChange }: CombatantPickerProps)
 {
   const [search, setSearch] = useState("");
+  const shieldId = useId();
   const [tempKind, setTempKind] = useState<TempBuffKind>("damage");
   const [tempValue, setTempValue] = useState(1);
   const { characters } = useSearchCharactersSummary(search, emptyUlid);
   const { character } = useCharacterById(value?.characterId);
   const { specifications } = usePowerSpecifications(character);
+  const requiresNoShield = (effects: Effect[]) =>
+    flattenEffects(effects).some(effect => effect.type === "stat" && effect.requiresNoShield);
+  const showShieldChoice = [value?.state, value?.stance, ...(value?.stanceRepertoire ?? [])]
+    .some(mode => mode && Object.values(mode.variantsByGrade).some(requiresNoShield))
+    || character?.maneuvers?.some(m => m.simulatable !== false && requiresNoShield(m.effects ?? []));
+  const shieldAnswer = SHIELD_ANSWERS.find(answer => answer.usesShield === value?.usesShield);
 
   // Powers that have castable spells AND a specification offering >1 offense —
   // only these need a PowerOffense choice.
@@ -191,6 +206,32 @@ export function CombatantPicker({ title, value, onChange }: CombatantPickerProps
               onChange={(stanceRepertoire) => onChange({ ...value, stanceRepertoire })}
             />
             <ModeSelector kind="state" value={value.state} onChange={(state) => onChange({ ...value, state })} ownModes={character?.states.map(s => ({ name: s.name, grade: s.grade }))} />
+
+            {showShieldChoice && (
+              <div className="flex flex-col gap-1.5">
+                <p id={shieldId} className="text-sm font-medium">Czy postać używa tarczy w tej walce?</p>
+                <p id={shieldId + "-help"} className="text-xs text-muted-foreground">
+                  Efekt wymagający walki bez tarczy działa tylko po wybraniu „Nie używa tarczy”.
+                </p>
+                <RadioGroup
+                  className="gap-1.5"
+                  aria-labelledby={shieldId}
+                  aria-describedby={shieldId + "-help"}
+                  value={shieldAnswer?.id ?? "unknown"}
+                  onValueChange={(id) => {
+                    const answer = SHIELD_ANSWERS.find(answer => answer.id === id);
+                    if (answer) onChange({ ...value, usesShield: answer.usesShield });
+                  }}
+                >
+                  {SHIELD_ANSWERS.map(({ id, label }) => (
+                    <div className="flex items-center gap-2" key={id}>
+                      <RadioGroupItem id={shieldId + "-" + id} value={id} />
+                      <Label htmlFor={shieldId + "-" + id}>{label}</Label>
+                    </div>
+                  ))}
+                </RadioGroup>
+              </div>
+            )}
 
             {character && character.buffProfiles.length > 0 && (
               <div className="flex flex-col gap-1.5">

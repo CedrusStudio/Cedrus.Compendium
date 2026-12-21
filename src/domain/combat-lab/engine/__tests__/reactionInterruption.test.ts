@@ -228,8 +228,9 @@ describe("elimination after other effects within a turn", () =>
     const b = makeSnapshot("B", { maxHp: 5, maneuvers: [maneuver([damage(10)])] });
     const { events } = runCombat(a, b, { seed: 7, policyA: takeOfferedAction, policyB: greedyDamagePolicy });
 
+    expect(events.findIndex(e => e.kind === "stanceChange")).toBeLessThan(events.findIndex(e => e.kind === "turnStart"));
+    expect(events).toContainEqual(expect.objectContaining({ kind: "stanceChange", actorId: "A", timing: "roundStart" }));
     expect(afterFirstTurnStart(events)).toMatchObject([
-      { kind: "stanceChange", actorId: "A", timing: "beforeAttack" },
       { kind: "damage", sourceId: "A", targetId: "B", remainingHp: -5 },
       { kind: "turnEnd", actorId: "A" },
       { kind: "combatEnd", reason: "knockout", winnerId: "A", rounds: 1 },
@@ -312,8 +313,10 @@ describe("elimination causes", () =>
       ...makeSnapshot("A", { initiativeValue: 20, offense: flatOffense(10) }),
       stance: stanceOwner === "A" ? stance : undefined,
     };
+    // Start the armored defender one HP lower so every case reaches exactly
+    // zero HP on the first hit. The stance now protects before B's first turn.
     const b = {
-      ...makeSnapshot("B", { maxHp: 10, lethalHealth: 30, lethalRounds: 1, maneuvers: [maneuver([damage(1)])] }),
+      ...makeSnapshot("B", { maxHp: stanceOwner === "B" ? 9 : 10, lethalHealth: 30, lethalRounds: 1, maneuvers: [maneuver([damage(1)])] }),
       stance: stanceOwner === "B" ? stance : undefined,
     };
     const { events } = runCombat(a, b, { seed: 7, policyB: greedyDamagePolicy });

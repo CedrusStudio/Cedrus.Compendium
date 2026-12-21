@@ -8,6 +8,7 @@ import {
 } from "@/domain/combat-lab/effects/statBuff";
 import { describeManeuver } from "@/domain/combat-lab/effects/describeManeuver";
 import { effectSchema } from "@/domain/combat-lab/effects/effectSchema";
+import { effectAuthoringSchema } from "@/domain/combat-lab/effects/effectAuthoringSchema";
 import { effectiveDefense, effectiveOffense } from "@/domain/combat-lab/engine/buffs";
 import type { StatBuffEffect, Effect } from "@/domain/combat-lab/effects/Effect";
 import type { ManeuverDefinition } from "@/domain/combat-lab/effects/ManeuverDefinition";
@@ -120,6 +121,41 @@ describe("stat effect — schema & description", () => {
   it("validates against effectSchema", () => {
     expect(effectSchema.safeParse(stat({ block: 2, mode: "self", duration: 2 })).success).toBe(true);
     expect(effectSchema.safeParse({ type: "stat" }).success).toBe(false); // missing mode/duration
+  });
+
+
+  it.each([-3, 2])("preserves the signed test-only Fencing modifier %i through authoring", (fencingTest) => {
+    const effect = stat({ fencingTest, parry: 3 });
+
+    expect(effectAuthoringSchema.parse(effect)).toEqual(effect);
+    expect(effectAuthoringSchema.safeParse({ ...effect, fencingTest: 1.5 }).success).toBe(false);
+
+    const profile = statEffectToProfile(effect);
+    expect(profile.attributes.fencing).toMatchObject({ value: 0, testBonus: fencingTest });
+    expect(profile.defense.parry).toBe(3);
+    expect(profile.id).not.toBe(statEffectToProfile(stat({ fencing: fencingTest, parry: 3 })).id);
+
+    const signed = fencingTest > 0 ? "+" + fencingTest : String(fencingTest);
+    expect(describeManeuver(maneuver([effect]))).toContain("testy Fechtunku " + signed);
+  });
+
+
+  it.each([-3, 2])("authors a physical attack modifier of %i as one pooled delta", (physicalDamage) => {
+    const effect = stat({ damage: 4, physicalDamage });
+    expect(effectAuthoringSchema.parse(effect)).toEqual(effect);
+    expect(effectAuthoringSchema.safeParse({ ...effect, physicalDamage: 0.5 }).success).toBe(false);
+
+    const profile = statEffectToProfile(effect);
+    const leadingOffense = makeOffense("dual", 2, 5, 0);
+    const baseOffense = { ...leadingOffense, secondaryWeapon: { ...leadingOffense.leadingWeapon, amount: 1 } };
+    const offense = effectiveOffense(baseOffense, [profile]);
+    expect(offense.leadingWeapon).toEqual(baseOffense.leadingWeapon);
+    expect(offense.secondaryWeapon).toEqual(baseOffense.secondaryWeapon);
+    expect(offense.damageBonus.bonus - baseOffense.damageBonus.bonus).toBe(4 + physicalDamage);
+    expect(profile.id).not.toBe(statEffectToProfile(stat({ damage: 4 + physicalDamage })).id);
+    expect(describeManeuver(maneuver([effect]))).toContain(
+      "obrażenia +4, obrażenia ataku fizycznego " + (physicalDamage > 0 ? "+" : "") + physicalDamage,
+    );
   });
 
   it("describes a self buff with signed deltas and duration", () => {

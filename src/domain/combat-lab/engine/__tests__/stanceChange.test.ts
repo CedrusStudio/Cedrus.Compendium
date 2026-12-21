@@ -29,29 +29,6 @@ const alwaysChangePolicy: ActionPolicy =
   },
 };
 
-/**
- * Pierwszą zmianę robi po ataku, potem łapczywie bierze pierwsze zaproponowane
- * okno. Licznik w domknięciu jest deterministyczny, bo walka jest deterministyczna.
- */
-function afterAttackThenEagerPolicy(): ActionPolicy
-{
-  let changes = 0;
-
-  return {
-    name: "afterAttackThenEager",
-    chooseAction(self, _opponent, available)
-    {
-      const change = available.find(a => a.kind === "stanceChange");
-      if (change && (changes > 0 || self.attackedThisTurn))
-      {
-        changes += 1;
-        return change;
-      }
-      return available.find(a => a.kind === "attack") ?? available[0]!;
-    },
-  };
-}
-
 /** Declines the pre-attack window, takes the post-attack one (the attack is already spent there). */
 const afterAttackOnlyPolicy: ActionPolicy =
 {
@@ -81,7 +58,7 @@ const roundOf = (events: CombatEvent[], index: number): number =>
   return round;
 };
 
-describe("zmiana postawy w turze", () =>
+describe("zmiana postawy na początku rundy", () =>
 {
   it("nie ma czego zmieniać bez repertuaru", () =>
   {
@@ -103,7 +80,7 @@ describe("zmiana postawy w turze", () =>
     expect(changesOf(log.events, "A")).toHaveLength(0);
   });
 
-  it("zmienia najwyżej raz na turę, w oknie przed atakiem", () =>
+  it("zmienia najwyżej raz na rundę przed obiema turami", () =>
   {
     const a = withStances(makeSnapshot("A", { maxHp: 80 }), defensive, [defensive, aggressive]);
     const b = makeSnapshot("B", { maxHp: 80 });
@@ -112,41 +89,24 @@ describe("zmiana postawy w turze", () =>
     const changes = changesOf(log.events, "A");
 
     expect(changes.length).toBeGreaterThan(0);
-    expect(changes.every(c => c.timing === "beforeAttack")).toBe(true);
+    expect(changes.every(c => c.timing === "roundStart")).toBe(true);
 
-    // Jedna zmiana na rundę — okno po ataku jest już zamknięte.
+    for (const change of changes)
+    {
+      const earlier = log.events.slice(0, log.events.indexOf(change));
+      expect(earlier.findLast(e => e.kind === "turnStart" || e.kind === "roundStart")?.kind).toBe("roundStart");
+    }
     const rounds = log.events.map((e, i) => (e.kind === "stanceChange" && e.actorId === "A" ? roundOf(log.events, i) : null)).filter((r): r is number => r !== null);
     expect(new Set(rounds).size).toBe(rounds.length);
   });
 
-  it("po zmianie w oknie po ataku następna tura nie oddaje okna przed atakiem", () =>
-  {
-    const a = withStances(makeSnapshot("A", { maxHp: 120 }), defensive, [defensive, aggressive]);
-    const b = makeSnapshot("B", { maxHp: 120 });
-
-    // Pierwszą zmianę wymuszamy po ataku, każdą kolejną polityka bierze z PIERWSZEGO
-    // zaproponowanego okna — czyli sięgnęłaby po okno przed atakiem, gdyby było otwarte.
-    // Skoro wszystkie kolejne zmiany i tak lądują po ataku, blokada działa.
-    const log = runCombat(a, b, { seed: 9, policyA: afterAttackThenEagerPolicy(), policyB: basicAttackPolicy, maxRounds: 6 });
-    const changes = changesOf(log.events, "A");
-
-    expect(changes.length).toBeGreaterThan(1);
-    expect(changes.map(c => c.timing)).toEqual(changes.map(() => "afterAttack"));
-  });
-
-  it("każda zmiana zajmuje osobną turę", () =>
+  it("nie oferuje zmiany po ataku", () =>
   {
     const a = withStances(makeSnapshot("A", { maxHp: 120 }), defensive, [defensive, aggressive]);
     const b = makeSnapshot("B", { maxHp: 120 });
 
     const log = runCombat(a, b, { seed: 9, policyA: afterAttackOnlyPolicy, policyB: basicAttackPolicy, maxRounds: 6 });
-
-    const rounds = log.events
-      .map((e, i) => (e.kind === "stanceChange" && e.actorId === "A" ? roundOf(log.events, i) : null))
-      .filter((r): r is number => r !== null);
-
-    expect(rounds.length).toBeGreaterThan(0);
-    expect(new Set(rounds).size).toBe(rounds.length);
+    expect(changesOf(log.events, "A")).toHaveLength(0);
   });
 
   it("efekty nowej postawy działają od razu, nie dopiero od następnej tury", () =>

@@ -7,24 +7,39 @@
  *   - The damage CATEGORY (`DamageType`) selects which reduction layers apply:
  *     zwyczajne→full, blokowane→block, bezpośrednie→direct. śmiertelne /
  *     nieuchronne ignore resistance and reduction entirely.
- *   - Odporność (`resistance`) is subtracted FIRST, per source. Excess → redukcja.
- *   - Redukcja is the ordered sum from `calculateSelectedReduction`. Excess →
- *     barrier, then hp.
+ *   - Odporność (`resistance`) is subtracted first, for the first six eligible
+ *     sources in a round. Excess goes to the remaining reduction layers.
+ *   - Redukcja is spent in layer order. Excess goes to barrier, then HP.
  *   - śmiertelne additionally bypasses the barrier (np. trucizna).
  *   - Niewrażliwość (`immunity`) is NOT handled here: it removes attacker dice
  *     at attack-composition time (see rollOffense / resolveAttack).
  * All floored at 0.
  *
- * 1v1 note (per rulebook clarification): resistance and reduction behave the
- * same for a single source — both are flat subtractions. The per-round depleting
- * ("zrywalna") reduction pool only matters with multiple sources (deferred to
- * Scenario Builder / walka grupowa).
+ * A single-source calculation can omit the round ledger.
  */
 
 import type { Defense } from "@/domain/characters/combat/Defense";
 import { calculateSelectedReduction, type ReductionType } from "@/domain/characters/combat/Defense";
 import type { CombatantRuntime } from "@/domain/combat-lab/engine/CombatState";
 import type { DamageType } from "@/domain/combat-lab/effects/Effect";
+
+/** Eligible sources and spent reduction of one defender in one combat round. */
+export type RoundDefense =
+{
+  sources: number;
+  parry: number;
+  dodge: number;
+  block: number;
+  armor: number;
+  unique: number;
+};
+
+const RESISTANCE_SOURCE_LIMIT = 6;
+
+export function createRoundDefense(): RoundDefense
+{
+  return { sources: 0, parry: 0, dodge: 0, block: 0, armor: 0, unique: 0 };
+}
 
 /** Map a damage category to the reduction layers it must pass through. */
 export function reductionModeFor(damageType: DamageType): ReductionType
@@ -89,22 +104,87 @@ export function halveGuards(defense: Defense): Defense
   };
 }
 
-/**
- * Reduce a raw damage number by a defender's defense following the rulebook
- * order (resistance first, then category-selected reduction). Pure.
- */
-export function reduceDamage(raw: number, defense: Defense | undefined, damageType: DamageType): number
+type DamageReduction =
 {
-  if (raw <= 0) return 0;
-  if (bypassesDefense(damageType) || !defense) return Math.max(0, Math.round(raw));
+  dealt: number;
+  resistance: number;
+  reduction: number;
+};
 
-  // 1) Odporność — absorbed first, per source.
-  const afterResistance = raw - Math.max(0, defense.resistance);
-  if (afterResistance <= 0) return 0;
+function spendReduction(afterResistance: number, defense: Defense, mode: ReductionType, spent: RoundDefense): number
+{
+  // The rules allow either guard first. Spend parry first in deterministic
+  // duels so a later parry penalty cannot erase unused dodge (or vice versa).
+  const layers = [
+    ["parry", mode === "full" ? defense.parry : 0],
+    ["dodge", mode === "full" ? defense.dodge : 0],
+    ["block", mode === "direct" ? 0 : defense.block],
+    ["armor", defense.protection],
+    ["unique", defense.bonus],
+  ] as const;
 
-  // 2) Redukcja — ordered layers selected by the damage category.
-  const reduction = calculateSelectedReduction(defense, reductionModeFor(damageType));
-  return Math.max(0, Math.round(afterResistance - reduction));
+  let capacity = 0;
+  for (const [layer, value] of layers)
+  {
+    // Current stat values cap the remaining pool. A negative layer lowers the
+    // total eligible reduction, but never refunds earlier absorption.
+    capacity += value < 0 ? value : Math.max(0, value - spent[layer]);
+  }
+  const prevented = Math.min(afterResistance, Math.max(0, capacity));
+  let remaining = prevented;
+  for (const [layer, value] of layers)
+  {
+    const absorbed = Math.min(remaining, Math.max(0, value - spent[layer]));
+    spent[layer] += absorbed;
+    remaining -= absorbed;
+  }
+  return prevented;
+}
+
+/** Calculate damage and its breakdown, using round state when supplied. */
+export function resolveDamageReduction(
+  raw: number,
+  defense: Defense | undefined,
+  damageType: DamageType,
+  defenseSpent?: RoundDefense,
+): DamageReduction
+{
+  if (bypassesDefense(damageType))
+    return { dealt: Math.max(0, Math.round(raw)), resistance: 0, reduction: 0 };
+
+  if (defenseSpent && raw > 0) defenseSpent.sources++;
+  if (!defense)
+    return { dealt: Math.max(0, Math.round(raw)), resistance: 0, reduction: 0 };
+
+  const mode = reductionModeFor(damageType);
+  const resistanceCapacity = Math.max(0, defense.resistance);
+  if (!defenseSpent)
+  {
+    const reduction = calculateSelectedReduction(defense, mode);
+    const afterResistance = raw - resistanceCapacity;
+    return {
+      dealt: afterResistance <= 0 ? 0 : Math.max(0, Math.round(afterResistance - reduction)),
+      resistance: resistanceCapacity,
+      reduction,
+    };
+  }
+
+  if (raw <= 0) return { dealt: 0, resistance: 0, reduction: 0 };
+  const resistance = defenseSpent.sources <= RESISTANCE_SOURCE_LIMIT ? Math.min(raw, resistanceCapacity) : 0;
+  const afterResistance = raw - resistance;
+  const reduction = afterResistance > 0 ? spendReduction(afterResistance, defense, mode, defenseSpent) : 0;
+  return { dealt: Math.round(afterResistance - reduction), resistance, reduction };
+}
+
+/** Reduce one source of damage. Supplying a ledger consumes the current round's defense. */
+export function reduceDamage(
+  raw: number,
+  defense: Defense | undefined,
+  damageType: DamageType,
+  defenseSpent?: RoundDefense,
+): number
+{
+  return resolveDamageReduction(raw, defense, damageType, defenseSpent).dealt;
 }
 
 /**

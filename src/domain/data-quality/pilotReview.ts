@@ -1,89 +1,153 @@
 import { canonicalJson, dataChangeSetSchema, reviewSnapshot, type ContentCollection, type DataChangeRow, type DataChangeSet } from "./dataChangeSet";
 import { effectsAuthoringSchema } from "@/domain/combat-lab/effects/effectAuthoringSchema";
 
-/** Candidate rules only. No generated row is approved for application. */
-function candidate(collection: ContentCollection, record: Record<string, unknown>)
+type CollectionRows = Map<string, Record<string, unknown>[]>;
+type CatalogEntry = Record<string, unknown>;
+type Family = readonly [ContentCollection, string, readonly number[]];
+type Candidate = {
+  proposed: DataChangeRow["proposed"];
+  summary: string;
+  unknowns: string[];
+};
+
+const common: Family[] = [
+  ["Maneuver", "Koci Instynkt", [1, 2, 3]],
+  ["Stance", "Postawa Defensywna", [1, 2, 3, 4, 5, 6]],
+  ["State", "Ostrość Umysłu", [1]],
+];
+const pilot: Family[] = [...common, ["Maneuver", "Stadne Wycie", [1, 2, 3]]];
+const warriors: Family[] = [
+  ...common, ["State", "Defensywny Rytm", [1, 2, 3]],
+  ["Maneuver", "Pełniejsza Zasłona", [1]], ["Maneuver", "Instynktowny Unik", [1]],
+  ["Maneuver", "Lewy Sierpowy", [1]], ["Maneuver", "Prawy Sierpowy", [1]],
+  ["Maneuver", "Jager", [1, 2, 3]],
+];
+
+function supported(effects: NonNullable<DataChangeRow["proposed"]["effects"]>, summary: string): Candidate
 {
-  const grade = Number(record.grade);
-  const name = record.name;
-  if (collection === "Maneuver" && name === "Koci Instynkt" && [1, 2, 3].includes(grade))
+  return { proposed: { effects, simulatable: true, unsupportedReason: null }, summary, unknowns: [] };
+}
+
+function checkSource(record: CatalogEntry, wording: string, effects: unknown): void
+{
+  if (record.description !== wording || canonicalJson(record.effects ?? null) !== canonicalJson(effects)
+    || (record.simulatable ?? null) !== (effects === null ? null : true) || record.unsupportedReason != null)
+    throw new Error("Pilot source mapping changed; review the proposal.");
+}
+
+function modeCandidate(record: CatalogEntry, grade: number): Candidate
+{
+  if (record.effects != null || record.simulatable != null) throw new Error("Pilot source mode is already assessed; review it separately.");
+  const passive = { type: "stat", mode: "self", duration: 0 };
+  switch (record.name)
   {
-    return {
-      proposed: { description: `Zwiększa niewrażliwość o 1 i odporność o ${grade}.`, effects: [{ type: "stat", mode: "self", duration: 1, immunity: 1, resistance: grade }], simulatable: true, unsupportedReason: null },
-      summary: "Candidate adds the resistance stated in each rank; duration 1 is observed data, not an accepted rule.",
-      unknowns: ["Define when the instantaneous bonus starts, when it expires and how reuse refreshes it; the stored duration 1 is not an accepted rule. Immunity 1 and resistance 1/2/3 are already stated in the source."],
-      code: "DQ-SEMANTICS",
-    };
-  }
-  if (collection === "Maneuver" && name === "Stadne Wycie" && [1, 2, 3].includes(grade))
-  {
-    return {
-      proposed: { effects: [], simulatable: false, unsupportedReason: "Silnik nie odwzorowuje pełnego działania na stado. Czas działania i wspólny limit użyć wymagają rozstrzygnięcia." },
-      summary: "Candidate explicitly withdraws the self-only approximation; original effects are retained in before values.",
-      unknowns: ["Approve withdrawal of the incomplete mapping.", "Define group targets, duration, who shares the once-per-round limit and its relation to cooldown 5."],
-      code: "DQ-SUPPORT",
-    };
-  }
-  if (collection === "Stance" && name === "Postawa Defensywna")
-  {
-    const match = /^Zwiększa odporność o (\d+), zmniejsza obrażenia o (\d+)\.$/.exec(String(record.description));
-    if (!match) throw new Error("Pilot source wording changed; review the candidate rule.");
-    return {
-      proposed: { effects: [{ type: "stat", mode: "self", duration: 0, resistance: Number(match[1]), damage: -Number(match[2]) }], simulatable: true, unsupportedReason: null },
-      summary: "Candidate preserves each rank's nonlinear numbers. Duration 0 is refreshed on the owner's turn by the current engine; it does not establish the intended mode lifetime.",
-      unknowns: [
-        "Resolve rulebook round-start activation versus engine own-turn activation/pre-or-post-attack changes, including protection before the first own turn.",
-        "Decide whether a replaced stance's modifiers expire immediately or remain until the next own turn, potentially overlapping the new stance.",
-        "Define whether the damage penalty applies to offense attacks/spells only or also direct maneuver damage, and how multiple damage components count.",
-      ], code: "DQ-SEMANTICS",
-    };
-  }
-  if (collection === "State" && name === "Ostrość Umysłu")
-  {
-    if (record.description !== "Dodaje +2 do obrażeń.") throw new Error("Pilot source wording changed; review the candidate rule.");
-    return {
-      proposed: { description: "Zwiększa obrażenia o 2.", effects: [{ type: "stat", mode: "self", duration: 0, damage: 2 }], simulatable: true, unsupportedReason: null },
-      summary: "Candidate maps the stated +2 damage during the active state; it adds no automatic Strength-derived damage.",
-      unknowns: [
-        "Resolve rulebook round-start state activation versus the engine's own-turn refresh and define the end of the active state.",
-        "Define whether +2 damage applies to offense attacks/spells only or also direct maneuver damage, and how multiple damage components count.",
-      ], code: "DQ-SEMANTICS",
-    };
+    case "Postawa Defensywna":
+    {
+      const resistance = [1, 2, 4, 6, 8, 11][grade - 1]!;
+      checkSource(record, `Zwiększa odporność o ${resistance}, zmniejsza obrażenia o ${grade}.`, null);
+      return supported([{ ...passive, resistance, physicalDamage: -grade }],
+        "Round-start stance. Apply resistance before either turn and subtract the stated amount once per physical hit.");
+    }
+    case "Defensywny Rytm":
+      checkSource(record, `Testy fechtunku -${grade}, parowanie +${grade}`, null);
+      if (!Array.isArray(record.structuredRequirements) || !record.structuredRequirements.some(
+        item => item?.kind === "rankless" && item.text === "brak tarczy"))
+        throw new Error("Shield requirement changed; review the proposal.");
+      return supported([{ ...passive, requiresNoShield: true, parry: grade, fencingTest: -grade }],
+        "Apply parry and fencing test modifiers only when fighting without a shield. Other prerequisites are for learning.");
+    case "Ostrość Umysłu":
+      checkSource(record, "Dodaje +2 do obrażeń.", null);
+      return supported([{ ...passive, physicalDamage: 2 }],
+        "Independent round-start state. Add two once per physical hit, including its maneuver, excluding spells.");
+    default: throw new Error("Unknown pilot mode.");
   }
 }
 
-export function preparePilotReview(collections: Map<string, Record<string, unknown>[]>, source: DataChangeSet["source"]): DataChangeSet
+function oldDamage(grade: number)
+{
+  return { type: "damage", damage: { amount: grade ? 1 : 0, grade, bonus: grade ? 0 : 2 }, damageType: "zwyczajne" };
+}
+
+function maneuverCandidate(record: CatalogEntry, grade: number, checkTiming: boolean): Candidate
+{
+  const instant = record.name === "Koci Instynkt" || record.name === "Instynktowny Unik";
+  if (checkTiming && (record.castTime !== (instant ? "Natychmiastowa" : "Standardowa")
+    || record.cooldown !== (record.name === "Jager" ? 6 - grade : 0)))
+    throw new Error("Maneuver timing changed; review the proposal.");
+  const untilRoundEnd = { type: "stat", mode: "self", duration: 1, roundEnd: true };
+  switch (record.name)
+  {
+    case "Koci Instynkt":
+      checkSource(record, `Dodaje 1 niewrażliwości${grade === 1 ? "" : " i"} ${grade} odporności.`,
+        [{ type: "stat", mode: "self", duration: 1, immunity: 1 }]);
+      return supported([{ ...untilRoundEnd, refreshGroup: "koci-instynkt", immunity: 1, resistance: grade }],
+        "From the triggering attack until round end. Refresh without stacking.");
+    case "Pełniejsza Zasłona":
+      checkSource(record, "Dodaje 1k2 parowania.", [oldDamage(1)]);
+      return supported([{ ...untilRoundEnd, parryDieGrade: 1 }], "Roll once when declared. Add to parry until round end.");
+    case "Instynktowny Unik":
+      checkSource(record, "Dodaje 1k6 do uników.", [oldDamage(3)]);
+      return supported([{ ...untilRoundEnd, dodgeDieGrade: 3 }], "Roll once in reaction. Add to dodge until round end.");
+    case "Lewy Sierpowy":
+    case "Prawy Sierpowy":
+    {
+      const left = record.name === "Lewy Sierpowy";
+      checkSource(record, left ? "Dodaje 1k2 obrażeń, odejmuje 1 parowania." : "Dodaje 2 obrażenia, odejmuje 2 parowania.",
+        [oldDamage(left ? 1 : 0)]);
+      const bonus: Record<string, number> = left ? { grade: 1 } : { bonus: 2 };
+      return supported([{ ...untilRoundEnd, parry: left ? -1 : -2 }, { type: "roll", modifier: "meleeDamage", ...bonus }],
+        "Penalize parry on declaration until round end, even without a hit. Add damage to one melee blow.");
+    }
+    case "Jager":
+    {
+      const example = grade === 1
+        ? "Pozwala dodać wybraną widmową kość obrażeń, ale odejmuje (ragnę tej kości)-2 precyzji, to znaczy że na przykład dodając kość 1k10 do strzału podlegasz karze 5-2=3 precyzji."
+        : `Pozwala dodać wybraną kość obrażeń ale odejmuje maksymalną wartość kości dzieloną na dwa precyzji, to znaczy że na przykład dodając kość 1k10 do strzału podlegasz karze 5 precyzji (Max Kość 1k${grade * 10}).`;
+      checkSource(record, example, grade === 1 ? [oldDamage(5)] : [oldDamage(5), oldDamage(grade * 5)]);
+      return {
+        proposed: { effects: [], simulatable: false, unsupportedReason: "Wybór kości i powiązana kara do Precyzji nie są obsługiwane." },
+        summary: "One chosen die belongs to one successful shot. Penalize only its hit test. Examples and limits never add independent hits.",
+        unknowns: ["Review withdrawal until die range, phantom status and weapon eligibility can be implemented for a selected shot."],
+      };
+    }
+    case "Stadne Wycie":
+      checkSource(record, `Dodaje 1 odporności${grade === 1 ? "" : ` i ${grade - 1} redukcji`} każdemu ze stada. Tylko jedno na rundę.`,
+        [{ type: "stat", mode: "self", duration: 1, resistance: 1 }]);
+      return {
+        proposed: { effects: [], simulatable: false, unsupportedReason: "Silnik nie odwzorowuje pełnego działania na stado. Czas działania i wspólny limit użyć wymagają rozstrzygnięcia." },
+        summary: "Candidate withdraws the incomplete self-only approximation.",
+        unknowns: ["Approve withdrawal of the incomplete mapping.", "Define group targets, duration, who shares the once-per-round limit and its relation to cooldown 5."],
+      };
+    default: throw new Error("Unknown pilot maneuver.");
+  }
+}
+
+/** Generate an effects-only review. Both human decisions always remain pending. */
+export function preparePilotReview(
+  collections: CollectionRows, source: DataChangeSet["source"], selection: "pilot" | "warriors" = "pilot",
+): DataChangeSet
 {
   const rows: DataChangeRow[] = [];
-  for (const collection of ["Maneuver", "Stance", "State"] as const)
+  for (const [collection, name, expected] of selection === "warriors" ? warriors : pilot)
   {
-    for (const record of collections.get(collection) ?? [])
+    const family = (collections.get(collection) ?? []).filter(record => record.name === name);
+    const grades = family.map(record => record.grade).sort((a, b) => Number(a) - Number(b));
+    if (canonicalJson(grades) !== canonicalJson(expected)) throw new Error("Pilot family inventory changed; review all ranks together.");
+    for (const record of family)
     {
-      const proposal = candidate(collection, record);
-      if (!proposal) continue;
-      // Catch rank-family content changes rather than silently reusing an old
-      // proposal against a new source with different mechanical meaning.
-      if (collection === "Maneuver")
-      {
-        const grade = Number(record.grade);
-        const expected = record.name === "Koci Instynkt"
-          ? `Dodaje 1 niewrażliwości${grade === 1 ? "" : " i"} ${grade} odporności.`
-          : `Dodaje 1 odporności${grade === 1 ? "" : ` i ${grade - 1} redukcji`} każdemu ze stada. Tylko jedno na rundę.`;
-        const effects = record.name === "Koci Instynkt"
-          ? [{ type: "stat", mode: "self", duration: 1, immunity: 1 }]
-          : [{ type: "stat", mode: "self", duration: 1, resistance: 1 }];
-        if (record.description !== expected || canonicalJson(record.effects) !== canonicalJson(effects) || record.simulatable !== true) throw new Error("Pilot source mapping changed; review the proposal.");
-      }
-      if (collection !== "Maneuver" && (record.effects != null || record.simulatable != null)) throw new Error("Pilot source mode is already assessed; review it separately.");
+      const grade = Number(record.grade);
+      const proposal = collection === "Maneuver"
+        ? maneuverCandidate(record, grade, selection === "warriors")
+        : modeCandidate(record, grade);
       const snapshot = reviewSnapshot(record);
       effectsAuthoringSchema.parse(proposal.proposed.effects);
       rows.push({
         reviewId: `${collection}-${record.id}`,
-        collection, id: String(record.id), identityAssertions: { name: String(record.name), grade: Number(record.grade) },
+        collection, id: String(record.id), identityAssertions: { name, grade },
         expectedHash: snapshot.hash, before: snapshot.content, context: snapshot.context,
         proposed: proposal.proposed,
         changeKind: "mapping", reviewState: proposal.unknowns.length > 0 ? "needs-decision" : "unassessed",
-        issues: [{ code: proposal.code, path: "effects", severity: "blocker", evidence: proposal.summary, resolution: null }],
+        issues: [{ code: proposal.proposed.simulatable ? "DQ-SEMANTICS" : "DQ-SUPPORT", path: "effects", severity: "blocker", evidence: proposal.summary, resolution: null }],
         mechanics: { summary: proposal.summary, unknowns: proposal.unknowns },
         review: { content: { reviewer: "", decision: "pending", evidence: "" }, application: { reviewer: "", decision: "pending", evidence: "" }, acceptedRule: "" },
         verification: { schemaRevision: source.sourceRevision, engineRevision: source.sourceRevision, checks: [
@@ -93,14 +157,6 @@ export function preparePilotReview(collections: Map<string, Record<string, unkno
       });
     }
   }
-  for (const [collection, name, expected] of [
-    ["Maneuver", "Koci Instynkt", [1, 2, 3]], ["Maneuver", "Stadne Wycie", [1, 2, 3]],
-    ["Stance", "Postawa Defensywna", [1, 2, 3, 4, 5, 6]], ["State", "Ostrość Umysłu", [1]],
-  ] as const)
-  {
-    const grades = rows.filter(row => row.collection === collection && row.identityAssertions.name === name).map(row => row.identityAssertions.grade).sort((a, b) => a - b);
-    if (canonicalJson(grades) !== canonicalJson(expected)) throw new Error("Pilot family inventory changed; review all ranks together.");
-  }
-  rows.sort((left, right) => left.collection.localeCompare(right.collection) || left.identityAssertions.name.localeCompare(right.identityAssertions.name) || left.identityAssertions.grade - right.identityAssertions.grade);
-  return dataChangeSetSchema.parse({ schemaVersion: 1, batchId: `pilot-${source.exportCreatedAt}`, source, rows });
+  rows.sort((a, b) => a.collection.localeCompare(b.collection) || a.identityAssertions.name.localeCompare(b.identityAssertions.name) || a.identityAssertions.grade - b.identityAssertions.grade);
+  return dataChangeSetSchema.parse({ schemaVersion: 1, batchId: `${selection}-${source.exportCreatedAt}`, source, rows });
 }

@@ -17,6 +17,8 @@ export type CombatantSelection =
   characterId: string;
   characterName: string;
   attackKind: AttackKind;
+  /** Shield declared for this simulation. Undefined means no declaration. */
+  usesShield?: boolean;
   /** Which offense profile to lead with (defaults to the character's default). */
   offenseId?: string;
   /** Which defense profile to guard with (defaults to the character's default). */
@@ -34,9 +36,8 @@ export type CombatantSelection =
   /** Starting stance/state for this run (chosen from the library in the picker). */
   stance?: SnapshotMode;
   /**
-   * Extra stances this fighter may switch into mid-fight. Changing stance is a
-   * move-like action in the rulebook; with an empty repertoire the engine simply
-   * never offers it, so the default behaviour is unchanged.
+   * Stances the fighter may declare at round start. Without a repertoire
+   * there is no change to offer.
    */
   stanceRepertoire?: SnapshotMode[];
   state?: SnapshotMode;
@@ -57,6 +58,7 @@ export function buildSnapshotFromSelection(character: Character, selection: Comb
 {
   const snapshot = toCombatantSnapshot(character, {
     attackKind: selection.attackKind,
+    usesShield: selection.usesShield,
     overrideActiveBuffProfileIds: selection.activeBuffProfileIds,
     extraBuffProfiles: selection.extraBuffProfiles,
     startingResources: selection.startingResources,

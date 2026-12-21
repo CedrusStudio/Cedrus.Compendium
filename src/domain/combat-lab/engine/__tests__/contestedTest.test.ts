@@ -119,6 +119,21 @@ describe("żywe atrybuty w teście spornym", () => {
       .toBeGreaterThan(expectedSideResult(skills({ fencing: s(5) }), { pool: [{ anyOf: [ref("attributes", "fencing")] }] }));
   });
 
+
+  it.each([-2, 2])("applies a test-only Fencing modifier of %i to the opposed result", (fencingTest) => {
+    const source = createRuntime(makeSnapshot("A", { attributes: { fencing: s(5) } }));
+    const target = createRuntime(makeSnapshot("B", { attributes: { reflex: s(5) } }));
+    const log = new CombatLogBuilder(1);
+    const context = { random: () => 0, log };
+
+    applyEffects([{ type: "stat", mode: "self", duration: 1, fencingTest }], source, target, context);
+    applyEffects([contested()], source, target, context);
+
+    const test = log.build().events.find(event => event.kind === "contestedTest");
+    expect(test).toMatchObject({ attackerResult: 6 + fencingTest, defenderResult: 6, win: fencingTest > 0 });
+    expect(source.snapshot.skills.attributes.fencing).toEqual(s(5));
+  });
+
   it("wygrywa test, który bez buffa by przegrał", () => {
     const attacker = () => createRuntime(makeSnapshot("A", { attributes: { fencing: s(1) } }));
     const defender = () => createRuntime(makeSnapshot("B", { attributes: { reflex: s(20) } }));
@@ -211,6 +226,21 @@ describe("resolveSaveTest() / applyEffect save", () => {
     const r = resolveSaveTest(skills({ fortitude: s(30) }), save(), createRng(1).next);
     expect(r.failed).toBe(false);
     expect(r.failMargin).toBe(0);
+  });
+
+
+  it.each([-2, 2])("applies a test-only Fencing modifier of %i to the saving combatant", (fencingTest) => {
+    const source = createRuntime(makeSnapshot("A"));
+    const target = createRuntime(makeSnapshot("B", { attributes: { fencing: s(6) } }));
+    const log = new CombatLogBuilder(1);
+    const context = { random: () => 0, log };
+
+    applyEffects([{ type: "stat", mode: "target", duration: 1, fencingTest }], source, target, context);
+    applyEffects([save({ pool: { pool: [{ anyOf: [ref("attributes", "fencing")] }] } })], source, target, context);
+
+    const test = log.build().events.find(event => event.kind === "saveTest");
+    expect(test).toMatchObject({ targetId: "B", roll: 7 + fencingTest, st: 7, failed: fencingTest < 0 });
+    expect(target.currentHp).toBe(target.snapshot.maxHp - (fencingTest < 0 ? 3 : 0));
   });
 
   it("applies onFail damage to the target that fails", () => {

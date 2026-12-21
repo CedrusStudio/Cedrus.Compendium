@@ -45,6 +45,9 @@ const CHARACTERISTIC_LABELS =
   spellborn: "czarokrwistość",
 } as const satisfies Record<keyof Characteristics, string>;
 
+export const FENCING_TEST_LABEL = "testy Fechtunku";
+export const PHYSICAL_DAMAGE_LABEL = "obrażenia ataku fizycznego";
+
 export const STAT_BUFF_ATTRIBUTES = Object.keys(ATTRIBUTE_LABELS) as (keyof Attributes)[];
 export const STAT_BUFF_CHARACTERISTICS = Object.keys(CHARACTERISTIC_LABELS) as (keyof Characteristics)[];
 
@@ -54,31 +57,60 @@ export function statBuffLabel(key: keyof Attributes | keyof Characteristics): st
   return (ATTRIBUTE_LABELS as Record<string, string>)[key] ?? (CHARACTERISTIC_LABELS as Record<string, string>)[key] ?? key;
 }
 
-export function statEffectToProfile(effect: StatBuffEffect): BuffProfile
+export const STAT_BUFF_DEFENSE_DICE = [
+  { field: "parryDieGrade", stat: "parry", label: "parowanie" },
+  { field: "dodgeDieGrade", stat: "dodge", label: "unik" },
+] as const;
+
+export type StatBuffDefenseRolls = Partial<Record<(typeof STAT_BUFF_DEFENSE_DICE)[number]["stat"], number>>;
+
+export function canApplyStatEffect(effect: StatBuffEffect, usesShield: boolean | undefined): boolean
+{
+  return !effect.requiresNoShield || usesShield === false;
+}
+
+export function statEffectDefenseRolls(effect: StatBuffEffect, dieValue: (grade: number) => number): StatBuffDefenseRolls
+{
+  const rolls: StatBuffDefenseRolls = {};
+  for (const { field, stat } of STAT_BUFF_DEFENSE_DICE)
+  {
+    const grade = effect[field];
+    if (grade !== undefined) rolls[stat] = dieValue(grade);
+  }
+  return rolls;
+}
+
+export function statEffectToProfile(effect: StatBuffEffect, defenseRolls: StatBuffDefenseRolls = {}): BuffProfile
 {
   const base = createDefaultBuffProfile();
   // Deterministic id from the effect's content (mode + non-zero deltas), so that
   // re-applying the SAME inline buff refreshes its duration instead of stacking
   // a second copy (Entity.id is readonly → set it via spread, not assignment).
-  const id = `stat:${effect.mode}:` + statEffectDeltas(effect).map(([label, value]) => `${label}=${value}`).join(",");
+  const idParts = statEffectDeltas(effect).map(([label, value]) => `${label}=${value}`);
+  for (const { field } of STAT_BUFF_DEFENSE_DICE)
+  {
+    const grade = effect[field];
+    if (grade !== undefined) idParts.push(`${field}=${grade}`);
+  }
+  const id = `stat:${effect.mode}:${idParts.join(",")}`;
   const profile: BuffProfile = { ...base, id };
   profile.name = effect.mode === "self" ? "Manewr — wzmocnienie" : "Manewr — osłabienie";
 
   if (effect.block) profile.defense.block = effect.block;
-  if (effect.parry) profile.defense.parry = effect.parry;
-  if (effect.dodge) profile.defense.dodge = effect.dodge;
+  profile.defense.parry = (effect.parry ?? 0) + (defenseRolls.parry ?? 0);
+  profile.defense.dodge = (effect.dodge ?? 0) + (defenseRolls.dodge ?? 0);
   if (effect.protection) profile.defense.protection = effect.protection;
   if (effect.resistance) profile.defense.resistance = effect.resistance;
   if (effect.immunity) profile.defense.immunity = effect.immunity;
 
-  if (effect.damage) profile.offense.damageBonus.bonus = effect.damage;
+  profile.offense.damageBonus.bonus = (effect.damage ?? 0) + (effect.physicalDamage ?? 0);
   if (effect.diceGrade) profile.offense.leadingWeapon.grade = effect.diceGrade;
   if (effect.critPower) profile.offense.leadingWeapon.criticalPower = effect.critPower;
   if (effect.critRange) profile.offense.leadingWeapon.criticalRange = effect.critRange;
 
-  // Wszystko ląduje w `.value`, nigdy w `.testBonus`: podręcznikowe „zwiększa
-  // fechtunek o 1" podnosi samą cechę, a premia tylko do testów rozjechałaby się
-  // z kartą postaci.
+  if (effect.fencingTest) profile.attributes.fencing.testBonus = effect.fencingTest;
+
+  // „Zwiększa fechtunek o 1" podnosi samą cechę.
   for (const key of STAT_BUFF_ATTRIBUTES)
   {
     const delta = effect[key];
@@ -107,11 +139,13 @@ export function statEffectDeltas(effect: StatBuffEffect): [string, number][]
     ["odporność", effect.resistance ?? 0],
     ["niewrażliwość", effect.immunity ?? 0],
     ["obrażenia", effect.damage ?? 0],
+    [PHYSICAL_DAMAGE_LABEL, effect.physicalDamage ?? 0],
     ["ranga kości", effect.diceGrade ?? 0],
     ["siła krytyka", effect.critPower ?? 0],
     ["szansa krytyka", effect.critRange ?? 0],
     ["bez krytyka", effect.critDisabled ? 1 : 0],
     ["bariera", effect.barrier ?? 0],
+    [FENCING_TEST_LABEL, effect.fencingTest ?? 0],
     ...STAT_BUFF_ATTRIBUTES.map(key => [statBuffLabel(key), effect[key] ?? 0] as [string, number]),
     ...STAT_BUFF_CHARACTERISTICS.map(key => [statBuffLabel(key), effect[key] ?? 0] as [string, number]),
   ];

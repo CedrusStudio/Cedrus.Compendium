@@ -11,19 +11,14 @@ import type { ManeuverDefinition } from "@/domain/combat-lab/effects/ManeuverDef
 import type { ForbiddenActionKind } from "@/domain/combat-lab/effects/Effect";
 import type { SnapshotMode, SnapshotSpell } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { CombatantRuntime } from "@/domain/combat-lab/engine/CombatState";
-import { canAct, isStaggered } from "@/domain/combat-lab/engine/CombatState";
+import { canAct, isStaggered, modeApplies } from "@/domain/combat-lab/engine/CombatState";
 
 export type Action =
   | { kind: "attack" }
   | { kind: "ranged" }
   | { kind: "maneuver"; maneuver: ManeuverDefinition }
   | { kind: "spell"; spell: SnapshotSpell }
-  /**
-   * Switching stance. A MOVE-like action per the rulebook: it costs neither the
-   * attack nor the maneuver budget, so it goes nowhere near `canUseCastable`.
-   * Its only limits are the timing rule in `runCombat` (once per turn, before
-   * the attack XOR after it) and having somewhere to switch to.
-   */
+  /** Stance declarations at round start cost no attack or maneuver. */
   | { kind: "stanceChange"; stance: SnapshotMode }
   | { kind: "pass" };
 
@@ -51,6 +46,8 @@ export function availableProactiveManeuvers(runtime: CombatantRuntime): Action[]
   const actions: Action[] = [];
   for (const maneuver of runtime.snapshot.maneuvers)
   {
+    if (runtime.snapshot.attackKind !== "melee"
+      && maneuver.effects.some(e => e.type === "roll" && e.modifier === "meleeDamage")) continue;
     if (!isReactiveManeuver(maneuver) && canUseCastable(maneuver, runtime.usedCastables) && !isTagForbidden(runtime, maneuver.tags, "maneuvers"))
     {
       actions.push({ kind: "maneuver", maneuver });
@@ -62,7 +59,7 @@ export function availableProactiveManeuvers(runtime: CombatantRuntime): Action[]
 /** Whether a `forbidAction` ban currently locks this kind of action. */
 export function isActionForbidden(runtime: CombatantRuntime, action: ForbiddenActionKind): boolean
 {
-  return runtime.forbiddenActions.some(ban => ban.action === action);
+  return runtime.forbiddenActions.some(ban => ban.action === action && modeApplies(runtime, ban));
 }
 
 /**
@@ -79,7 +76,7 @@ export function isTagForbidden(runtime: CombatantRuntime, tags: string[] | undef
   const owned = new Set(tags.map(tag => tag.trim().toLowerCase()));
 
   return runtime.forbiddenTags.some(ban =>
-    (ban.scope === "all" || ban.scope === scope) && owned.has(ban.tag.trim().toLowerCase()));
+    modeApplies(runtime, ban) && (ban.scope === "all" || ban.scope === scope) && owned.has(ban.tag.trim().toLowerCase()));
 }
 
 /**
@@ -135,8 +132,7 @@ export function availableSpells(runtime: CombatantRuntime): SpellAction[]
  * more than one stance, which is the honest default: a fighter who brought a
  * single stance has nothing to change to.
  *
- * The timing rule (once per turn, before the attack XOR after it) is NOT checked
- * here — `runCombat` owns it, because only the turn knows which window it is in.
+ * Round preparation offers this choice once, before either combatant acts.
  * A staggered combatant cannot move, so it cannot change stance either.
  */
 export function availableStanceChanges(runtime: CombatantRuntime): Action[]

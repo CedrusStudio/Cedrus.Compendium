@@ -11,16 +11,16 @@
  *
  * Distance ST comes from the rulebook table (Blisko 3 / Normalny 5 / Daleki 8 /
  * Skraj 12); it is passed in (Scenario Builder will own real positioning).
- * Pure + deterministic (injected rng).
+ * Randomness is injected. Only damage on a hit can spend the optional round ledger.
  */
 
 import type { CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
-import { selectDefaultOffense, selectDefaultDefense } from "@/domain/combat-lab/engine/CombatantSnapshot";
+import { selectDefaultOffense } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { Offense } from "@/domain/characters/combat/Offense";
 import type { DamageType, RollModifierEffect } from "@/domain/combat-lab/effects/Effect";
 import { applyImmunity, rollOffenseWithModifiers, stripCritical } from "@/domain/combat-lab/engine/rollOffense";
-import { reduceDamage } from "@/domain/combat-lab/engine/damage";
-import { effectiveOffense, effectiveDefense, effectivePrecision, effectiveReflex } from "@/domain/combat-lab/engine/buffs";
+import { reduceDamage, type RoundDefense } from "@/domain/combat-lab/engine/damage";
+import { effectiveOffense, defenseForHit, effectivePrecision, effectiveReflex } from "@/domain/combat-lab/engine/buffs";
 import type { BuffProfile } from "@/domain/characters/buffs/BuffProfile";
 import { roll } from "@/domain/characters/combat/Offense";
 import { getStatisticTotalTestValue } from "@/domain/characters/statistics/Statistic";
@@ -45,9 +45,12 @@ export type RangedAttackOptions =
   category: DamageType;
   /** Attacker staggered → one fewer weapon die. */
   attackerStaggered?: boolean;
+  defenderStaggered?: boolean;
   /** Active buff/debuff profiles on the attacker / defender. */
   attackerBuffs?: BuffProfile[];
   defenderBuffs?: BuffProfile[];
+  /** Optional ledger shared by all damage sources against this defender this round. */
+  defenseSpent?: RoundDefense;
   /** Roll modifiers (T2b) applied to the DAMAGE roll on a hit. */
   rollMods?: RollModifierEffect[];
   /** Override the attacker's offense (e.g. a spell's resolved offense) instead of the default weapon. */
@@ -83,12 +86,11 @@ export function resolveRangedAttack(
 
   const buffedOffense = effectiveOffense(baseOffense, options.attackerBuffs ?? []);
   const offense = options.suppressCrit ? stripCritical(buffedOffense) : buffedOffense;
-  const rawDefense = selectDefaultDefense(defender);
-  const defense = rawDefense ? effectiveDefense(rawDefense, options.defenderBuffs ?? []) : undefined;
+  const defense = defenseForHit(defender, options.defenderBuffs ?? [], !!options.defenderStaggered);
   const diceToRemove = (defense?.immunity ?? 0) + (options.attackerStaggered ? 1 : 0);
   const rolledOffense = diceToRemove > 0 ? applyImmunity(offense, diceToRemove) : offense;
   const rolled = rollOffenseWithModifiers(rolledOffense, random, options.rollMods ?? []);
-  const dealt = reduceDamage(rolled.total, defense, options.category);
+  const dealt = reduceDamage(rolled.total, defense, options.category, options.defenseSpent);
 
   return {
     hit: true,

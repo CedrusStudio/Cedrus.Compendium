@@ -180,18 +180,12 @@ No build, browser rerun, live import/apply or deployment ran for this boundary.
 
 [PR #116](https://github.com/CedrusStudio/Cedrus.Compendium/pull/116) landed in `b93986c`. The [owner-decision worksheet](data-quality-pilot-decisions.md) records five family-level choices and the technical acceptance still required.
 
-Ten new characterization tests exercise the generated mode candidates against the real
-engine. They preserve the six nonlinear defensive ranks and state +2 damage, show no
-per-turn accumulation, verify independent slots and immutable snapshots, and expose timing,
-stance-exit and direct-damage scope differences. The rulebook says round-start activation;
-the existing simulator plan/engine uses pre/post-attack stance changes and own-turn mode
-refresh. Deciding the current rule belongs to the game owner. These tests describe current
-behavior and do not establish semantic acceptance or authorize a backfill.
-
-Pilot generation now records unresolved decisions on all thirteen rows, rather than only
-the previous six maneuver rows. It leaves content/application approval pending and semantic
-engine verification `NOT_RUN`. The original COMP-Q6 counts/results above remain historical
-evidence for that implementation; they are not new runs of this stage.
+The original characterization in #116 exposed stance timing and damage-scope
+differences. W2 implements round-start declarations, scoped physical modifiers and
+per-round defense in the simulator. The [current decision worksheet](data-quality-pilot-decisions.md)
+records the remaining content and acceptance questions. The original thirteen-row
+pilot and the W2 selection are separate drafts. Both preserve pending approvals,
+and the generator leaves semantic engine checks at `NOT_RUN` until evidence is reviewed.
 
 The disposable MongoDB launcher creates a uniquely named local replica-set container,
 overrides inherited database URLs, rejects remote contexts and skipped test runs, and

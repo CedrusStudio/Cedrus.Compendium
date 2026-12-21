@@ -67,6 +67,13 @@ export function rollOffense(offense: Offense, random: RandomSource): OffenseRoll
  */
 export function applyImmunity(offense: Offense, immunity: number): Offense
 {
+  return removeDice(offense, immunity, []);
+}
+
+/** Ordinary dice granted by a maneuver share the attack's immunity selection.
+ * Only temporary dice and the cloned offense are mutated. */
+function removeDice(offense: Offense, immunity: number, extra: { amount: number; grade: number; isPhantom: boolean }[]): Offense
+{
   let toRemove = Math.max(0, Math.floor(immunity));
   if (toRemove === 0) return offense;
 
@@ -79,7 +86,7 @@ export function applyImmunity(offense: Offense, immunity: number): Offense
   };
 
   // Removable components (non-phantom, with dice), smallest grade first.
-  const components = [next.leadingWeapon, next.secondaryWeapon, next.damageBonus, next.additionalDamageBonus]
+  const components = [next.leadingWeapon, next.secondaryWeapon, next.damageBonus, next.additionalDamageBonus, ...extra]
     .filter((c): c is NonNullable<typeof c> => !!c && !c.isPhantom && c.amount > 0)
     .sort((a, b) => a.grade - b.grade);
 
@@ -94,6 +101,17 @@ export function applyImmunity(offense: Offense, immunity: number): Offense
   return next;
 }
 
+export function rollMeleeDamage(
+  offense: Offense, immunity: number, random: RandomSource, mods: RollModifierEffect[],
+): { total: number; critical: boolean }
+{
+  const additions = mods.flatMap(mod => mod.modifier === "meleeDamage"
+    ? [{ amount: mod.grade ? 1 : 0, grade: mod.grade ?? 0, bonus: mod.bonus ?? 0, isPhantom: false }]
+    : []);
+  const base = removeDice(offense, immunity, additions);
+  return rollOffenseWithModifiers(base, random, mods, additions);
+}
+
 /**
  * Roll an offense applying T2b roll modifiers deterministically:
  *   - advantage/disadvantage → roll the whole offense twice, keep higher/lower total;
@@ -105,16 +123,26 @@ export function rollOffenseWithModifiers(
   offense: Offense,
   random: RandomSource,
   rollMods: RollModifierEffect[],
+  additions: readonly DamageSpec[] = [],
 ): { total: number; critical: boolean }
 {
   const hasAdvantage = rollMods.some(m => m.modifier === "advantage");
   const hasDisadvantage = rollMods.some(m => m.modifier === "disadvantage");
 
-  const first = rollOffense(offense, random);
+  // A maneuver die is part of each candidate blow. The separate extraDie
+  // modifier still grants its single roll after the winning blow is selected.
+  function rollBlow()
+  {
+    const result = rollOffense(offense, random);
+    for (const extra of additions) result.total += rollDamageSpec(extra, random);
+    return result;
+  }
+
+  const first = rollBlow();
   let chosen = first;
   if (hasAdvantage || hasDisadvantage)
   {
-    const second = rollOffense(offense, random);
+    const second = rollBlow();
     chosen = hasAdvantage
       ? (second.total > first.total ? second : first)
       : (second.total < first.total ? second : first);

@@ -26,7 +26,7 @@ export type SavedPolicy =
 };
 
 /** Bump on simulation rule changes, independently of the result's JSON schema. */
-export const COMBAT_RULES_VERSION = "duel-2";
+export const COMBAT_RULES_VERSION = "duel-3";
 
 export type SavedSimulationConfiguration =
 {

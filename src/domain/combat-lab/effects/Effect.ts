@@ -166,10 +166,20 @@ export type StatBuffEffect =
   mode: "self" | "target";
   /** Duration in rounds. */
   duration: number;
+  /** Ends with the current round, even if the recipient still has a turn. */
+  roundEnd?: boolean;
+  /** Requires explicit confirmation that the source fights without a shield. */
+  requiresNoShield?: boolean;
+  /** Reuse one round-long self buff across ranks instead of adding multiple profiles. */
+  refreshGroup?: string;
   // Defence layers.
   block?: number;
   parry?: number;
   dodge?: number;
+  /** One parry bonus die rolled on application (k = grade × 2). */
+  parryDieGrade?: number;
+  /** One dodge bonus die rolled on application (k = grade × 2). */
+  dodgeDieGrade?: number;
   protection?: number;
   resistance?: number;
   /** Niewrażliwość — removes attacker dice before the roll. */
@@ -177,6 +187,8 @@ export type StatBuffEffect =
   // Offence.
   /** Flat damage bonus. */
   damage?: number;
+  /** Flat damage modifier applied once to a successful physical attack. */
+  physicalDamage?: number;
   /** Leading-weapon dice rank (k = rank × 2). */
   diceGrade?: number;
   /** Critical power (premia obrażeń krytyka). */
@@ -193,9 +205,8 @@ export type StatBuffEffect =
    * editor addresses fields by `path`, so nesting would buy nothing and cost a
    * component change.
    *
-   * Every value lands in the statistic's `.value`, never `.testBonus` — the
-   * rulebook's „zwiększa fechtunek o 1" raises the stat itself, and a bonus that
-   * applied only to tests would quietly diverge from the character sheet.
+   * Attribute and characteristic fields modify the statistic itself. A separate
+   * test-only field changes only the test bonus.
    *
    * There is no `harmonia`: the library uses it as a fighting STYLE tag, not a
    * statistic, so the Medytacji/Góry families stay unsimulatable until the model
@@ -205,6 +216,8 @@ export type StatBuffEffect =
   reflex?: number;
   initiative?: number;
   fencing?: number;
+  /** Flat modifier to Fencing tests, independent of the Fencing attribute. */
+  fencingTest?: number;
   artifice?: number;
   martialArt?: number;
   horsemanship?: number;
@@ -311,13 +324,15 @@ export type ForbiddenActionKind = "attack" | "maneuvers" | "stanceChange" | "spe
  *   - "disadvantage" → roll twice, keep the lower total.
  *   - "extraDie"     → add one weapon die of rank `grade` (k = grade × 2).
  */
-export type RollModifierKind = "advantage" | "disadvantage" | "extraDie";
+export type RollModifierKind = "advantage" | "disadvantage" | "extraDie" | "meleeDamage";
 
 export type RollModifierEffect =
 {
   type: "roll";
   modifier: RollModifierKind;
-  /** For "extraDie": rank of the added die (k = grade × 2). Defaults to 3 (k6). */
+  /** Melee damage adds a flat bonus or one ordinary damage die to the next blow. */
+  bonus?: number;
+  /** Die rank. Only the legacy extraDie modifier defaults to rank 3 (k6). */
   grade?: number;
 };
 

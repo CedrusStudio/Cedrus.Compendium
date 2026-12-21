@@ -53,8 +53,8 @@ export type SnapshotSpell =
 /**
  * An active stance/state resolved for the simulation: its name, the starting
  * grade, and the rank family (effects per grade) so a rank-up can swap to the
- * grade+1 variant. Its effects are auto-cast at the start of every turn (see
- * engine-model-gaps §1). Built by the app layer from the loaded stance library.
+ * grade+1 variant. Ongoing effects apply before either turn, other effects on the
+ * wearer's turn. Built by the app layer from the loaded stance library.
  */
 export type SnapshotMode =
 {
@@ -90,15 +90,16 @@ export type CombatantSnapshot =
   maneuvers: ManeuverDefinition[];
   /** Castable damage spells resolved to combat actions (empty if none / no specs loaded). */
   spells: SnapshotSpell[];
-  /** Active stance for this run (its effects are auto-cast each turn). */
+  /** Initial stance. Ongoing bonuses are resolved at round start. */
   stance?: SnapshotMode;
   /**
    * Stances this fighter may switch INTO mid-fight (the starting one included,
-   * harmlessly — `availableStanceChanges` filters out whatever is active). The
-   * rulebook makes changing stance a move-like action; without a repertoire
+   * harmlessly — `availableStanceChanges` filters out whatever is active). Without a repertoire
    * there is simply nothing to change to, which is the default.
    */
   stanceOptions?: SnapshotMode[];
+  /** Shield in use for this scenario. Omitted means unknown, including legacy snapshots. */
+  usesShield?: boolean;
   /** Active state for this run (independent slot from the stance). */
   state?: SnapshotMode;
   initiative: Statistic;
@@ -166,8 +167,9 @@ export type SnapshotOptions =
   /** Active stance/state for this run, pre-resolved to rank families by the app
    * layer (the character sheet doesn't carry them — chosen in the picker). */
   stance?: SnapshotMode;
-  /** Stances available to switch into mid-fight (move-like action). */
+  /** Stances available to switch into at round start. */
   stanceOptions?: SnapshotMode[];
+  usesShield?: boolean;
   state?: SnapshotMode;
 };
 
@@ -245,6 +247,7 @@ export function toCombatantSnapshot(character: Character, options: SnapshotOptio
     stance: options.stance,
     stanceOptions: options.stanceOptions,
     state: options.state,
+    usesShield: options.usesShield,
     initiative: buffed.attributes.initiative,
     precision: buffed.attributes.precision,
     reflex: buffed.attributes.reflex,

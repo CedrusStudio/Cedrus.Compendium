@@ -218,6 +218,22 @@ an output file. Supply the exact code revision corresponding to the source revie
 node --import ./scripts/ts-alias-hooks.mjs scripts/prepare-data-review.ts --from-backup=backup/<snapshot> --source-revision=<40-character-SHA> --out=backup/review/pilot.json
 ```
 
+For the [W2 warrior review](../features-to-implement/data-quality-pilot-decisions.md#warrior-review),
+put `--warriors` first. Use the exact revision of the generator and engine you are
+verifying. The export timestamp and each original content hash identify the data.
+Keep this draft separate from the original pilot because their targets overlap.
+
+```powershell
+$revision = git rev-parse HEAD
+node --import ./scripts/ts-alias-hooks.mjs scripts/prepare-data-review.ts --warriors --from-backup=backup/<snapshot> --source-revision=$revision --out=backup/review/warriors.json
+```
+
+This selection generates twenty effect proposals, including explicit unsupported
+candidates for Jager. Nothing runs against the database. The review must retain
+both pending decisions until the exact rows and verification evidence are assessed.
+The W1 editorial comparison remains a separate document. A changed source
+description, effect, rank inventory or activation context may require new review.
+
 The pilot covers all reviewed ranks of Koci Instynkt, Stadne Wycie, Postawa Defensywna and
 Ostrość Umysłu. It preserves source prose and before values, nonlinear rank numbers and
 explicit rule questions. No row is approved automatically. Content/application approvals,

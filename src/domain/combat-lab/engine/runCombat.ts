@@ -13,23 +13,23 @@
  *   - A downed combatant cannot act.
  */
 
-import type { CombatantSnapshot, SnapshotMode } from "@/domain/combat-lab/engine/CombatantSnapshot";
+import type { CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { CombatLog, CombatEndReason } from "@/domain/combat-lab/engine/CombatLog";
 import { CombatLogBuilder } from "@/domain/combat-lab/engine/CombatLog";
 import type { CombatState, CombatantRuntime } from "@/domain/combat-lab/engine/CombatState";
-import { createRuntime, canAct, isStaggered, activeBuffProfiles, tickForbiddenTags, tickForbiddenActions } from "@/domain/combat-lab/engine/CombatState";
+import { createRuntime, canAct, isStaggered, activeBuffProfiles, modeApplies, tickForbiddenActions, tickForbiddenTags } from "@/domain/combat-lab/engine/CombatState";
 import { createRng } from "@/domain/combat-lab/rng/Rng";
 import { orderDuel } from "./initiative";
 import { duelParticipants } from "./participants";
 import { resolveAttack } from "@/domain/combat-lab/engine/resolveAttack";
 import { resolveRangedAttack, rangedCategory, DISTANCE_ST } from "@/domain/combat-lab/engine/resolveRangedAttack";
+import { defenseForHit } from "./buffs";
 import { dealDamage, reduceDamage, bypassesBarrier, applyDamageMultipliers } from "@/domain/combat-lab/engine/damage";
 import { applyEffects } from "@/domain/combat-lab/engine/applyEffect";
-import { variantEffectsAt } from "@/domain/combat-lab/effects/ModeDefinition";
-import { availableProactiveManeuvers, availableReactiveManeuvers, availableSpells, availableStanceChanges, isActionForbidden, tickSpellCooldowns, recordAction, endTurnLedger, type Action } from "@/domain/combat-lab/engine/actionEconomy";
+import { beginRoundModes, turnModeEffects } from "./roundModes";
+import { availableProactiveManeuvers, availableReactiveManeuvers, availableSpells, isActionForbidden, tickSpellCooldowns, recordAction, endTurnLedger, type Action } from "@/domain/combat-lab/engine/actionEconomy";
 import { basicAttackPolicy, greedyDamagePolicy, type ActionPolicy } from "@/domain/combat-lab/engine/ai/policy";
 import { rollDamageSpec } from "@/domain/combat-lab/engine/rollOffense";
-import { selectDefaultDefense } from "@/domain/combat-lab/engine/CombatantSnapshot";
 
 export type CombatOptions =
 {
@@ -81,6 +81,7 @@ export function runCombat(
   {
     state.round = round;
     log.push({ kind: "roundStart", round });
+    beginRoundModes(runtimeA, runtimeB, policies, { random, log });
 
     for (const actor of order)
     {
@@ -95,20 +96,12 @@ export function runCombat(
       tickBuffs(actor);
       tickMultipliers(actor);
       tickSpellCooldowns(actor);
-      tickRankBonus(actor);
       tickForbiddenTags(actor);
       tickForbiddenActions(actor);
-      actor.stanceChangedThisTurn = false;
-      // Read-and-clear: a post-attack change costs exactly ONE pre-attack window,
-      // even if this turn is spent stunned or downed. Leaving the flag set until
-      // `takeTurn` reads it would silently extend the penalty across passed turns.
-      const stanceChangeAllowedBeforeAttack = !actor.stanceChangeBlockedBeforeAttack;
-      actor.stanceChangeBlockedBeforeAttack = false;
       if (actor.critSuppressedRemaining > 0) actor.critSuppressedRemaining -= 1;
       applyDownedProgress(actor);
 
-      // Auto-cast the active stance/state: their effects re-apply at the start of
-      // each turn so passive bonuses stay up and conditional/tick effects fire.
+      // Turn-triggered effects retain the wearer's turn and elimination checkpoints.
       const opponent = firstLivingOpponent(state, actor);
       if (opponent && actor.alive) autoCastModes(actor, opponent, random, log);
 
@@ -116,7 +109,7 @@ export function runCombat(
       {
         if (opponent?.alive)
         {
-          takeTurn(actor, opponent, policies, random, log, maxActionsPerTurn, distanceST, stanceChangeAllowedBeforeAttack);
+          takeTurn(actor, opponent, policies, random, log, maxActionsPerTurn, distanceST);
         }
       }
       else if (actor.alive)
@@ -153,19 +146,9 @@ function takeTurn(
   log: CombatLogBuilder,
   maxActionsPerTurn: number,
   distanceST: number,
-  stanceChangeAllowedBeforeAttack: boolean,
 ): void
 {
   const policy = policies.get(actor.snapshot.id)!;
-
-  // Phase 0 — stance change BEFORE the attack. Skipped when the previous turn
-  // ended with a post-attack change: that movement is treated as spanning the
-  // turn boundary, so this window is already spent.
-  if (stanceChangeAllowedBeforeAttack)
-  {
-    offerStanceChange(actor, opponent, policy, random, log, "beforeAttack");
-    if (!canAct(actor) || !opponent.alive) return;
-  }
 
   // Phase 1 — proactive maneuvers FIRST (a maneuver may buff / add damage before
   // the attack). The policy is offered the available maneuvers plus a "pass" so
@@ -228,66 +211,6 @@ function takeTurn(
       if (!canAct(actor) || !opponent.alive) return;
     }
   }
-
-  // Phase 3 — stance change AFTER the attack, for anyone who kept the window.
-  // Paid for by losing the pre-attack window next turn (see `takeTurn` phase 0).
-  offerStanceChange(actor, opponent, policy, random, log, "afterAttack");
-}
-
-/**
- * Offer the stance change for one window and apply the policy's pick.
- *
- * The new stance's effects fire IMMEDIATELY rather than waiting for the next
- * turn's auto-cast — otherwise switching before an attack would change nothing
- * about that attack, which is the whole point of the pre-attack window. The
- * previous stance's bonuses stay up for the rest of this turn (they are
- * duration-based and tick out normally); untangling them would need per-source
- * provenance on every buff, which the engine deliberately does not carry.
- */
-function offerStanceChange(
-  actor: CombatantRuntime,
-  opponent: CombatantRuntime,
-  policy: ActionPolicy,
-  random: () => number,
-  log: CombatLogBuilder,
-  timing: "beforeAttack" | "afterAttack",
-): void
-{
-  if (actor.stanceChangedThisTurn || !actor.alive) return;
-
-  const changes = availableStanceChanges(actor);
-  if (changes.length === 0) return;
-
-  const action = policy.chooseAction(actor, opponent, [{ kind: "pass" }, ...changes]);
-  if (action.kind !== "stanceChange") return;
-
-  const from = actor.activeStance?.mode.name ?? null;
-  actor.activeStance = toActiveStance(action.stance);
-  actor.stanceChangedThisTurn = true;
-  if (timing === "afterAttack") actor.stanceChangeBlockedBeforeAttack = true;
-
-  log.push({ kind: "stanceChange", actorId: actor.snapshot.id, from, to: action.stance.name, grade: action.stance.baseGrade, timing });
-
-  const effects = variantEffectsAt(
-    { variantsByGrade: action.stance.variantsByGrade, grades: gradesOf(action.stance) },
-    action.stance.baseGrade,
-  );
-  if (effects.length > 0)
-  {
-    applyEffects(effects, actor, opponent, { random, log });
-    checkLethalHealthForBoth(actor, opponent, log);
-  }
-}
-
-/** A freshly entered stance starts with no rank bonus — the old track is gone. */
-function toActiveStance(stance: SnapshotMode): CombatantRuntime["activeStance"]
-{
-  return { mode: stance, grades: gradesOf(stance), rankBonus: 0, rankBonusRemaining: 0 };
-}
-
-function gradesOf(stance: SnapshotMode): number[]
-{
-  return Object.keys(stance.variantsByGrade).map(Number).sort((a, b) => a - b);
 }
 
 type AttackAction = Extract<Action, { kind: "attack" | "ranged" | "spell" }>;
@@ -301,15 +224,17 @@ function executeAttack(
   distanceST: number,
 ): void
 {
+  const suppressCrit = actor.critSuppressedRemaining > 0 || actor.activeBuffs.some(b => (b.modeSlot || b.roundEnd) && b.suppressCrit && modeApplies(actor, b));
   if (action.kind === "attack")
   {
     const result = resolveAttack(actor.snapshot, opponent.snapshot, random, {
       attackerStaggered: isStaggered(actor),
       defenderStaggered: isStaggered(opponent),
-      attackerBuffs: activeBuffProfiles(actor),
+      attackerBuffs: activeBuffProfiles(actor, "melee"),
       defenderBuffs: activeBuffProfiles(opponent),
+      defenseSpent: opponent.defenseSpent,
       rollMods: actor.rollMods,
-      suppressCrit: actor.critSuppressedRemaining > 0,
+      suppressCrit,
     });
     actor.rollMods = []; // consumed by this attack
     const dealt = applyDamageMultipliers(result.dealt, attackMultipliers(actor, opponent));
@@ -335,11 +260,13 @@ function executeAttack(
     const result = resolveRangedAttack(actor.snapshot, opponent.snapshot, random, {
       distanceST,
       category: rangedCategory(kind),
+      defenderStaggered: isStaggered(opponent),
       attackerStaggered: isStaggered(actor),
-      attackerBuffs: activeBuffProfiles(actor),
+      attackerBuffs: activeBuffProfiles(actor, kind),
       defenderBuffs: activeBuffProfiles(opponent),
+      defenseSpent: opponent.defenseSpent,
       rollMods: actor.rollMods,
-      suppressCrit: actor.critSuppressedRemaining > 0,
+      suppressCrit,
     });
     actor.rollMods = []; // consumed by this attack
     const dealt = result.hit ? applyDamageMultipliers(result.dealt, attackMultipliers(actor, opponent)) : 0;
@@ -364,12 +291,14 @@ function executeAttack(
     const result = resolveRangedAttack(actor.snapshot, opponent.snapshot, random, {
       distanceST,
       category: rangedCategory("rangedMagic"),
+      defenderStaggered: isStaggered(opponent),
       attackerStaggered: isStaggered(actor),
-      attackerBuffs: activeBuffProfiles(actor),
+      attackerBuffs: activeBuffProfiles(actor, "rangedMagic"),
       defenderBuffs: activeBuffProfiles(opponent),
+      defenseSpent: opponent.defenseSpent,
       rollMods: actor.rollMods,
       offenseOverride: action.spell.offense,
-      suppressCrit: actor.critSuppressedRemaining > 0,
+      suppressCrit,
     });
     actor.rollMods = []; // consumed by this cast
     const dealt = result.hit ? applyDamageMultipliers(result.dealt, attackMultipliers(actor, opponent)) : 0;
@@ -446,7 +375,8 @@ function tickStatuses(
     {
       const perStack = rollDamageSpec(status.tick.damage, random);
       const amount = perStack * status.stacks;
-      const dealt = reduceDamage(amount, selectDefaultDefense(runtime.snapshot), status.tick.damageType);
+      const defense = defenseForHit(runtime.snapshot, activeBuffProfiles(runtime), isStaggered(runtime));
+      const dealt = reduceDamage(amount, defense, status.tick.damageType, runtime.defenseSpent);
       const remainingHp = dealDamage(runtime, dealt, bypassesBarrier(status.tick.damageType));
       log.push({ kind: "statusTick", targetId: runtime.snapshot.id, status: status.status, amount, remainingHp });
     }
@@ -474,9 +404,7 @@ function tickControls(runtime: CombatantRuntime): void
 
 function tickBuffs(runtime: CombatantRuntime): void
 {
-  runtime.activeBuffs = runtime.activeBuffs
-    .map(b => ({ ...b, remaining: b.remaining - 1 }))
-    .filter(b => b.remaining > 0);
+  runtime.activeBuffs = runtime.activeBuffs.filter(buff => buff.modeSlot || buff.roundEnd || --buff.remaining > 0);
 }
 
 function tickMultipliers(runtime: CombatantRuntime): void
@@ -486,31 +414,11 @@ function tickMultipliers(runtime: CombatantRuntime): void
     .filter(m => m.remaining > 0);
 }
 
-/** Expire a temporary stance/state rank bonus ("podnieś rangę o N" for K rund). */
-function tickRankBonus(runtime: CombatantRuntime): void
-{
-  for (const active of [runtime.activeStance, runtime.activeState])
-  {
-    if (active && active.rankBonusRemaining > 0)
-    {
-      active.rankBonusRemaining -= 1;
-      if (active.rankBonusRemaining === 0) active.rankBonus = 0;
-    }
-  }
-}
-
-
-/** Re-apply the active stance & state effects at the (rank-adjusted) grade. */
 function autoCastModes(actor: CombatantRuntime, opponent: CombatantRuntime, random: () => number, log: CombatLogBuilder): void
 {
-  for (const active of [actor.activeStance, actor.activeState])
+  for (const active of [isStaggered(actor) ? undefined : actor.activeStance, actor.activeState])
   {
-    if (!active) continue;
-    const grade = active.mode.baseGrade + active.rankBonus;
-    const effects = variantEffectsAt(
-      { variantsByGrade: active.mode.variantsByGrade, grades: active.grades },
-      grade,
-    );
+    const effects = turnModeEffects(active);
     if (effects.length === 0) continue;
 
     applyEffects(effects, actor, opponent, { random, log });

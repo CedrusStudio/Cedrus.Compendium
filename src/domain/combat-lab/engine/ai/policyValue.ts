@@ -16,17 +16,26 @@
  * Heuristic and deterministic — good enough to make sensible, explainable choices.
  */
 
-import type { Effect } from "@/domain/combat-lab/effects/Effect";
+import type { Effect, StatBuffEffect } from "@/domain/combat-lab/effects/Effect";
 import type { BuffProfile } from "@/domain/characters/buffs/BuffProfile";
 import { activeBuffProfiles, type CombatantRuntime } from "@/domain/combat-lab/engine/CombatState";
 import { effectiveSkills } from "@/domain/combat-lab/engine/buffs";
 import { selectDefaultOffense } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import { applyOffenseBuff } from "@/domain/characters/buffs/applyBuffProfile";
 import { expectedOffenseDamage, expectedDamageSpec } from "@/domain/combat-lab/engine/ai/expectedDamage";
-import { statEffectToProfile } from "@/domain/combat-lab/effects/statBuff";
+import { canApplyStatEffect, statEffectDefenseRolls, statEffectToProfile } from "@/domain/combat-lab/effects/statBuff";
 import { expectedSideResult } from "@/domain/combat-lab/engine/resolveContestedTest";
 import { countScaleSource, scaleTimes } from "@/domain/combat-lab/engine/scaleSource";
 import { getEffectPlugin } from "@/domain/combat-lab/plugins/registry";
+
+/** Estimate the profile against the recipient's basic attack and average defense rolls. */
+export function expectedStatProfile(effect: StatBuffEffect, recipient: CombatantRuntime): BuffProfile
+{
+  const attackEffect = recipient.snapshot.attackKind === "rangedMagic"
+    ? { ...effect, physicalDamage: undefined }
+    : effect;
+  return statEffectToProfile(attackEffect, statEffectDefenseRolls(effect, grade => grade + 0.5));
+}
 
 const CONTROL_WEIGHT: Record<string, number> = { stun: 1, disarm: 0.8, silence: 0.5, root: 0.2 };
 
@@ -70,13 +79,17 @@ function effectValue(self: CombatantRuntime, opponent: CombatantRuntime, effect:
       // nie wybierze, mimo że w teście spornym realnie pomaga. Docelowo wycena
       // powinna uwzględniać przewagę w testach; do tego czasu SYMULACJA jest
       // poprawna, a tylko wybór AI zachowawczy.
-      const profile = statEffectToProfile(effect);
+      if (!canApplyStatEffect(effect, self.snapshot.usesShield)) return 0;
+      const recipient = effect.mode === "self" ? self : opponent;
+      const profile = expectedStatProfile(effect, recipient);
       return effect.mode === "self"
         ? selfBuffValueFromProfile(self, profile, effect.duration, oppRaw)
         : debuffValueFromProfile(opponent, profile, effect.duration, selfRaw);
     }
     case "roll":
     {
+      if (effect.modifier === "meleeDamage")
+        return self.snapshot.attackKind === "melee" ? (effect.grade ? effect.grade + 0.5 : effect.bonus ?? 0) : 0;
       if (effect.modifier === "extraDie") return ((effect.grade ?? 3) * 2 + 1) / 2; // expected value of one added die
       // advantage ≈ a modest boost to our own expected damage; disadvantage is a
       // self-penalty we would never choose → no positive value.

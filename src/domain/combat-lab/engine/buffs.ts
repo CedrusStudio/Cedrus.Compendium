@@ -9,10 +9,11 @@
 import type { Offense } from "@/domain/characters/combat/Offense";
 import type { Defense } from "@/domain/characters/combat/Defense";
 import type { Statistic } from "@/domain/characters/statistics/Statistic";
-import type { BuffProfile } from "@/domain/characters/buffs/BuffProfile";
+import { createDefaultDefenseBuff, type BuffProfile } from "@/domain/characters/buffs/BuffProfile";
 import type { Attributes } from "@/domain/characters/statistics/Attributes";
 import type { Characteristics } from "@/domain/characters/statistics/Characteristics";
-import type { CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
+import { halveGuards } from "./damage";
+import { selectDefaultDefense, type CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import { applyOffenseBuff, applyDefenseBuff, applyStatisticBuff } from "@/domain/characters/buffs/applyBuffProfile";
 
 /** Offense with every active buff/debuff profile's offense part applied. */
@@ -27,6 +28,16 @@ export function effectiveDefense(defense: Defense, profiles: BuffProfile[]): Def
 {
   if (profiles.length === 0) return defense;
   return profiles.reduce((current, profile) => applyDefenseBuff(current, profile.defense), defense);
+}
+
+/** A combatant without a stored defense still benefits from a defense grant.
+ * Every incoming damage path applies the same layers and stagger rule. */
+export function defenseForHit(snapshot: CombatantSnapshot, profiles: BuffProfile[], staggered: boolean): Defense | undefined
+{
+  const base = selectDefaultDefense(snapshot);
+  if (!base && !profiles.length) return undefined;
+  const defense = effectiveDefense(base ?? { id: "", name: "", ...createDefaultDefenseBuff() }, profiles);
+  return staggered ? halveGuards(defense) : defense;
 }
 
 /** Precyzja with active profiles' precision buffs applied (ranged to-hit). */
