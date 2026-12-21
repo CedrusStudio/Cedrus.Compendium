@@ -107,15 +107,12 @@ export function runCombat(
 
       // Auto-cast the active stance/state: their effects re-apply at the start of
       // each turn so passive bonuses stay up and conditional/tick effects fire.
-      {
-        const modeOpponent = firstLivingOpponent(state, actor);
-        if (modeOpponent && actor.alive) autoCastModes(actor, modeOpponent, random, log);
-      }
+      const opponent = firstLivingOpponent(state, actor);
+      if (opponent && actor.alive) autoCastModes(actor, opponent, random, log);
 
-      if (actor.alive && canAct(actor) && actor.currentHp > 0)
+      if (canAct(actor))
       {
-        const opponent = firstLivingOpponent(state, actor);
-        if (opponent)
+        if (opponent?.alive)
         {
           takeTurn(actor, opponent, policies, random, log, maxActionsPerTurn, distanceST, stanceChangeAllowedBeforeAttack);
         }
@@ -138,9 +135,7 @@ export function runCombat(
   }
 
   const { winnerId, reason } = decideOutcome(state, endReason);
-  log.push({ kind: "combatEnd", reason, winnerId, rounds: state.round });
-
-  return log.build();
+  return log.finish(reason, winnerId, state.round);
 }
 
 function rollInitiative(state: CombatState, rollInclusive: (min: number, max: number) => number): void
@@ -184,6 +179,7 @@ function takeTurn(
   if (stanceChangeAllowedBeforeAttack)
   {
     offerStanceChange(actor, opponent, policy, random, log, "beforeAttack");
+    if (!canAct(actor) || !opponent.alive) return;
   }
 
   // Phase 1 — proactive maneuvers FIRST (a maneuver may buff / add damage before
@@ -197,11 +193,17 @@ function takeTurn(
     const action = policy.chooseAction(actor, opponent, [{ kind: "pass" }, ...maneuvers]);
     if (action.kind !== "maneuver") break;
 
-    executeAction(actor, opponent, action, policies, random, log, distanceST);
+    log.push({
+      kind: "maneuver",
+      actorId: actor.snapshot.id,
+      targetId: opponent.snapshot.id,
+      maneuverId: action.maneuver.id,
+      maneuverName: action.maneuver.name,
+    });
+    applyEffects(action.maneuver.effects, actor, opponent, { random, log });
     recordAction(actor, action);
-
-    checkDeath(opponent, log);
-    if (!opponent.alive) return;
+    checkDeaths(actor, opponent, log);
+    if (!canAct(actor) || !opponent.alive) return;
   }
 
   // Phase 2 — the attack (independent action), once per turn, AFTER maneuvers.
@@ -213,8 +215,8 @@ function takeTurn(
     // go nie dosięga — stąd osobny `forbidAction` (Pełna Defensywna).
     const attackForbidden = isActionForbidden(actor, "attack");
     const spells = availableSpells(actor);
-    const attack: Action = actor.snapshot.attackKind === "melee" ? { kind: "attack" } : { kind: "ranged" };
-    const options: Action[] = attackForbidden ? spells : [attack, ...spells];
+    const attack: AttackAction = actor.snapshot.attackKind === "melee" ? { kind: "attack" } : { kind: "ranged" };
+    const options: AttackAction[] = attackForbidden ? spells : [attack, ...spells];
 
     if (options.length === 0)
     {
@@ -228,10 +230,15 @@ function takeTurn(
       const pick = options.length > 1 ? policy.chooseAction(actor, opponent, options) : fallback;
       const chosen = pick.kind === "spell" || pick.kind === "attack" || pick.kind === "ranged" ? pick : fallback;
 
-      executeAction(actor, opponent, chosen, policies, random, log, distanceST);
+      // The defender's reaction resolves before any attack roll or action cost.
+      reactToAttack(opponent, actor, policies, random, log);
+      if (!canAct(actor) || !opponent.alive) return;
+      if (chosen.kind === "spell" && actor.resources.essence < chosen.spell.costEssence) return;
+
+      executeAttack(actor, opponent, chosen, random, log, distanceST);
       recordAction(actor, chosen);
-      checkDeath(opponent, log);
-      if (!opponent.alive) return;
+      checkDeaths(actor, opponent, log);
+      if (!canAct(actor) || !opponent.alive) return;
     }
   }
 
@@ -278,7 +285,11 @@ function offerStanceChange(
     { variantsByGrade: action.stance.variantsByGrade, grades: gradesOf(action.stance) },
     action.stance.baseGrade,
   );
-  if (effects.length > 0) applyEffects(effects, actor, opponent, { random, log });
+  if (effects.length > 0)
+  {
+    applyEffects(effects, actor, opponent, { random, log });
+    checkDeaths(actor, opponent, log);
+  }
 }
 
 /** A freshly entered stance starts with no rank bonus — the old track is gone. */
@@ -292,11 +303,12 @@ function gradesOf(stance: SnapshotMode): number[]
   return Object.keys(stance.variantsByGrade).map(Number).sort((a, b) => a - b);
 }
 
-function executeAction(
+type AttackAction = Extract<Action, { kind: "attack" | "ranged" | "spell" }>;
+
+function executeAttack(
   actor: CombatantRuntime,
   opponent: CombatantRuntime,
-  action: Action,
-  policies: Map<string, ActionPolicy>,
+  action: AttackAction,
   random: () => number,
   log: CombatLogBuilder,
   distanceST: number,
@@ -304,10 +316,6 @@ function executeAction(
 {
   if (action.kind === "attack")
   {
-    // The defender may respond with an instant maneuver BEFORE the attack lands
-    // (e.g. a defensive self-buff that reduces the incoming damage).
-    reactToAttack(opponent, actor, policies, random, log);
-
     const result = resolveAttack(actor.snapshot, opponent.snapshot, random, {
       attackerStaggered: isStaggered(actor),
       defenderStaggered: isStaggered(opponent),
@@ -336,8 +344,6 @@ function executeAction(
   }
   else if (action.kind === "ranged")
   {
-    reactToAttack(opponent, actor, policies, random, log);
-
     const kind = actor.snapshot.attackKind === "rangedMagic" ? "rangedMagic" : "rangedPhysical";
     const result = resolveRangedAttack(actor.snapshot, opponent.snapshot, random, {
       distanceST,
@@ -368,9 +374,6 @@ function executeAction(
   }
   else if (action.kind === "spell")
   {
-    // Magic ranged attack ("blokowane"): the defender may still react first.
-    reactToAttack(opponent, actor, policies, random, log);
-
     const result = resolveRangedAttack(actor.snapshot, opponent.snapshot, random, {
       distanceST,
       category: rangedCategory("rangedMagic"),
@@ -405,17 +408,6 @@ function executeAction(
       remainingEssence,
     });
   }
-  else if (action.kind === "maneuver")
-  {
-    log.push({
-      kind: "maneuver",
-      actorId: actor.snapshot.id,
-      targetId: opponent.snapshot.id,
-      maneuverId: action.maneuver.id,
-      maneuverName: action.maneuver.name,
-    });
-    applyEffects(action.maneuver.effects, actor, opponent, { random, log });
-  }
 }
 
 /**
@@ -434,8 +426,6 @@ function reactToAttack(
   log: CombatLogBuilder,
 ): void
 {
-  if (!defender.alive) return;
-
   const reactive = availableReactiveManeuvers(defender);
   if (reactive.length === 0) return;
 
@@ -452,6 +442,7 @@ function reactToAttack(
   });
   applyEffects(choice.maneuver.effects, defender, attacker, { random, log });
   recordAction(defender, choice);
+  checkDeaths(attacker, defender, log);
 }
 
 function tickStatuses(
@@ -534,7 +525,11 @@ function autoCastModes(actor: CombatantRuntime, opponent: CombatantRuntime, rand
       { variantsByGrade: active.mode.variantsByGrade, grades: active.grades },
       grade,
     );
-    if (effects.length > 0) applyEffects(effects, actor, opponent, { random, log });
+    if (effects.length === 0) continue;
+
+    applyEffects(effects, actor, opponent, { random, log });
+    checkDeaths(actor, opponent, log);
+    if (!actor.alive || !opponent.alive) return;
   }
 }
 
@@ -559,24 +554,23 @@ function applyDownedProgress(runtime: CombatantRuntime): void
   }
 }
 
-function checkDeath(runtime: CombatantRuntime, log: CombatLogBuilder): void
+function checkDeaths(actor: CombatantRuntime, opponent: CombatantRuntime, log: CombatLogBuilder): void
 {
-  if (!runtime.alive) return;
-  if (isDead(runtime))
-  {
-    runtime.alive = false;
-  }
-  // (No dedicated death event; `combatEnd` carries the winner. Kept for future.)
-  void log;
+  checkDeath(actor, log);
+  checkDeath(opponent, log);
 }
 
-function isDead(runtime: CombatantRuntime): boolean
+function checkDeath(runtime: CombatantRuntime, log: CombatLogBuilder): void
 {
-  if (runtime.currentHp > 0) return false;
-  const buffer = Math.max(0, runtime.snapshot.lethalHealth);
-  if (runtime.currentHp <= -buffer) return true;
-  if (runtime.snapshot.lethalRounds <= 0) return true;
-  return runtime.roundsDowned >= runtime.snapshot.lethalRounds;
+  if (!runtime.alive || runtime.currentHp > 0) return;
+
+  const { lethalHealth, lethalRounds } = runtime.snapshot;
+  const lethalHp = lethalRounds <= 0 ? 0 : -Math.max(0, lethalHealth);
+  const reachedLethalHp = runtime.currentHp <= lethalHp;
+  if (!reachedLethalHp && runtime.roundsDowned < lethalRounds) return;
+
+  runtime.alive = false;
+  log.recordElimination(runtime.snapshot.id, reachedLethalHp ? lethalHp : undefined);
 }
 
 function decideOutcome(state: CombatState, fallbackReason: CombatEndReason): { winnerId: string | null; reason: CombatEndReason }

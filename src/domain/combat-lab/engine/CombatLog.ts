@@ -11,6 +11,13 @@ import type { StatusId, DamageType } from "@/domain/combat-lab/effects/Effect";
 
 export type CombatEndReason = "knockout" | "lethal" | "timeout" | "draw";
 
+export type CombatElimination =
+{
+  targetId: string;
+  /** Index in CombatLog.events of the lethal hit or tick, when recorded. */
+  causeEventIndex?: number;
+};
+
 export type CombatEvent =
   | { kind: "combatStart"; seed: number; combatants: { id: string; name: string; maxHp: number }[] }
   | { kind: "initiative"; order: { id: string; roll: number }[] }
@@ -38,7 +45,7 @@ export type CombatEvent =
   | { kind: "chanceRolled"; sourceId: string; chance: number; passed: boolean }
   | { kind: "pass"; actorId: string; reason: string }
   | { kind: "turnEnd"; round: number; actorId: string }
-  | { kind: "combatEnd"; reason: CombatEndReason; winnerId: string | null; rounds: number };
+  | { kind: "combatEnd"; reason: CombatEndReason; winnerId: string | null; rounds: number; eliminations?: CombatElimination[] };
 
 export type CombatLog =
 {
@@ -52,12 +59,40 @@ export type CombatLog =
 export class CombatLogBuilder
 {
   private readonly events: CombatEvent[] = [];
+  private readonly eliminations: CombatElimination[] = [];
 
   constructor(private readonly seed: number) {}
 
   push(event: CombatEvent): void
   {
     this.events.push(event);
+  }
+
+  recordElimination(targetId: string, lethalHp?: number): void
+  {
+    const causeEventIndex = lethalHp === undefined ? undefined : this.findLethalDamageEvent(targetId, lethalHp);
+    this.eliminations.push(causeEventIndex === undefined ? { targetId } : { targetId, causeEventIndex });
+  }
+
+  finish(reason: CombatEndReason, winnerId: string | null, rounds: number): CombatLog
+  {
+    this.push({ kind: "combatEnd", reason, winnerId, rounds, eliminations: [...this.eliminations] });
+    return this.build();
+  }
+
+  private findLethalDamageEvent(targetId: string, lethalHp: number): number | undefined
+  {
+    let causeEventIndex: number | undefined;
+    // Find the start of the final lethal HP interval. A recovery in the same
+    // effect batch invalidates any earlier crossing of the threshold.
+    for (let index = this.events.length - 1; index >= 0; index--)
+    {
+      const event = this.events[index]!;
+      if (!("remainingHp" in event) || event.targetId !== targetId) continue;
+      if (event.remainingHp > lethalHp) break;
+      if (event.kind !== "heal") causeEventIndex = index;
+    }
+    return causeEventIndex;
   }
 
   build(): CombatLog

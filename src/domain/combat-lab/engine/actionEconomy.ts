@@ -11,7 +11,7 @@ import type { ManeuverDefinition } from "@/domain/combat-lab/effects/ManeuverDef
 import type { ForbiddenActionKind } from "@/domain/combat-lab/effects/Effect";
 import type { SnapshotMode, SnapshotSpell } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { CombatantRuntime } from "@/domain/combat-lab/engine/CombatState";
-import { isStaggered } from "@/domain/combat-lab/engine/CombatState";
+import { canAct, isStaggered } from "@/domain/combat-lab/engine/CombatState";
 
 export type Action =
   | { kind: "attack" }
@@ -86,13 +86,13 @@ export function isTagForbidden(runtime: CombatantRuntime, tags: string[] | undef
  * Reactive maneuvers usable right now (Natychmiastowa / Nadnatychmiastowa),
  * governed by `canUseCastable` (cooldown, once-per-turn, cast-time profile).
  * These are the maneuvers a combatant may use in RESPONSE to an opponent's
- * attack (see the reaction hook in runCombat). A staggered combatant can't.
+ * attack (see the reaction hook in runCombat). An incapacitated or staggered combatant can't.
  */
 export function availableReactiveManeuvers(runtime: CombatantRuntime): Action[]
 {
   // Zakaz manewrów obejmuje też reakcje — „nie można używać manewrów" nie ma
   // wyjątku dla natychmiastowych, a to one są zwykle najcenniejsze.
-  if (isStaggered(runtime) || isActionForbidden(runtime, "maneuvers")) return [];
+  if (!canAct(runtime) || isStaggered(runtime) || isActionForbidden(runtime, "maneuvers")) return [];
 
   const actions: Action[] = [];
   for (const maneuver of runtime.snapshot.maneuvers)
@@ -111,11 +111,13 @@ export function availableReactiveManeuvers(runtime: CombatantRuntime): Action[]
  * when the attack hasn't been spent. Gated by essence cost and per-spell
  * cooldown. Essence does not regenerate, so the pool only shrinks.
  */
-export function availableSpells(runtime: CombatantRuntime): Action[]
+type SpellAction = Extract<Action, { kind: "spell" }>;
+
+export function availableSpells(runtime: CombatantRuntime): SpellAction[]
 {
   if (runtime.attackedThisTurn || isActionForbidden(runtime, "spells")) return [];
 
-  const actions: Action[] = [];
+  const actions: SpellAction[] = [];
   for (const spell of runtime.snapshot.spells)
   {
     const onCooldown = (runtime.spellCooldowns[spell.id] ?? 0) > 0;
