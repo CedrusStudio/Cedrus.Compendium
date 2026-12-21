@@ -105,6 +105,51 @@ npm run extract-contested-pools -- $backup (Join-Path $out.FullName contested-po
 
 Run the offline CSV regression checks with `node --test scripts/tests/data-review.test.mjs`.
 
+## Offline warrior catalog review (W1)
+
+Start with a completed `backup-mongodb` export. Keep the export and review output
+under the ignored `backup/` tree or in a private local folder. Verify the complete
+export before preparing a working copy. For a smaller working copy, copy the original
+`_manifest.json`, `Character.json`, `Maneuver.json`, `Stance.json`, `State.json`
+and `Perk.json` unchanged into a separate directory. Keep both copies private.
+Use the revision of the application at export time, even when running a newer
+review tool. The example assumes that revision is the current checkout.
+
+```powershell
+$revision = git rev-parse HEAD
+$inputFolder = 'backup/<snapshot>'
+$outFolder = 'backup/w1-review-new'
+node --import ./scripts/ts-alias-hooks.mjs scripts/review-warriors.ts --from-backup=$inputFolder --source-revision=$revision --out=$outFolder
+```
+
+The same entry point is available as `npm run review-warriors --` with these three
+options. Output must be a new directory outside the selected input with an existing
+parent. No database URL, account, model provider or application server is needed.
+The command only reads the six named files. It checks manifest totals and individual
+counts for the selected collections, rejects duplicate IDs within one collection
+and refuses symlink inputs. This projection does not verify unrelated collections.
+Use the full backup verification procedure for those.
+
+Open `index.html` locally. Select all entries on warrior sheets, then filter for
+effect notes or proposed wording and sort by the highest warrior count on a
+matching rank. The detail pane keeps every rank in view and marks ranks outside
+the filters. A sheet assignment measures membership, not observed use in combat.
+A populated effect can still be wrong. See the [description standard](../docs/warrior-description-standard.md).
+
+- `review.json` retains catalog IDs, exact source wording, suggested text, questions,
+  effect notes, raw stored effects, family observations and source file digests.
+- `review.csv` quotes spreadsheet cells and prefixes formula-like text with an
+  apostrophe. Use the JSON for exact source values. Neither file is an import batch.
+- `receipt.json` is written last. It records SHA-256 digests of inputs and outputs,
+  counts and the supplied source revision. Discard an incomplete attempt from
+  consideration and use a new output directory. Review data includes catalog
+  content and is local. Character names, IDs, key fields and personal notes are
+  excluded from the generated view and exports.
+
+This command has no write or approval mode. Confirm live identity and content
+before using the [guarded change procedure](#guarded-content-change-sets) on
+supported collections. Extending bulk editing to perks remains separate.
+
 ## Effect authoring validation
 
 New effect writes from the compendium editor, its maneuver/stance/state APIs and the
