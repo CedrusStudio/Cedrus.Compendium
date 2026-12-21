@@ -12,6 +12,15 @@ analizatorów i zapisanych biegów prowadzi `/combat-lab`.
   w katalogu [workerów](../src/application/combat-lab/worker/).
 - [API symulacji](../src/app/api/combat-lab/simulations/) i
   [warstwa zapisu](../src/persistence/combat-lab/) obsługują zapisane biegi.
+- [Runda wojownika](../docs/warrior-round.md) opisuje obsługę akcji i obrony,
+  odtwarzanie wyników oraz [zakres symulacji](../docs/warrior-round.md#complex-rules-and-coverage).
+  [Przegląd katalogu offline](../scripts/README.md#offline-warrior-catalog-review-w1)
+  służy do sprawdzania opisów i efektów każdej rangi.
+- [Porównanie postaw III rangi](../docs/warrior-balance.md) przedstawia wyniki
+  pojedynku W6 przy dwóch wartościach pancerza i granice wnioskowania.
+- [Obrażenia z manewru](../docs/warrior-sources.md) pokazują, kiedy premia
+  wchodzi do ciosu, jak zadeklarować użycie szponów i jak podział trafienia
+  zmienia skuteczność obrony.
 - [Kontrole deweloperskie](../docs/development.md#verification) opisują dobór
   testów. [Testy przeglądarkowe](../e2e/README.md) obejmują analizatory po
   nawigacji i rzeczywisty worker z kontrolowanym API.
@@ -80,12 +89,12 @@ Szczegóły decyzji zachowano w [planie implementacji](combat-simulator-implemen
 ## Świadome ograniczenia (future, nie bugi)
 
 - **Silnik 1v1** — walka grupowa / NvN (Scenario „Oblężenie") przybliżona parametrami; pełne NvN wymaga silnika wielopostaciowego.
-- **Redukcja jako malejąca pula per runda** + odporność na 6 źródeł — istotne dopiero przy wielu źródłach (walka grupowa).
+- **Obrona w rundzie** — redukcja zużywa się do końca rundy. Odporność działa na pierwszych sześć kwalifikujących się źródeł, także w pojedynku.
 - **Test trafienia** modelowany dla dystansu; zwarcie bez testu (zgodnie z podręcznikiem).
 - **Statystyki per-event** (krytyki/uniki/armor efficiency) wymagają wzbogacenia `RawResult` o liczniki.
 - **Reguły dynamiczne** w Rules Validator (nieskończone combo z tras) — na razie tylko statyczne.
 - **Plugin System (MVP)** — statyczne rejestry w repo; dynamiczne/zewnętrzne pluginy (sandboxing) oraz rozszerzalne kategorie obrażeń/statusy poza MVP.
-- **Kategorie obrażeń / statusy** — zamknięte (5 kategorii z podręcznika); redukcja na obrażenia krytyczne do dodania.
+- **Kategorie obrażeń i statusy** — zamknięty zestaw. Redukcja obrażeń krytycznych pomniejsza wyłącznie premię z krytyka.
 
 ---
 

@@ -16,7 +16,7 @@ Tabela triażu, szacunki i propozycje modelu w §2–4 oraz §7–8 dotyczą teg
 
 Każdy manewr po analizie trafia do jednego z trzech stanów — a **„niesymulowalny" jest pełnoprawnym, docelowym wynikiem**, nie porażką:
 
-1. **Zmapowany** — ma `effects[]`; działa w symulacji.
+1. **Zmapowany** — ma `effects[]` i ocenioną zgodność z zasadami. Przy porównywaniu pojedynków sprawdź [zakres symulacji](../docs/warrior-round.md#complex-rules-and-coverage). W5 i [W7](../docs/warrior-sources.md) pomijają wybrane błędne mapowania także wtedy, gdy katalog zawiera efekty.
 2. **Do zmapowania** — rozpoznany, mechanika jasna, ale wymaga typu efektu, którego jeszcze nie zbudowano (klasa B/C z planu edytora). Czeka w kolejce.
 3. **Niesymulowalny** — `simulatable = false` + `unsupportedReason`. Świadomie poza symulacją, bo mechanika wychodzi poza model walki 1‑na‑1 (podsystemy: choroby/trucizny, esencja, many, cooldowny cudzych manewrów, środowisko/pozycja, wierzchowce, narracja).
 
@@ -86,7 +86,8 @@ Z próbek widać cztery poziomy specyficzności — i granicę, za którą odpus
 4. Po zatwierdzonej partii sprawdź liczbę rekordów zmapowanych, w kolejce i
    niesymulowalnych. Raportuj pokrycie według rekordów i unikalnych nazw
    poleceniem `npm run maneuver-coverage` opisanym w
-   [diagnostyce](../scripts/README.md#kopie-zapasowe-i-diagnostyka).
+   [diagnostyce](../scripts/README.md#diagnostyka). Te liczby opisują dane
+   w katalogu. Pozycja z zapisanym efektem może wymagać pominięcia w pojedynku.
 
 ---
 

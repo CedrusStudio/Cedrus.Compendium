@@ -1,4 +1,5 @@
 import { defaultPerk } from "@/domain/characters/Perk";
+import { defaultManeuver } from "@/domain/characters/combat/Maneuver";
 import { SnapshotPerks, formatSnapshotAttack } from "./SnapshotAttack";
 import { useState } from "react";
 import { render, screen, within } from "@testing-library/react";
@@ -13,10 +14,10 @@ import { COMBAT_RULES_VERSION, type SavedSimulationConfiguration } from "@/domai
 import { reproduceFight } from "@/domain/combat-lab/persistence/reproduceFight";
 
 vi.mock("@/application/characters/hooks/useSearchCharactersSummary", () => ({
-  useSearchCharactersSummary: () => ({ characters: [character] }),
+  useSearchCharactersSummary: () => ({ characters }),
 }));
 vi.mock("@/application/combat-lab/hooks/useCharacterById", () => ({
-  useCharacterById: () => ({ character }),
+  useCharacterById: (id?: string) => ({ character: characters.find(candidate => candidate.id === id) }),
 }));
 vi.mock("@/application/combat-lab/hooks/usePowerSpecifications", () => ({
   usePowerSpecifications: () => ({ specifications: {} }),
@@ -31,6 +32,20 @@ const character = {
   perks: [{ ...defaultPerk, id: "p", name: "Skupienie na Broni", grade: 2 }],
   offenses: [makeOffense("sword", 2, 4, 1)],
 };
+const clawFighter = {
+  ...character,
+  id: "claw-fighter",
+  name: "Wojownik ze szponami",
+  maneuvers: [{
+    ...defaultManeuver, name: "Chwytne Szpony", id: "grasping-claws", cooldown: 3,
+    description: "Zadaje 1 obrażeń za każdą kość broni i obrażeń twoją i atakowanego przeciwnika.",
+    effects: [{ type: "damage" as const, damage: { amount: 0, grade: 0, bonus: 1 }, damageType: "zwyczajne" as const }],
+  }],
+  offenses: [character.offenses[0]!, makeOffense("other", 2, 4, 1)],
+};
+const otherClawFighter = { ...clawFighter, id: "other-claw-fighter", name: "Drugi wojownik" };
+const characters = [character, clawFighter, otherClawFighter];
+
 const guarded: ModeFamily = {
   name: "Stan wymagający braku tarczy",
   grades: [1, 2],
@@ -123,6 +138,61 @@ it("only enables Focus for the displayed fallback after the user confirms a new 
   const next = updates.mock.lastCall![0]!;
   expect(next).toMatchObject({ offenseId: "sword", focusOffenseId: "sword" });
   expect(buildSnapshotFromSelection(character, next).offenses[0]!.leadingWeapon.bonus).toBe(3);
+});
+
+it("binds the claws declaration to one melee profile of the selected character", async () =>
+{
+  const user = userEvent.setup();
+  const updates = vi.fn<(selection: CombatantSelection | null) => void>();
+  function Picker()
+  {
+    const [selection, setSelection] = useState<CombatantSelection | null>(() =>
+      createSelection(clawFighter.id, clawFighter.name));
+    return <CombatantPicker title="A" value={selection} onChange={(next) => {
+      updates(next);
+      setSelection(next);
+    }} />;
+  }
+
+  render(<Picker />);
+  const label = "Używam szponów";
+  const claws = () => screen.getByRole("checkbox", { name: label });
+  expect(claws()).not.toBeChecked();
+  expect(claws()).toHaveAccessibleDescription(/Do ciosu dolicz po 1/);
+  await user.click(claws());
+  const declared = updates.mock.lastCall![0]!;
+  expect(declared).toMatchObject({ offenseId: "sword", clawsOffenseId: "sword" });
+  expect(buildSnapshotFromSelection(clawFighter, declared).clawsOffenseId).toBe("sword");
+  expect(buildSnapshotFromSelection(otherClawFighter, declared).clawsOffenseId).toBeUndefined();
+  expect(buildSnapshotFromSelection({ ...clawFighter, maneuvers: [] }, declared).clawsOffenseId).toBeUndefined();
+
+  await user.click(screen.getByRole("combobox", { name: "Ofensywa" }));
+  await user.click(screen.getByRole("option", { name: "offense-other" }));
+  expect(claws()).not.toBeChecked();
+  expect(updates.mock.lastCall![0]!.clawsOffenseId).toBeUndefined();
+  await user.click(claws());
+  expect(updates).toHaveBeenLastCalledWith(expect.objectContaining({ clawsOffenseId: "other" }));
+
+  await user.click(screen.getByRole("combobox", { name: "Rodzaj ataku" }));
+  await user.click(screen.getByRole("option", { name: /Dystans fizyczny/ }));
+  expect(screen.queryByRole("checkbox", { name: label })).not.toBeInTheDocument();
+  expect(updates.mock.lastCall![0]!.clawsOffenseId).toBeUndefined();
+
+  await user.click(screen.getByRole("combobox", { name: "Rodzaj ataku" }));
+  await user.click(screen.getByRole("option", { name: "Dystans magiczny" }));
+  expect(screen.queryByRole("checkbox", { name: label })).not.toBeInTheDocument();
+
+  await user.click(screen.getByRole("combobox", { name: "Rodzaj ataku" }));
+  await user.click(screen.getByRole("option", { name: "Zwarcie" }));
+  expect(claws()).not.toBeChecked();
+  await user.click(claws());
+  await user.click(screen.getByRole("button", { name: "Zmień" }));
+  await user.click(screen.getByRole("button", { name: otherClawFighter.name }));
+  expect(claws()).not.toBeChecked();
+
+  await user.click(screen.getByRole("button", { name: "Zmień" }));
+  await user.click(screen.getByRole("button", { name: character.name }));
+  expect(screen.queryByRole("checkbox", { name: label })).not.toBeInTheDocument();
 });
 
 it("shows both hands and each flat pool separately", () =>

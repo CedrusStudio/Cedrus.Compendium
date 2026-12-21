@@ -104,5 +104,6 @@ second (63.82% versus 50.35%). Initiative is a diagnostic split. These results
 do not assume that a fighter can change stance after seeing initiative.
 
 Do not extrapolate to other ranks, multi-source damage, magic, parties or human
-play. A useful follow-up would hold expected raw damage fixed while changing
-the number of sources per round. Qualify action costs and timing first.
+play. [W7](warrior-sources.md) tests the number of sources at matched raw
+damage and checks action costs, reactions and timing. It uses no Offensive
+stance. Its two arms compare different delivery of the same damage.

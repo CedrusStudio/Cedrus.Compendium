@@ -7,8 +7,8 @@ authorization to modify the catalog are separate decisions.
 
 ## Rule decisions and open questions
 
-The W2 implementation uses [the combat rulebook](../public/data/rulebook/system-walki.json)
-for round timing and the owner's W2 rulings for physical damage, reactions and hooks.
+The W2 decisions cover round timing, physical damage, reactions and hooks.
+See the [combat rulebook](../public/data/rulebook/system-walki.json).
 The builder asks about shield use for a selected state, stance, stance option
 or enabled maneuver that requires fighting without a shield. Only an explicit “Nie używa tarczy” enables the
 effect. A missing declaration, including one in an old snapshot, does not. This
@@ -22,7 +22,7 @@ learning. All proposed catalog changes remain unapproved.
 | D2. Replacing a stance | Replace the previous stance's ongoing modifiers immediately. Changing from Postawa Defensywna V to neutral removes +8 resistance and −5 physical damage together. Independent timed effects keep their own clocks. |
 | D3. Damage modifiers | Apply Ostrość Umysłu +2 and the stance penalty once to each successful physical attack. A two-weapon blow with Postawa Defensywna V and Ostrość Umysłu changes by −3 in total, including any maneuver addition. Spells, magical shots and independent damage effects receive neither modifier. |
 | D4. Koci Instynkt | The reaction covers the incoming attack through round end. All ranks remove one non-phantom die and grant resistance equal to rank. Reuse refreshes the group without stacking. Rank II grants +1 immunity and +2 resistance even if the wearer acts later that round. |
-| D5. Stadne Wycie | Define the members of the pack, whether the caster is included, duration, refresh/stacking, and who shares the once-per-round limit in relation to the stored cooldown of 5. Separately approve or reject withdrawing the current incomplete self-only mapping until full group support exists. The proposed withdrawal sets `simulatable: false`; it does not implement group behavior. |
+| D5. Stadne Wycie | Define the members of the pack, whether the caster is included, duration, refresh/stacking, and who shares the once-per-round limit in relation to the stored cooldown of 5. W5 excludes the stored self-only effect from new duel snapshots. The catalog proposal to set `simulatable: false` still requires separate approval. |
 
 ## Warrior review
 
@@ -37,7 +37,7 @@ IDs, wording, context and hashes. The proposal updates effect fields only.
 | Koci Instynkt | I–III | See D4 |
 | Pełniejsza Zasłona and Instynktowny Unik | I each | Roll once at use for +1k2 parry or +1k6 dodge through round end. Neither damages the opponent. A late standard maneuver cannot retroactively protect against an earlier attack. |
 | Lewy and Prawy Sierpowy | I each | At declaration apply −1 or −2 parry until round end even if no blow lands. Add 1k2 or 2 to the next melee attack this turn. Unused additions expire. |
-| Jager | I–III | Pending review for withdrawal of the stored independent hits. The example die and maximum die sizes do not define additional automatic hits. The owner's ruling limits the penalty to the hit test of the chosen shot. Its base damage stays intact. For rank I a k10 costs 3 on the test. For ranks II and III it costs 5. Confirm the rank I range, the phantom property of II and III and the eligible weapon before modeling the choice. |
+| Jager | I–III | W5 omits the stored independent hits in new duel snapshots. The catalog proposal to withdraw them still requires review. The example die and maximum die sizes do not define additional automatic hits. The owner's ruling limits the penalty to the hit test of the chosen shot. Its base damage stays intact. For rank I a k10 costs 3 on the test. For ranks II and III it costs 5. Confirm the rank I range, the phantom property of II and III and the eligible weapon before modeling the choice. |
 
 ### Simulation boundaries
 
@@ -47,7 +47,13 @@ IDs, wording, context and hashes. The proposal updates effect fields only.
   defenses, die choices and the timing of incapacitation.
   [W5](../docs/warrior-round.md#complex-rules-and-coverage) introduced `duel-6`
   for fixed stance variants, double rolls and exclusions of incomplete effects.
-  Earlier summaries remain readable. Replay requires compatible rules and a usable configuration.
+  Earlier summaries remain readable. See the [round guide](../docs/warrior-round.md)
+  for replay requirements. [W6](../docs/warrior-balance.md) compares the W2
+  Defensive III proposal with an experimental Offensive III mapping at two
+  protection levels in a fixed matchup. [W7](../docs/warrior-sources.md)
+  treats a maneuver bonus as part of the hit unless a separate attack is
+  explicit. Its handling of old records is limited to new Lab selections.
+  The original W2 catalog proposals still require approval.
 - Top-level self stat and profile buffs with duration zero or one and sustained bans
   on a mode are ongoing. Explicit round-end grants, conditional effects, damage and
   independent timed effects fire on the wearer's turn. Reactions are simulated before

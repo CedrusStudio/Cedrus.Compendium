@@ -64,4 +64,4 @@ npx prisma generate        # po każdej zmianie w prisma/schema.prisma
 Testy wyglądu i obsługi telefonu: **[e2e/README.md](e2e/README.md)** — uruchamianie, dane testowe, raporty i sprawdzanie produkcyjnego buildu. Zestaw ma własny serwer i nie korzysta z bazy aplikacji.
 
 - [Otwarte prace](ROADMAP.md#otwarte-prace) obejmują dalsze zmiany i brakujące potwierdzenia odbioru. Roadmapa odsyła do szczegółowych planów i dowodów.
-- [Przewodnik po Combat Lab](features-to-implement/combat-lab-STATUS.md) wskazuje widoki, kod i bieżące testy symulatora.
+- [Przewodnik po Laboratorium Systemu](features-to-implement/combat-lab-STATUS.md) prowadzi do zasad rundy, zakresu symulacji i badań balansu.

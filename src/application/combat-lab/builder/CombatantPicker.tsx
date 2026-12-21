@@ -21,6 +21,7 @@ import {
   type TempBuffKind,
 } from "@/application/combat-lab/builder/combatantSelection";
 import { selectDefaultOffense, type AttackKind } from "@/domain/combat-lab/engine/CombatantSnapshot";
+import { isGraspingClaws } from "@/domain/combat-lab/engine/graspingClaws";
 import { canFocusOffense, readWarriorPerks } from "@/domain/characters/combat/warriorPerks";
 import { flattenEffects, type Effect } from "@/domain/combat-lab/effects/Effect";
 import { Card, CardContent, CardHeader, CardTitle } from "@/common/components/ui/card";
@@ -55,6 +56,9 @@ export function CombatantPicker({ title, value, onChange }: CombatantPickerProps
   const [search, setSearch] = useState("");
   const shieldId = useId();
   const focusId = useId();
+  const clawsId = useId();
+  const attackKindId = useId();
+  const offenseProfileId = useId();
   const [tempKind, setTempKind] = useState<TempBuffKind>("damage");
   const [tempValue, setTempValue] = useState(1);
   const { characters } = useSearchCharactersSummary(search, emptyUlid);
@@ -68,7 +72,9 @@ export function CombatantPicker({ title, value, onChange }: CombatantPickerProps
   const focusGrade = readWarriorPerks(character?.perks ?? []).weaponFocus;
   const offenseId = character?.offenses.find(o => o.id === value?.offenseId)?.id
     ?? (character ? selectDefaultOffense(character)?.id : undefined);
-  const focusAvailable = canFocusOffense(character?.offenses ?? [], offenseId);
+  const hasUniqueOffense = canFocusOffense(character?.offenses ?? [], offenseId);
+  const showClawsChoice = value?.attackKind === "melee" && character?.id === value.characterId
+    && hasUniqueOffense && character.maneuvers.some(isGraspingClaws);
   const shieldAnswer = SHIELD_ANSWERS.find(answer => answer.usesShield === value?.usesShield);
 
   // Powers that have castable spells AND a specification offering >1 offense —
@@ -138,12 +144,14 @@ export function CombatantPicker({ title, value, onChange }: CombatantPickerProps
             </div>
 
             <div className="flex flex-col gap-1">
-              <Label className="text-xs text-muted-foreground">Rodzaj ataku</Label>
+              <Label htmlFor={attackKindId} className="text-xs text-muted-foreground">Rodzaj ataku</Label>
               <Select
                 value={value.attackKind}
-                onValueChange={(kind) => onChange({ ...value, attackKind: kind as AttackKind, focusOffenseId: undefined })}
+                onValueChange={(kind) => onChange({
+                  ...value, attackKind: kind as AttackKind, focusOffenseId: undefined, clawsOffenseId: undefined,
+                })}
               >
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger id={attackKindId}><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {(Object.keys(ATTACK_KIND_LABELS) as AttackKind[]).map(kind => (
                     <SelectItem key={kind} value={kind}>{ATTACK_KIND_LABELS[kind]}</SelectItem>
@@ -154,12 +162,14 @@ export function CombatantPicker({ title, value, onChange }: CombatantPickerProps
 
             {character && character.offenses.length > 1 && (
               <div className="flex flex-col gap-1">
-                <Label className="text-xs text-muted-foreground">Ofensywa</Label>
+                <Label htmlFor={offenseProfileId} className="text-xs text-muted-foreground">Ofensywa</Label>
                 <Select
                   value={offenseId}
-                  onValueChange={(id) => onChange({ ...value, offenseId: id, focusOffenseId: undefined })}
+                  onValueChange={(id) => onChange({
+                    ...value, offenseId: id, focusOffenseId: undefined, clawsOffenseId: undefined,
+                  })}
                 >
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger id={offenseProfileId}><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {character.offenses.map(o => (
                       <SelectItem key={o.id} value={o.id}>{o.name || "Ofensywa"}</SelectItem>
@@ -174,16 +184,33 @@ export function CombatantPicker({ title, value, onChange }: CombatantPickerProps
                 <label className="flex items-center gap-2 text-sm">
                   <Checkbox
                     aria-describedby={focusId}
-                    disabled={!focusAvailable}
-                    checked={focusAvailable && (!value.offenseId || value.offenseId === offenseId) && value.focusOffenseId === offenseId}
+                    disabled={!hasUniqueOffense}
+                    checked={hasUniqueOffense && (!value.offenseId || value.offenseId === offenseId) && value.focusOffenseId === offenseId}
                     onCheckedChange={checked => onChange({ ...value, offenseId, focusOffenseId: checked === true ? offenseId : undefined })}
                   />
                   Dolicz Skupienie na Broni (+{focusGrade} na kość broni)
                 </label>
                 <p id={focusId} className="text-xs text-muted-foreground">
-                  {focusAvailable
+                  {hasUniqueOffense
                     ? "Tylko dla wybranego ataku w tej symulacji. Jeśli premia jest już w profilu, pozostaw pole puste."
                     : "Profile ataku mają ten sam identyfikator. Nie można przypisać dodatkowej premii."}
+                </p>
+              </div>
+            )}
+
+            {showClawsChoice && offenseId && (
+              <div className="space-y-1">
+                <label className="flex items-center gap-2 text-sm">
+                  <Checkbox
+                    aria-describedby={clawsId}
+                    checked={(!value.offenseId || value.offenseId === offenseId) && value.clawsOffenseId === offenseId}
+                    onCheckedChange={checked => onChange({ ...value, offenseId, clawsOffenseId: checked === true ? offenseId : undefined })}
+                  />
+                  Używam szponów
+                </label>
+                <p id={clawsId} className="text-xs text-muted-foreground">
+                  Do ciosu dolicz po 1 za każdą kość broni i obrażeń obu profili po niewrażliwości i oszołomieniu.
+                  Wlicz widmowe, pomiń chwilowe dodatki. Reakcja i odporność działają raz na cały cios.
                 </p>
               </div>
             )}

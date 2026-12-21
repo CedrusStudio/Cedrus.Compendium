@@ -11,9 +11,10 @@
  * is free to pass an already-duplicated character in.
  */
 
-import { readEventPerks, type ComplexRule, type EventPerks, type RuleNote } from "@/domain/characters/combat/complexRules";
+import { readEventPerks, type EventPerks, type RuleNote } from "@/domain/characters/combat/complexRules";
 import type { WarlordChoice } from "@/domain/characters/combat/warlord";
-import { duelManeuver } from "./ruleCoverage";
+import { usesClaws } from "./graspingClaws";
+import { duelManeuver, duelStanceOption } from "./ruleCoverage";
 import { canFocusOffense, readWarriorPerks, withWeaponFocus, type FocusContribution, type WarriorPerks } from "@/domain/characters/combat/warriorPerks";
 import type { Character } from "@/domain/characters/Character";
 import type { Defense } from "@/domain/characters/combat/Defense";
@@ -65,7 +66,7 @@ export type SnapshotMode =
   name: string;
   baseGrade: number;
   variantsByGrade: Record<number, Effect[]>;
-  review?: ComplexRule;
+  review?: Pick<RuleNote, "area" | "support" | "reason">;
   warlordChoice?: WarlordChoice;
   warlordGrades?: number[];
   /**
@@ -97,6 +98,8 @@ export type CombatantSnapshot = EventPerks &
   defaultDefenseId?: string;
   offenses: Offense[];
   defaultOffenseId?: string;
+  /** Identifies the declared profile. Its dice are counted when the blow lands. */
+  clawsOffenseId?: string;
   /** Informational: the numbers are already baked into the snapshot. */
   warriorPerks?: WarriorPerks & { focusOffenseId?: string };
   maneuvers: ManeuverDefinition[];
@@ -154,6 +157,8 @@ export type SnapshotOptions =
   offenseId?: string;
   /** Explicit comparison for one saved offense, never inferred from its bonuses. */
   focusOffenseId?: string;
+  /** Explicit weapon declaration tied to one melee profile. */
+  clawsOffenseId?: string;
   /**
    * Per-simulation buffs (point 6). Replace WHICH of the character's own buff
    * profiles are active for this run — independent of what's toggled on the
@@ -244,12 +249,16 @@ export function toCombatantSnapshot(character: Character, options: SnapshotOptio
     buffed = applyBuffProfiles(buffed, options.extraBuffProfiles);
   }
 
-  const maneuvers = (options.maneuverDefinitions ?? buffed.maneuvers.map(toManeuverDefinition)).map(duelManeuver);
   const { ranks, notes } = readEventPerks(buffed.perks);
   const perks = readWarriorPerks(buffed.perks ?? []);
   const defaultOffenseId = options.offenseId && buffed.offenses.some(o => o.id === options.offenseId)
     ? options.offenseId : buffed.defaultOffenseId;
   const selected = selectDefaultOffense({ offenses: buffed.offenses, defaultOffenseId });
+  const clawsOffenseId = (options.attackKind ?? "melee") === "melee" && !!options.clawsOffenseId &&
+    options.clawsOffenseId === selected?.id && (!options.offenseId || options.offenseId === selected.id) &&
+    buffed.offenses.filter(o => o.id === selected.id).length === 1 ? selected.id : undefined;
+  const maneuvers = (options.maneuverDefinitions ?? buffed.maneuvers.map(toManeuverDefinition))
+    .map(m => duelManeuver(m, !!clawsOffenseId));
   for (const note of notes)
   {
     if (note.area !== "doubles" || note.support === "manual") continue;
@@ -286,11 +295,12 @@ export function toCombatantSnapshot(character: Character, options: SnapshotOptio
       ? buffed.offenses.map(o => o === selected ? withWeaponFocus(o, perks.weaponFocus) : o)
       : buffed.offenses,
     defaultOffenseId,
+    ...(clawsOffenseId && maneuvers.some(m => m.effects.some(usesClaws)) && { clawsOffenseId }),
     ...(perks.greaterFencing || perks.weaponFocus ? { warriorPerks: { ...perks, focusOffenseId } } : {}),
     maneuvers,
     spells: buildSpells(buffed.powers, options.powerSpecifications, options.spellOffenseSelection),
     stance: options.stance,
-    stanceOptions: options.stanceOptions,
+    stanceOptions: options.stanceOptions?.map(duelStanceOption),
     state: options.state,
     usesShield: options.usesShield,
     initiative: buffed.attributes.initiative,

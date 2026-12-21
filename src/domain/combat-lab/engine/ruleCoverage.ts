@@ -1,13 +1,15 @@
+import { prepareClaws } from "./graspingClaws";
+import { reviewLegacyDamage } from "./legacyManeuverDamage";
 import { hasForcedTest } from "./opponentMemory";
 import { reviewComplexRule, type RuleNote } from "@/domain/characters/combat/complexRules";
 import type { ManeuverDefinition } from "../effects/ManeuverDefinition";
 import type { CombatantSnapshot, SnapshotMode } from "./CombatantSnapshot";
 
 /** Keep the source in the character editor. Quarantine incomplete projections in the duel only. */
-export function duelManeuver(maneuver: ManeuverDefinition): ManeuverDefinition
+export function duelManeuver(maneuver: ManeuverDefinition, claws = false): ManeuverDefinition
 {
   const review = reviewComplexRule("Maneuver", maneuver);
-  if (review?.support !== "manual") return maneuver;
+  if (review?.support !== "manual") return prepareClaws(reviewLegacyDamage(maneuver), claws);
   return { ...maneuver, effects: [], simulatable: false, unsupportedReason: review.reason };
 }
 
@@ -22,6 +24,15 @@ export function modeOmission(mode: SnapshotMode): string | undefined
 {
   if (!mode.variantsByGrade[mode.baseGrade]?.length)
     return mode.review?.reason ?? "Brak efektu dla wybranej rangi. Lab nie wylicza jej wpływu.";
+}
+
+/** Preserve the note but never let a missing catalog rank displace a working stance.
+ * This only runs when building a new snapshot, not when replaying a stored one. */
+export function duelStanceOption(mode: SnapshotMode): SnapshotMode
+{
+  const reason = modeOmission(mode);
+  if (!reason || mode.review?.support === "manual") return mode;
+  return { ...mode, review: { area: mode.review?.area ?? "unmapped", support: "manual", reason } };
 }
 
 /** This is evidence for one frozen selection. Never infer support for an old run from today's catalog. */

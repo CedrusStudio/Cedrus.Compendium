@@ -32,7 +32,7 @@ export type CombatEvent =
   | { kind: "initiative"; order: { id: string; roll: number; tieBreaks?: number[] }[] }
   | { kind: "roundStart"; round: number }
   | { kind: "turnStart"; round: number; actorId: string }
-  | HitReceipt & ActionReceipt & { kind: "attack"; weaponFocus?: FocusContribution; followUpStrike?: FollowUpStrikeRoll; followUpStrikePending?: true; actorId: string; targetId: string; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number; resistance: number; reduction: number; immunityDice: number }
+  | HitReceipt & ActionReceipt & { kind: "attack"; claws?: { own: number; opponent: number }; weaponFocus?: FocusContribution; followUpStrike?: FollowUpStrikeRoll; followUpStrikePending?: true; actorId: string; targetId: string; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number; resistance: number; reduction: number; immunityDice: number }
   | HitReceipt & ActionReceipt & { kind: "rangedAttack"; weaponFocus?: FocusContribution; actorId: string; targetId: string; hit: boolean; attackRoll: number; st: number; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number }
   | HitReceipt & ActionReceipt & { kind: "spellCast"; actorId: string; targetId: string; spellId: string; spellName: string; hit: boolean; attackRoll: number; st: number; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number; costEssence: number; remainingEssence: number }
   | ActionReceipt & { kind: "maneuver"; actorId: string; targetId: string; maneuverId: string; maneuverName: string }

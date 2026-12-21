@@ -27,7 +27,14 @@ Skalowanie **nie jest liniowe** (odporność 1→2→4→6→8→11), więc `cop
 
 ## A · Gotowe do zmapowania — 31 rodzin / 107 rekordów
 
-Wszystko mieści się w istniejącym efekcie `stat` (mode `self`, duration 1 — postawa odnawia go co turę). Podwzorce:
+Tabela zachowuje propozycje z pierwszego przeglądu. Dziś pasywny efekt
+`stat` z `mode: "self"` i `duration: 0` lub `1` działa od deklaracji postawy
+na początku rundy. Efekty jawnie przyznawane do końca rundy zachowują
+moment aktywacji w turze. Przed autorowaniem sprawdź
+[decyzje pilotażu](data-quality-pilot-decisions.md#rule-decisions-and-open-questions)
+oraz warianty [Postawy Wojmistrza](../docs/warrior-round.md#complex-rules-and-coverage).
+[Porównanie W6](../docs/warrior-balance.md) opisuje eksperymentalne mapowanie
+Ofensywnej III do osobnego rozstrzygnięcia.
 
 | Wzorzec | Rodziny | Efekt |
 |---|---|---|
@@ -68,7 +75,11 @@ Bez punktu 2 zamapowanie tej grupy byłoby **udawaniem**: efekt zapisany, w symu
 
 ## C · Wyzwalacze i zakazy — 9 rodzin / 32 rekordy
 
-Dwa różne braki w modelu:
+Poniżej opisano wyjściowe luki. Silnik obsługuje już `forbidAction` do
+zakazów ataku, manewrów i zmiany postawy. Mapowanie zakazów dla
+konkretnych rang wymaga przeglądu. [W5](../docs/warrior-round.md#complex-rules-and-coverage)
+rejestruje wybrane testy wymuszone przez przeciwnika. Nadal trzeba
+rozstrzygnąć reguły rodzin zależnych od historii testów.
 
 **Wyzwalacz „przy użyciu manewru"** (Stalowy Adwokat, Poczucie Siły, Asary Lu'dean) — warunki `when` znają `onCritical` i `onDamageDealt`, nie znają „gdy użyjesz manewru defensywnego". Do zrobienia jako nowy warunek + tag manewru; podobny kształt jak `forbidTag`, więc kilka godzin.
 

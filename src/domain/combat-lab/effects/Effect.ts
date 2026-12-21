@@ -332,6 +332,8 @@ export type RollModifierEffect =
 {
   type: "roll";
   modifier: RollModifierKind;
+  /** Internal snapshot marker for a reviewed claw attack. Never inferred from generic damage. */
+  profileDice?: "claws";
   /** Melee damage adds a flat bonus or one ordinary damage die to the next blow. */
   bonus?: number;
   /** Die rank. Only the legacy extraDie modifier defaults to rank 3 (k6). */

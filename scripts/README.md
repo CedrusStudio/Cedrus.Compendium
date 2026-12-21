@@ -209,6 +209,39 @@ In Designer import `paired.json` in **Plan a study**, set 5 percentage points,
 run and reopen the saved study. Keep phase outputs separate. See the
 [decision and limitations](../docs/warrior-balance.md).
 
+## Warrior damage sources (W7)
+
+Run from the repository root with installed dependencies. Use a fresh folder.
+The collector requires no database, service or Workbench installation.
+
+```powershell
+node node_modules/vitest/vitest.mjs run src/domain/combat-lab/engine/__tests__/warriorSourceSemantics.test.ts src/domain/combat-lab/engine/__tests__/graspingClaws.test.ts src/domain/combat-lab/engine/__tests__/legacyManeuverDamage.test.ts src/__tests__/scripts/warriorSources.test.ts
+if ($LASTEXITCODE) { throw 'Check the source semantics first' }
+New-Item -ItemType Directory -Force backup | Out-Null
+node --import ./scripts/ts-alias-hooks.mjs scripts/study-warrior-sources.ts --out=backup/w7-run-01
+if ($LASTEXITCODE) { throw 'Incomplete W7 run' }
+```
+
+The [collector](warrior-sources/collect.ts) produces a receipt after all four
+sets finish. Expect 98,304 starts per set and 81 files in total. The suffix
+is the cooldown, 1 or 3. Each folder contains first-seed traces, raw outcomes
+and three Workbench inputs. The CSV records HP **lost**, capped at 47, and
+incoming totals for resistance and spent reduction. Keep both A/B positions
+within each seed. Do not treat positions or repeated runs as independent.
+
+The three exports use Defensive III only. A combines the bonus with the hit.
+B splits it into a separate hit. Open `paired.json` in Designer with a +5
+percentage point threshold. With the CLI, run `cedrus.workbench analysis
+experiment --scenario <file>` on that input, `limits.json` and `factorial.json`.
+For the interaction divide the reported count by 12,288. Compare the
+[design, results and bounds](../docs/warrior-sources.md) before interpreting
+any rate. For an exact replay keep the same engine revision, dependencies
+and seeds. Compare SHA-256 by relative path across two fresh output trees.
+These commands regenerate the engine inputs, traces and raw observations.
+The separate reference enumeration, grouped summaries and the audit of the
+private W1 export belong to the local evidence bundle. Its review script
+pins the source revision and verifies input hashes before replay.
+
 ## Effect authoring validation
 
 New effect writes from the compendium editor, its maneuver/stance/state APIs and the

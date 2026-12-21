@@ -25,6 +25,7 @@ import { eliminationThreshold } from "@/domain/characters/combat/FightingAbility
 import { defenseTrace } from "./defenseTrace";
 import { dealDamage, resolveDamageReduction, bypassesBarrier, applyDamageMultipliers } from "@/domain/combat-lab/engine/damage";
 import { applyEffects } from "@/domain/combat-lab/engine/applyEffect";
+import { clawsDice, usesClaws } from "./graspingClaws";
 import { beginRoundModes, turnModeEffects } from "./roundModes";
 import { availableProactiveManeuvers, availableReactiveManeuvers, availableSpells, isActionForbidden, availableAttack, recordAction, endRoundLedger, type Action } from "@/domain/combat-lab/engine/actionEconomy";
 import { basicAttackPolicy, greedyDamagePolicy, type ActionPolicy } from "@/domain/combat-lab/engine/ai/policy";
@@ -223,6 +224,10 @@ function executeAttack(
   const suppressCrit = actor.critSuppressedRemaining > 0 || actor.activeBuffs.some(b => (b.modeSlot || b.roundEnd) && b.suppressCrit && modeApplies(actor, b));
   if (action.kind === "attack")
   {
+    // The defender has reacted. Read current immunity and stagger before the single hit.
+    const claws = actor.rollMods.some(usesClaws) ? clawsDice(actor, opponent) : undefined;
+    const rollMods = claws ? actor.rollMods.map(mod => usesClaws(mod)
+      ? { ...mod, bonus: claws.own + claws.opponent } : mod) : actor.rollMods;
     const result = resolveAttack(actor.snapshot, opponent.snapshot, random, {
       attackerStaggered: staggered,
       defenderStaggered: isStaggered(opponent),
@@ -230,7 +235,7 @@ function executeAttack(
       attackerBuffs: activeBuffProfiles(actor, "melee"),
       defenderBuffs: activeBuffProfiles(opponent),
       defenseSpent: opponent.defenseSpent,
-      rollMods: actor.rollMods,
+      rollMods,
       suppressCrit,
     });
     actor.rollMods = []; // consumed by this attack
@@ -239,6 +244,7 @@ function executeAttack(
     const remainingHp = dealDamage(opponent, dealt);
     log.push({
       kind: "attack", castTime: "Standardowa",
+      ...(claws && { claws }),
       ...(result.followUpStrike && { followUpStrike: result.followUpStrike }),
       ...(result.followUpStrikePending && { followUpStrikePending: result.followUpStrikePending }),
       defense: defenseTrace(opponent, before, barrier, result.breakdown.resistance, result.breakdown.criticalReduction),

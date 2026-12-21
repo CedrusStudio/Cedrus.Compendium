@@ -4,7 +4,7 @@ Use plain Polish for player-facing descriptions of maneuvers, stances, states an
 
 | Term | Editorial meaning |
 | --- | --- |
-| `obrażenia` | Use `zadaje obrażenia` for direct damage and `obrażenia +N` or `obrażenia −N` for a modifier. Retain the stated scope, such as a weapon die or a specific opponent. |
+| `obrażenia` | Use `zadaje obrażenia` for an explicitly separate damage instance and `obrażenia +N` or `obrażenia −N` for a modifier. Retain the stated damage category, attack, die or opponent. Flag unclear cases for review. |
 | `kość broni`, `kość obrażeń` | Keep weapon dice and damage dice distinct. Preserve a specified die size such as `k8`, its rank and any restriction on conversion. |
 | `Siła`, `siła krytyka` | Preserve the difference between the characteristic and critical power. |
 | `bazowy Fechtunek`, `testy Fechtunku` | Preserve whether a modifier changes the base statistic or tests using it. |
@@ -12,6 +12,15 @@ Use plain Polish for player-facing descriptions of maneuvers, stances, states an
 | `blokowanie`, `parowanie`, `uniki` | Keep the defense methods distinct. If a bonus to dodges has an unclear unit, ask which value changes. |
 | `tura`, `runda`, `czas odnowienia` | Preserve the timing unit. Ask whose turn applies when the source leaves it open. A use limit and a cooldown can both apply. |
 | `możesz`, `lub`, `zamiast`, `tylko` | Preserve permission, alternatives, substitutions and exclusions. Ask who chooses if the source leaves the actor implicit. |
+
+The [W7 decision](warrior-sources.md#how-to-check-a-hit) makes a supplement
+part of its attack unless the rule specifies another attack. Preserve
+the original text for review. In particular, the old *zadaje* wording on
+Chwytne Szpony still refers to an addition. A possible editorial rendering
+is “Do ciosu szponami dodaj po 1 obrażeniu za każdą kość broni i obrażeń
+w aktualnych profilach obu stron. Policz kości pozostałe po oszołomieniu
+i niewrażliwości. Uwzględnij kości widmowe. Pomiń kości dodane chwilowo.”
+Review the mapping when changing this text.
 
 The W1 review uses complete wording patterns and preserves captured values. Proposals outside those patterns retain the source wording. The review records unresolved decisions separately from the description so that a phrasing change cannot settle the scope of damage, duration, target identity or timing by implication. Even an already standardized description can raise a review question.
 
@@ -72,14 +81,16 @@ before final damage mitigation. A miss earns no damage. The attack log uses
 the actual weapon dice. A weapon written as `2(k8+3)` receives +3 twice,
 while the damage pool `2k8+3` receives +3 once.
 
-Combat Lab saves the effective snapshot with its choice. Replay consumes this
-snapshot directly. W3 introduced `duel-4` to account for expected weapon
-damage in AI decisions. [W4](warrior-round.md) introduced `duel-5` and considers
-per-die bonuses when choosing dice to remove. Earlier summaries remain readable.
+Combat Lab saves the effective snapshot with its choice. Replay uses this
+snapshot when the saved rules version is supported. W3 introduced `duel-4` to
+account for expected weapon damage in AI decisions. [W4](warrior-round.md)
+introduced `duel-5` and considers per-die bonuses when choosing dice to remove.
+Earlier summaries remain readable.
 Re-run earlier configurations under current rules to obtain a new result.
 
-See the [offline preparation steps](../scripts/README.md#guarded-content-change-sets)
+See the [offline catalog review](../scripts/README.md#offline-warrior-catalog-review-w1)
 and [sheet-to-duel checks](../src/domain/combat-lab/engine/__tests__/warriorPerks.test.ts).
 [W5](warrior-round.md#complex-rules-and-coverage) adds partial event handling in
-`duel-6`. Validate changed wording against the reviewed ranks before adoption.
-Editing prose never grants a combat effect.
+`duel-6`. For the reviewed event perks and Postawa Wojmistrza, changing the
+wording can disable the current mapping. Verify the effect against the edited
+rank before adopting the change.

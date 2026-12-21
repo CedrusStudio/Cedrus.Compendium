@@ -45,6 +45,11 @@ export function describeEvent(event: CombatEvent, nameOf: NameLookup): string
   }
   if ("staggered" in event && event.staggered) description += " · oszołomienie, bez krytyków";
   if ("immunityRemoved" in event && event.immunityRemoved) description += ` · niewrażliwość −${event.immunityRemoved}k`;
+  if (event.kind === "attack" && event.claws)
+  {
+    const { own, opponent } = event.claws;
+    description += ` · Chwytne Szpony · kości własne ${own}, przeciwnika ${opponent} → +${own + opponent} obr. do ciosu`;
+  }
   if (event.kind === "attack" && event.followUpStrike)
   {
     const { grade, roll } = event.followUpStrike;
@@ -132,6 +137,8 @@ function describeBaseEvent(event: CombatEvent, nameOf: NameLookup): string
       return `${nameOf(event.targetId)}: ${resourceLabelsPl[event.resource as keyof typeof resourceLabelsPl] ?? event.resource} ${event.delta >= 0 ? "+" : ""}${event.delta}`;
     case "buff":
     {
+      if (event.profileId === "roll:meleeDamage")
+        return `${nameOf(event.targetId)} — dodatek do najbliższego ciosu w tej turze`;
       const rolls = STAT_BUFF_DEFENSE_DICE.flatMap(({ stat, label }) =>
       {
         const value = event.rolledDefense?.[stat];

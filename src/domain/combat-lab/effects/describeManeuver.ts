@@ -186,6 +186,8 @@ function describeEffect(effect: Effect): string
     case "roll":
       if (effect.modifier === "advantage") return "przewaga na rzut ataku (2 rzuty, wyższy)";
       if (effect.modifier === "disadvantage") return "utrudnienie rzutu ataku (2 rzuty, niższy)";
+      if (effect.modifier === "meleeDamage" && effect.profileDice === "claws")
+        return "do ciosu +1 za każdą pozostałą kość broni i obrażeń obu profili, w tym widmową, bez chwilowych dodatków";
       if (effect.modifier === "meleeDamage")
         return `do najbliższego ciosu w tej turze +${effect.grade ? "1k" + effect.grade * 2 : effect.bonus} obrażeń`;
       return `dodatkowa kość obrażeń k${(effect.grade ?? 3) * 2}`;

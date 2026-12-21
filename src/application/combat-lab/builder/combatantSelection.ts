@@ -23,6 +23,8 @@ export type CombatantSelection =
   /** Which offense profile to lead with (defaults to the character's default). */
   offenseId?: string;
   focusOffenseId?: string;
+  /** Claws declared for this melee offense in the simulation. */
+  clawsOffenseId?: string;
   /** Which defense profile to guard with (defaults to the character's default). */
   defenseId?: string;
   /** Buff-profile ids active for this simulation (overrides the character's own). */
@@ -62,6 +64,7 @@ export function buildSnapshotFromSelection(character: Character, selection: Comb
     attackKind: selection.attackKind,
     offenseId: selection.offenseId,
     focusOffenseId: selection.characterId === character.id ? selection.focusOffenseId : undefined,
+    clawsOffenseId: selection.characterId === character.id ? selection.clawsOffenseId : undefined,
     usesShield: selection.usesShield,
     criticalReduction: selection.criticalReduction,
     overrideActiveBuffProfileIds: selection.activeBuffProfileIds,

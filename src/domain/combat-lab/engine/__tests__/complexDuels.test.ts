@@ -28,6 +28,17 @@ const grades = [[1, 1, 1], [2, 2, 1], [3, 3, 2], [4, 4, 3], [5, 6, 5]] as const;
 const family = groupModeFamilies(grades.map(([grade, high, low]) => warlord(grade, high, low)))[0]!;
 
 describe("complex duels", () => {
+  it.each([true, false])("keeps an unusable stance out of the action list (disabled %s)", disabled => {
+    const rank = { ...defaultPerk, name: "Incomplete", id: "empty", grade: 1,
+      simulatable: !disabled, effects: [] };
+    const mode = selectMode("stance", groupModeFamilies([rank])[0]!, 1);
+    const original = JSON.stringify(mode);
+    const snapshot = toCombatantSnapshot({ ...blank, maneuvers: [] }, { stanceOptions: [mode] });
+    expect(availableStanceChanges(createRuntime(snapshot))).toEqual([]);
+    expect(ruleNotes(snapshot)).toContainEqual(expect.objectContaining({ name: rank.name, support: "manual" }));
+    expect(JSON.stringify(mode)).toBe(original);
+  });
+
   it.each(grades)("freezes a single Warlord variant for grade %i before initiative", (grade, high, low) => {
     for (const choice of ["attack", "defense"] as const) {
       const stance = selectMode("stance", family, grade, grade === 1 ? undefined : choice);

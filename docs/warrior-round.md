@@ -3,15 +3,17 @@
 W4 implements the owner's rulings on [combat](../public/data/rulebook/system-walki.json),
 [conditions](../public/data/rulebook/podstawy.json) and
 [health](../public/data/rulebook/zdrowie-i-regeneracja.json). W4 introduced `duel-5`.
-[W5](#complex-rules-and-coverage) uses `duel-6`. Older summaries remain readable. Start a new simulation to obtain a
-replay with the current timing and die selection. The original characters,
-descriptions and recorded runs remain unchanged.
+[W5](#complex-rules-and-coverage) introduced `duel-6`. Older summaries remain
+readable. Replay requires the current rules version and distinct participants
+in the saved configuration. Start a new simulation to replay earlier selections
+under the current rules.
 
 ## Running a fight
 
-1. On *Walka*, declare the stance and state before recording actions. Apply
-   their linked profiles as required. Switching a selection suppresses bonuses
-   linked to the previous selection in the combat view.
+1. On *Walka*, declare the stance and state before recording actions. Applying
+   or withdrawing a linked profile saves that profile's activation on the character.
+   Switching a selection suppresses bonuses linked to the previous selection
+   in the combat view.
 2. Roll as needed. *Zapisz atak* commits a weapon attack. Record a power
    attack, maneuver or spell through its own control. The history shows each
    component and its slot. *Cofnij* removes the latest action in the current
@@ -34,11 +36,18 @@ descriptions and recorded runs remain unchanged.
 | P04 and P11 | Each combatant has a standard, a physical immediate, a magical immediate and one over-immediate action per round. A full-round action permits only the over-immediate slot alongside it. No exchanges. |
 | Standard action | Combine one weapon attack with one standard maneuver, or one power attack with one standard spell. Each pair spends one standard slot. A Lab spell attack includes its power roll. |
 | P06 and P17 | Both sides refresh at the next round boundary. A reaction before the defender's turn spends the same budget as a later reaction. Zero or absent cooldown means once per fight. Cooldown one returns next round. |
-| Reaction window | A separate damaging maneuver opens a window before damage, even when full-round. Its accompanying weapon attack opens its own window. An addition to a weapon hit shares the hit's window. Reactions never trigger further reactions. A counter that incapacitates the attacker interrupts the pending action. |
+| Reaction window | Add a maneuver bonus to its hit. One hit gives one opportunity to react and one use of resistance. Only an explicit separate attack opens a new window, including a standalone full-round attack. Reactions never trigger further reactions. A counter that incapacitates the attacker interrupts the pending action. See the [W7 source review](warrior-sources.md#how-to-check-a-hit). |
 | P15 | Resistance applies to the first six eligible positive sources each round. Then consume parry, dodge, block, armor and the remaining bonus separately. The implementation uses parry first where the book permits either guard. Direct and blockable damage skip ineligible layers. Unavoidable and lethal damage bypass reduction. Only lethal damage bypasses the barrier. |
 | P16 | Ongoing stance protection applies before the first hit in either initiative order. A triggered effect on the wearer's turn keeps its own timing. |
-| Stun and stagger | Apply immediately through the end of the target's next own turn, including a turn in progress. Both suppress stance benefits. Stun prevents actions and active guards. Stagger prevents maneuvers, halves active guards, removes one weapon die before immunity and disables criticals. Independent state effects remain. |
+| Stun and stagger | A one-turn effect applies immediately and expires at the end of the affected character's next own turn, counting a turn already in progress. Both suppress stance benefits. Stun prevents actions and active guards. Stagger prevents maneuvers, halves active guards, removes one weapon die before immunity and disables weapon criticals. Independent state bonuses still apply. |
 | P09 and P19 | With positive survival and determination reserves, count every own turn ending at HP ≤ 0. Healing above zero clears the count. At Przeżywalność 5 and Determinacja 2, the permitted interval is −5 through 0 for two own turns. At −6 or with no Determination the combatant drops out immediately. |
+
+For a maneuver bonus, include it in the damage entered in step 3. A power
+attack with an attached effect also counts as one hit. Combat Lab treats
+an authored `damage` effect as an independent source. Verify the exception
+before using it. [W7](warrior-sources.md#catalog-review-and-replay) corrects
+or omits reviewed legacy entries on new selections. Rebuilding the selection
+and replaying an existing configuration are different operations.
 
 ## Choices and limits
 
@@ -68,16 +77,17 @@ and [browser walkthrough](../e2e/warrior-round.spec.ts).
 ## Complex rules and coverage
 
 W5 qualifies a [limited set of families](../src/domain/characters/combat/complexRules.ts).
-Use the [offline catalog](../scripts/README.md#guarded-content-change-sets) to inspect
+Use the [offline catalog](../scripts/README.md#offline-warrior-catalog-review-w1) to inspect
 each rank and its original text. Check **Zakres symulacji** for both participants
 before comparing results. The notes refer to the selected characters and modes
 saved with the run. Absence of a note does not certify every legacy effect.
 
 - **Pominięto** means the indicated effect is absent. New duel snapshots suppress
   reviewed invalid projections, including attacks inferred from examples in Jager
-  and ally bonuses in Wezwanie Do Natarcia. Empty or excluded maneuvers and
-  unavailable stance switches cannot consume actions. An omitted option has
-  no score in the synergy comparison. A measured change of zero is a different result.
+  and ally bonuses in Wezwanie Do Natarcia. Empty and excluded maneuvers spend
+  no actions. New setups omit empty or disabled stance ranks from the switch
+  repertoire and report them in coverage. The synergy analysis skips omitted
+  maneuvers and initial stances or states with no modeled effects.
 - **Częściowo** identifies the subset used in the simulation. Its score can
   change when the missing part is resolved. Compare runs with the same coverage.
 - Review original assignments on character sheets. The reverse lists in the
@@ -90,7 +100,7 @@ saved with the run. Absence of a note does not certify every legacy effect.
 | --- | --- | --- |
 | Cios za ciosem | One pair of equal natural results on the same melee weapon adds one damage die, k4/k6/k8 by rank. On the sheet, explicitly mark the attack as melee. | Count weapon dice that remain in the chosen roll, before bonuses. Extra damage cannot trigger another die. Triples, multiple pairs and matches across weapons require manual resolution. |
 | Riposta and Stalowy Opór | A lost fencing test or won strength test forced by an opponent records the perk, rank and forcing participant in replay. | The bonus and its duration remain manual. Without a recorded effect capable of forcing the test, this matchup cannot evaluate the perk. |
-| Postawa Wojmistrza | Compare fixed strategies in Combat Lab. Rank I gives +1/+1. For ranks II–V choose the higher damage or higher reduction variant in the initial stance and any switch options. | The scenario adds damage once per physical hit and increases the round reduction pool. Each re-entry uses the same choice. With no choice for II–V the bonuses are omitted. This is a scenario assumption pending a ruling. |
+| Postawa Wojmistrza | Compare fixed strategies in Combat Lab. Rank I gives +1/+1. For ranks II–V choose the higher damage or higher reduction variant in the initial stance and any switch options. | The scenario adds damage once per physical hit and increases the round reduction pool. Each re-entry uses the same choice. Rank II–V bonuses require a choice even if the stance started at rank I and a maneuver raised its rank. This is a scenario assumption pending a ruling. |
 | Ściana z tarcz | Inspect the rank and reason for exclusion. | Cover on both sides, shield orientation, movement and incoming fire require a spatial scenario. |
 | Stadne Wycie and group attacks | Identify allies, targets and shared limits needed for a separate encounter. | A duel cannot determine the strength of a group or the value of an area effect. |
 

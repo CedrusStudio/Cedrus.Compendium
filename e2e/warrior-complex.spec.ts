@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { characterId, characterName, fixtureCharacter, mockApplication } from './fixtures';
+import { characterId, characterName, fixtureCharacter, mockApplication, opponentId } from './fixtures';
 import { expectPageFits } from './layout';
 
 test('W5 complex rules stay visible from preview through the saved duel report', async ({ page }, testInfo) => {
@@ -58,4 +58,67 @@ test('W5 complex rules stay visible from preview through the saved duel report',
   await expectPageFits(page);
   await page.screenshot({ path: testInfo.outputPath('w5-report.png'), fullPage: true });
   expect(errors).toEqual([]);
+});
+
+test('Grasping Claws follow the confirmed melee profile from selection to replay', async ({ page }) => {
+  await mockApplication(page);
+  const c = fixtureCharacter();
+  const clawManeuver = {
+    ...c.maneuvers[0],
+    id: 'grasping-claws',
+    name: 'Chwytne Szpony',
+    grade: 1,
+    castTime: 'Standardowa',
+    cooldown: 3,
+    description: 'Zadaje 1 obrażeń za każdą kość broni i obrażeń twoją i atakowanego przeciwnika.',
+    effects: [{ type: 'damage', damage: { amount: 0, grade: 0, bonus: 1 }, damageType: 'zwyczajne' }],
+    simulatable: true,
+  };
+  const clawProfile = {
+    id: 'claw-profile',
+    name: 'Profil ze szponami',
+    leadingWeapon: { amount: 2, grade: 4, bonus: 3, isPhantom: false, critical: { power: 0, range: 0 } },
+    damageBonus: { amount: 1, grade: 2, bonus: 0, isPhantom: true },
+  };
+  const swordProfile = { ...clawProfile, id: 'sword-profile', name: 'Profil z mieczem' };
+  const opponentName = 'Borowit z Południowej Strażnicy';
+  await page.route(`**/api/search/${characterId}*`, route => route.fulfill({ json: {
+    ...c, offenses: [swordProfile, clawProfile], defaultOffenseId: swordProfile.id, defenses: [],
+    maneuvers: [clawManeuver], maneuversIds: [clawManeuver.id],
+  } }));
+  await page.route(`**/api/search/${opponentId}*`, route => route.fulfill({ json: {
+    ...c, id: opponentId, name: opponentName, shortName: 'Borowit',
+    offenses: [swordProfile], defaultOffenseId: swordProfile.id, defenses: [],
+    maneuvers: [], maneuversIds: [],
+  } }));
+
+  await page.goto('/combat-lab');
+  await page.getByRole('button', { name: characterName, exact: true }).first().click();
+  await page.getByRole('button', { name: opponentName, exact: true }).last().click();
+  const claws = page.getByRole('checkbox', { name: 'Używam szponów', exact: true });
+  const offense = page.getByRole('combobox', { name: 'Ofensywa', exact: true });
+  await expect(claws).toBeVisible();
+  await expect(claws).not.toBeChecked();
+  await expect(claws).toHaveAccessibleDescription(/Do ciosu dolicz po 1/);
+  await claws.check();
+  await offense.click();
+  await page.getByRole('option', { name: clawProfile.name, exact: true }).click();
+  await expect(claws).not.toBeChecked();
+  await claws.check();
+  await expect(claws).toBeChecked();
+  await expectPageFits(page);
+
+  await page.getByRole('combobox', { name: 'Strategia A', exact: true }).click();
+  await page.getByRole('option', { name: 'Skryptowana (sekwencja manewrów)', exact: true }).click();
+  await page.getByPlaceholder('Manewry po przecinku…').fill(clawManeuver.name);
+  await page.getByRole('spinbutton', { name: 'Liczba walk', exact: true }).fill('1');
+  await page.getByRole('button', { name: 'Uruchom symulację', exact: true }).click();
+  await expect(page.getByText('Wyniki (1 walk)', { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/Chwytne Szpony · kości własne 3, przeciwnika 3 → \+6 obr\. do ciosu/).first()).toBeVisible();
+  const savedRun = page.waitForRequest(request =>
+    request.method() === 'POST' && new URL(request.url()).pathname === '/api/combat-lab/simulations');
+  await page.getByRole('button', { name: 'Zapisz bieg', exact: true }).click();
+  const configuration = (await savedRun).postDataJSON().configuration;
+  expect(configuration.a).toMatchObject({ defaultOffenseId: clawProfile.id, clawsOffenseId: clawProfile.id });
+  expect(configuration.b).not.toHaveProperty('clawsOffenseId');
 });

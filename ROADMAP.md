@@ -14,8 +14,10 @@ pokazuje zakres symulacji złożonych zasad. Ręcznego rozliczenia nadal wymagaj
 m.in. premie po testach wymuszonych przez przeciwnika, osłony i efekty grupowe.
 [W6](docs/warrior-balance.md) porównuje postawy III rangi przy ochronie 2 i 6.
 Przewaga zmienia stronę wraz z ochroną. Rekomendacja dla tej próby to utrzymanie
-obu cen. Pozostaje sprawdzenie wielu źródeł obrażeń i osobna decyzja o mapowaniu
-efektów w katalogu.
+obu cen. [W7](docs/warrior-sources.md) pokazuje, jak błędne podzielenie ciosu
+zawyża skuteczność obrony. Dla nowych pojedynków Lab poprawia lub pomija
+sprawdzone stare efekty. Nadal trzeba zatwierdzić zmiany w katalogu, uzupełnić
+brakujące efekty i sprawdzić wybrane zestawy na sesji z graczami.
 
 | Pozycja | Gdzie | Skala |
 |---|---|---|

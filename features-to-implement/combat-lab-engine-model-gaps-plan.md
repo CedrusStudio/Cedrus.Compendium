@@ -112,7 +112,9 @@ rozwiązywany przy rzucie (grade = wartość statystyki, floor ≥ 1). Wymaga tk
 
 ## 1. Postawy (stances) i stany (states)  ★ największe — USTALENIA potwierdzone
 
-### Ustalenia z backupu + od autora (potwierdzone)
+### Pierwotne ustalenia z backupu i od autora
+
+Bieżący moment zmiany postawy opisuje punkt 7 i [przewodnik rundy](../docs/warrior-round.md).
 
 - **Biblioteka:** 214 postaw + 30 stanów, współdzielone (jak manewry/zaklęcia). **Każda ranga to osobny rekord** o autorowanych efektach (np. „Ciężka Tarcza" g1 −1 blok/+1 odp; g2 −2/+2; g3 −3/+3). Efekty wyglądają jak efekty manewrów.
 - **Ranga +1 = użyj wariantu grade+1.** „Podnosisz rangę postawy o 1" znaczy: w danej rundzie traktuj postać jakby miała wariant o grade+1 tej samej postawy (jego autorowane efekty). Nie wzór — podmiana na sąsiedni rekord. Clamp do najwyższej dostępnej rangi.
@@ -137,9 +139,13 @@ rozwiązywany przy rzucie (grade = wartość statystyki, floor ≥ 1). Wymaga tk
 4. ✅ **Ranga:** efekt `stanceRank` + tick + `describe`/schema/edytor/log/Replay.
 5. ✅ **Proposer:** wzorzec „podnosisz rangę postaw/stanu o N" → `stanceRank`; skrypt klasyfikuje też `Stance.json`/`State.json` → osobne CSV (postawy 44, stany 6 auto-propozycji). Wartość bycia w postawie płynie z auto-castu (AI bez zmian).
 6. **Current authoring:** Stance/State effect schemas and compendium editors exist. Bulk changes now use reviewed ID/hash bundles; legacy CSV import is a read-only preview. See [the maintained procedure](../scripts/README.md#guarded-content-change-sets).
-7. **(Pozostaje)** edytor efektów dla stanów w kompendium (jeśli powstanie strona States; dziś stany autorujesz importem — jest ich 30), akcja zmiany postawy w turze (pre/post-atak), wykluczenia („Amok"), Meta/Synergy dla postaw.
+7. **Bieżące działanie:** Kompendium udostępnia edytory efektów postaw i stanów.
+   Laboratorium wybiera zmianę postawy z repertuaru na początku rundy, bez
+   wydawania akcji ataku ani manewru. Trwające zakazy stanu mogą ograniczyć ten
+   wybór. Analiza synergii mierzy usunięcie modelowanej postawy startowej lub
+   stanu. Szczegóły są w [opisie rundy](../docs/warrior-round.md) i
+   [implementacji analizy](../src/domain/combat-lab/analysis/synergy.ts).
 
-**Stan: v1 kompletne end-to-end.** Silnik + model + efekt rangi + proposer + picker + autorowanie (import i edytor postaw) działają i przechodzą typecheck.
 **Current data work:** classification proposals require per-rank review and the guarded apply procedure linked above. The earlier schema-introduction/db-push instruction is historical, not a prerequisite for this content-review stage.
 
 Zrealizowany model obsługuje autorowanie rodzin rang. Zastosowanie nowych

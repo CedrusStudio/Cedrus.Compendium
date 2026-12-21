@@ -5,6 +5,7 @@
  * choice affects balance (v1.0, "dominujące strategie").
  */
 
+import { estimatedEffects } from "../graspingClaws";
 import { modeApplies, type CombatantRuntime } from "@/domain/combat-lab/engine/CombatState";
 import type { Action } from "@/domain/combat-lab/engine/actionEconomy";
 import { selectDefaultOffense, type SnapshotMode } from "@/domain/combat-lab/engine/CombatantSnapshot";
@@ -96,13 +97,14 @@ function basicAttackDamage(self: CombatantRuntime): number
   return expectedOffenseDamage(offense) + physicalDamage;
 }
 
-function damageScore(self: CombatantRuntime, _opponent: CombatantRuntime, action: Action): number
+function damageScore(self: CombatantRuntime, opponent: CombatantRuntime, action: Action): number
 {
   if (action.kind === "attack" || action.kind === "ranged") return basicAttackDamage(self);
   if (action.kind === "maneuver")
   {
     // Direct damage PLUS the extra attack damage from any self-buffs it applies.
-    return expectedEffectDamage(action.maneuver.effects) + selfOffenseGain(self, action.maneuver.effects);
+    const effects = estimatedEffects(self, opponent, action.maneuver.effects);
+    return expectedEffectDamage(effects) + selfOffenseGain(self, effects);
   }
   if (action.kind === "spell")
   {
@@ -122,7 +124,7 @@ function valueScore(self: CombatantRuntime, opponent: CombatantRuntime, action: 
   if (action.kind === "attack" || action.kind === "ranged") return basicAttackDamage(self);
   if (action.kind === "maneuver")
   {
-    return expectedManeuverValue(self, opponent, action.maneuver.effects);
+    return expectedManeuverValue(self, opponent, estimatedEffects(self, opponent, action.maneuver.effects));
   }
   if (action.kind === "spell")
   {
