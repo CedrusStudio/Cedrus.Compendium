@@ -46,12 +46,25 @@ function toDelegateName(modelName: string): string
   return modelName.charAt(0).toLowerCase() + modelName.slice(1);
 }
 
-function createOutputRoot(): string
+function parseOutputParent(args: string[]): string | undefined
 {
-  const outArg = process.argv.find((arg) => arg.startsWith('--out='));
-  const baseDir = outArg ? outArg.slice('--out='.length) : 'backup';
+  if (args.length === 0) return 'backup';
+  const [option, value] = args;
+  let parent: string | undefined;
+  if (args.length === 1 && option.startsWith('--out='))
+  {
+    parent = option.slice('--out='.length);
+  }
+  else if (args.length === 2 && option === '--out' && !value.startsWith('-'))
+  {
+    parent = value;
+  }
+  return parent?.trim() ? parent : undefined;
+}
+
+function createOutputRoot(baseDir: string): string
+{
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-  if (baseDir.length === 0) throw new Error('Empty output directory.');
   const parent = path.resolve(baseDir);
   fs.mkdirSync(parent, { recursive: true });
   const directory = path.join(parent, timestamp);
@@ -79,6 +92,14 @@ async function backupModel(prisma: PrismaClient, modelName: string, outputRoot: 
 
 async function main(): Promise<void>
 {
+  const outputParent = parseOutputParent(process.argv.slice(2));
+  if (outputParent === undefined)
+  {
+    console.error('Usage: npm run backup-mongodb [-- --out=<directory>]');
+    process.exitCode = 1;
+    return;
+  }
+
   if (!process.env.DATABASE_CONNECTION_STRING)
   {
     console.error('Backup requires DATABASE_CONNECTION_STRING in the process environment or .env.');
@@ -89,7 +110,7 @@ async function main(): Promise<void>
   let step = 'creating a new export directory';
   try
   {
-    const outputRoot = createOutputRoot();
+    const outputRoot = createOutputRoot(outputParent);
     step = 'initializing Prisma';
     const { default: prisma } = await import('../src/lib/prisma');
     try

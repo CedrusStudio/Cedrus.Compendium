@@ -42,6 +42,7 @@ under the Git-ignored `backup/` directory and publishes `_manifest.json` after
 writing all model files. If the run fails, keep or discard the incomplete
 directory separately and run the export again to create a fresh directory.
 
+The exporter accepts either `--out=<directory>` or `--out <directory>` once.
 Use the direct Node commands for paths, including in PowerShell.
 
 ```powershell
@@ -54,8 +55,10 @@ Prisma client metadata to identify the expected models (currently 22).
 Use the client generated from the same model set as the snapshot. It requires
 the complete manifest and model files, verifies each collection count and the
 total, and exits with code 1 on failure. The reported counts cover Prisma-visible
-documents. See [database schema changes](#database-schema-changes) for restore
-limitations.
+documents. The exporter reads collections sequentially, so writes during the
+export can leave collections reflecting different points in time. Verification
+checks structure and counts. A changed record with the same count can still pass.
+See [database schema changes](#database-schema-changes) for restore limitations.
 
 ## Diagnostyka
 

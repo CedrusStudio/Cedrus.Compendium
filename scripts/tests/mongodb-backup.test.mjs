@@ -133,7 +133,8 @@ test("exports synthetic Prisma records and leaves no manifest on query failure",
       "globalThis.prisma.$disconnect = async () => {};",
     ].join("\n");
     const result = spawnSync(process.execPath, [
-      "--import", loader, "--import", `data:text/javascript,${encodeURIComponent(code)}`, backupScript, `--out=${parent}`,
+      "--import", loader, "--import", `data:text/javascript,${encodeURIComponent(code)}`, backupScript,
+      ...(shouldFail ? ["--out", parent] : [`--out=${parent}`]),
     ], { cwd: directory, env: { ...process.env, DATABASE_CONNECTION_STRING: "synthetic" }, encoding: "utf8" });
     assert.equal(result.status, shouldFail ? 1 : 0, result.stderr);
     assert.doesNotMatch(result.stderr + result.stdout, /private-marker/);
@@ -141,5 +142,25 @@ test("exports synthetic Prisma records and leaves no manifest on query failure",
     const verification = verify(join(parent, snapshot));
     assert.equal(verification.status, result.status, verification.stderr);
     if (shouldFail) assert.match(verification.stderr, /backup manifest/);
+  }
+});
+
+test("rejects malformed or repeated output options before checking the database environment", (t) => {
+  const directory = tempDirectory(t);
+  const env = { ...process.env };
+  delete env.DATABASE_CONNECTION_STRING;
+  const invalid = [
+    ["--unknown"], ["--out"], ["--out="], ["--out", ""], ["--out=   "],
+    ["--out", "--typo"], ["--out=first", "--out=second"], ["--out=first", "extra"],
+  ];
+  for (const args of invalid)
+  {
+    const result = spawnSync(process.execPath, ["--import", loader, backupScript, ...args], {
+      cwd: directory, env, encoding: "utf8",
+    });
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stderr, /Usage: npm run backup-mongodb/);
+    assert.doesNotMatch(result.stderr, /DATABASE_CONNECTION_STRING/);
+    assert.deepEqual(readdirSync(directory), []);
   }
 });
