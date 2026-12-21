@@ -7,6 +7,8 @@
  * `kind`) so logs can be persisted (`Json`) and streamed to the replay UI.
  */
 
+import type { DefenseTrace } from "./defenseTrace";
+import type { CastTime } from "@/domain/characters/Castable";
 import type { FocusContribution } from "@/domain/characters/combat/warriorPerks";
 import type { StatusId, DamageType } from "@/domain/combat-lab/effects/Effect";
 import type { StatBuffDefenseRolls } from "@/domain/combat-lab/effects/statBuff";
@@ -20,20 +22,23 @@ export type CombatElimination =
   causeEventIndex?: number;
 };
 
+type ActionReceipt = { castTime?: CastTime; cooldown?: number };
+type HitReceipt = { defense?: DefenseTrace; staggered?: boolean; immunityRemoved?: number };
+
 export type CombatEvent =
   | { kind: "combatStart"; seed: number; combatants: { id: string; name: string; maxHp: number }[] }
   | { kind: "initiative"; order: { id: string; roll: number; tieBreaks?: number[] }[] }
   | { kind: "roundStart"; round: number }
   | { kind: "turnStart"; round: number; actorId: string }
-  | { kind: "attack"; weaponFocus?: FocusContribution; actorId: string; targetId: string; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number; resistance: number; reduction: number; immunityDice: number }
-  | { kind: "rangedAttack"; weaponFocus?: FocusContribution; actorId: string; targetId: string; hit: boolean; attackRoll: number; st: number; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number }
-  | { kind: "spellCast"; actorId: string; targetId: string; spellId: string; spellName: string; hit: boolean; attackRoll: number; st: number; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number; costEssence: number; remainingEssence: number }
-  | { kind: "maneuver"; actorId: string; targetId: string; maneuverId: string; maneuverName: string }
-  | { kind: "reaction"; actorId: string; targetId: string; maneuverId: string; maneuverName: string }
-  | { kind: "damage"; sourceId: string; targetId: string; amount: number; damageType: DamageType; remainingHp: number }
+  | HitReceipt & ActionReceipt & { kind: "attack"; weaponFocus?: FocusContribution; actorId: string; targetId: string; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number; resistance: number; reduction: number; immunityDice: number }
+  | HitReceipt & ActionReceipt & { kind: "rangedAttack"; weaponFocus?: FocusContribution; actorId: string; targetId: string; hit: boolean; attackRoll: number; st: number; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number }
+  | HitReceipt & ActionReceipt & { kind: "spellCast"; actorId: string; targetId: string; spellId: string; spellName: string; hit: boolean; attackRoll: number; st: number; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number; costEssence: number; remainingEssence: number }
+  | ActionReceipt & { kind: "maneuver"; actorId: string; targetId: string; maneuverId: string; maneuverName: string }
+  | ActionReceipt & { kind: "reaction"; actorId: string; targetId: string; maneuverId: string; maneuverName: string }
+  | HitReceipt & { kind: "damage"; sourceId: string; targetId: string; amount: number; damageType: DamageType; remainingHp: number }
   | { kind: "heal"; sourceId: string; targetId: string; amount: number; remainingHp: number }
   | { kind: "statusApplied"; sourceId: string; targetId: string; status: StatusId; duration: number; stacks: number }
-  | { kind: "statusTick"; targetId: string; status: StatusId; amount: number; remainingHp: number }
+  | HitReceipt & { kind: "statusTick"; targetId: string; status: StatusId; amount: number; remainingHp: number }
   | { kind: "statusExpired"; targetId: string; status: StatusId }
   | { kind: "control"; sourceId: string; targetId: string; control: string; duration: number }
   | { kind: "move"; sourceId: string; targetId: string; direction: "push" | "pull"; distance: number }
@@ -46,7 +51,7 @@ export type CombatEvent =
   | { kind: "saveTest"; targetId: string; roll: number; st: number; failMargin: number; failed: boolean }
   | { kind: "chanceRolled"; sourceId: string; chance: number; passed: boolean }
   | { kind: "pass"; actorId: string; reason: string }
-  | { kind: "turnEnd"; round: number; actorId: string }
+  | { kind: "turnEnd"; round: number; actorId: string; determinationLeft?: number }
   | { kind: "combatEnd"; reason: CombatEndReason; winnerId: string | null; rounds: number; eliminations?: CombatElimination[] };
 
 export type CombatLog =

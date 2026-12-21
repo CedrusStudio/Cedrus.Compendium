@@ -82,6 +82,7 @@ function CombatantCard({ label, snapshot }: { label: string; snapshot: Combatant
       <div>HP: {snapshot.maxHp}{snapshot.barrier > 0 ? ` (+${snapshot.barrier} bariery)` : ""}</div>
       <div>Atak: {offense ? formatSnapshotAttack(offense) : "—"} · {snapshot.attackKind}</div>
       <SnapshotPerks snapshot={snapshot} />
+      {!!snapshot.criticalReduction && <p className="text-xs">Redukcja obrażeń krytycznych {snapshot.criticalReduction} na trafienie</p>}
       <div>Manewry: {snapshot.maneuvers.length}</div>
     </div>
   );

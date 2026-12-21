@@ -73,8 +73,9 @@ the actual weapon dice. A weapon written as `2(k8+3)` receives +3 twice,
 while the damage pool `2k8+3` receives +3 once.
 
 Combat Lab saves the effective snapshot with its choice. Replay consumes this
-snapshot directly. The `duel-4` rules version also corrects the expected
-weapon damage used for AI decisions. Earlier summaries remain readable.
+snapshot directly. W3 introduced `duel-4` to account for expected weapon
+damage in AI decisions. [W4](warrior-round.md) uses `duel-5` and considers
+per-die bonuses when choosing dice to remove. Earlier summaries remain readable.
 Re-run earlier configurations under current rules to obtain a new result.
 
 See the [offline preparation steps](../scripts/README.md#guarded-content-change-sets)

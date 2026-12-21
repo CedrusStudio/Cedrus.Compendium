@@ -302,7 +302,7 @@ describe('Character - Factory Functions', () => {
       });
 
       const weapon = character.equipment.weapons[0];
-      expect(weapon.offense.critical.power).toBe(0);
+      expect(weapon.offense.critical.power).toBe(1);
       expect(weapon.offense.critical.range).toBe(0);
     });
 

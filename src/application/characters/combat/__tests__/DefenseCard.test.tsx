@@ -127,6 +127,56 @@ function createDefense(overrides: Partial<Defense> = {}): Defense
 }
 
 describe('DefenseCard', () => {
+  it('applies P15 through a shared pool and spends fresh protection next round', async () => {
+    const user = userEvent.setup();
+    const onApplyDamage = vi.fn();
+    const defenses = [createDefense({ resistance: 0, protection: 12, block: 0, parry: 0, dodge: 0, bonus: 0 })];
+    const { rerender } = render(<DefenseCard defenses={defenses} round={1} onApplyDamage={onApplyDamage} />);
+    const damage = screen.getByRole('spinbutton', { name: 'Obrażenia przed redukcją' });
+    const apply = screen.getByRole('button', { name: 'Rozlicz trafienie' });
+
+    await user.clear(damage);
+    await user.type(damage, '10');
+    await user.click(apply);
+    await user.clear(damage);
+    await user.type(damage, '21');
+    await user.click(apply);
+    expect(onApplyDamage.mock.calls).toEqual([[0, false], [19, false]]);
+
+    rerender(<DefenseCard defenses={defenses} round={2} onApplyDamage={onApplyDamage} />);
+    await user.click(apply);
+    expect(onApplyDamage).toHaveBeenLastCalledWith(9, false);
+  });
+
+  it('applies the critical bonus cap and status changes with the current round pool', async () => {
+    const user = userEvent.setup();
+    const onApplyDamage = vi.fn();
+    const defenses = [createDefense({ resistance: 0, protection: 0, block: 0, parry: 7, dodge: 0, bonus: 0 })];
+    const { rerender } = render(<DefenseCard defenses={defenses} round={1} staggered onApplyDamage={onApplyDamage} />);
+    await user.click(screen.getByText('Redukcja obrażeń krytycznych'));
+    for (const [label, amount] of [
+      ['Obrażenia przed redukcją', '10'],
+      ['Premia z krytyków wliczona w obrażenia', '2'],
+      ['Redukcja krytyków', '3'],
+    ])
+    {
+      const field = screen.getByRole('spinbutton', { name: label });
+      await user.clear(field);
+      await user.type(field, amount);
+    }
+    const apply = screen.getByRole('button', { name: 'Rozlicz trafienie' });
+    await user.click(apply);
+    expect(onApplyDamage).toHaveBeenLastCalledWith(5, false);
+
+    rerender(<DefenseCard defenses={defenses} round={1} disabledGuards onApplyDamage={onApplyDamage} />);
+    await user.click(apply);
+    expect(onApplyDamage).toHaveBeenLastCalledWith(10, false);
+
+    rerender(<DefenseCard defenses={defenses} round={1} onApplyDamage={onApplyDamage} />);
+    await user.click(apply);
+    expect(onApplyDamage).toHaveBeenLastCalledWith(6, false);
+  });
+
   it('renders nothing when there are no defenses', () => {
     const { container } = render(<DefenseCard defenses={[]} />);
 

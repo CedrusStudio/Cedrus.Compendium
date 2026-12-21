@@ -114,18 +114,17 @@ describe("pre-attack reactions", () =>
     expect(reproduced).toEqual(fight);
   });
 
-  it.each([10, 9])("offers no reaction when the defender started with %i HP and has since been downed", (maxHp) =>
+  it.each([10, 9])("permits reactions inside the survival range after losing the initial %i HP", (maxHp) =>
   {
     const a = makeSnapshot("A", { maxHp: 100, initiativeValue: 20, offense: flatOffense(10) });
     const b = makeSnapshot("B", { maxHp, lethalHealth: 15, lethalRounds: 3, maneuvers: [maneuver([damage(10)])] });
     const { events } = runCombat(a, b, { seed: 7, policyB: greedyDamagePolicy, maxRounds: 2 });
-
-    expect(events.filter(event => event.kind === "reaction")).toMatchObject([{ actorId: "B", targetId: "A" }]);
-    expect(events.filter(event => event.kind === "attack")).toMatchObject([
-      { actorId: "A", targetId: "B", remainingHp: maxHp - 10 },
-      { actorId: "A", targetId: "B", remainingHp: maxHp - 20 },
-    ]);
-    expect(events).toContainEqual({ kind: "pass", actorId: "B", reason: "downed" });
+    const reactions = events.filter(event => event.kind === "reaction");
+    expect(reactions.map(event => event.actorId)).toEqual(["B", "B"]);
+    expect(events.filter(event => event.kind === "attack" && event.actorId === "A"))
+      .toMatchObject([{ remainingHp: maxHp - 10 }, { remainingHp: maxHp - 20 }]);
+    expect(events.filter(event => event.kind === "turnEnd" && event.actorId === "B"))
+      .toMatchObject([{ determinationLeft: 2 }, { determinationLeft: 1 }]);
   });
 
   const disablingEffects: Effect[] = [
@@ -145,7 +144,6 @@ describe("pre-attack reactions", () =>
 
   it.each([
     { reason: "stunned", effect: disablingEffects[0]! },
-    { reason: "downed", effect: damage(10) },
   ])("closes the attacker's turn when $reason by a reaction without elimination", ({ effect }) =>
   {
     const a = makeSnapshot("A", { maxHp: 5, lethalHealth: 8, lethalRounds: 3, initiativeValue: 20 });
@@ -297,7 +295,7 @@ describe("elimination causes", () =>
         tick: { damage: { amount: 0, grade: 0, bonus: 9 }, damageType: "bezpośrednie" },
       }], "Standardowa")],
     });
-    const b = makeSnapshot("B", { maxHp: 5, barrier: 3, lethalHealth: 4, lethalRounds: 3 });
+    const b = makeSnapshot("B", { maxHp: 5, barrier: 3, lethalHealth: 3, lethalRounds: 3 });
     const { events } = runCombat(a, b, { seed: 7, policyA: takeOfferedAction });
     const causeEventIndex = events.findIndex(event => event.kind === "statusTick" && event.remainingHp === -4);
 
@@ -306,7 +304,7 @@ describe("elimination causes", () =>
     expect(events.at(-1)).toMatchObject({ eliminations: [{ targetId: "B", causeEventIndex }] });
   });
 
-  it.each(["neither", "A", "B"])("preserves the downed timer and its cause when %s has a passive stance", (stanceOwner) =>
+  it.each(["neither", "A", "B"])("spends the last turn of determination without inventing a fatal hit when %s has a passive stance", (stanceOwner) =>
   {
     const stance = mode("Passive defense", [{ type: "stat", mode: "self", duration: 1, protection: 1 }]);
     const a = {
@@ -324,11 +322,11 @@ describe("elimination causes", () =>
 
     expect(attacks).toMatchObject([
       { actorId: "A", targetId: "B", remainingHp: 0 },
-      { actorId: "A", targetId: "B", remainingHp: stanceOwner === "B" ? -9 : -10 },
+      { actorId: "B", targetId: "A" },
     ]);
     expect(events.filter(event => event.kind === "reaction")).toMatchObject([{ actorId: "B", targetId: "A" }]);
     expect(events.at(-1)).toEqual({
-      kind: "combatEnd", reason: "knockout", winnerId: "A", rounds: 2, eliminations: [{ targetId: "B" }],
+      kind: "combatEnd", reason: "knockout", winnerId: "A", rounds: 1, eliminations: [{ targetId: "B" }],
     });
   });
 });

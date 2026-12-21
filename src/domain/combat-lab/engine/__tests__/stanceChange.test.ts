@@ -35,7 +35,7 @@ const afterAttackOnlyPolicy: ActionPolicy =
   name: "afterAttackOnly",
   chooseAction(self, _opponent, available)
   {
-    if (self.attackedThisTurn)
+    if (self.actions.slice(self.actions.lastIndexOf("end") + 1).some(action => action !== "end" && action.kind === "attack"))
     {
       const change = available.find(a => a.kind === "stanceChange");
       if (change) return change;

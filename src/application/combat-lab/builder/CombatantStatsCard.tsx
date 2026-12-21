@@ -69,6 +69,7 @@ export function CombatantStatsCard({ title, snapshot }: { title: string; snapsho
         )}
 
         <SnapshotPerks snapshot={snapshot} />
+        {!!snapshot.criticalReduction && <p className="text-xs">Redukcja obrażeń krytycznych {snapshot.criticalReduction} na trafienie</p>}
 
         {defense && (
           <div>
@@ -104,6 +105,9 @@ export function CombatantStatsCard({ title, snapshot }: { title: string; snapsho
         {snapshot.spells.length > 0 && (
           <div>
             <div className="text-xs font-medium text-muted-foreground">Zaklęcia ({snapshot.spells.length})</div>
+            <p className="text-xs text-muted-foreground">
+              Symulacja traktuje każdy z tych profili jako atak. Przy zaklęciach obronnych lub użytkowych wynik może być mylący.
+            </p>
             <ul className="flex flex-col gap-0.5 text-xs">
               {snapshot.spells.map(s => (
                 <li key={s.id}>

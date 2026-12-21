@@ -10,12 +10,18 @@
  */
 
 import {
+  expectedDie,
+  expectedWeaponDie,
   handleWeaponDamageRolls,
   handleDamageOffenseRolls,
+  type DamageOffense,
   type Offense,
+  type WeaponOffense,
 } from "@/domain/characters/combat/Offense";
 import type { DamageSpec, RollModifierEffect } from "@/domain/combat-lab/effects/Effect";
 import type { RandomSource } from "@/domain/combat-lab/rng/Rng";
+
+export { applyStaggerToOffense, stripCritical } from "@/domain/characters/combat/Offense";
 
 export type OffenseRollBreakdown =
 {
@@ -26,6 +32,7 @@ export type OffenseRollBreakdown =
   additionalDamageBonus: number;
   /** True if any weapon die landed in its critical range. */
   critical: boolean;
+  criticalBonus: number;
 };
 
 /**
@@ -42,9 +49,10 @@ export function rollOffense(offense: Offense, random: RandomSource): OffenseRoll
   const damageBonusResult = handleDamageOffenseRolls(offense.damageBonus, random);
   const additionalDamageBonusResult = handleDamageOffenseRolls(offense.additionalDamageBonus, random);
 
-  const critical =
-    leadingResult.rolls.some(([, isCrit]) => isCrit) ||
-    secondaryResult.rolls.some(([, isCrit]) => isCrit);
+  const leadingCriticals = leadingResult.rolls.filter(([, isCrit]) => isCrit).length;
+  const secondaryCriticals = secondaryResult.rolls.filter(([, isCrit]) => isCrit).length;
+  const criticalBonus = leadingCriticals * offense.leadingWeapon.critical.power
+    + secondaryCriticals * (offense.secondaryWeapon?.critical.power ?? 0);
 
   return {
     total: leadingResult.total + secondaryResult.total + damageBonusResult.total + additionalDamageBonusResult.total,
@@ -52,7 +60,8 @@ export function rollOffense(offense: Offense, random: RandomSource): OffenseRoll
     secondary: secondaryResult.total,
     damageBonus: damageBonusResult.total,
     additionalDamageBonus: additionalDamageBonusResult.total,
-    critical,
+    critical: criticalBonus > 0,
+    criticalBonus,
   };
 }
 
@@ -61,21 +70,26 @@ export function rollOffense(offense: Offense, random: RandomSource): OffenseRoll
  * offense before rolling. Rulebook: "o ile mniej kości, z wyłączeniem kości
  * widmowych, będzie stosował przeciwnik... Przeciwnik sam wybiera, która kość
  * jest redukowana." A rational attacker drops the lowest-value dice first, so
- * we remove from the smallest-`grade` non-phantom components first. Flat bonuses
- * are untouched (they are not dice). Returns a shallow copy; the input is not
- * mutated.
+ * we minimize expected damage lost, including per-die weapon bonuses and
+ * critical damage. Flat bonuses are unaffected by removing dice.
  */
 export function applyImmunity(offense: Offense, immunity: number): Offense
+{
+  return applyImmunityWithCount(offense, immunity).offense;
+}
+
+export function applyImmunityWithCount(offense: Offense, immunity: number): { offense: Offense; removedDice: number }
 {
   return removeDice(offense, immunity, []);
 }
 
 /** Ordinary dice granted by a maneuver share the attack's immunity selection.
  * Only temporary dice and the cloned offense are mutated. */
-function removeDice(offense: Offense, immunity: number, extra: { amount: number; grade: number; isPhantom: boolean }[]): Offense
+function removeDice(offense: Offense, immunity: number, extra: DamageOffense[]): { offense: Offense; removedDice: number }
 {
-  let toRemove = Math.max(0, Math.floor(immunity));
-  if (toRemove === 0) return offense;
+  const requested = Math.max(0, Math.floor(immunity));
+  let toRemove = requested;
+  if (toRemove === 0) return { offense, removedDice: 0 };
 
   const next: Offense = {
     ...offense,
@@ -85,31 +99,36 @@ function removeDice(offense: Offense, immunity: number, extra: { amount: number;
     additionalDamageBonus: offense.additionalDamageBonus ? { ...offense.additionalDamageBonus } : undefined,
   };
 
-  // Removable components (non-phantom, with dice), smallest grade first.
-  const components = [next.leadingWeapon, next.secondaryWeapon, next.damageBonus, next.additionalDamageBonus, ...extra]
-    .filter((c): c is NonNullable<typeof c> => !!c && !c.isPhantom && c.amount > 0)
-    .sort((a, b) => a.grade - b.grade);
+  const weapons = [next.leadingWeapon, next.secondaryWeapon]
+    .filter((pool): pool is WeaponOffense => !!pool)
+    .map(pool => ({ pool, loss: expectedWeaponDie(pool) }));
+  const damage = [next.damageBonus, next.additionalDamageBonus, ...extra]
+    .filter((pool): pool is DamageOffense => !!pool)
+    .map(pool => ({ pool, loss: expectedDie(pool.grade) }));
+  const candidates = [...weapons, ...damage]
+    .filter(({ pool }) => !pool.isPhantom && pool.amount > 0)
+    .sort((a, b) => a.loss - b.loss);
 
-  for (const component of components)
+  for (const { pool } of candidates)
   {
     if (toRemove === 0) break;
-    const removed = Math.min(component.amount, toRemove);
-    component.amount -= removed;
+    const removed = Math.min(pool.amount, toRemove);
+    pool.amount -= removed;
     toRemove -= removed;
   }
 
-  return next;
+  return { offense: next, removedDice: requested - toRemove };
 }
 
 export function rollMeleeDamage(
   offense: Offense, immunity: number, random: RandomSource, mods: RollModifierEffect[],
-): { total: number; critical: boolean; weaponDice: number }
+): { total: number; critical: boolean; criticalBonus: number; weaponDice: number; removedDice: number }
 {
   const additions = mods.flatMap(mod => mod.modifier === "meleeDamage"
     ? [{ amount: mod.grade ? 1 : 0, grade: mod.grade ?? 0, bonus: mod.bonus ?? 0, isPhantom: false }]
     : []);
-  const base = removeDice(offense, immunity, additions);
-  return rollOffenseWithModifiers(base, random, mods, additions);
+  const effective = removeDice(offense, immunity, additions);
+  return { ...rollOffenseWithModifiers(effective.offense, random, mods, additions), removedDice: effective.removedDice };
 }
 
 /**
@@ -124,7 +143,7 @@ export function rollOffenseWithModifiers(
   random: RandomSource,
   rollMods: RollModifierEffect[],
   additions: readonly DamageSpec[] = [],
-): { total: number; critical: boolean; weaponDice: number }
+): { total: number; critical: boolean; criticalBonus: number; weaponDice: number }
 {
   const hasAdvantage = rollMods.some(m => m.modifier === "advantage");
   const hasDisadvantage = rollMods.some(m => m.modifier === "disadvantage");
@@ -157,22 +176,7 @@ export function rollOffenseWithModifiers(
     }
   }
 
-  return { total, critical: chosen.critical, weaponDice: offense.leadingWeapon.amount + (offense.secondaryWeapon?.amount ?? 0) };
-}
-
-/**
- * Zero out the critical window on every weapon component of an offense, so a
- * roll can never land a crit ("nie można zadać krytycznych obrażeń"). Flat
- * damage bonuses carry no crit. Returns a copy; the input is not mutated.
- */
-export function stripCritical(offense: Offense): Offense
-{
-  const noCrit = <T extends { critical: { power: number; range: number } }>(w: T): T => ({ ...w, critical: { power: 0, range: 0 } });
-  return {
-    ...offense,
-    leadingWeapon: noCrit(offense.leadingWeapon),
-    secondaryWeapon: offense.secondaryWeapon ? noCrit(offense.secondaryWeapon) : undefined,
-  };
+  return { total, critical: chosen.critical, criticalBonus: chosen.criticalBonus, weaponDice: offense.leadingWeapon.amount + (offense.secondaryWeapon?.amount ?? 0) };
 }
 
 /** Roll a bare `DamageSpec` (used by damage effects). Reuses the flat-bonus path. */

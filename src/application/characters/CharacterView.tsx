@@ -41,6 +41,8 @@ export default function CharacterView({ tab }: CharacterViewProps)
 {
   const { character, isPending } = useGetCharacterById();
   const [activeTab, setActiveTab] = useState<CharacterTabs>(tab ?? defaultTab);
+  // Start loading combat on first use and preserve the local fight across tab changes.
+  const [combatOpened, setCombatOpened] = useState(tab === "combat");
     const [selectedStanceId, setSelectedStanceId] = useState<string | undefined>(undefined);
     const [selectedStateId, setSelectedStateId] = useState<string | undefined>(undefined);
   const { deleteCharacter, isPending: isDeleting } = useDeleteCharacterById();
@@ -67,7 +69,12 @@ export default function CharacterView({ tab }: CharacterViewProps)
 
         <Tabs 
             value={activeTab}
-            onValueChange={v => { if (isCharacterTab(v)) startTransition(() => setActiveTab(v)); }}
+            onValueChange={v => {
+              if (isCharacterTab(v)) startTransition(() => {
+                if (v === "combat") setCombatOpened(true);
+                setActiveTab(v);
+              });
+            }}
             className='flex min-w-0 w-full max-w-full flex-col'
         >
             <div className='min-w-0 max-w-full'>
@@ -116,9 +123,9 @@ export default function CharacterView({ tab }: CharacterViewProps)
                     
                 </TabsContent>
 
-                <TabsContent value="combat">
+                <TabsContent value="combat" forceMount={combatOpened || undefined} className="data-[state=inactive]:hidden">
                     <CombatView
-                      character={effectiveCharacter}
+                      character={character}
                       weaponFocus={warriorPerks.weaponFocus}
                       selectedStanceId={selectedStanceId}
                       selectedStateId={selectedStateId}

@@ -69,7 +69,8 @@ describe("computeSynergy()", () => {
 
   it("ablates spells too and credits a strong spell", () => {
     const subject = {
-      ...makeSnapshot("caster", { offense: makeOffense("so", 1, 3, 0), initiativeValue: 5, maxHp: 45 }),
+      // The spell can be used once per fight. Isolate damage synergy from an unlucky miss.
+      ...makeSnapshot("caster", { offense: makeOffense("so", 1, 3, 0), initiativeValue: 5, maxHp: 45, precisionValue: 20 }),
       spells: [{ id: "fb", name: "Fireball", offense: makeOffense("fb-off", 4, 8, 12), costEssence: 0, castTime: "Standardowa" as const, cooldown: 0 }],
       startingResources: { essence: 1000 },
     };

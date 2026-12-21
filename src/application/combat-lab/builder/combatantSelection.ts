@@ -19,6 +19,7 @@ export type CombatantSelection =
   attackKind: AttackKind;
   /** Shield declared for this simulation. Undefined means no declaration. */
   usesShield?: boolean;
+  criticalReduction?: number;
   /** Which offense profile to lead with (defaults to the character's default). */
   offenseId?: string;
   focusOffenseId?: string;
@@ -62,6 +63,7 @@ export function buildSnapshotFromSelection(character: Character, selection: Comb
     offenseId: selection.offenseId,
     focusOffenseId: selection.characterId === character.id ? selection.focusOffenseId : undefined,
     usesShield: selection.usesShield,
+    criticalReduction: selection.criticalReduction,
     overrideActiveBuffProfileIds: selection.activeBuffProfileIds,
     extraBuffProfiles: selection.extraBuffProfiles,
     startingResources: selection.startingResources,

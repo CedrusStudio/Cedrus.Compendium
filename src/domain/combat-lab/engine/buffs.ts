@@ -12,7 +12,7 @@ import type { Statistic } from "@/domain/characters/statistics/Statistic";
 import { createDefaultDefenseBuff, type BuffProfile } from "@/domain/characters/buffs/BuffProfile";
 import type { Attributes } from "@/domain/characters/statistics/Attributes";
 import type { Characteristics } from "@/domain/characters/statistics/Characteristics";
-import { halveGuards } from "./damage";
+import { disableGuards, halveGuards } from "@/domain/characters/combat/DefenseResolution";
 import { selectDefaultDefense, type CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import { applyOffenseBuff, applyDefenseBuff, applyStatisticBuff } from "@/domain/characters/buffs/applyBuffProfile";
 
@@ -32,11 +32,12 @@ export function effectiveDefense(defense: Defense, profiles: BuffProfile[]): Def
 
 /** A combatant without a stored defense still benefits from a defense grant.
  * Every incoming damage path applies the same layers and stagger rule. */
-export function defenseForHit(snapshot: CombatantSnapshot, profiles: BuffProfile[], staggered: boolean): Defense | undefined
+export function defenseForHit(snapshot: CombatantSnapshot, profiles: BuffProfile[], staggered: boolean, disabledGuards = false): Defense | undefined
 {
   const base = selectDefaultDefense(snapshot);
   if (!base && !profiles.length) return undefined;
   const defense = effectiveDefense(base ?? { id: "", name: "", ...createDefaultDefenseBuff() }, profiles);
+  if (disabledGuards) return disableGuards(defense);
   return staggered ? halveGuards(defense) : defense;
 }
 

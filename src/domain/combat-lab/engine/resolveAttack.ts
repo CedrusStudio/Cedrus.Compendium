@@ -12,7 +12,9 @@
 import type { CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { FocusContribution } from "@/domain/characters/combat/warriorPerks";
 import { focusContribution, selectDefaultOffense } from "@/domain/combat-lab/engine/CombatantSnapshot";
-import { rollMeleeDamage, stripCritical } from "@/domain/combat-lab/engine/rollOffense";
+import { applyStaggerToOffense, stripCritical } from "@/domain/characters/combat/Offense";
+import { applyCriticalDamageReduction } from "@/domain/characters/combat/DefenseResolution";
+import { rollMeleeDamage } from "@/domain/combat-lab/engine/rollOffense";
 import { resolveDamageReduction, type RoundDefense } from "@/domain/combat-lab/engine/damage";
 import type { RollModifierEffect } from "@/domain/combat-lab/effects/Effect";
 import { effectiveOffense, defenseForHit } from "@/domain/combat-lab/engine/buffs";
@@ -28,6 +30,7 @@ export type ReductionBreakdown =
   reduction: number;
   /** Niewrażliwość — dice removed from the attack before rolling. */
   immunityDice: number;
+  criticalReduction?: number;
 };
 
 export type AttackResolution =
@@ -46,6 +49,7 @@ export type AttackModifiers =
   attackerStaggered?: boolean;
   /** Defender is staggered → half block/parry/dodge. */
   defenderStaggered?: boolean;
+  disabledGuards?: boolean;
   /** Active buff/debuff profiles on the attacker (raise the offense). */
   attackerBuffs?: BuffProfile[];
   /** Active buff/debuff profiles on the defender (raise/lower the defense). */
@@ -79,13 +83,12 @@ export function resolveAttack(
   // Active buffs raise the attacker's offense (e.g. a self-buff maneuver used
   // earlier this turn) and adjust the defender's defense.
   const buffedOffense = effectiveOffense(baseOffense, modifiers.attackerBuffs ?? []);
-  const offense = modifiers.suppressCrit ? stripCritical(buffedOffense) : buffedOffense;
-  const defense = defenseForHit(defender, modifiers.defenderBuffs ?? [], !!modifiers.defenderStaggered);
-
-  // Niewrażliwość removes attacker dice before the roll; stagger removes one more.
-  const diceToRemove = (defense?.immunity ?? 0) + (modifiers.attackerStaggered ? 1 : 0);
-  const rolled = rollMeleeDamage(offense, diceToRemove, random, modifiers.rollMods ?? []);
-  const { dealt, resistance, reduction } = resolveDamageReduction(rolled.total, defense, "zwyczajne", modifiers.defenseSpent);
+  const offense = modifiers.attackerStaggered ? applyStaggerToOffense(buffedOffense)
+    : modifiers.suppressCrit ? stripCritical(buffedOffense) : buffedOffense;
+  const defense = defenseForHit(defender, modifiers.defenderBuffs ?? [], !!modifiers.defenderStaggered, modifiers.disabledGuards);
+  const rolled = rollMeleeDamage(offense, defense?.immunity ?? 0, random, modifiers.rollMods ?? []);
+  const afterCritical = applyCriticalDamageReduction(rolled.total, rolled.criticalBonus, defender.criticalReduction ?? 0);
+  const { dealt, resistance, reduction } = resolveDamageReduction(afterCritical, defense, "zwyczajne", modifiers.defenseSpent);
 
   return {
     raw: rolled.total,
@@ -96,7 +99,8 @@ export function resolveAttack(
     breakdown: {
       resistance,
       reduction,
-      immunityDice: diceToRemove,
+      immunityDice: rolled.removedDice,
+      ...(afterCritical < rolled.total && { criticalReduction: rolled.total - afterCritical }),
     },
   };
 }

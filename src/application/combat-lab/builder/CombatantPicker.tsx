@@ -205,6 +205,16 @@ export function CombatantPicker({ title, value, onChange }: CombatantPickerProps
               </div>
             )}
 
+            <label className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              Redukcja obrażeń krytycznych
+              <Input type="number" min={0} step={1} className="w-20" placeholder="0"
+                value={value.criticalReduction ?? ""}
+                onChange={event => {
+                  const n = event.target.valueAsNumber;
+                  onChange({ ...value, criticalReduction: Number.isSafeInteger(n) && n >= 0 ? n : undefined });
+                }} />
+            </label>
+
             {spellPowers.map(power =>
             {
               const spec = specifications[power.powerSpecificationId]!;

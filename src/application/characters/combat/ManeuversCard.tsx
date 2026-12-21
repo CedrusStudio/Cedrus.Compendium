@@ -3,7 +3,7 @@
 import { Field } from "@/common/components/fields";
 import { Card, CardContent, CardHeader, CardTitle } from '@/ui/card';
 import { Maneuver } from '@/domain/characters/combat/Maneuver';
-import { canUseCastable, EndTurn, type CastTime } from '@/domain/characters/Castable';
+import { EndTurn, type CastTime } from '@/domain/characters/Castable';
 import { getBadgeVariant, getCastTimeColors } from '@/common/colors';
 import { useMemo, useState } from 'react';
 import { Button } from '@/ui/button';
@@ -14,6 +14,7 @@ import InfoContentWithTags from "@/common/components/tags/InfoContentWithTags";
 import CastableSearchFilters from '@/application/characters/combat/CastableSearchFilters';
 import { filterCastables, getAvailableCastableTags } from '@/application/characters/combat/castableFilters';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/common/components/ui/collapsible';
+import { useCombatRound } from '@/application/characters/combat/CombatRound';
 import { ChevronDown } from 'lucide-react';
 
 type ManeuversViewProps =
@@ -23,7 +24,13 @@ type ManeuversViewProps =
 
 export default function ManeuversCard({ maneuvers }: ManeuversViewProps)
 {
-  const [usedManeuvers, setUsedManeuvers] = useState<(Maneuver | EndTurn)[]>([]);
+  const combat = useCombatRound();
+  const usedManeuvers = combat.history.flatMap<Maneuver | EndTurn>(entry =>
+  {
+    if (entry === "end") return ["end"];
+    if (entry.kind !== "maneuver") return [];
+    return maneuvers.filter(maneuver => maneuver.id === entry.id);
+  });
     const [searchInput, setSearchInput] = useState("");
     const [selectedCastTimes, setSelectedCastTimes] = useState<CastTime[]>([]);
     const [selectedTags, setSelectedTags] = useState<string[]>([]);
@@ -36,21 +43,11 @@ export default function ManeuversCard({ maneuvers }: ManeuversViewProps)
         selectedTags,
     }), [maneuvers, searchInput, selectedCastTimes, selectedTags]);
 
-  const addManeuverToUsed = (maneuver: Maneuver | EndTurn) =>
+  const addManeuverToUsed = (maneuver: Maneuver) =>
   {
-    setUsedManeuvers(prev => [...prev, maneuver]);
-  }
+    combat.useAction({ ...maneuver, kind: "maneuver", label: maneuver.name });
+  };
 
-  const removeLastManeuver = () =>
-  {
-    setUsedManeuvers(prev => prev.slice(0, -1));
-  }
-
-  const endTurn = () =>
-  {
-    setUsedManeuvers(prev => [...prev, "end"]);
-  }
-    
   return (
     <Card className='bg-muted'>
 
@@ -92,7 +89,7 @@ export default function ManeuversCard({ maneuvers }: ManeuversViewProps)
 
             <CollapsibleContent className='grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-4'>
                 {
-                    filteredManeuvers.map(maneuver => <CombatManeuverView key={maneuver.id} maneuver={maneuver} addManeuverToUsed={addManeuverToUsed} usedManeuvers={usedManeuvers} />)
+                    filteredManeuvers.map(maneuver => <CombatManeuverView key={maneuver.id} maneuver={maneuver} addManeuverToUsed={addManeuverToUsed} disabled={!combat.canUse({ ...maneuver, kind: "maneuver" })} />)
                 }
 
                 {
@@ -103,8 +100,8 @@ export default function ManeuversCard({ maneuvers }: ManeuversViewProps)
                     )
                 }
 
-                <SmallUsedManeuversView usedManeuvers={usedManeuvers} removeLastManeuver={removeLastManeuver} setUsedManeuvers={setUsedManeuvers} endTurn={endTurn} />
-                <MediumUsedManeuversView usedManeuvers={usedManeuvers} removeLastManeuver={removeLastManeuver} setUsedManeuvers={setUsedManeuvers} endTurn={endTurn} />
+                {!combat.shared && <SmallUsedManeuversView usedManeuvers={usedManeuvers} removeLastManeuver={combat.undo} setUsedManeuvers={combat.reset} endTurn={combat.next} />}
+                {!combat.shared && <MediumUsedManeuversView usedManeuvers={usedManeuvers} removeLastManeuver={combat.undo} setUsedManeuvers={combat.reset} endTurn={combat.next} />}
             </CollapsibleContent>
           </Collapsible>
         </CardContent>
@@ -215,11 +212,11 @@ function MediumUsedManeuversView({ usedManeuvers, removeLastManeuver, setUsedMan
 type ManeuverViewProps =
 {
     maneuver: Maneuver;
-    addManeuverToUsed: (maneuver: Maneuver | EndTurn) => void;
-    usedManeuvers: (Maneuver | EndTurn)[];
+    addManeuverToUsed: (maneuver: Maneuver) => void;
+    disabled: boolean;
 }
 
-function CombatManeuverView({ maneuver, addManeuverToUsed, usedManeuvers }: ManeuverViewProps) 
+function CombatManeuverView({ maneuver, addManeuverToUsed, disabled }: ManeuverViewProps)
 {
     return (
         <div className='flex m-1 p-1 w-full h-full'>
@@ -235,7 +232,7 @@ function CombatManeuverView({ maneuver, addManeuverToUsed, usedManeuvers }: Mane
             </div>
 
             <div className='flex place-items-center place-content-center border rounded-r-md border-l-0'>
-                <Button variant="ghost" className="h-full w-full p-0" onClick={() => addManeuverToUsed(maneuver)} disabled={!canUseCastable(maneuver, usedManeuvers)}>
+                <Button variant="ghost" className="h-full w-full p-0" onClick={() => addManeuverToUsed(maneuver)} disabled={disabled} aria-label={`Use ${maneuver.name}`}>
                     <Badge className='flex p-2 w-15 h-full items-center justify-center rounded-l-none rounded-r-md' variant={getBadgeVariant(maneuver.castTime)}>
                         {cooldownIcon()}
                         <span>{maneuver.cooldown || battleIcon("scale-80")}</span>

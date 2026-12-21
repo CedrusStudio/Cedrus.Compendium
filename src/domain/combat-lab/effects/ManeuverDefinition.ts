@@ -26,10 +26,8 @@ export type MechanicalRequirement =
   | { kind: "minStat"; stat: string; value: number };
 
 /**
- * Action cost, derived from the maneuver's `castTime` (the existing action
- * economy in Castable.ts) plus any optional resource cost. We do NOT introduce
- * a numeric "AP" — `castTime` + `CASTABLE_COMBINATION_PROFILES` remain the
- * source of truth for what fits in a turn.
+ * CombatActions.ts uses the maneuver's castTime to charge the shared round
+ * budget. Optional resource costs are tracked separately.
  */
 export type ActionCost =
 {

@@ -1,3 +1,4 @@
+import { canSpendCombatAction } from "@/domain/characters/combat/CombatActions";
 import { describe, it, expect } from 'vitest';
 import { canUseCastable, canUseSpell, type Castable, type EndTurn } from '@/domain/characters/Castable';
 
@@ -119,10 +120,10 @@ describe('Castable - Action Economy System', () => {
       expect(canUseCastable(overimmediate, [standard, immediate])).toBe(true);
     });
 
-    it('should allow Standard + 2 Overimmediate', () => {
+    it('allows only one Overimmediate alongside Standard', () => {
       const over2 = createCastable('Over 2', 'Nadnatychmiastowa');
       expect(canUseCastable(overimmediate, [standard])).toBe(true);
-      expect(canUseCastable(over2, [standard, overimmediate])).toBe(true);
+      expect(canUseCastable(over2, [standard, overimmediate])).toBe(false);
     });
 
     it('should block 2 Standard actions', () => {
@@ -142,38 +143,17 @@ describe('Castable - Action Economy System', () => {
   });
 
   describe('Immediate Action (Natychmiastowa) combinations', () => {
-    it('should allow 2 Immediate + 1 Overimmediate', () => {
+    it('shares a round between physical and magical immediate actions', () => {
       const imm2 = createCastable('Immediate 2', 'Natychmiastowa');
-      expect(canUseCastable(imm2, [immediate])).toBe(true);
-      expect(canUseCastable(overimmediate, [immediate, imm2])).toBe(true);
+      const physicalHistory = [{ ...immediate, kind: "maneuver" as const }];
+      expect(canUseCastable(imm2, physicalHistory)).toBe(false);
+      expect(canUseSpell(imm2, physicalHistory)).toBe(true);
+      expect(canUseSpell(imm2, [...physicalHistory, { ...imm2, kind: "spell" }])).toBe(false);
     });
 
-    it('should block 3 Immediate actions', () => {
-      const imm2 = createCastable('Immediate 2', 'Natychmiastowa');
-      const imm3 = createCastable('Immediate 3', 'Natychmiastowa');
-      expect(canUseCastable(imm3, [immediate, imm2])).toBe(false);
-    });
-
-    it('should block 2 Immediate + 2 Overimmediate', () => {
-      const imm2 = createCastable('Immediate 2', 'Natychmiastowa');
+    it('shares just one overimmediate action between maneuver and spell', () => {
       const over2 = createCastable('Over 2', 'Nadnatychmiastowa');
-      expect(canUseCastable(over2, [immediate, imm2, overimmediate])).toBe(false);
-    });
-  });
-
-  describe('Overimmediate Action (Nadnatychmiastowa) combinations', () => {
-    it('should allow 3 Overimmediate actions', () => {
-      const over2 = createCastable('Over 2', 'Nadnatychmiastowa');
-      const over3 = createCastable('Over 3', 'Nadnatychmiastowa');
-      expect(canUseCastable(over2, [overimmediate])).toBe(true);
-      expect(canUseCastable(over3, [overimmediate, over2])).toBe(true);
-    });
-
-    it('should block 4 Overimmediate actions', () => {
-      const over2 = createCastable('Over 2', 'Nadnatychmiastowa');
-      const over3 = createCastable('Over 3', 'Nadnatychmiastowa');
-      const over4 = createCastable('Over 4', 'Nadnatychmiastowa');
-      expect(canUseCastable(over4, [overimmediate, over2, over3])).toBe(false);
+      expect(canUseSpell(over2, [{ ...overimmediate, kind: "maneuver" }])).toBe(false);
     });
   });
 
@@ -224,23 +204,6 @@ describe('Castable - Action Economy System', () => {
       expect(canUseCastable(standard2, history)).toBe(true);
     });
 
-    it('should validate complex action sequences', () => {
-      const over2 = createCastable('Over 2', 'Nadnatychmiastowa', 1);
-      const history: (Castable | EndTurn)[] = [
-        overimmediate,
-        over2,
-      ];
-      // After 2 overimmediate, can only add 1 more overimmediate (max 3 total)
-      const imm = createCastable('Imm', 'Natychmiastowa', 1);
-      expect(canUseCastable(imm, history)).toBe(false); // 2 over + 1 imm doesn't fit any profile
-      
-      const over3 = createCastable('Over 3', 'Nadnatychmiastowa', 1);
-      expect(canUseCastable(over3, history)).toBe(true); // 3 overimmediate is allowed
-      
-      const std = createCastable('Std', 'Standardowa', 1);
-      expect(canUseCastable(std, history)).toBe(true); // standard + 2 overimmediate is allowed
-    });
-
     it('should handle edge case: new spell at turn boundary', () => {
       const history: (Castable | EndTurn)[] = [standard, 'end'];
       const standard2 = createCastable('Standard 2', 'Standardowa', 1);
@@ -251,12 +214,13 @@ describe('Castable - Action Economy System', () => {
   });
 
   describe('Spell-specific usage rules', () => {
-    it('should allow different spells in the same turn even when maneuver action profiles would block them', () => {
+    it('blocks spells that would overdraw the shared action budget', () => {
       const standard2 = createCastable('Standard 2', 'Standardowa', 1);
       const full2 = createCastable('Full 2', 'Pełnorundowa', 1);
 
-      expect(canUseSpell(standard2, [standard])).toBe(true);
-      expect(canUseSpell(full2, [standard, immediate, overimmediate])).toBe(true);
+      expect(canUseSpell(standard2, [standard])).toBe(false);
+      expect(canUseSpell(standard2, [{ ...full, kind: "maneuver" }])).toBe(false);
+      expect(canUseSpell(full2, [standard, immediate, overimmediate])).toBe(false);
     });
 
     it('should still block the same spell twice in one turn', () => {
@@ -267,5 +231,26 @@ describe('Castable - Action Economy System', () => {
       expect(canUseSpell(cooldownSpell, [cooldownSpell, 'end'])).toBe(false);
       expect(canUseSpell(cooldownSpell, [cooldownSpell, 'end', 'end'])).toBe(true);
     });
+  });
+});
+
+describe('Combat action costs', () => {
+  it('blocks both attack kinds with a full-round maneuver in either order (P04)', () => {
+    const full = { kind: "maneuver", castTime: "Pełnorundowa" } as const;
+
+    for (const kind of ["attack", "powerAttack"] as const)
+    {
+      expect(canSpendCombatAction({ kind }, [full])).toBe(false);
+      expect(canSpendCombatAction(full, [{ kind }])).toBe(false);
+    }
+  });
+
+  it('allows the two standard attack combinations without crossing them', () => {
+    const maneuver = { kind: "maneuver", castTime: "Standardowa" } as const;
+    const spell = { kind: "spell", castTime: "Standardowa" } as const;
+    expect(canSpendCombatAction({ kind: "attack" }, [maneuver])).toBe(true);
+    expect(canSpendCombatAction({ kind: "powerAttack" }, [spell])).toBe(true);
+    expect(canSpendCombatAction({ kind: "attack" }, [spell])).toBe(false);
+    expect(canSpendCombatAction({ kind: "powerAttack" }, [maneuver])).toBe(false);
   });
 });

@@ -110,9 +110,11 @@ describe("warrior perks from character sheet to duel", () =>
       const hit = (attacker: typeof normal) => resolveAttack(attacker, target, () => 0, {
         rollMods: [{ type: "roll", modifier: "meleeDamage", bonus: 2 }],
       }).raw;
-      expect(resolveAttack(selected, target, () => 0).weaponFocus).toEqual({ grade, dice: 3 - Math.min(2, immunity), added: true });
+      expect(resolveAttack(selected, target, () => 0).weaponFocus).toEqual({ grade, dice: immunity === 20 ? 1 : 3, added: true });
       expect(resolveAttack(normal, target, () => 0).weaponFocus?.added).toBe(false);
-      expect(hit(selected) - hit(normal)).toBe((3 - Math.min(2, immunity)) * grade);
+      // Focus makes the k8 worth keeping over the ordinary k12. At face one,
+      // dropping the k12 instead of the k8 also preserves its +1 weapon bonus.
+      expect(hit(selected) - hit(normal)).toBe(immunity === 20 ? grade : 3 * grade + immunity);
     }
     const staggered = (attacker: typeof normal) => resolveAttack(attacker, makeSnapshot("B"), () => 0, { attackerStaggered: true }).raw;
     expect(staggered(selected) - staggered(normal)).toBe(2 * grade);
@@ -131,7 +133,7 @@ describe("warrior perks from character sheet to duel", () =>
     expect(shot(aimed, 100)).toBe(0);
     const target = makeSnapshot("B", { defense: makeDefense("d", { immunity: 2 }) });
     const physical = { distanceST: 3, category: "bezpośrednie" as const };
-    expect(resolveRangedAttack(aimed, target, () => 0, physical).weaponFocus).toEqual({ grade: 2, dice: 1, added: true });
+    expect(resolveRangedAttack(aimed, target, () => 0, physical).weaponFocus).toEqual({ grade: 2, dice: 3, added: true });
     expect(resolveRangedAttack(aimed, target, () => 0, { ...physical, distanceST: 100 }).weaponFocus).toBeUndefined();
     const spell = makeOffense("spell", 2, 3, 5);
     expect(resolveRangedAttack(aimed, target, () => 0, { ...physical, offenseOverride: spell }))

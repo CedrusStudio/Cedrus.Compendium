@@ -8,7 +8,9 @@ Tabela zbiera otwarte prace produktowe i brakujące potwierdzenia odbioru.
 Kolejność realizacji ustala właściciel produktu. Po manewrach i postawach W2
 [etap W3](docs/warrior-description-standard.md#w3-perk-review) obejmuje rozliczanie
 Większego Fechtunku i Skupienia na Broni. Propozycje zmian opisów atutów czekają
-na osobne zatwierdzenie.
+na osobne zatwierdzenie. [Etap W4](docs/warrior-round.md) ujednolica rozliczanie
+rundy i obrony na karcie oraz w Combat Lab. Kolejny krok W5 obejmuje złożone
+manewry wymagające wyboru gracza lub pamięci wcześniejszych zdarzeń.
 
 | Pozycja | Gdzie | Skala |
 |---|---|---|

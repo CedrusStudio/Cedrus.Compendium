@@ -187,8 +187,8 @@ describe("warrior mode lifecycle", () =>
     const turnStrikes = rounds(log).map(events =>
       events.flatMap(event => event.kind === "damage" && event.sourceId === "A" ? [event.amount] : []));
 
-    expect(aAttackCounts).toEqual([1, 0, 0]);
-    expect(turnStrikes).toEqual([[3], [7, 3], [7, 3]]);
+    expect(aAttackCounts).toEqual([1, 1, 0]);
+    expect(turnStrikes).toEqual([[3], [3], [7, 3]]);
     expect(attacks(log.events, "B").map(event => event.dealt)).toEqual([8, 8, 4]);
     expect(log.events.filter(event => event.kind === "statusExpired")).toMatchObject([{ targetId: "A", status: "stagger" }]);
   });

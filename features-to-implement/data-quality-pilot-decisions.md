@@ -42,7 +42,9 @@ IDs, wording, context and hashes. The proposal updates effect fields only.
 ### Simulation boundaries
 
 - W2 introduced `duel-3`. The [W3 perk review](../docs/warrior-description-standard.md#w3-perk-review)
-  moves new runs to `duel-4` because per-die weapon bonuses can change AI choices.
+  introduced `duel-4` because per-die weapon bonuses can change AI choices.
+  [W4](../docs/warrior-round.md) uses `duel-5` for the shared action budget,
+  defenses, die choices and the timing of incapacitation.
   Earlier summaries remain readable. Replay requires compatible rules and a usable configuration.
 - Top-level self stat and profile buffs with duration zero or one and sustained bans
   on a mode are ongoing. Explicit round-end grants, conditional effects, damage and

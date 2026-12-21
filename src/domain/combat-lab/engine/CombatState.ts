@@ -8,7 +8,9 @@
 import { createRoundDefense, type RoundDefense } from "./damage";
 import type { AttackKind, CombatantSnapshot, SnapshotMode } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { StatusId, DamageTick, RollModifierEffect, MultiplierEffect, ForbiddenActionKind } from "@/domain/combat-lab/effects/Effect";
-import type { Castable, EndTurn } from "@/domain/characters/Castable";
+import type { EndTurn } from "@/domain/characters/Castable";
+import type { CombatAction } from "@/domain/characters/combat/CombatActions";
+import { canKeepFighting } from "@/domain/characters/combat/FightingAbility";
 import type { BuffProfile } from "@/domain/characters/buffs/BuffProfile";
 
 /** An active, ticking status on a combatant. */
@@ -108,8 +110,6 @@ export type CombatantRuntime =
   lastAttack?: { critical: boolean; dealt: number };
   /** Spendable resource pool (essence), seeded from the snapshot. */
   resources: { essence: number };
-  /** Rounds remaining before each spell (by id) can be cast again. Decremented per turn. */
-  spellCooldowns: Record<string, number>;
   /** Rounds remaining during which THIS combatant's attacks cannot land a crit
    * ("nie można zadać krytycznych obrażeń"). 0 = crits allowed. */
   critSuppressedRemaining: number;
@@ -120,22 +120,10 @@ export type CombatantRuntime =
   forbiddenTags: ActiveForbiddenTag[];
   /** Kinds of action locked out (Pełna Defensywna: „attack"). */
   forbiddenActions: ActiveForbiddenAction[];
-  /** Rounds spent at/below 0 hp (for the lethalRounds bleed-out rule). */
+  /** Own turns finished while using Determination. */
   roundsDowned: number;
-  /**
-   * Castables used so far this fight, with "end" markers between turns — the
-   * exact shape `canUseCastable` expects (Castable.ts). Holds ONLY maneuvers,
-   * not the basic attack: per the rulebook the attack action is independent of
-   * the maneuver budget (see `attackedThisTurn`).
-   */
-  usedCastables: (Castable | EndTurn)[];
-  /**
-   * Whether the basic attack action has been used this turn. The attack is a
-   * separate action from maneuvers (and from movement), so it does NOT go
-   * through `canUseCastable` — a combatant may both attack AND spend its full
-   * maneuver budget in the same turn. Reset each turn.
-   */
-  attackedThisTurn: boolean;
+  /** Shared history, including reactions before and after the actor's own turn. */
+  actions: (CombatAction | EndTurn)[];
   initiativeRoll: number;
   alive: boolean;
 };
@@ -159,15 +147,13 @@ export function createRuntime(snapshot: CombatantSnapshot): CombatantRuntime
     activeMultipliers: [],
     rollMods: [],
     resources: { essence: snapshot.startingResources?.essence ?? 0 },
-    spellCooldowns: {},
     critSuppressedRemaining: 0,
     activeStance: toActiveMode(snapshot.stance),
     activeState: toActiveMode(snapshot.state),
     forbiddenTags: [],
     forbiddenActions: [],
     roundsDowned: 0,
-    usedCastables: [],
-    attackedThisTurn: false,
+    actions: [],
     initiativeRoll: 0,
     alive: true,
   };
@@ -194,8 +180,8 @@ export function livingCombatants(state: CombatState): CombatantRuntime[]
 /** A combatant can act while conscious and free from hard control. */
 export function canAct(runtime: CombatantRuntime): boolean
 {
-  if (!runtime.alive || runtime.currentHp <= 0) return false;
-  return !runtime.controls.some(c => c.control === "stun");
+  if (!runtime.alive || !canKeepFighting(runtime.snapshot, runtime.currentHp, runtime.roundsDowned)) return false;
+  return !runtime.controls.some(c => c.control === "stun") && !runtime.statuses.some(s => s.status === "stun");
 }
 
 /**
@@ -212,7 +198,7 @@ export function isStaggered(runtime: CombatantRuntime): boolean
 /** Stagger suppresses a stance, including bans, without cancelling a separate state. */
 export function modeApplies(runtime: CombatantRuntime, entry: { modeSlot?: "stance" | "state" }): boolean
 {
-  return entry.modeSlot !== "stance" || !isStaggered(runtime);
+  return entry.modeSlot !== "stance" || (canAct(runtime) && !isStaggered(runtime));
 }
 
 export function activeBuffProfiles(runtime: CombatantRuntime, attackKind?: AttackKind): BuffProfile[]

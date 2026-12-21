@@ -18,14 +18,15 @@ import type { Effect, EffectCondition } from "@/domain/combat-lab/effects/Effect
 import type { CombatantRuntime } from "@/domain/combat-lab/engine/CombatState";
 import type { CombatLogBuilder } from "@/domain/combat-lab/engine/CombatLog";
 import type { RandomSource } from "@/domain/combat-lab/rng/Rng";
-import { reduceDamage, dealDamage, healDamage, bypassesBarrier } from "@/domain/combat-lab/engine/damage";
+import { resolveDamageReduction, dealDamage, healDamage, bypassesBarrier } from "@/domain/combat-lab/engine/damage";
 import { rollDamageSpec } from "@/domain/combat-lab/engine/rollOffense";
-import { isStaggered, activeBuffProfiles } from "@/domain/combat-lab/engine/CombatState";
+import { isStaggered, activeBuffProfiles, canAct } from "@/domain/combat-lab/engine/CombatState";
 import { defenseForHit, effectiveSkills } from "@/domain/combat-lab/engine/buffs";
 import { canApplyStatEffect, statEffectDefenseRolls, statEffectToProfile } from "@/domain/combat-lab/effects/statBuff";
 import { roll } from "@/domain/characters/combat/Offense";
 import { resolveContestedTest, resolveSaveTest } from "@/domain/combat-lab/engine/resolveContestedTest";
 import { countScaleSource, scaleTimes, resolveDamageSpecGrade } from "@/domain/combat-lab/engine/scaleSource";
+import { defenseTrace } from "./defenseTrace";
 import { getEffectPlugin } from "@/domain/combat-lab/plugins/registry";
 
 export type EffectContext =
@@ -33,6 +34,11 @@ export type EffectContext =
   random: RandomSource;
   log: CombatLogBuilder;
   modeSlot?: "stance" | "state";
+  /** Only a maneuver can open an interrupt window. Propagated through nested effects. */
+  beforeDamage?: (source: CombatantRuntime, target: CombatantRuntime) => boolean;
+  /** An interrupted hit cancels the rest of that maneuver, including nested branches. */
+  interrupted?: boolean;
+  onDamage?: (target: CombatantRuntime) => void;
 };
 
 export function applyEffects(
@@ -44,6 +50,7 @@ export function applyEffects(
 {
   for (const effect of effects)
   {
+    if (!source.alive || ctx.interrupted) return;
     applyEffect(effect, source, target, ctx);
   }
 }
@@ -88,9 +95,17 @@ function applyEffect(
   {
     case "damage":
     {
+      if (!target.alive) return;
+      if (source !== target && ctx.beforeDamage && !ctx.beforeDamage(source, target))
+      {
+        ctx.interrupted = true;
+        return;
+      }
       const raw = rollDamageSpec(resolveDamageSpecGrade(effect.damage, source, target), ctx.random);
-      const defense = defenseForHit(target.snapshot, activeBuffProfiles(target), isStaggered(target));
-      const dealt = reduceDamage(raw, defense, effect.damageType, target.defenseSpent);
+      const defense = defenseForHit(target.snapshot, activeBuffProfiles(target), isStaggered(target), !canAct(target));
+      const before = { ...target.defenseSpent };
+      const previousBarrier = target.barrier;
+      const { dealt, resistance } = resolveDamageReduction(raw, defense, effect.damageType, target.defenseSpent);
       const remainingHp = dealDamage(target, dealt, bypassesBarrier(effect.damageType));
       ctx.log.push({
         kind: "damage",
@@ -99,7 +114,9 @@ function applyEffect(
         amount: dealt,
         damageType: effect.damageType,
         remainingHp,
+        defense: defenseTrace(target, before, previousBarrier, resistance),
       });
+      ctx.onDamage?.(target);
       break;
     }
 

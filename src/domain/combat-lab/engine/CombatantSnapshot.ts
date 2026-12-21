@@ -80,10 +80,12 @@ export type CombatantSnapshot =
   maxHp: number;
   /** Separate absorb pool consumed before hp (Health.barrier). */
   barrier: number;
-  /** Rounds a downed combatant can keep fighting before dying (Health.lethalRounds). */
+  /** Own turns that may finish at nonpositive HP before incapacitation. */
   lethalRounds: number;
-  /** Extra health below zero before death (Health.lethalHealth). */
+  /** Inclusive survival margin below zero, subject to Determination. */
   lethalHealth: number;
+  /** Critical-only reduction for this scenario, applied once to a hit. */
+  criticalReduction?: number;
   defenses: Defense[];
   defaultDefenseId?: string;
   offenses: Offense[];
@@ -176,6 +178,7 @@ export type SnapshotOptions =
   /** Stances available to switch into at round start. */
   stanceOptions?: SnapshotMode[];
   usesShield?: boolean;
+  criticalReduction?: number;
   state?: SnapshotMode;
 };
 
@@ -254,6 +257,8 @@ export function toCombatantSnapshot(character: Character, options: SnapshotOptio
     lethalRounds: buffed.health.lethalRounds,
     lethalHealth: buffed.health.lethalHealth,
     defenses: buffed.defenses,
+    ...(options.criticalReduction && Number.isSafeInteger(options.criticalReduction) && options.criticalReduction > 0
+      ? { criticalReduction: options.criticalReduction } : {}),
     defaultDefenseId: buffed.defaultDefenseId,
     offenses: focusOffenseId
       ? buffed.offenses.map(o => o === selected ? withWeaponFocus(o, perks.weaponFocus) : o)

@@ -6,7 +6,7 @@ import { resolveAttack } from "@/domain/combat-lab/engine/resolveAttack";
 import { resolveRangedAttack } from "@/domain/combat-lab/engine/resolveRangedAttack";
 import { applyEffects } from "@/domain/combat-lab/engine/applyEffect";
 import { createRuntime } from "@/domain/combat-lab/engine/CombatState";
-import { availableActions, recordAction, type Action } from "@/domain/combat-lab/engine/actionEconomy";
+import { availableActions, endRoundLedger, recordAction, type Action } from "@/domain/combat-lab/engine/actionEconomy";
 import { CombatLogBuilder } from "@/domain/combat-lab/engine/CombatLog";
 import { runCombat } from "@/domain/combat-lab/engine/runCombat";
 import { greedyDamagePolicy, valuePolicy, basicAttackPolicy } from "@/domain/combat-lab/engine/ai/policy";
@@ -219,7 +219,7 @@ describe("resolveRangedAttack()", () => {
   });
 });
 
-describe("action economy — attack independent of maneuvers (fix #2)", () => {
+describe("action economy — a standard maneuver and weapon attack can share one action", () => {
   const standardManeuver = {
     id: "m-std", name: "Cios wirowy", grade: 1, description: "", price: 1, tags: [],
     castTime: "Standardowa" as const, cooldown: 0, cost: { castTime: "Standardowa" as const },
@@ -241,11 +241,11 @@ describe("action economy — attack independent of maneuvers (fix #2)", () => {
     expect(actions.some(a => a.kind === "maneuver")).toBe(true); // maneuver still available
   });
 
-  it("re-arms the attack after the turn ends", () => {
+  it("re-arms the attack at the round boundary", () => {
     const runtime = createRuntime(makeSnapshot("s"));
     recordAction(runtime, { kind: "attack" });
     expect(availableActions(runtime).some(a => a.kind === "attack")).toBe(false);
-    runtime.attackedThisTurn = false; // endTurnLedger does this
+    endRoundLedger(runtime);
     expect(availableActions(runtime).some(a => a.kind === "attack")).toBe(true);
   });
 
@@ -532,7 +532,7 @@ describe("turn flow under ranged attacks and disabling effects", () => {
   it("records a controlled turn and restores action after the stun expires", () => {
     const attacker = makeSnapshot("A", {
       initiativeValue: 40, offense: makeOffense("weak", 0, 0, 0),
-      maneuvers: [openingManeuver([{ type: "control", control: "stun", duration: 2 }])],
+      maneuvers: [openingManeuver([{ type: "control", control: "stun", duration: 1 }])],
     });
     const guard = makeSnapshot("B", { offense: makeOffense("weak", 0, 0, 0) });
     const events = runCombat(attacker, guard, { seed: 2, maxRounds: 2, policyA: attackAfterOpening }).events;
@@ -540,14 +540,14 @@ describe("turn flow under ranged attacks and disabling effects", () => {
     expect(events.filter(event => event.kind === "attack" && event.actorId === "B")).toHaveLength(1);
   });
 
-  it("does not grant the target an action while in the lethal health buffer", () => {
+  it("grants a turn inside the survival range and reports the time left", () => {
     const strike = makeOffense("strike", 0, 0);
     strike.damageBonus.bonus = 5;
     const attacker = makeSnapshot("A", { initiativeValue: 40, offense: strike });
     const guard = makeSnapshot("B", { maxHp: 4, lethalHealth: 20, lethalRounds: 3 });
     const events = runCombat(attacker, guard, { seed: 2, maxRounds: 1 }).events;
-    expect(events).toContainEqual({ kind: "pass", actorId: "B", reason: "downed" });
-    expect(events.some(event => event.kind === "attack" && event.actorId === "B")).toBe(false);
+    expect(events).toContainEqual({ kind: "turnEnd", actorId: "B", round: 1, determinationLeft: 2 });
+    expect(events.some(event => event.kind === "attack" && event.actorId === "B")).toBe(true);
     expect(events.at(-1)).toMatchObject({ kind: "combatEnd", reason: "timeout", winnerId: "A" });
   });
 
@@ -559,9 +559,10 @@ describe("turn flow under ranged attacks and disabling effects", () => {
     });
     const guard = makeSnapshot("B", { maxHp: 5, barrier: 20 });
     const events = runCombat(attacker, guard, { seed: 2, maxRounds: 3, policyA: attackAfterOpening }).events;
-    expect(events).toContainEqual({
+    expect(events).toContainEqual(expect.objectContaining({
       kind: "damage", sourceId: "A", targetId: "B", damageType: "śmiertelne", amount: 8, remainingHp: -3,
-    });
+      defense: expect.objectContaining({ barrierLoss: 0, remainingBarrier: 20 }),
+    }));
     expect(events.some(event => event.kind === "attack")).toBe(false);
     expect(events.at(-1)).toMatchObject({ kind: "combatEnd", reason: "knockout", winnerId: "A", rounds: 1 });
   });

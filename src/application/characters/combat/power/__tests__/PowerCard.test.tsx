@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { displayedText } from '@/common/translations';
 import type { Power, PowerSpecification, Spell } from '@/domain/characters/combat/Power';
 import { createFixedSpellCost } from '@/domain/characters/combat/SpellCost';
+import { CombatRoundControls, CombatRoundProvider } from '@/application/characters/combat/CombatRound';
+import ManeuversCard from '@/application/characters/combat/ManeuversCard';
 import PowerCard from '@/application/characters/combat/power/PowerCard';
 import PowerOffenseSelector from '@/application/characters/combat/power/PowerOffenseSelector';
 import { renderWithProviders, screen, userEvent, within } from '@/__tests__/utils/testUtils';
@@ -162,7 +164,7 @@ describe('PowerCard', () => {
     expect(description).toHaveClass('break-words');
   });
 
-  it('allows using different spells in the same turn', async () => {
+  it('allows a standard and an instant spell in the same round', async () => {
     useQueryMock.mockReturnValue({ data: createPowerSpecification() });
     const user = userEvent.setup();
 
@@ -174,7 +176,7 @@ describe('PowerCard', () => {
             createSpell({
               id: 'spell-2',
               name: 'Frost Step',
-              castTime: 'Standardowa',
+              castTime: 'Natychmiastowa',
               cost: createFixedSpellCost(7),
               cooldown: 1,
             }),
@@ -195,6 +197,98 @@ describe('PowerCard', () => {
     expect(screen.getAllByText('Arcane Pulse')).toHaveLength(3);
     expect(screen.getAllByText('Frost Step')).toHaveLength(3);
     expect(screen.getByRole('button', { name: 'Use Frost Step' })).toBeDisabled();
+  });
+
+  it('shares action costs, history, undo and reset between maneuvers and powers', async () => {
+    useQueryMock.mockReturnValue({ data: createPowerSpecification() });
+    const user = userEvent.setup();
+
+    renderWithProviders(
+      <CombatRoundProvider>
+        <CombatRoundControls />
+        <ManeuversCard maneuvers={[{
+          id: 'm1',
+          name: 'Heavy Sweep',
+          castTime: 'Pełnorundowa',
+          description: '',
+          grade: 1,
+          price: 1,
+          tags: [],
+        }]} />
+        <PowerCard power={createPower()} />
+        <PowerCard power={createPower({
+          id: 'power-2',
+          name: 'Frost',
+          spells: [createSpell({ id: 'spell-2', name: 'Frost Step' })],
+        })} />
+      </CombatRoundProvider>
+    );
+
+    const maneuver = screen.getByRole('button', { name: 'Use Heavy Sweep' });
+    const firstSpell = screen.getByRole('button', { name: 'Use Arcane Pulse' });
+    const secondSpell = screen.getByRole('button', { name: 'Use Frost Step' });
+    const history = screen.getByRole('region', { name: 'Historia akcji' });
+
+    await user.click(maneuver);
+    expect(firstSpell).toBeDisabled();
+    expect(secondSpell).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: 'Zakończ turę' }));
+    await user.click(screen.getByRole('button', { name: 'Następna runda' }));
+    expect(history).toHaveTextContent('Runda 2');
+    expect(maneuver).toBeDisabled();
+    expect(firstSpell).toBeEnabled();
+
+    await user.click(firstSpell);
+    expect(secondSpell).toBeDisabled();
+    expect(history).toHaveTextContent('Arcane Pulse (5 es.)');
+
+    await user.click(screen.getByRole('button', { name: 'Cofnij' }));
+    expect(history).not.toHaveTextContent('Arcane Pulse');
+    expect(secondSpell).toBeEnabled();
+
+    await user.click(secondSpell);
+    await user.click(screen.getByRole('button', { name: 'Reset walki' }));
+    expect(history).toHaveTextContent('Runda 1');
+    expect(history).not.toHaveTextContent('Frost Step');
+    expect(maneuver).toBeEnabled();
+    expect(firstSpell).toBeEnabled();
+  });
+
+  it('keeps the round budget after ending the turn and still allows reactions', async () => {
+    useQueryMock.mockReturnValue({ data: createPowerSpecification() });
+    const onEndTurn = vi.fn();
+    const onNextRound = vi.fn();
+    const user = userEvent.setup();
+
+    renderWithProviders(
+      <CombatRoundProvider onEndTurn={onEndTurn} onNextRound={onNextRound}>
+        <CombatRoundControls />
+        <PowerCard power={createPower({
+          spells: [
+            createSpell(),
+            createSpell({ id: 'reaction', name: 'Frost Step', castTime: 'Natychmiastowa' }),
+          ],
+        })} />
+      </CombatRoundProvider>
+    );
+
+    const standardSpell = screen.getByRole('button', { name: 'Use Arcane Pulse' });
+    const reaction = screen.getByRole('button', { name: 'Use Frost Step' });
+
+    await user.click(screen.getByRole('button', { name: 'Zakończ turę' }));
+    expect(onEndTurn).toHaveBeenCalledTimes(1);
+    expect(standardSpell).toBeDisabled();
+    expect(reaction).toBeEnabled();
+
+    await user.click(reaction);
+    expect(reaction).toBeDisabled();
+
+    await user.click(screen.getByRole('button', { name: 'Następna runda' }));
+    expect(onEndTurn).toHaveBeenCalledTimes(1);
+    expect(onNextRound).toHaveBeenCalledTimes(1);
+    expect(standardSpell).toBeEnabled();
+    expect(reaction).toBeEnabled();
   });
 
   it('uses the selected power offense button to reduce essence and append power usage to progress', async () => {

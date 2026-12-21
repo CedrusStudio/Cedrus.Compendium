@@ -99,7 +99,7 @@ it('restores the saved leading weapon and damage bonus independently, including 
     await user.click(button);
   }
   const edited = (await save()).offenses[0];
-  expect(edited.leadingWeapon).toEqual({ amount: 2, grade: 4, bonus: 1, isPhantom: true, critical: { range: 1, power: 1 } });
+  expect(edited.leadingWeapon).toEqual({ amount: 2, grade: 4, bonus: 1, isPhantom: true, critical: { range: 1, power: 2 } });
   expect(edited.damageBonus).toEqual({ amount: 1, grade: 5, bonus: 3, isPhantom: false });
   await user.click(weapon.reset);
   expect(weapon.phantom).not.toBeChecked();
@@ -129,7 +129,7 @@ it('adds, edits and removes the optional weapon and bonus without changing the d
     await user.click(button);
   }
   const edited = await save();
-  expect(edited.offenses[0].secondaryWeapon).toEqual({ amount: 2, grade: 4, bonus: 1, isPhantom: true, critical: { range: 1, power: 1 } });
+  expect(edited.offenses[0].secondaryWeapon).toEqual({ amount: 2, grade: 4, bonus: 1, isPhantom: true, critical: { range: 1, power: 2 } });
   expect(edited.offenses[0].additionalDamageBonus).toEqual({ amount: 0, grade: 4, bonus: 1, isPhantom: true });
   expect(edited.offenses[0].leadingWeapon).toEqual(offense.leadingWeapon);
   await user.click(weapon.reset);

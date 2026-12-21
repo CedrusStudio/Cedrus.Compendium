@@ -4,6 +4,8 @@
  * (combatant id → display name) so the domain stays free of UI concerns.
  */
 
+import { actionCostLabel } from "@/domain/characters/combat/CombatActions";
+import { describeDefense } from "@/domain/combat-lab/engine/defenseTrace";
 import type { FocusContribution } from "@/domain/characters/combat/warriorPerks";
 import type { CombatEvent } from "@/domain/combat-lab/engine/CombatLog";
 import { STAT_BUFF_DEFENSE_DICE } from "@/domain/combat-lab/effects/statBuff";
@@ -29,6 +31,28 @@ function focusLabel(focus?: FocusContribution): string
 
 export function describeEvent(event: CombatEvent, nameOf: NameLookup): string
 {
+  let description = describeBaseEvent(event, nameOf);
+  if ("castTime" in event && event.castTime)
+  {
+    if (event.kind === "attack" || event.kind === "rangedAttack") description += " · atak w akcji standardowej";
+    else
+    {
+      const kind = event.kind === "spellCast" ? "spell" : "maneuver";
+      description += " · " + actionCostLabel({ kind, castTime: event.castTime });
+      description += event.cooldown ? ` · odnowienie ${event.cooldown} r.` : " · raz na walkę";
+      if (event.kind === "spellCast") description += ` · koszt ${event.costEssence} es.`;
+    }
+  }
+  if ("staggered" in event && event.staggered) description += " · oszołomienie, bez krytyków";
+  if ("immunityRemoved" in event && event.immunityRemoved) description += ` · niewrażliwość −${event.immunityRemoved}k`;
+  if ("defense" in event) description += describeDefense(event.defense);
+  if (event.kind === "turnEnd" && event.determinationLeft !== undefined)
+    description += event.determinationLeft ? ` · pozostałe tury walki ${event.determinationLeft}` : " · koniec Determinacji, postać wypada z walki";
+  return description;
+}
+
+function describeBaseEvent(event: CombatEvent, nameOf: NameLookup): string
+{
   switch (event.kind)
   {
     case "combatStart":
@@ -43,8 +67,8 @@ export function describeEvent(event: CombatEvent, nameOf: NameLookup): string
     {
       const parts: string[] = [];
       if (event.immunityDice > 0) parts.push(`niewrażliwość −${event.immunityDice}k`);
-      if (event.resistance > 0) parts.push(`odporność −${event.resistance}`);
-      if (event.reduction > 0) parts.push(`redukcja −${event.reduction}`);
+      if (!event.defense && event.resistance > 0) parts.push(`odporność −${event.resistance}`);
+      if (!event.defense && event.reduction > 0) parts.push(`redukcja −${event.reduction}`);
       const how = parts.length > 0 ? ` (${parts.join(", ")})` : "";
       return `${nameOf(event.actorId)} atakuje ${nameOf(event.targetId)}: wyrzucono ${event.raw}${focusLabel(event.weaponFocus)}${event.critical ? " (traf. kryt.)" : ""}, zredukowano ${event.reduced}${how} → zadano ${event.dealt} → ${event.remainingHp} HP`;
     }
@@ -78,12 +102,16 @@ export function describeEvent(event: CombatEvent, nameOf: NameLookup): string
     case "heal":
       return `${nameOf(event.targetId)} leczy ${event.amount} → ${event.remainingHp} HP`;
     case "statusApplied":
+      if (event.status === "stun" || event.status === "stagger")
+        return `${nameOf(event.targetId)}: ${statusLabelsPl[event.status]} (do końca własnej tury, liczba tur ${event.duration})`;
       return `${nameOf(event.targetId)}: ${statusLabelsPl[event.status]} (${event.duration} rund, x${event.stacks})`;
     case "statusTick":
       return `${nameOf(event.targetId)}: ${statusLabelsPl[event.status]} zadaje ${event.amount} → ${event.remainingHp} HP`;
     case "statusExpired":
       return `${nameOf(event.targetId)}: ${statusLabelsPl[event.status]} wygasa`;
     case "control":
+      if (event.control === "stun")
+        return `${nameOf(event.targetId)}: ${controlLabel(event.control)} (do końca własnej tury, liczba tur ${event.duration})`;
       return `${nameOf(event.targetId)}: ${controlLabel(event.control)} (${event.duration} rund)`;
     case "move":
       return `${nameOf(event.targetId)}: ${event.direction === "push" ? "odepchnięty" : "przyciągnięty"} o ${event.distance}`;

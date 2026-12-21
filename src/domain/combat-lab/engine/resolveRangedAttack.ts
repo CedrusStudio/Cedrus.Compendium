@@ -19,11 +19,13 @@ import type { FocusContribution } from "@/domain/characters/combat/warriorPerks"
 import { focusContribution, selectDefaultOffense } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { Offense } from "@/domain/characters/combat/Offense";
 import type { DamageType, RollModifierEffect } from "@/domain/combat-lab/effects/Effect";
-import { applyImmunity, rollOffenseWithModifiers, stripCritical } from "@/domain/combat-lab/engine/rollOffense";
-import { reduceDamage, type RoundDefense } from "@/domain/combat-lab/engine/damage";
+import { applyImmunityWithCount, rollOffenseWithModifiers } from "@/domain/combat-lab/engine/rollOffense";
+import { resolveDamageReduction, type RoundDefense } from "@/domain/combat-lab/engine/damage";
 import { effectiveOffense, defenseForHit, effectivePrecision, effectiveReflex } from "@/domain/combat-lab/engine/buffs";
 import type { BuffProfile } from "@/domain/characters/buffs/BuffProfile";
-import { roll } from "@/domain/characters/combat/Offense";
+import { roll, applyStaggerToOffense, stripCritical } from "@/domain/characters/combat/Offense";
+import { applyCriticalDamageReduction } from "@/domain/characters/combat/DefenseResolution";
+import type { ReductionBreakdown } from "./resolveAttack";
 import { getStatisticTotalTestValue } from "@/domain/characters/statistics/Statistic";
 import type { RandomSource } from "@/domain/combat-lab/rng/Rng";
 
@@ -37,6 +39,7 @@ export type RangedAttackResolution =
   dealt: number;
   critical: boolean;
   weaponFocus?: FocusContribution;
+  breakdown?: ReductionBreakdown;
 };
 
 export type RangedAttackOptions =
@@ -48,6 +51,7 @@ export type RangedAttackOptions =
   /** Attacker staggered → one fewer weapon die. */
   attackerStaggered?: boolean;
   defenderStaggered?: boolean;
+  disabledGuards?: boolean;
   /** Active buff/debuff profiles on the attacker / defender. */
   attackerBuffs?: BuffProfile[];
   defenderBuffs?: BuffProfile[];
@@ -87,12 +91,14 @@ export function resolveRangedAttack(
   }
 
   const buffedOffense = effectiveOffense(baseOffense, options.attackerBuffs ?? []);
-  const offense = options.suppressCrit ? stripCritical(buffedOffense) : buffedOffense;
-  const defense = defenseForHit(defender, options.defenderBuffs ?? [], !!options.defenderStaggered);
-  const diceToRemove = (defense?.immunity ?? 0) + (options.attackerStaggered ? 1 : 0);
-  const rolledOffense = diceToRemove > 0 ? applyImmunity(offense, diceToRemove) : offense;
+  const physical = !options.offenseOverride && attacker.attackKind !== "rangedMagic";
+  const offense = physical && options.attackerStaggered ? applyStaggerToOffense(buffedOffense)
+    : options.suppressCrit ? stripCritical(buffedOffense) : buffedOffense;
+  const defense = defenseForHit(defender, options.defenderBuffs ?? [], !!options.defenderStaggered, options.disabledGuards);
+  const { offense: rolledOffense, removedDice } = applyImmunityWithCount(offense, defense?.immunity ?? 0);
   const rolled = rollOffenseWithModifiers(rolledOffense, random, options.rollMods ?? []);
-  const dealt = reduceDamage(rolled.total, defense, options.category, options.defenseSpent);
+  const afterCritical = applyCriticalDamageReduction(rolled.total, rolled.criticalBonus, defender.criticalReduction ?? 0);
+  const { dealt, resistance, reduction } = resolveDamageReduction(afterCritical, defense, options.category, options.defenseSpent);
 
   return {
     hit: true,
@@ -102,6 +108,8 @@ export function resolveRangedAttack(
     reduced: rolled.total - dealt,
     dealt,
     critical: rolled.critical,
+    breakdown: { resistance, reduction, immunityDice: removedDice,
+      ...(afterCritical < rolled.total && { criticalReduction: rolled.total - afterCritical }) },
     weaponFocus: options.offenseOverride ? undefined : focusContribution(attacker, baseOffense.id, rolled.weaponDice),
   };
 }

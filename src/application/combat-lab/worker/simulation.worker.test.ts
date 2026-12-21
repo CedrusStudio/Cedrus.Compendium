@@ -45,7 +45,7 @@ describe('simulation worker with the real engine', () => {
       summarizeCombat(reproduceFight(saved, saved.seedStart + i)));
     expect(messages.at(-1)).toMatchObject({ type: 'done', results: replayed });
     expect(replayed.every(r => r.winnerId === null)).toBe(true);
-    for (const rulesVersion of [undefined, 'duel-2', 'duel-3', 'unknown']) {
+    for (const rulesVersion of [undefined, 'duel-2', 'duel-3', 'duel-4', 'unknown']) {
       const legacy = { ...saved, rulesVersion };
       expect(canReplay(legacy)).toBe(false);
       expect(() => reproduceFight(legacy, 91)).toThrow(/rules version/);

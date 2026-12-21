@@ -65,6 +65,31 @@ describe('useCombatRolls', () => {
     vi.restoreAllMocks();
   });
 
+  it('uses the manually selected weapon loss for the sheet roll and restores criticals when stagger expires', () => {
+    vi.mocked(OffenseModule.handleWeaponDamageRolls).mockReturnValue({ total: 0, rolls: [[10, false]] });
+    vi.mocked(OffenseModule.handleDamageOffenseRolls).mockReturnValue({ total: 0, rolls: [] });
+    const { result, rerender } = renderHook(({ staggered }) =>
+      useCombatRolls(mockOffenses, undefined, undefined, staggered ? { weapon: 'secondaryWeapon' } : undefined),
+    { initialProps: { staggered: true } });
+
+    act(() => result.current.handleRoll());
+    expect(OffenseModule.handleWeaponDamageRolls).toHaveBeenNthCalledWith(1, expect.objectContaining({ amount: 2, critical: { power: 0, range: 0 } }));
+    expect(OffenseModule.handleWeaponDamageRolls).toHaveBeenNthCalledWith(2, expect.objectContaining({ amount: 1, critical: { power: 0, range: 0 } }));
+
+    vi.mocked(OffenseModule.calculateCriticalDamage).mockReturnValue(20);
+    act(() => result.current.setCurrentLeadingOffense(prev => ({ ...prev, critical: { power: 20, range: 10 } })));
+    expect(result.current.leadingRolls).toEqual([[10, false]]);
+    expect(result.current.effectiveOffense.leadingWeapon.critical).toEqual({ power: 0, range: 0 });
+
+    act(() => result.current.setCurrentSecondaryOffense(undefined));
+    expect(result.current.effectiveOffense.leadingWeapon.amount).toBe(1);
+    expect(result.current.leadingRolls).toEqual([]);
+
+    rerender({ staggered: false });
+    expect(result.current.leadingRolls).toEqual([]);
+    expect(result.current.effectiveOffense.leadingWeapon).toMatchObject({ amount: 2, critical: { power: 20, range: 10 } });
+  });
+
   describe('Initial State', () => {
     it('should initialize with first offense selected', () => {
       const { result } = renderHook(() => useCombatRolls(mockOffenses));

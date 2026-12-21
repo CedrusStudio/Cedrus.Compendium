@@ -1,6 +1,6 @@
 "use client";
 
-import { DamageOffense, Offense, WeaponOffense } from '@/domain/characters/combat/Offense';
+import { DamageOffense, Offense, WeaponOffense, type WeaponSlot } from '@/domain/characters/combat/Offense';
 import { Card, CardContent, CardHeader, CardTitle } from '@/ui/card';
 import { displayedText } from '@/common/translations';
 import { useCombatRolls } from '@/application/characters/combat/useCombatRolls';
@@ -13,6 +13,7 @@ import { WeaponFocusBreakdown } from '@/application/common/combat/WeaponFocusBre
 import { Button } from '@/ui/button';
 import { showHideIcon } from '@/common/icons';
 import { offensePreset } from '@/domain/diceRoller';
+import { useCombatRound } from '@/application/characters/combat/CombatRound';
 import { dicePoolNames } from '@/application/dice-roller/DiceRollerPanel';
 
 type OffenseCardProps = 
@@ -20,20 +21,23 @@ type OffenseCardProps =
   offenses: Offense[];
   defaultOffenseId?: string;
   weaponFocus?: number;
+  staggered?: boolean;
 };
 
-export default function OffenseCard({ offenses, defaultOffenseId, weaponFocus }: OffenseCardProps)
+export default function OffenseCard({ offenses, defaultOffenseId, weaponFocus, staggered }: OffenseCardProps)
 {
   if (offenses.length === 0)
   {
     return null;
   }
 
-  return <OffenseCardContent offenses={offenses} defaultOffenseId={defaultOffenseId} weaponFocus={weaponFocus} />;
+  return <OffenseCardContent offenses={offenses} defaultOffenseId={defaultOffenseId} weaponFocus={weaponFocus} staggered={staggered} />;
 }
 
-function OffenseCardContent({ offenses, defaultOffenseId, weaponFocus = 0 }: OffenseCardProps)
+function OffenseCardContent({ offenses, defaultOffenseId, weaponFocus = 0, staggered = false }: OffenseCardProps)
 {
+  const combat = useCombatRound();
+  const [staggerWeapon, setStaggerWeapon] = useState<WeaponSlot>('leadingWeapon');
   const [focusOffenseId, setFocusOffenseId] = useState<string>();
   const {
     effectiveOffense,
@@ -59,7 +63,7 @@ function OffenseCardContent({ offenses, defaultOffenseId, weaponFocus = 0 }: Off
     setCurrentAdditionalDamageBonus,
     selectedOffenseIndex,
     setSelectedOffenseIndex
-  } = useCombatRolls(offenses, defaultOffenseId, { offenseId: focusOffenseId, grade: weaponFocus });
+  } = useCombatRolls(offenses, defaultOffenseId, { offenseId: focusOffenseId, grade: weaponFocus }, staggered ? { weapon: staggerWeapon } : undefined);
 
   const selectedOffense = offenses[selectedOffenseIndex];
   const canCompareFocus = canFocusOffense(offenses, selectedOffense.id);
@@ -122,6 +126,7 @@ function OffenseCardContent({ offenses, defaultOffenseId, weaponFocus = 0 }: Off
           setSelectedOffenseIndex={index =>
           {
             setFocusOffenseId(undefined);
+            setStaggerWeapon('leadingWeapon');
             setSelectedOffenseIndex(index);
           }}
           totalResult={totalResult}
@@ -129,6 +134,33 @@ function OffenseCardContent({ offenses, defaultOffenseId, weaponFocus = 0 }: Off
           preset={offensePreset(effectiveOffense, dicePoolNames)}
           disableInfo
         />
+        {staggered && (
+          <label className="flex items-center gap-2 text-sm">
+            Oszołomienie · bez krytyków · utracona kość broni
+            <select
+              className="rounded border bg-background px-2 py-1"
+              value={currentLeadingOffense.amount > 0
+                ? currentSecondaryOffense && currentSecondaryOffense.amount > 0 ? staggerWeapon : 'leadingWeapon'
+                : 'secondaryWeapon'}
+              disabled={currentLeadingOffense.amount <= 0 || !currentSecondaryOffense?.amount}
+              onChange={event => setStaggerWeapon(event.target.value === 'secondaryWeapon' ? 'secondaryWeapon' : 'leadingWeapon')}
+            >
+              {currentLeadingOffense.amount > 0 && <option value="leadingWeapon">{displayedText.leading}</option>}
+              {currentSecondaryOffense && currentSecondaryOffense.amount > 0 && <option value="secondaryWeapon">{displayedText.secondary}</option>}
+              {currentLeadingOffense.amount <= 0 && !currentSecondaryOffense?.amount && <option value="secondaryWeapon">Brak</option>}
+            </select>
+          </label>
+        )}
+        {combat.shared && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!combat.canUse({ kind: "attack" })}
+            onClick={() => combat.useAction({ kind: "attack", label: selectedOffense.name })}
+          >
+            Zapisz atak
+          </Button>
+        )}
         {weaponFocus > 0 && (
           <div className="w-full space-y-2">
             {canCompareFocus ? (

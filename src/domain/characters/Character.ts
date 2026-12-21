@@ -1,7 +1,7 @@
 import { ulid } from "ulid";
 import { Health } from "@/domain/characters/combat/Health";
 import { CreateDefaultDefense, Defense } from "@/domain/characters/combat/Defense";
-import { CreateDefaultOffense, Offense } from "@/domain/characters/combat/Offense";
+import { CreateDefaultOffense, CreateWeaponOffense, Offense } from "@/domain/characters/combat/Offense";
 import { Characteristics } from "@/domain/characters/statistics/Characteristics";
 import { Attributes } from "@/domain/characters/statistics/Attributes";
 import { CreateDefaultTalent, Talent } from "@/domain/characters/Talent";
@@ -120,15 +120,8 @@ const emptyCharacter: Character =
         style: "Jednoręczny",
         offense: 
         {
+          ...CreateWeaponOffense(),
           amount: defaultWeaponDiceAmount,
-          grade: defaultDiceGrade,
-          bonus: 0,
-          isPhantom: false,
-          critical: 
-          {
-            power: 0,
-            range: 0
-          }
         },
         damageBonus: 
         {

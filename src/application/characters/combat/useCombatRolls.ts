@@ -1,14 +1,14 @@
 "use client";
 
 import { setWithSideEffect } from '@/common/global/setterUtils';
-import { calculateCriticalDamage, calculateWeaponDamageRoll, DamageOffense, handleDamageOffenseRolls, handleWeaponDamageRolls, Offense, roll, WeaponOffense } from '@/domain/characters/combat/Offense';
+import { applyStaggerToOffense, calculateCriticalDamage, calculateWeaponDamageRoll, DamageOffense, handleDamageOffenseRolls, handleWeaponDamageRolls, Offense, roll, WeaponOffense, type WeaponSlot } from '@/domain/characters/combat/Offense';
 import { Dispatch, SetStateAction, useEffect, useMemo, useState } from 'react';
 import { useOptionalDiceRoller } from '@/application/dice-roller/DiceRollerProvider';
 import { makeRollRecord, offensePreset } from '@/domain/diceRoller';
 import { canFocusOffense, withWeaponFocus } from '@/domain/characters/combat/warriorPerks';
 import { dicePoolNames } from '@/application/dice-roller/DiceRollerPanel';
 
-export const useCombatRolls = (offenses: Offense[], defaultOffenseId?: string, focus?: { offenseId?: string; grade: number }) =>
+export const useCombatRolls = (offenses: Offense[], defaultOffenseId?: string, focus?: { offenseId?: string; grade: number }, stagger?: { weapon?: WeaponSlot }) =>
 {
   const record = useOptionalDiceRoller()?.record;
   const [hasRolled, setHasRolled] = useState(false);
@@ -29,13 +29,18 @@ export const useCombatRolls = (offenses: Offense[], defaultOffenseId?: string, f
   const [currentAdditionalDamageBonus, setCurrentAdditionalDamageBonus] = useState<DamageOffense | undefined>(offense.additionalDamageBonus);
 
   const appliedFocus = focus && focus.offenseId === offense.id && canFocusOffense(offenses, offense.id) ? focus.grade : 0;
-  const effectiveOffense = useMemo(() => withWeaponFocus({
-    ...offense,
-    leadingWeapon: currentLeadingOffense,
-    secondaryWeapon: currentSecondaryOffense,
-    damageBonus: currentDamageBonus,
-    additionalDamageBonus: currentAdditionalDamageBonus,
-  }, appliedFocus), [offense, currentLeadingOffense, currentSecondaryOffense, currentDamageBonus, currentAdditionalDamageBonus, appliedFocus]);
+  const staggered = !!stagger;
+  const removedWeapon = stagger?.weapon;
+  const effectiveOffense = useMemo(() => {
+    const focused = withWeaponFocus({
+      ...offense,
+      leadingWeapon: currentLeadingOffense,
+      secondaryWeapon: currentSecondaryOffense,
+      damageBonus: currentDamageBonus,
+      additionalDamageBonus: currentAdditionalDamageBonus,
+    }, appliedFocus);
+    return staggered ? applyStaggerToOffense(focused, removedWeapon) : focused;
+  }, [offense, currentLeadingOffense, currentSecondaryOffense, currentDamageBonus, currentAdditionalDamageBonus, appliedFocus, staggered, removedWeapon]);
 
   const [leadingRolls, setLeadingRolls] = useState<[number, boolean][]>([]);
   const [secondaryRolls, setSecondaryRolls] = useState<[number, boolean][]>([]);
@@ -74,7 +79,7 @@ export const useCombatRolls = (offenses: Offense[], defaultOffenseId?: string, f
     setRolls(previousRolls => 
     {
       const newRolls = [...previousRolls];
-      newRolls[rollIndex] = [damage, critical > 0];
+      newRolls[rollIndex] = [damage, !staggered && critical > 0];
       return newRolls;
     });
   };
@@ -94,7 +99,7 @@ export const useCombatRolls = (offenses: Offense[], defaultOffenseId?: string, f
   const calculateTotalDamage = () =>
   {
     const noRolls = !leadingRolls.length && !secondaryRolls.length && !damageBonusRolls.length && !additionalDamageBonusRolls.length;
-    const hasDice = [currentLeadingOffense, currentSecondaryOffense, currentDamageBonus, currentAdditionalDamageBonus]
+    const hasDice = [effectiveOffense.leadingWeapon, effectiveOffense.secondaryWeapon, currentDamageBonus, currentAdditionalDamageBonus]
       .some(pool => pool && pool.amount > 0);
     if (noRolls && (!hasRolled || hasDice)) return 0;
 
@@ -109,13 +114,13 @@ export const useCombatRolls = (offenses: Offense[], defaultOffenseId?: string, f
   const recalculateCriticalLeadingOffense = (offense: WeaponOffense) =>
   {
     if (leadingRolls.length === 0) return;
-    setLeadingRolls(prev => prev.map(([value]) => [value, calculateCriticalDamage(offense, value) > 0]));
+    setLeadingRolls(prev => prev.map(([value]) => [value, !staggered && calculateCriticalDamage(offense, value) > 0]));
   };
 
   const recalculateCriticalSecondaryOffense = (offense: WeaponOffense | undefined) =>
   {
     if (!offense || secondaryRolls.length === 0) return;
-    setSecondaryRolls(prev => prev.map(([value]) => [value, calculateCriticalDamage(offense, value) > 0]));
+    setSecondaryRolls(prev => prev.map(([value]) => [value, !staggered && calculateCriticalDamage(offense, value) > 0]));
   };
 
   const handleChangeOffense = (index: number) =>
@@ -147,10 +152,14 @@ export const useCombatRolls = (offenses: Offense[], defaultOffenseId?: string, f
     setAdditionalDamageBonusRolls([]);
   }
 
-  const [previousFocus, setPreviousFocus] = useState(appliedFocus);
-  if (previousFocus !== appliedFocus)
+  const leadingAmount = effectiveOffense.leadingWeapon.amount;
+  const secondaryAmount = effectiveOffense.secondaryWeapon?.amount ?? 0;
+  const [previousModifiers, setPreviousModifiers] = useState({ appliedFocus, staggered, removedWeapon, leadingAmount, secondaryAmount });
+  if (previousModifiers.appliedFocus !== appliedFocus || previousModifiers.staggered !== staggered
+    || previousModifiers.removedWeapon !== removedWeapon
+    || (staggered && (previousModifiers.leadingAmount !== leadingAmount || previousModifiers.secondaryAmount !== secondaryAmount)))
   {
-    setPreviousFocus(appliedFocus);
+    setPreviousModifiers({ appliedFocus, staggered, removedWeapon, leadingAmount, secondaryAmount });
     setHasRolled(false);
     setLeadingRolls([]);
     setSecondaryRolls([]);

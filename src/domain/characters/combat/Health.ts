@@ -33,3 +33,10 @@ export function calculateTotalHealth(health: Health, constitution: Statistic, fo
 }
 
 
+
+export function splitHealthDamage(amount: number, barrier: number, bypassBarrier = false)
+{
+  const damage = Math.max(0, Math.round(amount));
+  const barrierLoss = bypassBarrier ? 0 : Math.min(Math.max(0, barrier), damage);
+  return { barrierLoss, hpLoss: damage - barrierLoss };
+}
