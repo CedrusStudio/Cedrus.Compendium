@@ -86,7 +86,7 @@ Z próbek widać cztery poziomy specyficzności — i granicę, za którą odpus
 4. Po zatwierdzonej partii sprawdź liczbę rekordów zmapowanych, w kolejce i
    niesymulowalnych. Raportuj pokrycie według rekordów i unikalnych nazw
    poleceniem `npm run maneuver-coverage` opisanym w
-   [diagnostyce](../scripts/README.md#kopie-zapasowe-i-diagnostyka).
+   [diagnostyce](../scripts/README.md#diagnostyka).
 
 ---
 
