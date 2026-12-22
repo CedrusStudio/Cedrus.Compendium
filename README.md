@@ -20,17 +20,19 @@ Install Node.js 26 LTS with npm. The runtime selection for local development, CI
 Vercel is documented in [development](docs/development.md#verification). Check
 `node --version` and `npm --version` in the shell that will run the application.
 
+<a id="uwagi-praktyczne"></a>
+
+Before installing dependencies, configure [GitHub Packages access](docs/development.md#verification)
+and make `NODE_AUTH_TOKEN` available in the installation shell.
+Before starting the application, set `DATABASE_CONNECTION_STRING` for MongoDB
+in the local `.env` file.
+
 ```bash
 npm ci                     # instalacja z lockfile i wygenerowanie klienta Prisma
 npm run dev                # http://localhost:3000
 ```
 
-[GitHub Packages access](docs/development.md#verification) is required to install the Cedrus dependencies.
-
-<a id="uwagi-praktyczne"></a>
-
-Przed uruchomieniem aplikacji ustaw `DATABASE_CONNECTION_STRING` do MongoDB w lokalnym pliku `.env`.
-Instalacja generuje klienta Prisma. Przed zmianą schematu lub migracją danych
+Przed zmianą schematu lub migracją danych
 przejdź do [instrukcji operacji bazodanowych](scripts/README.md#database-schema-changes).
 
 ## Codzienne komendy
