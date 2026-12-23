@@ -21,6 +21,8 @@ import {
   type TempBuffKind,
 } from "@/application/combat-lab/builder/combatantSelection";
 import { selectDefaultOffense, type AttackKind } from "@/domain/combat-lab/engine/CombatantSnapshot";
+import { toManeuverDefinition } from "@/domain/combat-lab/effects/ManeuverDefinition";
+import { duelManeuver } from "@/domain/combat-lab/engine/ruleCoverage";
 import { isGraspingClaws } from "@/domain/combat-lab/engine/graspingClaws";
 import { canFocusOffense, readWarriorPerks } from "@/domain/characters/combat/warriorPerks";
 import { flattenEffects, type Effect } from "@/domain/combat-lab/effects/Effect";
@@ -66,9 +68,11 @@ export function CombatantPicker({ title, value, onChange }: CombatantPickerProps
   const { specifications } = usePowerSpecifications(character);
   const requiresNoShield = (effects: Effect[]) =>
     flattenEffects(effects).some(effect => effect.type === "stat" && effect.requiresNoShield);
-  const showShieldChoice = [value?.state, value?.stance, ...(value?.stanceRepertoire ?? [])]
+  const hasCover = character?.maneuvers?.some(m => duelManeuver(toManeuverDefinition(m)).warrior === "suddenCover");
+  const requiresUnshielded = [value?.state, value?.stance, ...(value?.stanceRepertoire ?? [])]
     .some(mode => mode && Object.values(mode.variantsByGrade).some(requiresNoShield))
     || character?.maneuvers?.some(m => m.simulatable !== false && requiresNoShield(m.effects ?? []));
+  const showShieldChoice = hasCover || requiresUnshielded;
   const focusGrade = readWarriorPerks(character?.perks ?? []).weaponFocus;
   const offenseId = character?.offenses.find(o => o.id === value?.offenseId)?.id
     ?? (character ? selectDefaultOffense(character)?.id : undefined);
@@ -273,7 +277,8 @@ export function CombatantPicker({ title, value, onChange }: CombatantPickerProps
               <div className="flex flex-col gap-1.5">
                 <p id={shieldId} className="text-sm font-medium">Czy postać używa tarczy w tej walce?</p>
                 <p id={shieldId + "-help"} className="text-xs text-muted-foreground">
-                  Efekt wymagający walki bez tarczy działa tylko po wybraniu „Nie używa tarczy”.
+                  {hasCover && "Nagła Zasłona działa po wybraniu „Używa tarczy”. "}
+                  {requiresUnshielded && "Efekt wymagający walki bez tarczy działa tylko po wybraniu „Nie używa tarczy”."}
                 </p>
                 <RadioGroup
                   className="gap-1.5"

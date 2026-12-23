@@ -4,8 +4,9 @@ W4 implements the owner's rulings on [combat](../public/data/rulebook/system-wal
 [conditions](../public/data/rulebook/podstawy.json) and
 [health](../public/data/rulebook/zdrowie-i-regeneracja.json). W4 introduced `duel-5`.
 [W5](#complex-rules-and-coverage) introduced `duel-6`.
-[W8](warrior-maneuvers.md#replay-compatibility) uses `duel-7` for new runs
-and can replay frozen `duel-6` selections. Replay requires distinct participants.
+[W8](warrior-maneuvers.md#replay-compatibility) introduced `duel-7`.
+[W9](warrior-tactics.md#replay-compatibility) uses `duel-8` for new runs
+and can replay compatible frozen `duel-6` and `duel-7` selections. Replay requires distinct participants.
 Older summaries remain readable. Start a new selection for current rules.
 
 ## Running a fight
@@ -105,6 +106,11 @@ saved with the run. Absence of a note does not certify every legacy effect.
 | Postawa Wojmistrza | Compare fixed strategies in Combat Lab. Rank I gives +1/+1. For ranks II–V choose the higher damage or higher reduction variant in the initial stance and any switch options. | The scenario adds damage once per physical hit and increases the round reduction pool. Each re-entry uses the same choice. Rank II–V bonuses require a choice even if the stance started at rank I and a maneuver raised its rank. This is a scenario assumption pending a ruling. |
 | Ściana z tarcz | Inspect the rank and reason for exclusion. | Cover on both sides, shield orientation, movement and incoming fire require a spatial scenario. |
 | Stadne Wycie and group attacks | Identify allies, targets and shared limits needed for a separate encounter. | A duel cannot determine the strength of a group or the value of an area effect. |
+
+[Przebijające Uderzenie](warrior-tactics.md#check-a-duel) can now force
+a Fechtunek defense. Check the chosen skill in replay before evaluating
+Riposta. For a single group attack use the separate
+[Zamaszysty Cios calculator](warrior-tactics.md#check-one-shared-roll).
 
 For a controlled comparison change one option, keep the same opponent and seed,
 then inspect the replay for the event that would trigger the benefit. A missing

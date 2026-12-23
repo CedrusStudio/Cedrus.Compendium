@@ -44,7 +44,17 @@ const clawFighter = {
   offenses: [character.offenses[0]!, makeOffense("other", 2, 4, 1)],
 };
 const otherClawFighter = { ...clawFighter, id: "other-claw-fighter", name: "Drugi wojownik" };
-const characters = [character, clawFighter, otherClawFighter];
+const shieldFighter = {
+  ...character,
+  id: "shield-fighter",
+  name: "Wojownik z tarczą",
+  maneuvers: [{
+    ...defaultManeuver, name: "Nagła Zasłona", id: "cover", grade: 1, cooldown: 0, castTime: "Natychmiastowa" as const,
+    description: "Dodaje 1 redukcji tarczy oraz +1 do testu refleksu przeciw atakowi strzeleckiemu.",
+    structuredRequirements: [{ kind: "ranked" as const, group: "equipment" as const, targetKey: "shield", value: 2 }],
+  }],
+};
+const characters = [character, clawFighter, otherClawFighter, shieldFighter];
 
 const guarded: ModeFamily = {
   name: "Stan wymagający braku tarczy",
@@ -65,6 +75,19 @@ const ordinary: ModeFamily = {
   variantsByGrade: { 1: [{ type: "stat", mode: "self", duration: 1, parry: 2 }] },
 };
 const stateFamilies = [guarded, ordinary];
+
+it("requires an explicit shield choice for Nagła Zasłona independently of stance", async () =>
+{
+  const user = userEvent.setup();
+  const updates = vi.fn();
+  const value = createSelection(shieldFighter.id, shieldFighter.name);
+  render(<CombatantPicker title="Postać A" value={value} onChange={updates} />);
+  const group = screen.getByRole("radiogroup", { name: "Czy postać używa tarczy w tej walce?" });
+  expect(within(group).getByRole("radio", { name: "Bez deklaracji" })).toBeChecked();
+  expect(screen.getByText(/Nagła Zasłona działa po wybraniu/)).toBeVisible();
+  await user.click(within(group).getByRole("radio", { name: "Używa tarczy" }));
+  expect(updates).toHaveBeenLastCalledWith(expect.objectContaining({ usesShield: true }));
+});
 
 it("asks about shield use only for a state with the requirement and supports changing or clearing the answer", async () =>
 {

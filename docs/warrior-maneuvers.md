@@ -96,9 +96,10 @@ A timeout is not a knockout. These results concern one matchup and policy.
 
 ## Replay compatibility
 
-New runs use `duel-7`. The [replay check](../src/domain/combat-lab/persistence/reproduceFight.ts)
+W8 introduced `duel-7`. [W9](warrior-tactics.md#replay-compatibility) uses `duel-8` for new runs.
+The [replay check](../src/domain/combat-lab/persistence/reproduceFight.ts)
 accepts existing `duel-6` snapshots with distinct valid participants and no
-W8 rule identifiers. Their old effects stay frozen, including any mistakes.
+W8 or W9 rule identifiers. Their old effects stay frozen, including any mistakes.
 Older results remain readable as summaries. W6 and W7 studies retain their
-original `duel-6` inputs and reject W8 snapshots. Compare their complete
+original `duel-6` inputs and reject W8 and W9 markers. Compare their complete
 output directories by relative path and SHA-256 after any engine change.

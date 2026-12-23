@@ -263,6 +263,24 @@ replacement and cooldown. Keep the draft private. It has no database write
 operation. See [W8 decisions and replay](../docs/warrior-maneuvers.md) for
 coverage and the difference between selecting and using a maneuver.
 
+## Warrior tactics review (W9)
+
+Use the [W8 input precautions](#warrior-maneuver-review-w8) with a fresh
+destination. The `--w9` option selects ten ranks across four families.
+Omitting it reproduces the W8 draft.
+
+```powershell
+git rev-parse HEAD
+node --import ./scripts/ts-alias-hooks.mjs scripts/review-warrior-maneuvers.ts --w9 --from-backup=backup/<snapshot> --source-revision=<40-hex-catalog-revision> --out=backup/w9-review-01.json
+if ($LASTEXITCODE) { throw 'Incomplete W9 review' }
+node node_modules/vitest/vitest.mjs run src/__tests__/scripts/warriorManeuverReview.test.ts src/domain/combat-lab/engine/__tests__/warriorManeuvers.test.ts src/domain/combat-lab/engine/__tests__/warriorW9.test.ts src/domain/combat-lab/engine/__tests__/sweepingStrike.test.ts src/domain/combat-lab/persistence/__tests__/warriorReplay.test.ts
+```
+
+Check the export hash, source revision, `databaseWrites` of zero, original
+fields and proposals. Only the three Zamaszysty Cios ranks should have a
+`duelOmissionReason`. Follow [W9](../docs/warrior-tactics.md) to check the
+seven duel ranks and the separate calculator. Keep all drafts local.
+
 ## Effect authoring validation
 
 New effect writes from the compendium editor, its maneuver/stance/state APIs and the

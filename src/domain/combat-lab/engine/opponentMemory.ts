@@ -65,7 +65,9 @@ export function hasForcedTest(snapshot: CombatantSnapshot, stat: ForcedTestStat)
     forcedPool(effect)?.pool.some(term => term.anyOf.some(ref => matchesSkill(ref, stat))),
   );
 
-  if (snapshot.maneuvers.some(maneuver => maneuver.simulatable !== false && includesTest(maneuver.effects))) return true;
+  if (snapshot.maneuvers.some(maneuver => maneuver.simulatable !== false &&
+    ((stat === "fencing" && maneuver.warrior === "piercingStrike" && snapshot.attackKind === "melee" && snapshot.offenses.length > 0) ||
+      includesTest(maneuver.effects)))) return true;
   return [snapshot.stance, snapshot.state, ...(snapshot.stanceOptions ?? [])].some(mode =>
     mode !== undefined && Object.values(mode.variantsByGrade).some(includesTest),
   );

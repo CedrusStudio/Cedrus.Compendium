@@ -43,17 +43,17 @@ describe("W8 saved combat replay", () =>
     });
   });
 
-  it("records the new rules version and replays its warrior marker after serialization", () =>
+  it.each(["duel-7", "duel-8"])("replays the frozen W8 marker after serialization for %s", rulesVersion =>
   {
     const legacy = legacyConfiguration();
     const saved: SavedSimulationConfiguration = {
       ...legacy,
-      rulesVersion: COMBAT_RULES_VERSION,
+      rulesVersion,
       a: { ...legacy.a, maneuvers: [duelManeuver(legacyZeal)] },
     };
     const restored: SavedSimulationConfiguration = JSON.parse(JSON.stringify(saved));
 
-    expect(saved.rulesVersion).toBe("duel-7");
+    expect(COMBAT_RULES_VERSION).toBe("duel-8");
     expect(canReplay(restored)).toBe(true);
     const { events } = reproduceFight(restored, restored.seedStart);
     expect(events.find(event => event.kind === "maneuver")).toMatchObject({ maneuverId: legacyZeal.id });
@@ -73,7 +73,17 @@ describe("W8 saved combat replay", () =>
     expect(() => reproduceFight(saved, saved.seedStart)).toThrow(/rules version/);
   });
 
-  it.each([DUEL_6_RULES_VERSION, COMBAT_RULES_VERSION])("rejects colliding or empty participant IDs for %s", rulesVersion =>
+  it.each(["suddenCover", "secretGuard", "piercingStrike", "sweepingStrike"] as const)(
+    "never interprets the new %s marker as part of a duel-7 replay", warrior =>
+    {
+      const old = legacyConfiguration();
+      const withW9 = { ...old.a, maneuvers: [{ ...legacyZeal, warrior }] };
+      expect(canReplay({ ...old, rulesVersion: "duel-7", a: withW9 })).toBe(false);
+      expect(canReplay({ ...old, rulesVersion: "duel-7", b: { ...withW9, id: "third" } })).toBe(false);
+    },
+  );
+
+  it.each([DUEL_6_RULES_VERSION, "duel-7", COMBAT_RULES_VERSION])("rejects colliding or empty participant IDs for %s", rulesVersion =>
   {
     const saved = { ...legacyConfiguration(), rulesVersion };
 
@@ -81,7 +91,7 @@ describe("W8 saved combat replay", () =>
     expect(canReplay({ ...saved, b: { ...saved.b, id: "" } })).toBe(false);
   });
 
-  it.each([undefined, "duel-5", "duel-8"])("does not replay the unsupported version %s", rulesVersion =>
+  it.each([undefined, "duel-5", "duel-9"])("does not replay the unsupported version %s", rulesVersion =>
   {
     expect(canReplay({ ...legacyConfiguration(), rulesVersion })).toBe(false);
   });

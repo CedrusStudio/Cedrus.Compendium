@@ -26,10 +26,11 @@ import { defenseTrace } from "./defenseTrace";
 import { dealDamage, resolveDamageReduction, bypassesBarrier, applyDamageMultipliers } from "@/domain/combat-lab/engine/damage";
 import { applyEffects } from "@/domain/combat-lab/engine/applyEffect";
 import type { ManeuverDefinition } from "../effects/ManeuverDefinition";
-import { declareGuard, finishStrike, prepareStrike } from "./warriorRuntime";
+import { resolvePiercingStrike } from "./piercingStrike";
+import { declareDefense, finishStrike, prepareStrike } from "./warriorRuntime";
 import { clawsDice, usesClaws } from "./graspingClaws";
 import { beginRoundModes, turnModeEffects } from "./roundModes";
-import { availableProactiveManeuvers, availableReactiveManeuvers, availableSpells, isActionForbidden, availableAttack, recordAction, endRoundLedger, type Action } from "@/domain/combat-lab/engine/actionEconomy";
+import { availableProactiveManeuvers, availableReactiveManeuvers, availableSpells, isActionForbidden, isTagForbidden, availableAttack, recordAction, endRoundLedger, type Action, type ReactionWindow } from "@/domain/combat-lab/engine/actionEconomy";
 import { basicAttackPolicy, greedyDamagePolicy, type ActionPolicy } from "@/domain/combat-lab/engine/ai/policy";
 import { rollDamageSpec } from "@/domain/combat-lab/engine/rollOffense";
 
@@ -169,10 +170,10 @@ function takeTurn(
       });
       applyEffects(maneuver.effects, actor, opponent, {
         random, log,
-        beforeDamage(source, target, parryAllowed)
+        beforeDamage(source, target, category)
         {
           if (!canAct(source) || isStaggered(source)) return false;
-          reactToAttack(target, source, policies, random, log, parryAllowed);
+          reactToAttack(target, source, policies, random, log, category);
           return canAct(source) && !isStaggered(source) && target.alive && !isActionForbidden(source, "maneuvers");
         },
         onDamage: target => checkLethalHealth(target, log),
@@ -199,7 +200,9 @@ function takeTurn(
     const pick = options.length > 1 ? policy.chooseAction(actor, opponent, options) : options[0]!;
     const chosen = options.find(a => a.kind === pick.kind
       && (a.kind !== "spell" || (pick.kind === "spell" && pick.spell === a.spell))) ?? options[0]!;
-    reactToAttack(opponent, actor, policies, random, log, chosen.kind === "attack");
+    const window: ReactionWindow = chosen.kind === "attack" ? "zwyczajne"
+      : chosen.kind === "ranged" && actor.snapshot.attackKind === "rangedPhysical" ? "shot" : "blokowane";
+    reactToAttack(opponent, actor, policies, random, log, window);
     if (!canAct(actor) || !opponent.alive) return;
     const legal = chosen.kind === "spell"
       ? availableSpells(actor).some(a => a.spell === chosen.spell)
@@ -230,8 +233,12 @@ function executeAttack(
   const barrier = opponent.barrier;
   const staggered = isStaggered(actor);
   const suppressCrit = actor.critSuppressedRemaining > 0 || actor.activeBuffs.some(b => (b.modeSlot || b.roundEnd) && b.suppressCrit && modeApplies(actor, b));
+  // A reaction may cancel the pending contest while leaving the underlying weapon attack legal.
+  const piercingBonus = action.kind === "attack" && supplement?.warrior === "piercingStrike"
+    && !staggered && !isActionForbidden(actor, "maneuvers") && !isTagForbidden(actor, supplement.tags, "maneuvers")
+    ? resolvePiercingStrike(actor, opponent, supplement.grade, random, log) : undefined;
   const strike = action.kind === "spell" || actor.snapshot.attackKind === "rangedMagic"
-    ? undefined : prepareStrike(actor, opponent, policy, supplement);
+    ? undefined : prepareStrike(actor, opponent, policy, supplement, piercingBonus);
   if (action.kind === "attack")
   {
     // The defender has reacted. Read current immunity and stagger before the single hit.
@@ -257,6 +264,7 @@ function executeAttack(
     log.push({
       kind: "attack", castTime: "Standardowa",
       ...effects,
+      ...(piercingBonus !== undefined && { piercingBonus }),
       ...(claws && { claws }),
       ...(result.followUpStrike && { followUpStrike: result.followUpStrike }),
       ...(result.followUpStrikePending && { followUpStrikePending: result.followUpStrikePending }),
@@ -281,6 +289,7 @@ function executeAttack(
     const result = resolveRangedAttack(actor.snapshot, opponent.snapshot, random, {
       distanceST,
       category: rangedCategory(kind),
+      shotReflex: opponent.activeBuffs.find(buff => buff.shotReflex)?.shotReflex,
       disabledGuards: !canAct(opponent),
       defenderStaggered: isStaggered(opponent),
       attackerStaggered: isStaggered(actor),
@@ -298,6 +307,7 @@ function executeAttack(
     const remainingHp = result.hit ? dealDamage(opponent, dealt, false, actor.snapshot.id) : opponent.currentHp;
     log.push({
       kind: "rangedAttack", castTime: "Standardowa",
+      ...(result.stWithoutCover !== undefined && { stWithoutCover: result.stWithoutCover }),
       ...effects,
       ...(staggered && kind === "rangedPhysical" && { staggered }),
       ...(result.breakdown && {
@@ -369,7 +379,7 @@ function reactToAttack(
   policies: Map<string, ActionPolicy>,
   random: () => number,
   log: CombatLogBuilder,
-  parryAllowed: boolean,
+  window: ReactionWindow,
 ): void
 {
   // A reaction never opens another reaction window. One immediate and
@@ -377,16 +387,14 @@ function reactToAttack(
   const policy = policies.get(defender.snapshot.id)!;
   for (let i = 0; i < 2; i++)
   {
-    const reactive = availableReactiveManeuvers(defender).filter(choice =>
-      parryAllowed || choice.kind !== "maneuver" || choice.maneuver.warrior !== "guard");
+    const reactive = availableReactiveManeuvers(defender, window);
     if (!reactive.length) return;
     const choice = policy.chooseAction(defender, attacker, [{ kind: "pass" }, ...reactive]);
     if (choice.kind !== "maneuver" || !reactive.some(a => a.kind === "maneuver" && a.maneuver === choice.maneuver)) return;
     const { maneuver } = choice;
     recordAction(defender, choice);
-    const guardParry = maneuver.warrior === "guard" ? declareGuard(defender) : undefined;
     log.push({
-      ...(guardParry !== undefined && { guardParry }),
+      ...declareDefense(defender, maneuver),
       kind: "reaction", actorId: defender.snapshot.id, targetId: attacker.snapshot.id,
       maneuverId: maneuver.id, maneuverName: maneuver.name, castTime: maneuver.castTime, cooldown: maneuver.cooldown,
     });

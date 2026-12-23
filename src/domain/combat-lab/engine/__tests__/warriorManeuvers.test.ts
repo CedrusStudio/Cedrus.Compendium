@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { toManeuverDefinition, type ManeuverDefinition } from "../../effects/ManeuverDefinition";
-import { prepareWarriorManeuver, warriorManeuverReviews } from "../warriorManeuvers";
+import { prepareWarriorManeuver, warriorManeuverReviews, w9WarriorManeuverReviews } from "../warriorManeuvers";
 
 const echo = toManeuverDefinition({
   id: "another-catalog-id",
@@ -123,5 +123,91 @@ describe("reviewed warrior maneuver descriptions", () =>
   {
     const source = { ...echo, ...patch };
     expect(prepareWarriorManeuver(source)).toBe(source);
+  });
+});
+
+describe("W9 warrior maneuver descriptions", () =>
+{
+  it("covers the reviewed ranks only", () =>
+  {
+    expect(w9WarriorManeuverReviews.map(({ name, grade }) => [name, grade])).toEqual([
+      ["Nagła Zasłona", 1], ["Nagła Zasłona", 2], ["Nagła Zasłona", 3],
+      ["Przebijające Uderzenie", 1], ["Przebijające Uderzenie", 2], ["Przebijające Uderzenie", 3],
+      ["Tajna Garda", 1],
+      ["Zamaszysty Cios", 1], ["Zamaszysty Cios", 2], ["Zamaszysty Cios", 3],
+    ]);
+  });
+
+  it.each(w9WarriorManeuverReviews)("projects $name $grade in a new snapshot", review =>
+  {
+    const source = toManeuverDefinition({
+      ...echo, name: review.name, grade: review.grade, description: review.original, castTime: review.castTime,
+      cooldown: review.cooldown, structuredRequirements: [...review.structuredRequirements],
+    });
+    const before = structuredClone(source);
+    const prepared = prepareWarriorManeuver(source);
+    const omission = review.rule === "sweepingStrike"
+      ? { simulatable: false, unsupportedReason: expect.stringContaining("Pojedynek 1:1 nie obsługuje wielu celów") }
+      : {};
+
+    expect(prepared).toEqual({ ...before, description: review.proposal, warrior: review.rule, ...omission });
+    expect(prepareWarriorManeuver({ ...source, description: review.proposal })).toEqual(prepared);
+    expect(prepareWarriorManeuver(prepared)).toBe(prepared);
+    expect(source).toEqual(before);
+  });
+
+  it("records the approved triggers, timing, and rank-specific outcomes", () =>
+  {
+    for (const { proposal, grade, rule } of w9WarriorManeuverReviews)
+    {
+      if (rule === "suddenCover")
+      {
+        expect(proposal).toContain("Gdy używasz tarczy, raz na walkę");
+        expect(proposal).toContain("na atak, który możesz zablokować, albo na fizyczny atak strzelecki.");
+        expect(proposal).toContain("Do końca rundy dodaj +1 do testów Refleksu przeciw fizycznym atakom strzeleckim");
+        expect(proposal).toContain(`+${grade} do zwykłego bloku tarczy przeciw atakom, które można zablokować.`);
+      }
+      if (rule === "piercingStrike")
+      {
+        expect(proposal).toContain("Przy ciosie wręcz");
+        if (grade === 1)
+          expect(proposal).toContain("Obrońca używa Fechtunku.");
+        else
+        {
+          expect(proposal).toContain(`z premią +${grade - 1}`);
+          expect(proposal).toContain("Obrońca przed rzutem wybiera Fechtunek lub Fortel.");
+        }
+        expect(proposal).toContain("do obrażeń tego ciosu 1 za każde pełne 2 punkty przewagi.");
+        expect(proposal).toContain("Przy remisie lub przegranej wykonaj zwykły cios.");
+      }
+      if (rule === "secretGuard")
+      {
+        expect(proposal).toContain("Raz na walkę podwój do końca rundy całą aktualną wartość parowania, łącznie z premiami.");
+        expect(proposal).toContain("Od wyniku odejmij punkty parowania wykorzystane już w tej rundzie.");
+      }
+      if (rule === "sweepingStrike")
+      {
+        expect(proposal).toContain(grade === 1 ? "2 cele w zasięgu" : `od 2 do ${grade + 1} celów w zasięgu`);
+        expect(proposal).toContain("Rzuć kośćmi broni i obrażeń raz dla wszystkich celów. Ustal wspólną losową kolejność kości.");
+        expect(proposal).toContain("ile wynosi jego Niewrażliwość.");
+        expect(proposal).toContain("Przy odrzucaniu pomiń kości widmowe. Wraz z odrzuconymi kośćmi usuń ich premie i krytyki.");
+        expect(proposal).toContain("podziel jego utratę PŻ przez dwa i zaokrąglij w dół.");
+      }
+    }
+  });
+
+  it("requires the reviewed W9 catalog requirements and accepts them in either order", () =>
+  {
+    const review = w9WarriorManeuverReviews.find(rank => rank.rule === "secretGuard")!;
+    const source = toManeuverDefinition({
+      ...echo, name: review.name, grade: review.grade, description: review.original, castTime: review.castTime,
+      cooldown: review.cooldown, structuredRequirements: [...review.structuredRequirements].reverse(),
+    });
+    expect(prepareWarriorManeuver(source).warrior).toBe("secretGuard");
+
+    const changed = { ...source, structuredRequirements: source.structuredRequirements!.slice(0, 1) };
+    const omitted = prepareWarriorManeuver(changed);
+    expect(omitted).not.toHaveProperty("warrior");
+    expect(omitted).toMatchObject({ simulatable: false, description: review.original, unsupportedReason: expect.any(String) });
   });
 });

@@ -4,7 +4,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import { parseArgs } from "node:util";
 import { z } from "zod";
 import { allowedCastTimes } from "@/domain/characters/Castable";
-import { prepareWarriorManeuver, warriorManeuverReviews } from "@/domain/combat-lab/engine/warriorManeuvers";
+import { prepareWarriorManeuver, warriorManeuverReviews, w9WarriorManeuverReviews } from "@/domain/combat-lab/engine/warriorManeuvers";
 import { requirementsSchema } from "@/persistence/schemas/requirementSchema";
 
 const identitySchema = z.object({
@@ -26,7 +26,7 @@ const reviewSourceSchema = identitySchema.extend({
   unsupportedReason: z.null().optional(),
 });
 
-function exportManeuverReview(directory: string, revision: string, destination: string)
+function exportManeuverReview(directory: string, revision: string, destination: string, reviews: typeof warriorManeuverReviews)
 {
   if (!/^[0-9a-f]{40}$/.test(revision)) throw new Error("Specify a full source revision.");
   const source = join(directory, "Maneuver.json");
@@ -37,9 +37,9 @@ function exportManeuverReview(directory: string, revision: string, destination: 
   const identities = records.map(record => identitySchema.parse(record));
   if (new Set(identities.map(row => row.id)).size !== identities.length)
     throw new Error("Duplicate maneuver IDs.");
-  const families = new Set(warriorManeuverReviews.map(review => review.name));
+  const families = new Set(reviews.map(review => review.name));
   const candidates = identities.flatMap((row, index) => families.has(row.name) ? [{ ...row, record: records[index] }] : []);
-  const rows = warriorManeuverReviews.map(review => {
+  const rows = reviews.map(review => {
     const matches = candidates.filter(row => row.name === review.name && row.grade === review.grade);
     if (matches.length !== 1) throw new Error("Warrior maneuver family inventory changed.");
     const row = reviewSourceSchema.parse(matches[0]!.record);
@@ -49,7 +49,10 @@ function exportManeuverReview(directory: string, revision: string, destination: 
       simulatable: undefined, unsupportedReason: undefined,
     });
     if (prepared.warrior !== review.rule) throw new Error("Warrior maneuver source requires review.");
-    return { ...row, proposal: prepared.description, rule: prepared.warrior };
+    return {
+      ...row, proposal: prepared.description, rule: prepared.warrior,
+      ...(prepared.unsupportedReason && { duelOmissionReason: prepared.unsupportedReason }),
+    };
   });
   if (candidates.length !== rows.length) throw new Error("Warrior maneuver family inventory changed.");
 
@@ -68,19 +71,26 @@ function exportManeuverReview(directory: string, revision: string, destination: 
   return { rows: rows.length, changed: rows.filter(row => row.description !== row.proposal).length };
 }
 
+let w9 = false;
 try
 {
   const { values, tokens } = parseArgs({
-    options: { "from-backup": { type: "string" }, "source-revision": { type: "string" }, out: { type: "string" } },
+    options: {
+      "from-backup": { type: "string" }, "source-revision": { type: "string" }, out: { type: "string" },
+      w9: { type: "boolean" },
+    },
     tokens: true,
   });
-  if (tokens.length !== 3 || !values["from-backup"] || !values["source-revision"] || !values.out)
+  w9 = values.w9 === true;
+  if (tokens.length !== (w9 ? 4 : 3) || !values["from-backup"] || !values["source-revision"] || !values.out)
     throw new Error("Incomplete arguments.");
-  console.log(JSON.stringify(exportManeuverReview(values["from-backup"], values["source-revision"], values.out), null, 2));
+  const reviews = w9 ? w9WarriorManeuverReviews : warriorManeuverReviews;
+  console.log(JSON.stringify(exportManeuverReview(values["from-backup"], values["source-revision"], values.out, reviews), null, 2));
 }
 catch
 {
   // Validation can include fragments of the source catalog. Do not copy them to logs.
-  console.error("Offline maneuver review failed. Check --from-backup (Maneuver.json), --source-revision (40 hex), and --out (new file outside the export, existing parent). Verify the five maneuver families against W1.");
+  const familyCheck = w9 ? "Verify the four W9 maneuver families against the W1 export." : "Verify the five maneuver families against W1.";
+  console.error("Offline maneuver review failed. Check --from-backup (Maneuver.json), --source-revision (40 hex), and --out (new file outside the export, existing parent). " + familyCheck);
   process.exitCode = 1;
 }

@@ -10,6 +10,7 @@ import { SynergyAnalyzer } from "@/application/combat-lab/analysis/SynergyAnalyz
 import { ComboAnalyzer } from "@/application/combat-lab/analysis/ComboAnalyzer";
 import { RulesValidatorPanel } from "@/application/combat-lab/validation/RulesValidatorPanel";
 import { ParameterTuning } from "@/application/combat-lab/tuning/ParameterTuning";
+import { SweepingStrikePanel } from "@/application/combat-lab/builder/SweepingStrikePanel";
 import { ScenarioBuilder } from "@/application/combat-lab/scenario/ScenarioBuilder";
 import { MetaAnalyzer } from "@/application/combat-lab/analysis/MetaAnalyzer";
 import { loadPlugins } from "@/domain/combat-lab/plugins/loadPlugins";
@@ -63,6 +64,10 @@ const TABS: TabDef[] = [
   {
     value: "explorer", label: "Kalkulator", Component: ProbabilityExplorer,
     description: "Kalkulator pojedynczej wymiany: zmień jedną wartość (atak / obrona / dystans) i zobacz na żywo wpływ na obrażenia, szansę trafienia i krytyka, rozkład obrażeń oraz liczbę trafień do zabicia.",
+  },
+  {
+    value: "sweep", label: "Zamaszysty Cios", Component: SweepingStrikePanel,
+    description: "Rozlicz jeden cios przeciw kilku celom w zasięgu. Wynik kalkulatora jest niezależny od pojedynków i zapisanych biegów.",
   },
   {
     value: "saved", label: "Zapisane biegi", Component: SavedRunsList,

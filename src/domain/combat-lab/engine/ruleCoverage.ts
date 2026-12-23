@@ -19,7 +19,15 @@ export function maneuverOmission(maneuver: ManeuverDefinition, snapshot?: Combat
 {
   if (maneuver.simulatable === false)
     return maneuver.unsupportedReason || "Manewr oznaczony jako nieobsługiwany.";
-  if (snapshot && maneuver.warrior && maneuver.warrior !== "guard"
+  if (maneuver.warrior === "suddenCover")
+  {
+    if (snapshot && snapshot.usesShield !== true)
+      return "Nagła Zasłona wymaga używanej tarczy. Aby ją włączyć, wybierz „Używa tarczy”.";
+    return;
+  }
+  if (snapshot && maneuver.warrior === "piercingStrike" && snapshot.attackKind !== "melee")
+    return "Przebijające Uderzenie wymaga ciosu wręcz.";
+  if (snapshot && maneuver.warrior && maneuver.warrior !== "guard" && maneuver.warrior !== "secretGuard"
     && (snapshot.attackKind === "rangedMagic" || !snapshot.offenses.length))
     return "Ten manewr wymaga fizycznego profilu ataku wręcz lub dystansowego.";
   if (!maneuver.effects.length && !maneuver.warrior) return "Brak zapisanych efektów. Manewr nie uczestniczy w symulacji.";
@@ -70,7 +78,8 @@ export function ruleNotes(snapshot: CombatantSnapshot, opponent?: CombatantSnaps
     if (!reason) continue;
     notes.push({
       name: maneuver.name, grade: maneuver.grade, support: "manual", reason,
-      area: reviewComplexRule("Maneuver", maneuver)?.area ?? "unmapped",
+      area: maneuver.warrior === "sweepingStrike" ? "group" : maneuver.warrior === "suddenCover" ? "cover"
+        : reviewComplexRule("Maneuver", maneuver)?.area ?? "unmapped",
     });
   }
   for (const mode of [snapshot.stance, snapshot.state, ...(snapshot.stanceOptions ?? [])])

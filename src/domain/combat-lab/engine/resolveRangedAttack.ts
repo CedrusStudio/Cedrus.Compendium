@@ -35,6 +35,7 @@ export type RangedAttackResolution =
   hit: boolean;
   attackRoll: number;
   st: number;
+  stWithoutCover?: number;
   raw: number;
   reduced: number;
   dealt: number;
@@ -50,6 +51,7 @@ export type RangedAttackOptions =
   distanceST: number;
   /** Damage category on hit. */
   category: DamageType;
+  shotReflex?: number;
   /** Attacker staggered → one fewer weapon die. */
   attackerStaggered?: boolean;
   defenderStaggered?: boolean;
@@ -87,12 +89,15 @@ export function resolveRangedAttack(
   const precision = effectivePrecision(attacker.precision, options.attackerBuffs ?? []);
   const reflex = effectiveReflex(defender.reflex, options.defenderBuffs ?? []);
   const attackRoll = roll(precision.grade, random) + getStatisticTotalTestValue(precision);
+  const shot = !options.offenseOverride && attacker.attackKind === "rangedPhysical";
   const reflexST = getStatisticTotalTestValue(reflex);
-  const st = Math.max(reflexST, options.distanceST);
+  const cover = shot ? options.shotReflex ?? 0 : 0;
+  const st = Math.max(reflexST + cover, options.distanceST);
+  const test = { attackRoll, st, ...(cover && { stWithoutCover: Math.max(reflexST, options.distanceST) }) };
 
   if (attackRoll <= st)
   {
-    return { ...MISS, attackRoll, st };
+    return { ...MISS, ...test };
   }
 
   const buffedOffense = effectiveOffense(baseOffense, options.attackerBuffs ?? []);
@@ -109,8 +114,7 @@ export function resolveRangedAttack(
 
   return {
     hit: true,
-    attackRoll,
-    st,
+    ...test,
     raw,
     reduced: raw - dealt,
     ...(rolled.warriorDice && { warriorDice: rolled.warriorDice }),

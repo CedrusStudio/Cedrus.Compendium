@@ -1,6 +1,6 @@
 import { canUseCombatAction, type CombatAction } from "@/domain/characters/combat/CombatActions";
 import type { ManeuverDefinition } from "@/domain/combat-lab/effects/ManeuverDefinition";
-import type { ForbiddenActionKind } from "@/domain/combat-lab/effects/Effect";
+import type { DamageType, ForbiddenActionKind } from "@/domain/combat-lab/effects/Effect";
 import { effectiveOffense } from "./buffs";
 import { selectDefaultOffense, type SnapshotMode, type SnapshotSpell } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { CombatantRuntime } from "@/domain/combat-lab/engine/CombatState";
@@ -47,7 +47,8 @@ export function availableProactiveManeuvers(runtime: CombatantRuntime, opponent?
   {
     if (maneuver.warrior)
     {
-      if (maneuver.warrior === "preciseStrike" || maneuver.warrior === "guard") continue;
+      if (isReactiveManeuver(maneuver) || maneuver.warrior === "preciseStrike" || maneuver.warrior === "sweepingStrike") continue;
+      if (maneuver.warrior === "piercingStrike" && runtime.snapshot.attackKind !== "melee") continue;
       if (!hasPhysicalAttack(runtime)) continue;
       if ((maneuver.warrior === "echo" || maneuver.warrior === "zeal") && !hasDamageDie(runtime)) continue;
       if (maneuver.warrior === "revenge" && (!opponent || !runtime.hurtBy?.has(opponent.snapshot.id))) continue;
@@ -112,7 +113,10 @@ export function isTagForbidden(runtime: CombatantRuntime, tags: string[] | undef
     modeApplies(runtime, ban) && (ban.scope === "all" || ban.scope === scope) && owned.has(ban.tag.trim().toLowerCase()));
 }
 
-export function availableReactiveManeuvers(runtime: CombatantRuntime): Action[]
+/** A direct damage effect is not necessarily a shot. The reflex bonus requires a physical ranged attack. */
+export type ReactionWindow = DamageType | "shot";
+
+export function availableReactiveManeuvers(runtime: CombatantRuntime, window?: ReactionWindow): Action[]
 {
   // Zakaz manewrów obejmuje też reakcje — „nie można używać manewrów" nie ma
   // wyjątku dla natychmiastowych, a to one są zwykle najcenniejsze.
@@ -121,6 +125,12 @@ export function availableReactiveManeuvers(runtime: CombatantRuntime): Action[]
   const actions: Action[] = [];
   for (const maneuver of runtime.snapshot.maneuvers)
   {
+    if (maneuver.warrior === "suddenCover")
+    {
+      if (runtime.snapshot.usesShield !== true) continue;
+      if (window && window !== "shot" && window !== "zwyczajne" && window !== "blokowane") continue;
+    }
+    if ((maneuver.warrior === "guard" || maneuver.warrior === "secretGuard") && window && window !== "zwyczajne") continue;
     if (isReactiveManeuver(maneuver) && canManeuver(runtime, maneuver))
     {
       actions.push({ kind: "maneuver", maneuver });

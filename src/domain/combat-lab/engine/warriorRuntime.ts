@@ -8,12 +8,13 @@ import { availableRerolls, recordAction, type Action } from "./actionEconomy";
 import { defenseForHit, effectiveOffense, effectiveSkills } from "./buffs";
 import { applyImmunity } from "./rollOffense";
 import { expectedEchoGain, type PreciseStrikeRank, type WarriorDiceDetails, type WarriorDiceModifiers } from "./warriorDice";
+import { expectedPiercingBonus } from "./piercingStrike";
 import { statEffectToProfile } from "../effects/statBuff";
 
 type ManeuverAction = Extract<Action, { kind: "maneuver" }>;
 
 export function prepareStrike(
-  actor: CombatantRuntime, opponent: CombatantRuntime, policy: ActionPolicy, supplement?: ManeuverDefinition,
+  actor: CombatantRuntime, opponent: CombatantRuntime, policy: ActionPolicy, supplement?: ManeuverDefinition, piercingBonus = 0,
 )
 {
   const rerolls = actor.snapshot.maneuvers.some(m => m.warrior === "preciseStrike")
@@ -43,8 +44,8 @@ export function prepareStrike(
   if (supplement?.warrior === "zeal") dice.zeal = true;
   if (rerolls.length) dice.preciseStrike = chooseReroll;
   const warriorDice = dice.zeal || dice.echo || dice.preciseStrike ? dice : undefined;
-  if (!guardPenalty && !revenge && !warriorDice) return;
-  return { selectedReroll: () => reroll, revenge, guardPenalty, modifiers: { warriorDice, damageDelta: revenge - guardPenalty } };
+  if (!guardPenalty && !revenge && !piercingBonus && !warriorDice) return;
+  return { selectedReroll: () => reroll, revenge, guardPenalty, modifiers: { warriorDice, damageDelta: revenge + piercingBonus - guardPenalty } };
 }
 
 /** A policy can authorize a reroll. The actual choice to reroll is made after seeing the faces. */
@@ -77,7 +78,11 @@ export function warriorScore(
   self: CombatantRuntime, opponent: CombatantRuntime, maneuver: ManeuverDefinition, includeDefense: boolean,
 ): number
 {
+  if (maneuver.warrior === "suddenCover") return includeDefense ? maneuver.grade : 0;
+  if (maneuver.warrior === "secretGuard") return includeDefense ? parryValue(self) : 0;
+  if (maneuver.warrior === "sweepingStrike") return 0;
   if (maneuver.warrior === "guard") return includeDefense && !self.guardPenalty ? guardValue(self) : 0;
+  if (maneuver.warrior === "piercingStrike") return expectedPiercingBonus(self, opponent, maneuver.grade);
   if (maneuver.warrior === "revenge") return maneuver.grade;
   if (maneuver.warrior === "preciseStrike") return maneuver.grade;
   const base = selectDefaultOffense(self.snapshot);
@@ -93,6 +98,31 @@ export function warriorScore(
     ...weapons.map(p => p?.amount ? expectedEchoGain(p.grade, p) : 0),
     ...damage.map(p => p?.amount ? expectedEchoGain(p.grade) : 0),
   );
+}
+
+function parryValue(actor: CombatantRuntime): number
+{
+  return Math.max(0, defenseForHit(actor.snapshot, activeBuffProfiles(actor), isStaggered(actor))?.parry ?? 0);
+}
+
+/** Grow capacity without resetting the amounts already spent in the round. */
+export function declareDefense(actor: CombatantRuntime, maneuver: ManeuverDefinition)
+{
+  if (maneuver.warrior === "guard") return { guardParry: declareGuard(actor) };
+  if (maneuver.warrior === "secretGuard")
+  {
+    const parry = parryValue(actor);
+    const profile = statEffectToProfile({ type: "stat", mode: "self", parry, duration: 1, roundEnd: true });
+    actor.activeBuffs.push({ profile, remaining: 1, roundEnd: true });
+    return { secretParry: parry };
+  }
+  if (maneuver.warrior === "suddenCover")
+  {
+    const profile = statEffectToProfile({ type: "stat", mode: "self", block: maneuver.grade, duration: 1, roundEnd: true });
+    actor.activeBuffs.push({ profile, remaining: 1, roundEnd: true, shotReflex: 1 });
+    return { coverBlock: maneuver.grade };
+  }
+  return {};
 }
 
 // Preserve the amount at declaration. Later changes to the statistic cannot change the cost.

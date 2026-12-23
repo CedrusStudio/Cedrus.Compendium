@@ -22,9 +22,14 @@ analizatorów i zapisanych biegów prowadzi `/combat-lab`.
   wchodzi do ciosu, jak zadeklarować użycie szponów i jak podział trafienia
   zmienia skuteczność obrony.
 - [Manewry W8](../docs/warrior-maneuvers.md) obejmują Odwet, Gardę, Zapał
-  Wojownika, Echo Ciosu i Precyzyjny Cios. Nowe biegi korzystają z `duel-7`.
+  Wojownika, Echo Ciosu i Precyzyjny Cios.
   [Porównanie opisów](../scripts/README.md#warrior-maneuver-review-w8)
   tworzy propozycje offline. Katalog zachowuje pierwotne dane.
+- [Manewry W9](../docs/warrior-tactics.md) obejmują Nagłą Zasłonę, Tajną
+  Gardę i Przebijające Uderzenie w pojedynku. Zamaszysty Cios ma osobną
+  zakładkę do rozliczenia jednego rzutu na 2–4 cele. Nowe symulacje
+  korzystają z `duel-8`. Lab odtwarza zgodne zapisy `duel-6` i `duel-7`.
+  [Przegląd W9](../scripts/README.md#warrior-tactics-review-w9) wymaga opcji `--w9`.
 - [Kontrole deweloperskie](../docs/development.md#verification) opisują dobór
   testów. [Testy przeglądarkowe](../e2e/README.md) obejmują analizatory po
   nawigacji i rzeczywisty worker z kontrolowanym API.

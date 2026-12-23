@@ -51,22 +51,25 @@ function pickTerm(skills: Skills, term: PoolTerm, selected?: SkillRef[]): Statis
  * modifier, with optional advantage/disadvantage). Exported for save tests. */
 export function rollTestSide(skills: Skills, side: TestSide, random: RandomSource): number
 {
-  return rollSide(skills, side, random);
+  return rollSide(prepareTestRoll(skills, side), random);
 }
 
-function rollSide(skills: Skills, side: TestSide, random: RandomSource, selected?: SkillRef[]): number
+export function prepareTestRoll(skills: Skills, side: TestSide, selected?: SkillRef[])
 {
   const chosen = side.pool.map(term => pickTerm(skills, term, selected));
   const value = chosen.reduce((sum, s) => sum + getStatisticTotalTestValue(s), 0) + (side.modifier ?? 0);
   const maxGrade = chosen.reduce((g, s) => Math.max(g, s.grade), 1) + (side.dieGradeDelta ?? 0);
-  const grade = Math.max(1, maxGrade);
+  return { grade: Math.max(1, maxGrade), value, rollMod: side.rollMod };
+}
 
+function rollSide({ grade, value, rollMod }: ReturnType<typeof prepareTestRoll>, random: RandomSource): number
+{
   const first = roll(grade, random);
   let dieRoll = first;
-  if (side.rollMod === "advantage" || side.rollMod === "disadvantage")
+  if (rollMod === "advantage" || rollMod === "disadvantage")
   {
     const second = roll(grade, random);
-    dieRoll = side.rollMod === "advantage" ? Math.max(first, second) : Math.min(first, second);
+    dieRoll = rollMod === "advantage" ? Math.max(first, second) : Math.min(first, second);
   }
 
   return dieRoll + value;
@@ -84,9 +87,7 @@ export type ContestedResolution =
  * by the AI valuation to estimate win probability without rolling. */
 export function expectedSideResult(skills: Skills, side: TestSide): number
 {
-  const chosen = side.pool.map(term => pickTerm(skills, term));
-  const value = chosen.reduce((sum, s) => sum + getStatisticTotalTestValue(s), 0) + (side.modifier ?? 0);
-  const grade = Math.max(1, chosen.reduce((g, s) => Math.max(g, s.grade), 1) + (side.dieGradeDelta ?? 0));
+  const { grade, value } = prepareTestRoll(skills, side);
   return value + (grade * 2 + 1) / 2;
 }
 
@@ -98,8 +99,11 @@ export function resolveContestedTest(
   selectedDefenderSkills?: SkillRef[],
 ): ContestedResolution
 {
-  const attackerResult = rollSide(attackerSkills, effect.attacker, random);
-  const defenderResult = rollSide(defenderSkills, effect.defender, random, selectedDefenderSkills);
+  // Both participants choose their skills before either sees a die.
+  const attack = prepareTestRoll(attackerSkills, effect.attacker);
+  const defense = prepareTestRoll(defenderSkills, effect.defender, selectedDefenderSkills);
+  const attackerResult = rollSide(attack, random);
+  const defenderResult = rollSide(defense, random);
   const margin = attackerResult - defenderResult;
   return { attackerResult, defenderResult, margin, win: margin > 0 };
 }
@@ -114,7 +118,7 @@ export function resolveSaveTest(
   selectedSkills?: SkillRef[],
 ): SaveResolution
 {
-  const roll = rollSide(saverSkills, effect.pool, random, selectedSkills);
+  const roll = rollSide(prepareTestRoll(saverSkills, effect.pool, selectedSkills), random);
   const failMargin = Math.max(0, effect.st - roll);
   return { roll, st: effect.st, failMargin, failed: roll < effect.st };
 }

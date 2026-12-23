@@ -14,7 +14,7 @@
  * resource-pool model until Scenario Builder, v0.4).
  */
 
-import type { Effect, EffectCondition } from "@/domain/combat-lab/effects/Effect";
+import type { DamageType, Effect, EffectCondition } from "@/domain/combat-lab/effects/Effect";
 import type { CombatantRuntime } from "@/domain/combat-lab/engine/CombatState";
 import type { CombatLogBuilder } from "@/domain/combat-lab/engine/CombatLog";
 import type { RandomSource } from "@/domain/combat-lab/rng/Rng";
@@ -36,7 +36,7 @@ export type EffectContext =
   log: CombatLogBuilder;
   modeSlot?: "stance" | "state";
   /** Only a maneuver can open an interrupt window. Propagated through nested effects. */
-  beforeDamage?: (source: CombatantRuntime, target: CombatantRuntime, parryAllowed: boolean) => boolean;
+  beforeDamage?: (source: CombatantRuntime, target: CombatantRuntime, category: DamageType) => boolean;
   /** An interrupted hit cancels the rest of that maneuver, including nested branches. */
   interrupted?: boolean;
   onDamage?: (target: CombatantRuntime) => void;
@@ -97,7 +97,7 @@ function applyEffect(
     case "damage":
     {
       if (!target.alive) return;
-      if (source !== target && ctx.beforeDamage && !ctx.beforeDamage(source, target, effect.damageType === "zwyczajne"))
+      if (source !== target && ctx.beforeDamage && !ctx.beforeDamage(source, target, effect.damageType))
       {
         ctx.interrupted = true;
         return;

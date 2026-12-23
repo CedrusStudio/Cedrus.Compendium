@@ -4,7 +4,7 @@
  * can reconstruct a log only when the matching rules are available.
  */
 
-import { COMBAT_RULES_VERSION, DUEL_6_RULES_VERSION, type SavedSimulationConfiguration } from "@/domain/combat-lab/persistence/SavedSimulation";
+import { COMBAT_RULES_VERSION, DUEL_6_RULES_VERSION, DUEL_7_RULES_VERSION, type SavedSimulationConfiguration } from "@/domain/combat-lab/persistence/SavedSimulation";
 import type { CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { CombatLog } from "@/domain/combat-lab/engine/CombatLog";
 import { resolvePolicy } from "@/domain/combat-lab/engine/ai/resolvePolicy";
@@ -24,6 +24,14 @@ export function isDuel6CompatibleSnapshot(snapshot: CombatantSnapshot): boolean
     maneuver != null && typeof maneuver === "object" && !("warrior" in maneuver));
 }
 
+/** A saved duel-7 may already include the five W8 markers. Keep its exact choices. */
+function isDuel7CompatibleSnapshot(snapshot: CombatantSnapshot): boolean
+{
+  return hasReplayIdentity(snapshot) && snapshot.maneuvers.every(m => m != null && typeof m === "object" &&
+    (!("warrior" in m) || m.warrior === "revenge" || m.warrior === "guard" || m.warrior === "zeal" ||
+      m.warrior === "echo" || m.warrior === "preciseStrike"));
+}
+
 export function canReplay(configuration: SavedSimulationConfiguration): boolean
 {
   const { a, b, rulesVersion } = configuration;
@@ -31,6 +39,9 @@ export function canReplay(configuration: SavedSimulationConfiguration): boolean
 
   if (rulesVersion === COMBAT_RULES_VERSION)
     return hasReplayIdentity(a) && hasReplayIdentity(b);
+
+  if (rulesVersion === DUEL_7_RULES_VERSION)
+    return isDuel7CompatibleSnapshot(a) && isDuel7CompatibleSnapshot(b);
 
   return rulesVersion === DUEL_6_RULES_VERSION && isDuel6CompatibleSnapshot(a) && isDuel6CompatibleSnapshot(b);
 }

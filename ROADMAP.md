@@ -17,8 +17,10 @@ Przewaga zmienia stronę wraz z ochroną. Rekomendacja dla tej próby to utrzyma
 obu cen. [W7](docs/warrior-sources.md) pokazuje, jak błędne podzielenie ciosu
 zawyża skuteczność obrony. Dla nowych pojedynków Lab poprawia lub pomija
 sprawdzone stare efekty. [W8](docs/warrior-maneuvers.md) dodaje 12 rang
-pięciu manewrów. Na wspólnym profilu bez deklaracji szponów Lab obsługuje
-163 z 598 rozpoznanych przypisań na kartach wojowników z kopii W1.
+pięciu manewrów. [W9](docs/warrior-tactics.md) dodaje siedem rang do pojedynków
+oraz osobny kalkulator Zamaszystego Ciosu dla 2–4 celów. Na wspólnym profilu
+wręcz bez deklaracji szponów liczba obsługiwanych przypisań z kopii W1
+wzrosła ze 163 do 195 z 598. Po zadeklarowaniu tarczy wynosi 212 z 598.
 Nadal trzeba zatwierdzić zmiany w katalogu, uzupełnić
 brakujące efekty i sprawdzić wybrane zestawy na sesji z graczami.
 
