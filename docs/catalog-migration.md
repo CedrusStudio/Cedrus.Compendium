@@ -1,0 +1,124 @@
+# Controlled catalog migration and recovery
+
+**Status on December 23, 2026** — local rehearsal only. The [candidate](catalog-qualification.md)
+contains 76 pending content batches and one pending link plan. No production
+write, review sign-off or deployment is authorized by this document.
+The sidecar perk file is private review evidence. Do not import it into Prisma.
+
+## Preflight
+
+1. Preserve all prior exports, the original revision, the exact validating
+   code and dependencies, the two historical snapshots, candidate, receipts
+   and protected journal storage. Keep secrets and personal data private.
+   Confirm that the target app can read the effects and replay rules before
+   scheduling a separate data operation.
+2. Review the [link repairs and quarantine](catalog-links.md) and each
+   content diff against the owner rulings. Review the 45 withdrawals still
+   manual, the 16 mappings and the conditional card totals. Exclude unresolved
+   material from approvals. A narrower scope needs a new reviewed plan,
+   order, hashes and rehearsal. The 34 open rule questions do not authorize
+   inferring any automatic effects.
+3. Match the private hashes, source identity and target configuration. Use
+   a replica set with a tested recovery process. Reserve a window with other
+   writers paused. Require a fresh, complete, verified export of the exact
+   target before either direction, and a recoverable native backup. Prisma
+   JSON cannot preserve all BSON details. Never replace whole collections
+   with the derived view.
+4. Set `$source`, `$w1` and `$w16` as in the
+   [qualification procedure](catalog-qualification.md#reproduce-the-private-candidate).
+   Use the intended environment for `DATABASE_CONNECTION_STRING`. The
+   following command computes the plan and a credential-free target hash
+   offline. It has no database connection in planning mode.
+
+```powershell
+node --env-file-if-exists=.env --import ./scripts/ts-alias-hooks.mjs scripts/catalog-local/migrate-links.ts --source="$source" --history="$w1" --history="$w16"
+```
+
+Compare `rows`, `planHash`, `before` and `after` to `changes`, `planHash`,
+`before` and `after` in `migration.json`. Check the target hash independently.
+A missing hash or stale input stops the operation. The graph covers ordered
+assignments, embedded powers and identity fields including ranked descriptions
+in eight collections. Inspect the remaining content and target data separately.
+Regenerate and review a new candidate on drift.
+
+## Reviews and order
+
+Use a private link approval file specific to the plan, target and direction.
+The example deliberately fails validation. Both decisions must be
+`approved`, each with a real reviewer and evidence. The software validates
+fields and hashes. The operator must verify who approved them.
+
+```json
+{
+  "planHash": "<reviewed plan SHA-256>",
+  "targetHash": "<verified target SHA-256>",
+  "direction": "apply",
+  "content": { "decision": "pending", "reviewer": "", "evidence": "" },
+  "application": { "decision": "pending", "reviewer": "", "evidence": "" }
+}
+```
+
+Follow the [guarded content procedure](../scripts/README.md#guarded-content-change-sets)
+for **each** content bundle. Keep the pending originals immutable. Compare
+draft hashes and row counts with `contentOrder`, then record the final
+reviewed bundle identities separately. Review metadata changes the hash.
+Record rule references, review decisions and required fixtures. Inspect
+each plan from backup and against the target before authorizing a write.
+The catalog journal is a proposal record. The operation journal is created
+by the write tools and must survive until recovery is complete.
+
+1. **Links first.** Only after explicit authorization, use the planning
+   command with the same inputs plus `--apply --approval="$approval" --backup="$backup" --journal="$journal"`.
+   Use the fresh pre-operation target export for `$backup`. Keep the original
+   planning export for `$source`. Check the resulting receipt and graph
+   before proceeding. The [adapter](../scripts/catalog-local/membershipPrisma.ts)
+   reads, updates and rereads the graph inside one transaction with a
+   45-second timeout. Stop on conflict, timeout or partial state.
+2. **Content second.** Use the approved bundles in `contentOrder`, one
+   transaction at a time with the exact `--bundle`, `--backup`, `--journal`
+   and `--apply` arguments in the linked procedure. Verify the fresh snapshot,
+   receipt and affected fields at each step. Preserve the target, original
+   reviewed files and journal root. The full sequence spans multiple
+   transactions. Stop at the first discrepancy.
+3. **Check before reopening.** Compare all intended content and links with
+   the candidate, confirm untouched fields, inspect the quarantine, verify
+   card loading and repeat the warrior checks on the final export. Record
+   the exact completed operations and retain evidence of both directions.
+
+The npm aliases are `catalog-links`, `catalog-links:apply` and
+`catalog-links:rollback`. Use direct Node arguments in PowerShell.
+
+## Recovery
+
+Keep other writers paused. Preserve failed intents, locks and receipts.
+Resolve uncertain commits by inspecting the target and journal before any
+retry. The local lock cannot coordinate other machines. A matching completed
+state permits an idempotent retry with the original evidence. Never retry
+blindly or reset a journal to force a write.
+
+1. Obtain rollback authorization. Use `rollbackOrder` restricted to confirmed
+   applied bundles. Follow the content procedure with the original reviewed
+   files, same journal root, a fresh verified export of each required after
+   state and `--rollback`. Check each restored value.
+2. **Links last.** The graph hash includes the original descriptions. Once
+   those are restored, verify the planned post-link graph. Create a fresh
+   target export and a separate approval file with direction `rollback`.
+   Append `--rollback --approval="$rollbackApproval" --backup="$backup" --journal="$journal"`
+   to the original link planning command. Use the same source, history,
+   target and journal. Verify the original graph and fields, including
+   historical duplicate references when present.
+3. Stop on drift or a mixed state. Preserve the failed state for diagnosis,
+   reconcile with the reviewed plan and use the separately tested recovery
+   process if necessary. A completed rollback requires a new review before
+   reapplication.
+
+## Local evidence
+
+An isolated loopback MongoDB test used 2,751 documents across 13 models
+with character access keys removed. It rejected pending changes, forced a
+failure during link updates and checked that the transaction left no partial
+writes. Technical fixtures exercised the link and content paths, repeat
+execution and reversal of 1,977 changes. Prisma read back the restored data.
+File checks covered all 22 models. This verifies recovery mechanics on local
+data. Review authenticity, production availability and live recovery time
+remain untested.

@@ -133,6 +133,10 @@ Run the offline CSV regression checks with `node --test scripts/tests/data-revie
 
 ## Local catalog rehearsal
 
+After the first rehearsal, [qualify the catalog](../docs/catalog-qualification.md#reproduce-the-private-candidate)
+and review the [link and content migration sequence](../docs/catalog-migration.md)
+before any write. The qualifier has no database write mode.
+
 Use the [local rehearsal guide](../docs/catalog-rehearsal.md) for the scope
 and rulings. Start from a clean code revision. Verify the complete export,
 provide older export directories as history and choose a new private path
@@ -411,7 +415,8 @@ containing the original `inputs.json`, `shortlist.json` and
 `remaining.json` from the archived `duel-14` study. All three digests
 must match. [S4](../docs/warrior-stabilization.md) reruns the same design
 under `duel-15`. The [local catalog review](../docs/catalog-rehearsal.md)
-repeats it under `duel-16`. The output distinguishes source and execution rules.
+repeated it under `duel-16` and the [qualification](../docs/catalog-qualification.md)
+under `duel-17`. The output distinguishes source and execution rules.
 Keep the archive unchanged even after repeating the price study. Select a fresh private
 destination outside the input directory. No database or API is used.
 

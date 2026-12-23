@@ -9,6 +9,12 @@ Keep the original catalog description and any proposal separately reviewable.
 
 ## Local catalog review
 
+The [second review](catalog-qualification.md) records the melee costs,
+Wampirzy Instynkt, Wężowy Ruch and initiative timing in the
+[withdrawal decisions](catalog-withdrawals.md). See the [new rank decisions](catalog-triage.md)
+for Popielny Dech, Zmysły Bazyliszka, Dzicza Szarża and Uskok Drapieżnika.
+Full Defense blocks hostile penalties even when no direct damage is rolled.
+
 Use the [catalog rulings](catalog-rehearsal.md#rulings-for-this-copy) for
 defense timing, dodge pools, Raptowny Uskok, Eteryczność, Szuler,
 Fortyfikacja and the three perk clarifications. The combat chapter includes

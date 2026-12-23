@@ -1,5 +1,9 @@
 # Local catalog rehearsal
 
+This is the first local candidate. See the [follow-up qualification](catalog-qualification.md)
+for current counts, the perk model and replay rules, and the [migration guide](catalog-migration.md)
+for review and rollback. Preserve this baseline for comparison.
+
 The owner requested a fresh export, consistent rank descriptions, complete
 effect mappings where supported, repaired character references and local
 verification. Keep the results private. The source database, its access
@@ -51,7 +55,7 @@ character's totals. Both historical and reviewed versions of the four
 text-sensitive perk families use the same [closed list](../src/domain/characters/combat/perkWording.ts).
 An altered trigger cannot acquire a bonus by name alone.
 
-New snapshots use `duel-16`. A stat effect with `roundsIncludingCurrent`
+This rehearsal introduced `duel-16`. A stat effect with `roundsIncludingCurrent`
 uses a positive number of shared rounds, including the activation round.
 The old `roundEnd` override still expires after the current round even
 when a larger raw duration is present. The two options cannot be set together.

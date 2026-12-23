@@ -26,8 +26,10 @@ zwycięstwa przed dalszą oceną cen.
    weryfikację wyników. Obie powtórki dały zgodne wyniki. Kod jest gotowy
    do wspólnego przeglądu. Przed oceną balansu potwierdź używaną broń,
    rodzaj ataku i premie na kartach z porównania.
-2. Przejrzyj [lokalną kopię katalogu](docs/catalog-rehearsal.md), w tym
-   [efekty manewrów](docs/catalog-maneuvers.md) i [powiązania kart](docs/catalog-links.md).
+2. Przejrzyj [wyniki kwalifikacji katalogu](docs/catalog-qualification.md),
+   [16 dodatkowych mapowań](docs/catalog-qualification.md#maneuver-coverage),
+   [efekty atutów](docs/catalog-perk-effects.md) i [powiązania kart](docs/catalog-links.md).
+   Przed zapisem zweryfikuj [kolejność zmian i wycofania](docs/catalog-migration.md).
    Porównaj propozycje ze [wcześniejszą kwalifikacją](docs/warrior-qualification.md). Decyzje o zapisie danych
    i wdrożeniu pozostają po stronie właściciela.
 3. Pozostajemy przy pojedynkach. Odkładamy walki grupowe, ruch, zasięg,
@@ -41,7 +43,7 @@ zwycięstwa przed dalszą oceną cen.
 | **COMP-Q5 - Safe effect authoring** (PR #112 integrated; accessibility and content follow-up open) | [Quality follow-up](features-to-implement/developer-quality-followup-plan.md#comp-q5---safe-effect-authoring-and-shared-write-validation) | Effect-draft validation and the repaired save payload passed browser checks. Broader accessibility and semantic content review remain open. |
 | **COMP-Q6 - Guarded content changes** | [Procedure](scripts/README.md#guarded-content-change-sets), [MongoDB evidence](features-to-implement/developer-quality-followup-plan.md#native-mongodb-acceptance) | Atomic changes, journal recovery and rollback passed with synthetic data. Corpus review and approval of the 13 pilot rows remain open. |
 | **COMP-Q7 - Pilot rules and acceptance** | [Owner decisions](features-to-implement/data-quality-pilot-decisions.md) | W2 covers round timing and physical attack modifiers. Verify the proposed ranks against the source before applying any mappings. Group effects (D5) remain open. |
-| **Mapowanie efektów Combat Lab** | [Triaż manewrów](features-to-implement/combat-lab-maneuver-analysis-plan.md#5-workflow-analizy-batchami-półautomat--człowiek), [zapis partii](scripts/README.md#guarded-content-change-sets), COMP-Q6 | Snapshot 2026-11-15: 84/993 maneuvers with effects, 908 unassessed and 1 unsupported; 0/217 stances and 0/30 states mapped. Semantic review remains open. Spell has no equivalent effects field in the current model. |
+| **Mapowanie efektów Combat Lab** | [Triaż manewrów](features-to-implement/combat-lab-maneuver-analysis-plan.md#5-workflow-analizy-batchami-półautomat--człowiek), [zapis partii](scripts/README.md#guarded-content-change-sets), COMP-Q6 | [Local candidate, December 23, 2026](docs/catalog-qualification.md) has 58/993 enabled maneuver mappings, 59/217 stances and 8/30 states. The 47 separately recognized maneuver rules use a different path. Production approval remains open. |
 | **Autorowanie efektów Postaw/Stanów** | [Arkusz rodzin](features-to-implement/postawy-autorowanie.md), [decyzje pilotażu](features-to-implement/data-quality-pilot-decisions.md), COMP-Q6 | W Fazie 9.4–9.6 pozostają przygotowanie propozycji grup A/B i zakazów z C, decyzja o wyłączeniu D/E oraz rozpoznawanie zakazów przez klasyfikator. Właściciel zasad rozstrzyga też widmową kość i ocenia każdą rangę przed zatwierdzeniem partii. |
 | **Rozbudowa wzmocnień w symulacji** | [Plan kreatora](features-to-implement/combat-lab-buff-expansion-plan.md) | Właściciel mechanik ustala obsługiwane pola po sprawdzeniu ich wpływu na snapshot i rozstrzygnięcie walki. |
 | **Pozostałe propozycje Combat Lab** | [Dawny plan silnika](features-to-implement/combat-simulator-implementation-plan.md), [luki modelu](features-to-implement/combat-lab-engine-model-gaps-plan.md) | Wymagania użycia manewru, ruch i walka grupowa oraz efekty zależne od historii przeciwnika pozostają opcjonalnymi decyzjami właściciela zasad. |
