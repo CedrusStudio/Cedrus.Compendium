@@ -5,6 +5,10 @@ The review covers the [duel rules](warrior-rulings.md#w16-qualification),
 [Designer](warrior-designer.md) and four separate catalog drafts.
 It grants no catalog, character, release or deployment approval.
 
+The [V2 review](warrior-validation.md#v2-findings) identifies draft
+wording that needs revision and compatibility checks. Keep the four
+original draft batches unchanged as historical evidence.
+
 ## Decisions for the owner
 
 | Decision | Recommendation | Keep separate |

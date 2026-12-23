@@ -14,23 +14,22 @@ i normalizacji opisów przez silnik po narzędzia projektanta. Szczegóły
 zawierają [rejestr rozstrzygnięć](docs/warrior-rulings.md), [plan W11–W16](features-to-implement/warriors-w11-w16.md)
 i [status Combat Lab](features-to-implement/combat-lab-STATUS.md).
 
-**Bieżąca decyzja.** [W18](docs/warrior-prices.md) nie daje podstaw do
-zbiorczej zmiany cen. W dwóch wyrównanych zestawieniach przewaga ataku
-nad Gardą przekraczała 10 p.p. po ośmiu rundach i spadła poniżej 0,3 p.p.
-po szesnastu. Sprawdź moment użycia Gardy i rozdziel ocenę tempa walki,
-eliminacji oraz prowadzenia na PŻ.
-[Projektant](docs/warrior-designer.md) pozwala odtworzyć wynik i sprawdzić
-korzyść z zakupu po zamianie miejsc.
+[Weryfikacja V1–V4](docs/warrior-validation.md) objęła 54 karty, 47
+propozycji opisów i porównania w symulatorze. Zachowaj ceny. W jednym
+zestawieniu przełączenie ataku przeciwnika na strzał zmieniło odsetek
+zwycięstw przez eliminację o 67,09 p.p. [W18](docs/warrior-prices.md)
+pokazuje też wpływ limitu rund. Potwierdź wybrane profile i warunki
+zwycięstwa przed dalszą oceną cen.
 
-1. Zamknij lokalną kontrolę obsługiwanego zakresu pojedynków. Przy
-   przeglądzie wspólnej gałęzi sprawdź różnice względem bieżącego main,
-   testy historycznych powtórek i przypadki z mapy weryfikacji.
-2. Oddzielnie oceń [47 propozycji opisów](docs/warrior-qualification.md)
-   oraz [powiązania kart](docs/warrior-ability-review.md). Historyczne
-   identyfikatory wszystkich 20 brakujących rang wojowników rozpoznano.
-   Zamierzone przypisania i premie wpisane w profile wymagają oceny.
-   Żadna próba nie zatwierdza zapisu w katalogu ani wdrożenia.
-3. Po przeglądzie pojedynków sprawdź 2 na 2, następnie ruch i zasięg,
+1. Przed rozbudową walki popraw prognozę zagrożenia dla pięści,
+   rozliczenie premii i ślad manewru przy zaklęciu między deklaracją
+   a ciosem. Dodaj walidację profilu przed rozpoczęciem próby
+   w Projektancie. Sprawdź zgodność powtórek ze starszymi zapisami `duel-2`.
+2. Rozpatrz osobno [propozycje opisów](docs/warrior-qualification.md)
+   oraz [powiązania kart](docs/warrior-ability-review.md). Zmiana tekstu
+   wymaga weryfikacji rozpoznania rangi. Decyzje o zapisie danych
+   i wdrożeniu pozostają po stronie właściciela.
+3. Po stabilizacji pojedynków sprawdź 2 na 2, następnie ruch i zasięg,
    potem potwory w konkretnym spotkaniu. Kalibracja trudności wymaga
    rozegranych spotkań. Rozszerzenie magii pozostaje dalszym zadaniem.
 

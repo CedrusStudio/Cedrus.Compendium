@@ -246,5 +246,8 @@ the price comparison. Keep a separate test of when the strategy spends
 its reaction. These observations cannot select a universal round limit
 or establish equal strength.
 
+The [subsequent V3 trial](warrior-validation.md#guard-timing) tests
+immediate and conditional guard use on fresh seeds.
+
 See the [verification map](warrior-verification.md) for what can
 already be checked across stages.

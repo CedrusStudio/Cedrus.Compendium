@@ -82,6 +82,9 @@ analizatorów i zapisanych biegów prowadzi `/combat-lab`.
   z walką bez obu. Projektant pokazuje zysk i wynik po zamianie miejsc.
   [Mapa weryfikacji W1–W18](../docs/warrior-verification.md) oddziela
   kontrolę pojedynków od decyzji o danych, cenach i wdrożeniu.
+- [Przegląd V1–V4](../docs/warrior-validation.md) obejmuje reguły, dane,
+  opisy i porównania strategii. Wymienia otwarte błędy oraz warunki
+  dalszych prac nad pojedynkami i walką grupową.
 - [Kontrole deweloperskie](../docs/development.md#verification) opisują dobór
   testów. [Testy przeglądarkowe](../e2e/README.md) obejmują analizatory po
   nawigacji i rzeczywisty worker z kontrolowanym API.
