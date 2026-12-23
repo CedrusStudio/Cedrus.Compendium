@@ -19,7 +19,7 @@ export function estimatedSureBlowGain(actor: CombatantRuntime, opponent?: Combat
     opponent.snapshot, activeBuffProfiles(opponent, undefined, prepared.unarmed), isStaggered(opponent),
     !canAct(opponent), opponent.prone, prepared.unarmed,
   );
-  return expectedMeleeSureBlowGain(prepared.offense, defense?.immunity ?? 0, actor.rollMods);
+  return expectedMeleeSureBlowGain(prepared.offense, defense?.immunity ?? 0, actor.rollMods, actor.legacyW16);
 }
 
 /** A zero or negative gain can still be declared when there is a die to choose. */

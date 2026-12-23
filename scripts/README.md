@@ -355,6 +355,36 @@ It reads `Maneuver.json`, `Stance.json` and `State.json`, changes no files and r
 exit code 1 if validation fails. It checks structure, not agreement with prose or combat
 balance. Use a fresh snapshot when assessing current database content.
 
+## Offline warrior qualification (W16)
+
+Run from a clean Compendium task checkout. Use the complete original W1
+export, a separate verified full export and a new private directory under
+an existing ignored backup folder. Keep the two exports immutable.
+
+```powershell
+$revision = git rev-parse HEAD
+npm run qualify-warriors -- "--baseline=$w1" "--current=$current" "--source-revision=$revision" "--out=$output"
+```
+
+The [offline entry point](qualify-warriors.ts) has no database connection.
+It verifies the complete file set and compares canonical record content
+by immutable ID. The SHA argument records the operator's stated revision.
+Verify it against the checkout separately. Keep the report and drafts
+private. Use a new directory after an interrupted run.
+
+* Inspect `audit.json` for model counts, both sets of file hashes, rank
+  classifications and unresolved catalog IDs. The text comparison reruns
+  today's suggestions on W1. Retain the original W1 review for comparison.
+* Compare `batches` by ID, expected hash and proposed hash. A match on
+  text alone cannot qualify a record. Status transitions indicate a change
+  in recognition or evidence. They cannot establish semantic equivalence.
+* Only unchanged W8, W9, W10 and W12 maneuver families with stable
+  classification can yield separate draft files. Confirm the full inventory
+  and check every before/after pair. The historical pilot overlaps W2.
+  Keep W2 effect changes and W3 perks separate. Never concatenate batches.
+* Both reviews remain pending. See the [W16 decision record](../docs/warrior-qualification.md)
+  before starting the [guarded change procedure](#guarded-content-change-sets).
+
 ## Guarded content change sets
 
 The maintained write path covers `description`, `effects`, `simulatable` and

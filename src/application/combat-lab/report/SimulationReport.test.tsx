@@ -1,5 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { designerExamples } from "@/domain/combat-lab/analysis/designer/examples";
 import { makeSnapshot } from "@/domain/combat-lab/engine/__tests__/engineFixtures";
 import type { RawResult, SimulationSummary } from "@/domain/combat-lab/simulation/RawResult";
 import { aggregateResults } from "@/domain/combat-lab/simulation/aggregateResults";
@@ -36,6 +37,18 @@ describe("Combat Lab result presentation", () => {
     render(<SimulationSummaryView summary={counted} nameA="A" nameB="B" idA="a" idB="b" />);
     expect(screen.getByText("Przez eliminację 1 · na punkty 1")).toBeVisible();
     expect(screen.getByText("Przez eliminację 1 · na punkty 0")).toBeVisible();
+  });
+
+  it("keeps decision examples on frozen duel-13 reports", () => {
+    const [fighter, opponent] = designerExamples();
+    response.data = {
+      name: "Decyzje W14", configuration: { a: fighter, b: opponent, count: 5, seedStart: 1, rulesVersion: "duel-13",
+        policyA: { name: "balanced" }, policyB: { name: "scripted", sequence: ["Raz", "Dwa"] } },
+      result: summary,
+    };
+    render(<SimulationReport id="frozen-decisions" />);
+    expect(screen.getByText("Przykładowe decyzje · ziarno 1")).toBeVisible();
+    expect(screen.queryByText("Historyczna sekwencja manewrów")).not.toBeInTheDocument();
   });
 
   it("warns about the missing cursor without inventing method totals for an old batch", () => {

@@ -601,7 +601,7 @@
             {
               "type": "paragraph",
               "id": "paragraph-1",
-              "content": "Niewrażliwość określa o ile mniej kości, z wyłączeniem kości widmowych, będzie stosował przeciwnik w każdym ataku. Przeciwnik sam wybiera, która kość jest redukowana. Niewrażliwość działa przeciwko każdej ilości przeciwników. Stąd jeśli przykładowo przeciwnik ma niewrażliwość równą 2, a postać atakuje 2x(k12+3)+1k8+10 to postać może wybrać dwie opcje: 1x(k12+3)+10 (redukcja kości broni i kości obrażeń) lub 1k8+10 (redukcja 2 kości broni)"
+              "content": "Niewrażliwość określa o ile mniej kości, z wyłączeniem kości widmowych, będzie stosował przeciwnik w każdym ataku. Przeciwnik sam wybiera, która kość jest redukowana. Może też odrzucić dodatkową niewidmową kość obrażeń rzucaną dopiero po wyborze lepszego ciosu. Odrzuconą kością nie rzuca. Niewrażliwość działa przeciwko każdej ilości przeciwników. Stąd jeśli przykładowo przeciwnik ma niewrażliwość równą 2, a postać atakuje 2x(k12+3)+1k8+10 to postać może wybrać dwie opcje: 1x(k12+3)+10 (redukcja kości broni i kości obrażeń) lub 1k8+10 (redukcja 2 kości broni)"
             }
           ],
           "subsections": [],
@@ -860,7 +860,7 @@
             {
               "type": "paragraph",
               "id": "paragraph-3",
-              "content": "**Chwytne Szpony** dodają do ciosu po 1 obrażeniu za każdą kość broni i obrażeń z aktualnych profili obu stron. Licz kości po oszołomieniu i Niewrażliwości, w tym widmowe, bez tymczasowych kości. Gdy każda strona ma po dwie kości broni i jednej obrażeń, premia wynosi +6."
+              "content": "**Chwytne Szpony** dodają do ciosu po 1 obrażeniu za każdą kość broni i obrażeń z aktualnych profili ataków fizycznych obu stron. Pomiń kości zaklęć i ataków magicznych. Licz kości po oszołomieniu i Niewrażliwości, w tym widmowe, bez tymczasowych kości. Gdy każda strona ma po dwie kości broni i jednej obrażeń, premia wynosi +6."
             },
             {
               "type": "paragraph",

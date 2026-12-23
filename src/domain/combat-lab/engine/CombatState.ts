@@ -112,6 +112,8 @@ export type CombatantRuntime =
   snapshot: CombatantSnapshot;
   /** Frozen duel-6 through duel-11 use the original mode and opponent-perk behavior. */
   legacyW13?: boolean;
+  /** Frozen duel-6 through duel-13 keep the original claw counts and attack bans. */
+  legacyW16?: boolean;
   opponentPerks?: OpponentPerkMemory;
   currentHp: number;
   defenseSpent: RoundDefense;
@@ -163,11 +165,12 @@ export type CombatState =
   round: number;
 };
 
-export function createRuntime(snapshot: CombatantSnapshot, legacyW13?: boolean): CombatantRuntime
+export function createRuntime(snapshot: CombatantSnapshot, legacyW13?: boolean, legacyW16?: boolean): CombatantRuntime
 {
   return {
     snapshot,
     ...(legacyW13 && { legacyW13 }),
+    ...(legacyW16 && { legacyW16 }),
     currentHp: snapshot.maxHp,
     defenseSpent: createRoundDefense(),
     barrier: snapshot.barrier,

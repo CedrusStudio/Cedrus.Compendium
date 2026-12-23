@@ -16,7 +16,7 @@ import type { SimulationSummary } from "@/domain/combat-lab/simulation/RawResult
 import { ManeuverBreakdown } from "./ManeuverBreakdown";
 import { OutcomeBreakdown } from "./OutcomeBreakdown";
 import { sharedCombatantIdNoticePl } from "@/domain/combat-lab/i18n/labels";
-import { COMBAT_RULES_VERSION, type SavedSimulationConfiguration } from "@/domain/combat-lab/persistence/SavedSimulation";
+import { COMBAT_RULES_VERSION, DUEL_13_RULES_VERSION, type SavedSimulationConfiguration } from "@/domain/combat-lab/persistence/SavedSimulation";
 import { canReplay, reproduceFight } from "@/domain/combat-lab/persistence/reproduceFight";
 import { loadPlugins } from "@/domain/combat-lab/plugins/loadPlugins";
 import { buildReplayFrames } from "@/domain/combat-lab/replay/buildReplayFrames";
@@ -97,7 +97,8 @@ export function SimulationReport({ id }: { id: string })
 
 function decisionExamples(configuration: SavedSimulationConfiguration | undefined)
 {
-  if (!configuration || configuration.rulesVersion !== COMBAT_RULES_VERSION || !canReplay(configuration)) return [];
+  if (!configuration || (configuration.rulesVersion !== COMBAT_RULES_VERSION &&
+    configuration.rulesVersion !== DUEL_13_RULES_VERSION) || !canReplay(configuration)) return [];
   try {
     const frames = buildReplayFrames(reproduceFight(configuration, configuration.seedStart));
     const choice = frames.find(entry => entry.event.kind === "decision" && !entry.event.declined);

@@ -7,6 +7,7 @@ import { availableProactiveManeuvers, availableReactiveManeuvers } from "../acti
 import { basicAttackPolicy, scriptedPolicy, valuePolicy } from "../ai/policy";
 import { activeBuffProfiles, createRuntime } from "../CombatState";
 import { canCoverChangeShot } from "../ai/suddenCover";
+import { resolveRangedAttack } from "../resolveRangedAttack";
 import { resolveAttack } from "../resolveAttack";
 import { duelManeuver, ruleNotes } from "../ruleCoverage";
 import { runCombat } from "../runCombat";
@@ -153,5 +154,30 @@ describe("W12 modifiers", () =>
     }));
     a.rollMods.push({ type: "roll", modifier: "extraDie", grade: 5 });
     expect(availableProactiveManeuvers(a, b)).toHaveLength(1);
+    const immune = createRuntime(makeSnapshot("B", { defense: makeDefense("d", { immunity: 2 }) }));
+    expect(availableProactiveManeuvers(a, immune)).toHaveLength(0);
+    a.legacyW16 = true;
+    expect(availableProactiveManeuvers(a, immune)).toHaveLength(1);
+  });
+
+  it("removes late dice before rolling them, preserving saved rules and one roll after advantage", () =>
+  {
+    const offense = makeOffense("a", 1, 3);
+    const attacker = makeSnapshot("A", { offense });
+    const defender = makeSnapshot("B", { defense: makeDefense("d", { immunity: 2 }) });
+    const extra = { type: "roll", modifier: "extraDie", grade: 5 } as const;
+    const rollMods = [extra];
+    const never = () => { throw new Error("No damage die survived"); };
+    expect(resolveAttack(attacker, defender, never, { rollMods })).toMatchObject({ raw: 0, breakdown: { immunityDice: 2 } });
+    expect(resolveAttack(attacker, defender, () => 0, { rollMods, legacyW16: true })).toMatchObject({ raw: 1 });
+    const marksman = { ...attacker, attackKind: "rangedPhysical" as const };
+    const shot = { distanceST: 0, category: "bezpośrednie" as const, rollMods };
+    expect(resolveRangedAttack(marksman, defender, () => 0.99, shot)).toMatchObject({ hit: true, raw: 0, breakdown: { immunityDice: 2 } });
+    let calls = 0;
+    expect(resolveAttack(attacker, defender, () => { calls++; return 0; }, {
+      rollMods: [extra, { ...extra, grade: 1 }, { type: "roll", modifier: "advantage" }],
+    })).toMatchObject({ raw: 1, breakdown: { immunityDice: 2 } });
+    expect(calls).toBe(1);
+    expect(offense.leadingWeapon.amount).toBe(1);
   });
 });

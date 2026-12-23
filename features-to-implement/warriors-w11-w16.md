@@ -12,7 +12,7 @@ i ograniczeń symulacji. [Status Combat Lab](combat-lab-STATUS.md) opisuje dost�
 | [W13](#w13) | Zrealizowany lokalnie | Z czego pochodzi każdy punkt i kiedy wygasa? |
 | [W14](#w14) | Zrealizowany lokalnie | Czy wynik zależy od postaci czy od wyboru strategii? |
 | [W15](#w15) | Zrealizowany lokalnie · próba techniczna | Czy projektant potrafi samodzielnie porównać zmiany i uzasadnić decyzję? |
-| [W16](#w16) | Plan | Co można bezpiecznie przyjąć i przygotować do wdrożenia? |
+| [W16](#w16) | Kwalifikacja lokalna zakończona · decyzje otwarte | Co można bezpiecznie przyjąć i przygotować do wdrożenia? |
 
 Właściciel zasad rozstrzyga sporne interpretacje i zatwierdza zmiany katalogu.
 Zespół Compendium przygotowuje implementację, kontrolę techniczną i odtwarzalne
@@ -38,7 +38,8 @@ przed ewentualną naprawą. Dane postaci i propozycje katalogowe pozostają oddz
 
 **Wynik lokalny** — [rejestr W11](../docs/warrior-rulings.md#w11-decisions)
 opisuje reguły `duel-10` i ograniczenia karty. Spośród 601 odwołań wojowników
-do manewrów 598 ma dopasowanie, a 3 na dwóch kartach pozostają bez źródła.
+do manewrów 598 ma dopasowanie, a 3 na dwóch kartach nie występują w aktualnym katalogu.
+W16 odnalazł ich dawne nazwy i rangi w historii Git.
 Wszystkie 54 karty wojowników mają puste listy talentów. Dla Ataku Tarczą III
 przy Sile 11 + k8 przeciw 6 + k6 ryzyko upadku na jedno użycie wynosi 43,75%
 przy założonym k6 bez premii i 32,64% przy k6 + 5. Ten przykład zakłada, że
@@ -92,8 +93,8 @@ postawy i rangi, niezależny stan, wykluczenia, Ripostę i Stalowy Opór.
 Lab rozpoznaje 30 rang postaw i 8 rang stanów z W1. Obsługuje 71 z 83
 przypisań postaw na 25 kartach wojowników. Pozostałe 12 wymaga kontroli
 wpływu inicjatywy lub krytyków. Spośród 68 odwołań wojowników do atutów
-25 nie ma źródła w kopii. Przed oceną balansu w W16 zweryfikować 17 brakujących
-identyfikatorów na 10 kartach. Żaden potwierdzony wpis wojownika nie daje
+25 nie ma źródła w kopii. W16 zidentyfikował wszystkie 17 historycznych
+identyfikatorów na 10 kartach. Ocena balansu wymaga sprawdzenia powiązań. Żaden potwierdzony wpis wojownika nie daje
 Riposty ani Stalowego Oporu. Atuty sprawdzono w kontrolowanych pojedynkach.
 
 <a id="w14"></a>
@@ -141,14 +142,29 @@ Próba nie rozstrzyga o zmianie zasad ani o wygodzie obsługi przez człowieka.
 <a id="w16"></a>
 ## W16 · Kwalifikacja i przygotowanie wdrożenia
 
-Ponowić audyt pełnej, aktualnej kopii. Porównać ją z W1 oraz z propozycjami
-zmian. Rozdzielić automatyzację, częściową obsługę i reguły ręczne. Przeprowadzić
-niezależny przegląd zasad i kodu, regresję historycznych symulacji, testy wydajności,
-urządzeń mobilnych i odtworzenia danych w izolacji. Przygotować zestaw zmian
-z kontrolą wersji wejściowej, próbą migracji i sprawdzonym wycofaniem.
+**Wynik lokalny** — [raport i granice odbioru](../docs/warrior-qualification.md)
+obejmują kontrolę 2950 dokumentów w 22 kolekcjach, porównanie W1 z nowym
+eksportem i wcześniejszymi propozycjami oraz przegląd kodu i reguł przez
+agentów. Wszystkie rekordy są zgodne z W1. Na 54 kartach wojowników
+odnaleziono 724 poprawne odwołania do rang. Automatycznie można rozliczyć
+357, częściowo 69, ręcznie 298. Dalsze 28 odwołań nie ma odpowiednika
+pod tym samym identyfikatorem w obecnym katalogu. Znamy już ich historyczne
+nazwy i rangi. Nie zmieniono kart.
 
-**Warunek zakończenia** — właściciel otrzymuje listę gotowych i odroczonych pozycji,
-dowody, ryzyka oraz osobne decyzje o przyjęciu zasad, zmianie danych i wdrożeniu.
-Ukończenie planu nie uruchamia publikacji. Po W16 ponownie ocenić wartość walki
-grupowej, ruchu i zasięgu, zdolności potworów oraz oceny trudności spotkania.
-Rozbudowa magii pozostaje dalszym priorytetem.
+Nowe walki używają `duel-14`. [Rozstrzygnięcia](../docs/warrior-rulings.md#w16-qualification)
+dotyczą dodatkowej kości, Chwytnych Szponów i Postawy Pełnej Defensywnej.
+Odtworzenie wcześniejszych wersji sprawdzono na zachowanych badaniach
+i przypadkach kontrolnych. Próby mobilne prowadzono w emulatorach.
+Wynik techniczny nie obejmuje oceny wygody przez człowieka.
+
+**Decyzje właściciela** pozostają oddzielne.
+
+1. Przyjąć do przeglądu poprawki zasad pojedynku. Zachować listę wyjątków.
+2. Przejrzeć 47 opisów W8, W9, W10 i W12 w czterech partiach. Próbna
+   migracja i wycofanie przeszły w izolacji. Odroczyć W2, W3 i zmiany powiązań.
+3. Wstrzymać wdrożenie do osobnej decyzji po przeglądzie wspólnej gałęzi.
+
+Po W16 najpierw sprawdzić przypisania i pokazać, które zdolności zadziałały.
+Następnie sprawdzić walkę dwóch na dwóch, ruch i zasięg, a potem zdolności
+potworów. Ocenę trudności spotkania kalibrować dopiero na rozegranych
+starciach. Rozbudowa magii pozostaje dalszym priorytetem.

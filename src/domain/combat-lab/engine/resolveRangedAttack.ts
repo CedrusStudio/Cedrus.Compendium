@@ -20,7 +20,7 @@ import type { FocusContribution } from "@/domain/characters/combat/warriorPerks"
 import { focusContribution, selectDefaultOffense } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { Offense } from "@/domain/characters/combat/Offense";
 import type { DamageType, RollModifierEffect } from "@/domain/combat-lab/effects/Effect";
-import { applyImmunityWithCount, rollOffenseWithModifiers } from "@/domain/combat-lab/engine/rollOffense";
+import { prepareDamageDice, rollOffenseWithModifiers } from "@/domain/combat-lab/engine/rollOffense";
 import { resolveDamageReduction, type RoundDefense } from "@/domain/combat-lab/engine/damage";
 import { effectiveOffense, defenseForHit, effectivePrecision, effectiveReflex } from "@/domain/combat-lab/engine/buffs";
 import type { BuffProfile } from "@/domain/characters/buffs/BuffProfile";
@@ -76,6 +76,7 @@ export type RangedAttackOptions =
   defenseSpent?: RoundDefense;
   /** Roll modifiers (T2b) applied to the DAMAGE roll on a hit. */
   rollMods?: RollModifierEffect[];
+  legacyW16?: boolean;
   warriorDice?: WarriorDiceModifiers;
   /** A flat modifier on this physical hit, applied once before defense. */
   damageDelta?: number;
@@ -170,9 +171,11 @@ export function resolveRangedAttack(
   const offense = physical && options.attackerStaggered ? applyStaggerToOffense(buffedOffense)
     : options.suppressCrit ? stripCritical(buffedOffense) : buffedOffense;
   const defense = defenseForHit(defender, options.defenderBuffs ?? [], !!options.defenderStaggered, options.disabledGuards);
-  const { offense: rolledOffense, removedDice } = applyImmunityWithCount(offense, defense?.immunity ?? 0);
+  const { offense: rolledOffense, removedDice, survivors } = prepareDamageDice(
+    offense, defense?.immunity ?? 0, options.rollMods ?? [], false, options.legacyW16,
+  );
   const warriorDice = options.warriorDice?.sureBlow ? { ...options.warriorDice, sureBlow: undefined } : options.warriorDice;
-  const rolled = rollOffenseWithModifiers(rolledOffense, random, options.rollMods ?? [], [], undefined, physical ? warriorDice : undefined);
+  const rolled = rollOffenseWithModifiers(rolledOffense, random, survivors, [], undefined, physical ? warriorDice : undefined);
   const raw = physical && options.damageDelta ? Math.max(0, rolled.total + options.damageDelta) : rolled.total;
   const afterCritical = applyCriticalDamageReduction(raw, rolled.criticalBonus, defender.criticalReduction ?? 0);
   const { dealt, resistance, reduction, temporaryReduction } = resolveDamageReduction(

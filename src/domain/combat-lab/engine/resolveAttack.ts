@@ -75,6 +75,7 @@ export type AttackModifiers =
   defenseSpent?: RoundDefense;
   /** Roll modifiers (T2b) queued for this attack (advantage / extra die …). */
   rollMods?: RollModifierEffect[];
+  legacyW16?: boolean;
   warriorDice?: WarriorDiceModifiers;
   /** A flat modifier on this physical hit, applied once before defense. */
   damageDelta?: number;
@@ -128,7 +129,7 @@ export function resolveAttack(
   const martialDamage = unarmed && attacker.addMartialDamage
     ? martialValue(effectiveSkills(attacker.skills, modifiers.attackerBuffs ?? []).attributes.martialArt) : 0;
   const followUpStrikeRank = attacker.attackKind === "melee" ? attacker.followUpStrike : undefined;
-  const rolled = rollMeleeDamage(offense, defense?.immunity ?? 0, random, modifiers.rollMods ?? [], followUpStrikeRank, modifiers.warriorDice);
+  const rolled = rollMeleeDamage(offense, defense?.immunity ?? 0, random, modifiers.rollMods ?? [], followUpStrikeRank, modifiers.warriorDice, modifiers.legacyW16);
   const adjustment = (modifiers.damageDelta ?? 0) + martialDamage;
   const beforeCleave = adjustment || modifiers.cleave ? Math.max(0, rolled.total + adjustment) : rolled.total;
   const cleaveBonus = modifiers.cleave && attacker.attackKind === "melee" ? Math.floor(beforeCleave / 10) : undefined;

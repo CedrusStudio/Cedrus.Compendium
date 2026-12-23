@@ -44,7 +44,7 @@ export function signed(value: number): string
   return value > 0 ? "+" + value : String(value);
 }
 
-export function prepareStudy(input: DesignerInput): StudyPlan
+export function prepareStudy(input: DesignerInput, rulesVersion: string = COMBAT_RULES_VERSION): StudyPlan
 {
   const { subject, opponent, change, count, seedStart, maxRounds, policyA, policyB } = input;
   if (subject.id === opponent.id || (change.kind === "archetype" && change.replacement.id === opponent.id))
@@ -55,7 +55,7 @@ export function prepareStudy(input: DesignerInput): StudyPlan
     throw new Error("Zmiana musi mieścić się w zakresie od −100 do 100.");
   const [first, second] = buildVariants(subject, change);
   const configuration = (a: CombatantSnapshot): SavedSimulationConfiguration => ({
-    rulesVersion: COMBAT_RULES_VERSION, a, b: opponent, policyA: { name: policyA }, policyB: { name: policyB },
+    rulesVersion, a, b: opponent, policyA: { name: policyA }, policyB: { name: policyB },
     seedStart, count, maxRounds, distanceST: DISTANCE_ST.normalny,
   });
   const base = { input, baseline: configuration(first), variant: configuration(second) };
@@ -78,9 +78,9 @@ export function prepareStudy(input: DesignerInput): StudyPlan
   }
 }
 
-export function runStudy(input: DesignerInput): Study
+export function runStudy(input: DesignerInput, rulesVersion: string = COMBAT_RULES_VERSION): Study
 {
-  const plan = prepareStudy(input);
+  const plan = prepareStudy(input, rulesVersion);
   const comparison = comparePairedFights(plan.baseline, plan.variant);
   const reversed = {
     baselineWins: countEliminations(plan.baseline, "B"),

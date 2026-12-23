@@ -1,6 +1,6 @@
 import { samePairedData } from "./pairedEvents";
-import type { CombatantSnapshot } from "../../engine/CombatantSnapshot";
-import { COMBAT_RULES_VERSION } from "../../persistence/SavedSimulation";
+import { studySnapshotSchema } from "./studySnapshotSchema";
+import { COMBAT_RULES_VERSION, DUEL_13_RULES_VERSION } from "../../persistence/SavedSimulation";
 import { isTacticalPolicyName } from "../../engine/ai/policyNames";
 import { runStudy, studyQuestions, type DesignerInput, type Study } from "./study";
 
@@ -14,25 +14,18 @@ export const assumptions = [
 
 export type CompletedStudy = { study: Study; note: string; hypotheticalPrice?: number };
 
-export function exportStudy({ study, note, hypotheticalPrice }: CompletedStudy): string
+function receiptData({ study, note, hypotheticalPrice }: CompletedStudy)
 {
-  return JSON.stringify({
-    format: "compendium-pairs-1", rulesVersion: COMBAT_RULES_VERSION,
+  return {
+    format: "compendium-pairs-1", rulesVersion: study.baseline.rulesVersion,
     question: studyQuestions[study.input.change.kind], assumptions,
     input: study.input, comparison: study.comparison, controlWins: study.controlWins, reversed: study.reversed, note, hypotheticalPrice,
-  });
+  };
 }
 
-function checkSnapshot(snapshot: CombatantSnapshot)
+export function exportStudy(completed: CompletedStudy): string
 {
-  const notes = snapshot?.eventNotes ?? [];
-  if (!Array.isArray(notes) || !notes.every(note => typeof note?.name === "string" &&
-    typeof note.reason === "string" && Number.isFinite(note.grade) && ["partial", "manual", "modeled"].includes(note.support)))
-    throw new Error("Nieprawidłowy opis zakresu symulacji.");
-  if (typeof snapshot?.id !== "string" || !snapshot.id.trim() || typeof snapshot.name !== "string" ||
-    ![snapshot.offenses, snapshot.defenses, snapshot.maneuvers, snapshot.spells, snapshot.buffProfiles].every(Array.isArray) ||
-    !snapshot.maneuvers.every(m => typeof m?.id === "string" && typeof m.name === "string" && Array.isArray(m.effects)))
-    throw new Error("Niepełny profil uczestnika.");
+  return JSON.stringify(receiptData(completed));
 }
 
 function checkLimits(value: unknown, depth = 0): void
@@ -44,7 +37,7 @@ function checkLimits(value: unknown, depth = 0): void
     for (const [key, field] of Object.entries(value))
     {
       if (key === "__proto__" || key === "constructor" || key === "prototype" ||
-        ((key === "amount" || key === "grade") && (typeof field !== "number" || Math.abs(field) > 100)))
+        ((key === "amount" || key === "grade") && typeof field === "number" && Math.abs(field) > 100))
         throw new Error("Nieobsługiwane dane profilu.");
       checkLimits(field, depth + 1);
     }
@@ -55,8 +48,8 @@ export function checkProfiles(input: DesignerInput)
 {
   for (const snapshot of [input.subject, input.opponent, ...(input.change.kind === "archetype" ? [input.change.replacement] : [])])
   {
-    checkSnapshot(snapshot);
     checkLimits(snapshot);
+    if (!studySnapshotSchema.safeParse(snapshot).success) throw new Error("Niepełny profil uczestnika.");
   }
 }
 
@@ -65,7 +58,7 @@ export function replayStudy(text: string): CompletedStudy
 {
   if (new TextEncoder().encode(text).length > maxReceiptBytes) throw new Error("Plik przekracza 8 MiB.");
   const saved = JSON.parse(text);
-  if (saved?.format !== "compendium-pairs-1" || saved.rulesVersion !== COMBAT_RULES_VERSION)
+  if (saved?.format !== "compendium-pairs-1" || ![COMBAT_RULES_VERSION, DUEL_13_RULES_VERSION].includes(saved.rulesVersion))
     throw new Error("Inny format porównania lub wersja zasad.");
   const { input, note, hypotheticalPrice } = saved;
   if (!input || typeof input.change?.kind !== "string" || !["examples", "roster", "matrix"].includes(input.source) ||
@@ -75,9 +68,10 @@ export function replayStudy(text: string): CompletedStudy
     (hypotheticalPrice !== undefined && (!Number.isFinite(hypotheticalPrice) || hypotheticalPrice < 0 || hypotheticalPrice > 100000)))
     throw new Error("Nieprawidłowe dane porównania.");
   checkProfiles(input);
-  const study = runStudy(input);
+  const study = runStudy(input, saved.rulesVersion);
   const completed = { study, note, hypotheticalPrice };
-  if (!samePairedData(JSON.parse(exportStudy(completed)), saved))
+  // JSON serialization turns nonfinite numbers into null and would hide an invalid recomputation.
+  if (!samePairedData(receiptData(completed), saved))
     throw new Error("Niezgodność z zapisem. Sprawdź wersję aplikacji, założenia i wyniki walk.");
   return completed;
 }

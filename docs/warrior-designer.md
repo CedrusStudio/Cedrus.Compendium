@@ -5,6 +5,16 @@ In **Combat Lab → Projektant**, start with **Obrażenia** and select
 are synthetic. Use the same seeds to compare the original build with a
 copy that adds two points to the selected physical attack.
 
+## Replay checks in W16
+
+Designer imports frozen `duel-13` and `duel-14` comparisons. Both arms
+must use the same rules. The reader validates the combatants, including
+nested dice, defenses, skills, buffs and effects, before simulating.
+It compares the recalculated results with the receipt before JSON can
+turn an invalid number into null. Preserve the original file if import
+fails. A matching result establishes repeatability for those inputs.
+It cannot authenticate the file or validate the character sheet.
+
 ## Use your own characters
 
 1. Under **Matchupy** or **Balans**, add the subject and a different

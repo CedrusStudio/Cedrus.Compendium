@@ -53,7 +53,9 @@ stron i obie kolejności inicjatywy. [Projektant W15](docs/warrior-designer.md)
 pozwala porównać kopie postaci, dojść od wykresu do różnicy w dziennikach
 i odtworzyć wynik z pliku. Zakończono lokalną próbę techniczną.
 [Kwalifikacja W16](features-to-implement/warriors-w11-w16.md#w16)
-obejmie aktualność danych, przegląd i przygotowanie wdrożenia.
+obejmuje audyt aktualnej kopii, testy reguł `duel-14` i próbę wycofania 47 opisów.
+[Osobne decyzje o zasadach, danych i wdrożeniu](docs/warrior-qualification.md)
+pozostają po stronie właściciela.
 
 ### Pozostałe prace produktowe
 

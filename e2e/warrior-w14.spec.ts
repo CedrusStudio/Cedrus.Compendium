@@ -98,7 +98,7 @@ test('W14 saves tactical choices and replays their reasons at the same seed', as
   await page.getByRole('button', { name: 'Zapisz bieg', exact: true }).click();
   const { configuration, result } = (await saved).postDataJSON();
   expect(configuration).toMatchObject({
-    rulesVersion: 'duel-13', seedStart: 0,
+    rulesVersion: 'duel-14', seedStart: 0,
     policyA: { name: 'scripted', sequence: [probe.name] },
     policyB: { name: 'conserve' },
   });

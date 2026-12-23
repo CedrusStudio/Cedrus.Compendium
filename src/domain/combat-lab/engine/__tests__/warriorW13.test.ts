@@ -6,8 +6,9 @@ import { createDefaultBuffProfile } from "@/domain/characters/buffs/BuffProfile"
 import { applyActiveBuffProfile } from "@/domain/characters/buffs/applyBuffProfile";
 import { groupModeFamilies } from "../../effects/ModeDefinition";
 import { toManeuverDefinition } from "../../effects/ManeuverDefinition";
-import { warriorModeRank, type ModeSlot } from "../../effects/warriorModes";
-import { COMBAT_RULES_VERSION, DUEL_11_RULES_VERSION } from "../../persistence/SavedSimulation";
+import type { Effect } from "../../effects/Effect";
+import { includesAttack, warriorModeRank, type ModeSlot } from "../../effects/warriorModes";
+import { COMBAT_RULES_VERSION, DUEL_11_RULES_VERSION, DUEL_13_RULES_VERSION } from "../../persistence/SavedSimulation";
 import { reproduceFight } from "../../persistence/reproduceFight";
 import { toCombatantSnapshot } from "../CombatantSnapshot";
 import { selectMode } from "../selectMode";
@@ -106,6 +107,40 @@ describe("W13 selections from the unassessed warrior library", () =>
     const { events } = runCombat(a, rival, { ...opts, policyA: scriptedPolicy(["obroń"]) });
     expect(events.filter(e => e.kind === "attack")).toMatchObject([{ actorId: "B", dealt: 3 }]);
     expect(events.some(e => e.kind === "reaction")).toBe(true);
+  });
+
+  const hostileEffects: Effect[] = [
+    { type: "control", control: "stun", duration: 1 },
+    { type: "status", status: "stun", duration: 1 },
+  ];
+
+  it.each(hostileEffects)("blocks an untagged maneuver with a nested hostile $type effect under Full Defensive", effect =>
+  {
+    const stance = selected("stance", "Postawa Pełna Defensywna", 1);
+    const maneuver = toManeuverDefinition({
+      ...defaultManeuver, name: "oszołom", id: "hostile", tags: [],
+      effects: [{ type: "chance", chance: 100, then: [effect] }],
+    });
+    const a = { ...actor, stance, maneuvers: [maneuver] };
+    const config = {
+      a, b: rival, rulesVersion: COMBAT_RULES_VERSION, count: 1, seedStart: 7, maxRounds: 1,
+      policyA: { name: "scripted" as const, sequence: [maneuver.name] },
+    };
+    const current = reproduceFight(config, 7);
+    const legacy = reproduceFight({ ...config, rulesVersion: DUEL_13_RULES_VERSION }, 7);
+
+    expect(current.events.some(e => e.kind === "maneuver")).toBe(false);
+    expect(current.events.filter(e => e.kind === "attack")).toMatchObject([{ actorId: "B" }]);
+    expect(legacy.events.filter(e => e.kind === "maneuver")).toMatchObject([{ maneuverId: maneuver.id }]);
+    expect(legacy.events).toContainEqual({ kind: "pass", actorId: "B", reason: "controlled" });
+  });
+
+  it("allows a defensive maneuver with self-targeted control or status consequences", () =>
+  {
+    expect(includesAttack([
+      { type: "save", who: "self", pool: { pool: [] }, st: 3, onFail: hostileEffects },
+      { type: "contested", onWinTarget: "self", attacker: { pool: [] }, defender: { pool: [] }, onWin: hostileEffects },
+    ])).toBe(false);
   });
 
   it("queues Akumulacja for the next rounds and leaves historical logs unchanged", () =>

@@ -169,6 +169,9 @@ describe("paired combat comparison", () =>
   it("requires matching seeds and fight conditions and validates individual replay seeds", () =>
   {
     const config = configuration();
+    const frozen = { ...config, rulesVersion: "duel-13" };
+    expect(() => comparePairedFights(frozen, frozen)).not.toThrow();
+    expect(() => comparePairedFights(config, frozen)).toThrow(/matching rules/);
     expect(() => comparePairedFights(config, { ...config, seedStart: 18 })).toThrow(/matching seed/);
     expect(() => comparePairedFights(config, { ...config, count: 2 })).toThrow(/matching seed/);
     expect(() => comparePairedFights(config, { ...config, b: { ...config.b, maxHp: 44 } })).toThrow(/matching opponent/);

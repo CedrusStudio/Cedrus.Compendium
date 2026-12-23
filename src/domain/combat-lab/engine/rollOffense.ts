@@ -136,30 +136,40 @@ type ModifiedOffenseRoll = Pick<OffenseRollBreakdown, "total" | "critical" | "cr
   warriorDice?: WarriorDiceDetails;
 };
 
-function prepareMeleeDamage(offense: Offense, immunity: number, mods: readonly RollModifierEffect[])
+/** A late die competes for immunity with the other pools. Only survivors
+ * roll once, after choosing a blow, even with advantage or disadvantage. */
+export function prepareDamageDice(
+  offense: Offense, immunity: number, mods: readonly RollModifierEffect[], melee: boolean, legacyW16 = false,
+)
 {
-  const additions = mods.flatMap(mod => mod.modifier === "meleeDamage"
+  const additions = mods.flatMap(mod => melee && mod.modifier === "meleeDamage"
     ? [{ amount: mod.grade ? 1 : 0, grade: mod.grade ?? 0, bonus: mod.bonus ?? 0, isPhantom: false }]
     : []);
-  return { ...removeDice(offense, immunity, additions), additions };
+  const late = legacyW16 ? [] : mods.flatMap(mod => mod.modifier === "extraDie"
+    ? [{ amount: 1, grade: Math.max(1, mod.grade ?? 3), bonus: 0, isPhantom: false }]
+    : []);
+  const result = removeDice(offense, immunity, [...additions, ...late]);
+  let next = 0;
+  const survivors = mods.filter(mod => legacyW16 || mod.modifier !== "extraDie" || late[next++]!.amount > 0);
+  return { ...result, additions, survivors };
 }
 
 export function expectedMeleeSureBlowGain(
-  offense: Offense, immunity: number, mods: readonly RollModifierEffect[],
+  offense: Offense, immunity: number, mods: readonly RollModifierEffect[], legacyW16 = false,
 ): number | undefined
 {
-  const effective = prepareMeleeDamage(offense, immunity, mods);
-  return expectedSureBlowGain(effective.offense, effective.additions, mods);
+  const effective = prepareDamageDice(offense, immunity, mods, true, legacyW16);
+  return expectedSureBlowGain(effective.offense, effective.additions, effective.survivors);
 }
 
 export function rollMeleeDamage(
   offense: Offense, immunity: number, random: RandomSource, mods: RollModifierEffect[], followUpStrikeRank?: number,
-  warriorDice?: WarriorDiceModifiers,
+  warriorDice?: WarriorDiceModifiers, legacyW16 = false,
 ): ModifiedOffenseRoll & { removedDice: number }
 {
-  const effective = prepareMeleeDamage(offense, immunity, mods);
+  const effective = prepareDamageDice(offense, immunity, mods, true, legacyW16);
   return {
-    ...rollOffenseWithModifiers(effective.offense, random, mods, effective.additions, followUpStrikeRank, warriorDice),
+    ...rollOffenseWithModifiers(effective.offense, random, effective.survivors, effective.additions, followUpStrikeRank, warriorDice),
     removedDice: effective.removedDice,
   };
 }

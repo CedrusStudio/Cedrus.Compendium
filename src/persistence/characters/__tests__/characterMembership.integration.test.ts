@@ -384,7 +384,7 @@ describe.skipIf(!testUrl)('character membership against real MongoDB', () => {
     await setCharacterMembership(character.id, 'maneuvers', maneuverId, true, key);
     const spellId = `membership-test-${randomUUID()}`, specId = `membership-test-${randomUUID()}`;
     entityIds.push(spellId, specId);
-    const spell = { ...defaultSpell, id: spellId, cooldown: 3 };
+    const spell = { ...defaultSpell, id: spellId, name: `Spell ${randomUUID()}`, cooldown: 3 };
     await prisma.spell.create({ data: { ...toSpellPersistenceModel(spell), structuredRequirements: [], replaces: [], characterIds: [] } });
     await prisma.powerSpecification.create({ data: { id: specId, name: 'Spec testowa', description: '', tags: [], offenses: [], characterIds: [] } });
     const before = await prisma.character.findUniqueOrThrow({ where: { id: character.id }, include: includeAllRelations });
@@ -871,7 +871,7 @@ describe.skipIf(!testUrl)('character membership against real MongoDB', () => {
       const specification = await createPowerSpecification();
       const powerId = await fixtureUlid();
       const power = powerFixtureFields(specification.id);
-      const spell = { ...defaultSpell, id: await fixtureUlid() };
+      const spell = { ...defaultSpell, id: await fixtureUlid(), name: `Spell ${randomUUID()}` };
       entityIds.push(spell.id);
       await prisma.spell.create({ data: { ...toSpellPersistenceModel(spell), replaces: [], characterIds: [] } });
       const put = (id: string, body: unknown, apiKey = key) =>

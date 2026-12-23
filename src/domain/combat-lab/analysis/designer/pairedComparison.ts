@@ -1,7 +1,7 @@
 import type { CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { CombatEvent, CombatLog } from "@/domain/combat-lab/engine/CombatLog";
 import { canReplay, reproduceFight } from "@/domain/combat-lab/persistence/reproduceFight";
-import { COMBAT_RULES_VERSION, type SavedSimulationConfiguration } from "@/domain/combat-lab/persistence/SavedSimulation";
+import { COMBAT_RULES_VERSION, DUEL_13_RULES_VERSION, type SavedSimulationConfiguration } from "@/domain/combat-lab/persistence/SavedSimulation";
 import { addManeuverUse, isManeuverUse } from "@/domain/combat-lab/simulation/maneuverUses";
 import type { ManeuverUse } from "@/domain/combat-lab/simulation/RawResult";
 import { firstPairedDifference, samePairedData, type PairedDifference } from "./pairedEvents";
@@ -66,8 +66,8 @@ function validateConfiguration(configuration: SavedSimulationConfiguration): voi
     throw new RangeError("Invalid paired comparison seed range.");
   if (maxRounds === undefined || !Number.isSafeInteger(maxRounds) || maxRounds < 1 || maxRounds > MAX_DESIGNER_ROUNDS)
     throw new RangeError("Invalid paired comparison round limit.");
-  if (rulesVersion !== COMBAT_RULES_VERSION || !canReplay(configuration))
-    throw new Error("Paired comparison requires the current rules version and distinct participants.");
+  if ((rulesVersion !== COMBAT_RULES_VERSION && rulesVersion !== DUEL_13_RULES_VERSION) || !canReplay(configuration))
+    throw new Error("Paired comparison requires supported Designer rules and distinct participants.");
 }
 
 function validatePair(baseline: SavedSimulationConfiguration, variant: SavedSimulationConfiguration): void
@@ -75,6 +75,8 @@ function validatePair(baseline: SavedSimulationConfiguration, variant: SavedSimu
   validateConfiguration(baseline);
   validateConfiguration(variant);
 
+  if (baseline.rulesVersion !== variant.rulesVersion)
+    throw new Error("Paired comparison requires matching rules versions.");
   if (baseline.count !== variant.count || baseline.seedStart !== variant.seedStart)
     throw new RangeError("Paired comparison requires matching seed ranges.");
   if (baseline.maxRounds !== variant.maxRounds || baseline.distanceST !== variant.distanceST

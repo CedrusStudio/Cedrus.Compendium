@@ -88,9 +88,16 @@ export function matchesTagBan(
   return tags?.some(tag => tag.trim().toLowerCase() === forbidden) === true;
 }
 
-export function includesAttack(effects: Effect[]): boolean
+export function includesAttack(effects: Effect[], legacyW16 = false): boolean
 {
-  return flattenEffects(effects).some(effect => effect.type === "damage" || effect.type === "roll");
+  const includesDamageOrRoll = flattenEffects(effects).some(effect => effect.type === "damage" || effect.type === "roll");
+  if (includesDamageOrRoll || legacyW16) return includesDamageOrRoll;
+
+  // Conditions can apply control and status to the user instead of the opponent.
+  const affectsOpponent = (effect: Effect) =>
+    (effect.type !== "contested" || effect.onWinTarget !== "self") &&
+    (effect.type !== "save" || effect.who !== "self");
+  return flattenEffects(effects, affectsOpponent).some(effect => effect.type === "control" || effect.type === "status");
 }
 
 export function prepareStanceAccumulation(m: ManeuverDefinition): ManeuverDefinition

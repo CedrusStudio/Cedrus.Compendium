@@ -36,6 +36,7 @@ export function prepareClaws(maneuver: ManeuverDefinition, declared: boolean): M
 /** Count the selected pools only. Transient offense dice and queued roll modifiers are excluded. */
 function countProfileDice(owner: CombatantRuntime, other: CombatantRuntime): number
 {
+  if (!owner.legacyW16 && owner.snapshot.attackKind === "rangedMagic") return 0;
   const profile = selectDefaultOffense(owner.snapshot);
   if (!profile) return 0;
   // Rank and bonus changes can change which weapon die is lost to stagger.

@@ -64,6 +64,8 @@ export type CombatOptions =
   legacyW13?: boolean;
   /** Freeze pre-duel-13 sequence semantics and omit decision events. */
   legacyW14?: boolean;
+  /** Keep duel-13 and earlier profile dice and action restrictions on replay. */
+  legacyW16?: boolean;
 };
 
 type TurnRules = { distanceST: number; legacyDuel: boolean; legacyManeuverInterruptions: boolean };
@@ -88,9 +90,10 @@ export function runCombat(
   const { a, b } = duelParticipants(snapshotA, snapshotB);
   // Direct study callers can request a pre-W11 ruleset without going through reproduceFight.
   const legacyModes = rules.legacyManeuverInterruptions || !!options.legacyW13;
-  const runtimeA = createRuntime(a, legacyModes);
-  const runtimeB = createRuntime(b, legacyModes);
   const legacyStrategy = legacyModes || !!options.legacyW14;
+  const legacyW16 = legacyStrategy || !!options.legacyW16;
+  const runtimeA = createRuntime(a, legacyModes, legacyW16);
+  const runtimeB = createRuntime(b, legacyModes, legacyW16);
   const policies = new Map<string, ActionPolicy>([
     [runtimeA.snapshot.id, policyForFight(options.policyA ?? greedyDamagePolicy, log, legacyStrategy)],
     [runtimeB.snapshot.id, policyForFight(options.policyB ?? basicAttackPolicy, log, legacyStrategy)],
@@ -336,6 +339,7 @@ function executeAttack(
       defenseSpent: opponent.defenseSpent,
       temporaryReductionCapacity: steelResistance?.rank,
       rollMods,
+      legacyW16: actor.legacyW16,
       ...strike?.modifiers,
       suppressCrit,
     });
@@ -400,6 +404,7 @@ function executeAttack(
       defenseSpent: opponent.defenseSpent,
       temporaryReductionCapacity: steelResistance?.rank,
       rollMods: actor.rollMods,
+      legacyW16: actor.legacyW16,
       ...strike?.modifiers,
       suppressCrit,
     });
@@ -448,6 +453,7 @@ function executeAttack(
       defenseSpent: opponent.defenseSpent,
       temporaryReductionCapacity: steelResistance?.rank,
       rollMods: actor.rollMods,
+      legacyW16: actor.legacyW16,
       offenseOverride: action.spell.offense,
       suppressCrit,
     });

@@ -8,6 +8,8 @@ import { buildReplayFrames } from "@/domain/combat-lab/replay/buildReplayFrames"
 import { describeManeuver } from "../../effects/describeManeuver";
 import type { Effect } from "../../effects/Effect";
 import type { ManeuverDefinition } from "../../effects/ManeuverDefinition";
+import { reproduceFight } from "../../persistence/reproduceFight";
+import { COMBAT_RULES_VERSION, DUEL_13_RULES_VERSION } from "../../persistence/SavedSimulation";
 import { availableProactiveManeuvers } from "../actionEconomy";
 import { basicAttackPolicy, greedyDamagePolicy, valuePolicy, type ActionPolicy } from "../ai/policy";
 import type { CombatEvent, CombatLog } from "../CombatLog";
@@ -208,6 +210,24 @@ describe("Chwytne Szpony in Combat Lab", () =>
     expect(frame).toMatchObject({ round: 1, event: attack });
     expect(frame?.label).toContain("kości własne 3, przeciwnika 3 → +6 obr. do ciosu");
     expect(frame?.combatants.find(combatant => combatant.id === "B")?.hp).toBe(500 - attack!.dealt);
+  });
+
+  it("counts physical shots but omits spell profiles, preserving the old count in a frozen fight", () =>
+  {
+    const a = selectedFighter();
+    const b = makeSnapshot("B", { offense: threeDice("target"), maxHp: 500, attackKind: "rangedMagic" });
+    const config = {
+      a, b, rulesVersion: COMBAT_RULES_VERSION, count: 1, seedStart: 7, maxRounds: 1,
+      policyA: { name: "scripted" as const, sequence: [claws.name] },
+    };
+    const [current] = ordinaryAttacks(reproduceFight(config, 7), a.id);
+    const [legacy] = ordinaryAttacks(reproduceFight({ ...config, rulesVersion: DUEL_13_RULES_VERSION }, 7), a.id);
+    const [physical] = ordinaryAttacks(reproduceFight({ ...config, b: { ...b, attackKind: "rangedPhysical" } }, 7), a.id);
+
+    expect(current?.claws).toEqual({ own: 3, opponent: 0 });
+    expect(legacy?.claws).toEqual({ own: 3, opponent: 3 });
+    expect(physical?.claws).toEqual({ own: 3, opponent: 3 });
+    expect(legacy!.raw - current!.raw).toBe(3);
   });
 
   it("counts both selected profiles after immunity and opponent stagger, including phantom dice", () =>

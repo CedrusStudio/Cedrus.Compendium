@@ -101,7 +101,8 @@ W8 introduced `duel-7`. [W9](warrior-tactics.md#replay-compatibility) introduced
 [W11](warrior-rulings.md) introduced `duel-10`.
 [W12](warrior-combinations.md) introduced `duel-11`.
 [W13](warrior-modes.md) introduced `duel-12`.
-[W14](warrior-decisions.md#replay-boundary) uses `duel-13` for new runs.
+[W14](warrior-decisions.md#replay-boundary) introduced `duel-13`.
+[W16](warrior-rulings.md#w16-qualification) uses `duel-14` for new runs.
 The [replay check](../src/domain/combat-lab/persistence/reproduceFight.ts)
 accepts existing `duel-6` snapshots with distinct valid participants and no
 warrior rule identifiers. Their old effects stay frozen, including any mistakes.

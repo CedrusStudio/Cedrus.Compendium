@@ -90,7 +90,8 @@ IDs on 10 cards. Across all 218 characters, 136 of 165 references resolve.
 None of the resolved warrior assignments grant Riposta or Stalowy Opór.
 Only one card in the whole copy has a confirmed Stalowy Opór. Treat the
 controlled contests as technical checks. No balance or pricing conclusion
-follows. Preserve the unresolved keys for comparison to another verified export.
+follows. [W16](warrior-qualification.md#historical-identities) identified the 17 old
+perk IDs. Preserve the unresolved keys until each sheet has been reviewed.
 
 The simulator supports one selected state through the duel. Run another
 selection to compare a different state. A stance can change at round start.

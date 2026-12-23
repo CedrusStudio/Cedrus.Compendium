@@ -92,14 +92,27 @@ changed. The test opener is an explicitly independent attack in a synthetic
 fixture. The usual one-hit rule for warrior supplements still applies.
 A planned hold uses no action and confers no protection against incapacitation.
 
+## W16 qualification
+
+Under `duel-14`, Niewrażliwość can remove a non-phantom extra damage
+die even if it would roll only after choosing the better blow. Choose
+before the roll. In a duel, the attacker policy compares the expected
+loss across eligible pools. A surviving late die still rolls once.
+Pewny Cios can only use a surviving die. Chwytne Szpony count the selected
+physical profiles on both sides. A magic profile contributes zero dice.
+Pełna Defensywna also prevents maneuvers that inflict hostile control or
+status without an offensive tag. Opaque plugins and unclassified debuffs
+still need manual review. Keep earlier behavior for saved `duel-13`
+and older fights.
+
 ## Evidence limits
 
 The W1 export contains 218 characters. Of 1,500 direct maneuver references,
 12 use 10 missing keys on 11 cards. Among the 54 warriors, 598 of 601 references
-resolve. The three unknown keys occur on two cards. The copy and local history
-do not establish their original names or ranks. Resolve them only against a
-source that preserves the original identifiers. Keep them out of coverage
-denominators until then.
+resolve. The three missing keys occur on two cards. [W16](warrior-qualification.md#historical-identities)
+recovered all three identities from the historical catalog by ID. The
+original descriptions were empty. Keep the references outside the resolved
+denominator until the owner confirms the current abilities.
 
 All 54 warriors lack recorded talent data. In a controlled shield contest,
 a rank III attacker with 11 + k8 against 6 + k6 reaches margin 8 or more

@@ -69,6 +69,36 @@ describe("paired design studies", () =>
     expect(study.variant.a.maneuvers[0].cost).toEqual(second.cost);
   });
 
+  it("keeps historical receipts frozen and accepts the nested amount of a healing effect", () =>
+  {
+    const healer = structuredClone(subject);
+    healer.maneuvers[0].effects = [{ type: "heal", amount: { amount: 1, grade: 3, bonus: 2 } }];
+    Object.assign(healer.maneuvers[0], { cooldown: null });
+    const study = runStudy({ ...common, subject: healer, change: changes[0] }, "duel-13");
+    const text = exportStudy({ study, note: "" });
+    expect(replayStudy(text).study.baseline.rulesVersion).toBe("duel-13");
+    expect(exportStudy(replayStudy(text))).toBe(text);
+  });
+
+  it("rejects incomplete combat profiles even when matching invalid metrics would serialize as null", () =>
+  {
+    const study = runStudy({ ...common, count: 1, maxRounds: 1, change: changes[2] });
+    const text = exportStudy({ study, note: "" });
+    for (const path of [
+      "subject.barrier", "opponent.maxHp", "subject.offenses.0.leadingWeapon.bonus",
+      "opponent.defenses.0.protection", "change.replacement.skills.attributes.fencing.testBonus",
+    ])
+    {
+      const file = JSON.parse(text);
+      const keys = path.split(".");
+      const last = keys.pop()!;
+      const parent = keys.reduce((obj, key) => obj[key], file.input);
+      expect(parent[last]).toBeDefined();
+      delete parent[last];
+      expect(() => replayStudy(JSON.stringify(file))).toThrow("Niepełny profil");
+    }
+  });
+
   it("rejects invalid roles, forged metrics, a different engine and oversized die grades", () =>
   {
     expect(() => prepareStudy({ ...common, change: { kind: "archetype", replacement: opponent } })).toThrow();

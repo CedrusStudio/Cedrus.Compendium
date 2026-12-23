@@ -104,7 +104,8 @@ W9 introduced `duel-8`. [W10](warrior-equipment.md#replay-compatibility)
 introduced `duel-9`. [W11](warrior-rulings.md) introduced `duel-10`.
 [W12](warrior-combinations.md) introduced `duel-11`.
 [W13](warrior-modes.md) introduced `duel-12`.
-[W14](warrior-decisions.md#replay-boundary) uses `duel-13` for new runs.
+[W14](warrior-decisions.md#replay-boundary) introduced `duel-13`.
+[W16](warrior-rulings.md#w16-qualification) uses `duel-14` for new runs.
 [Replay](../src/domain/combat-lab/persistence/reproduceFight.ts)
 requires two distinct participants. A frozen `duel-6` snapshot accepts no
 warrior markers. A `duel-7` snapshot can include the five W8 markers.

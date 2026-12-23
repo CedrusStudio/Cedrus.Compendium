@@ -58,8 +58,8 @@ analizatorów i zapisanych biegów prowadzi `/combat-lab`.
   decyzje”, aby odróżnić rezygnację od braku legalnej reakcji. Raport pokazuje
   strategie i przykładowe decyzje. Profil „Defensywna (plugin)” zachowuje
   dotychczasowe działanie.
-  Nowe symulacje używają `duel-13`. Lab odtwarza zgodne zapisy od `duel-6` do
-  `duel-12`. W starych seriach skryptowanych nie zapisano pozycji sekwencji
+  Nowe symulacje używają `duel-14`. Lab odtwarza zgodne zapisy od `duel-6` do
+  `duel-13`. W seriach skryptowanych do `duel-12` nie zapisano pozycji sekwencji
   dla poszczególnych walk. Ograniczenia opisuje [zgodność zapisów](../docs/warrior-decisions.md#replay-boundary).
 - [Projektant W15](../docs/warrior-designer.md) otwiera przykłady, kopie postaci
   z widoków Matchupy i Balans oraz parę z obliczonej macierzy. Porównaj archetypy,
@@ -70,6 +70,10 @@ analizatorów i zapisanych biegów prowadzi `/combat-lab`.
   przekazuje obliczenia do [workera](../src/application/combat-lab/worker/comparison.worker.ts).
   [Porównanie](../src/domain/combat-lab/analysis/designer/study.ts) używa
   obecnej wersji walki bez zmiany struktury zapisanych biegów.
+- [Kwalifikacja W16](../docs/warrior-qualification.md) oddziela reguły
+  automatyczne od częściowych i ręcznych. Projektant sprawdza kompletność
+  profili i odtwarza porównania `duel-13` oraz `duel-14` według zapisanej wersji.
+  Próba zmiany i wycofania opisów odbyła się wyłącznie w izolacji.
 - [Kontrole deweloperskie](../docs/development.md#verification) opisują dobór
   testów. [Testy przeglądarkowe](../e2e/README.md) obejmują analizatory po
   nawigacji i rzeczywisty worker z kontrolowanym API.

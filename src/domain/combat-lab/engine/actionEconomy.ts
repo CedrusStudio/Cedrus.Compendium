@@ -38,7 +38,7 @@ function canManeuver(runtime: CombatantRuntime, maneuver: ManeuverDefinition): b
     && canUseCombatAction(actionCost(runtime, { kind: "maneuver", maneuver }), runtime.actions)
     && !isTagForbidden(runtime, maneuver.tags, "maneuvers")
     && (runtime.legacyW13 || !isActionForbidden(runtime, "attack") ||
-      !includesAttack(maneuver.effects));
+      !includesAttack(maneuver.effects, runtime.legacyW16));
 }
 
 export function isReactiveManeuver(maneuver: ManeuverDefinition): boolean
