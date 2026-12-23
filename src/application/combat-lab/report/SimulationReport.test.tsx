@@ -39,7 +39,7 @@ describe("Combat Lab result presentation", () => {
     expect(screen.getByText("Przez eliminację 1 · na punkty 0")).toBeVisible();
   });
 
-  it.each(["duel-13", "duel-14", "duel-15", "duel-16"])("keeps decision examples on %s reports", rulesVersion => {
+  it.each(["duel-13", "duel-14", "duel-15", "duel-16", "duel-17"])("keeps decision examples on %s reports", rulesVersion => {
     const [fighter, opponent] = designerExamples();
     response.data = {
       name: "Decyzje W14", configuration: { a: fighter, b: opponent, count: 5, seedStart: 1, rulesVersion,

@@ -2679,6 +2679,31 @@
             },
             {
               "type": "paragraph",
+              "id": "paragraph-qualified-instinct",
+              "content": "**Wampirzy Instynkt I** daje +1 do Niewrażliwości i 1k8 punktów do puli uników. Rzuć raz przy użyciu. Obie premie działają od ataku, na który reagujesz, do końca rundy. **Zmysły Bazyliszka I** dodają 4 do puli uników na 2 rundy, wliczając bieżącą."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-qualified-cost",
+              "content": "**Dzika Furia I–III**, **Raptowna Napaść I–V** i **Raptowny Głód I–IV** dodają obrażenia do jednego ciosu wręcz. Od deklaracji do końca rundy odejmij koszt danej rangi od własnej łącznej redukcji. Koszt pozostaje także po chybieniu. Przykładowo Dzika Furia III dodaje 4 obrażenia do ciosu i zmniejsza dostępną redukcję z 10 do 8."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-qualified-ash",
+              "content": "**Popielny Dech I–II** wymusza test Refleksu celu o ST 7 lub 8. Remis wystarcza do obrony. Po porażce od razu do końca rundy odejmij celowi 2 lub 3 od łącznej redukcji i tyle samo od obrażeń każdego jego trafionego ataku fizycznego. Kara obejmuje także strzały fizyczne. Pomija czary. Zakaz atakowania wyklucza ten ofensywny manewr."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-qualified-choices",
+              "content": "**Uskok Drapieżnika I–II** wymaga wygrania testu spornego Refleksu. Przeciwnik przed rzutem wybiera Refleks, Fechtunek albo Fortel. Od bieżącego ataku do końca rundy zyskujesz po wygranej +2 lub +3 do Niewrażliwości. **Dzicza Szarża I** dodaje 1k12 obrażeń wyłącznie w szarży."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-qualified-critical",
+              "content": "**Wężowy Ruch I** zwiększa o 1 zarówno szansę, jak i siłę krytyka na kościach obu broni w jednym ataku fizycznym, do którego dołączasz ten manewr. **Mocne Rozpostarcie Skrzydeł I** dodaje 2 odporności do końca rundy i obniża ustaloną inicjatywę o 1 do końca walki. Zastosuj nową kolejność od następnej rundy."
+            },
+            {
+              "type": "paragraph",
               "id": "paragraph-3",
               "content": "**Lewy Sierpowy** dodaje 1k2 obrażeń, a **Prawy Sierpowy** dodaje 2 obrażenia do najbliższego ciosu wręcz w tej turze. Niewykorzystany dodatek przepada. Od deklaracji do końca rundy zmniejsz parowanie odpowiednio o 1 lub 2, nawet przy chybieniu."
             },
@@ -4485,5 +4510,5 @@
     }
   ],
   "version": "1.0",
-  "lastUpdated": "2026-12-23T11:47:23.695Z"
+  "lastUpdated": "2026-12-23T18:04:26.933Z"
 }

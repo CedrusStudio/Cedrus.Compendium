@@ -4,7 +4,7 @@
  * can reconstruct a log only when the matching rules are available.
  */
 
-import { COMBAT_RULES_VERSION, DUEL_15_RULES_VERSION, DUEL_14_RULES_VERSION, DUEL_13_RULES_VERSION, supportsDecisionReplay, DUEL_6_RULES_VERSION, DUEL_7_RULES_VERSION, DUEL_8_RULES_VERSION, DUEL_9_RULES_VERSION, DUEL_10_RULES_VERSION, DUEL_11_RULES_VERSION, DUEL_12_RULES_VERSION, type SavedPolicy, type SavedSimulationConfiguration } from "@/domain/combat-lab/persistence/SavedSimulation";
+import { COMBAT_RULES_VERSION, DUEL_16_RULES_VERSION, DUEL_15_RULES_VERSION, DUEL_14_RULES_VERSION, DUEL_13_RULES_VERSION, supportsDecisionReplay, DUEL_6_RULES_VERSION, DUEL_7_RULES_VERSION, DUEL_8_RULES_VERSION, DUEL_9_RULES_VERSION, DUEL_10_RULES_VERSION, DUEL_11_RULES_VERSION, DUEL_12_RULES_VERSION, type SavedPolicy, type SavedSimulationConfiguration } from "@/domain/combat-lab/persistence/SavedSimulation";
 import type { CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { CombatLog } from "@/domain/combat-lab/engine/CombatLog";
 import { isTacticalPolicyName } from "../engine/ai/policyNames";
@@ -76,7 +76,7 @@ export function canReplay(configuration: SavedSimulationConfiguration): boolean
 {
   const { a, b, rulesVersion } = configuration;
   if (a?.id === b?.id) return false;
-  if (rulesVersion !== COMBAT_RULES_VERSION && (hasCatalogEffects(a) || hasCatalogEffects(b))) return false;
+  if (rulesVersion !== COMBAT_RULES_VERSION && rulesVersion !== DUEL_16_RULES_VERSION && (hasCatalogEffects(a) || hasCatalogEffects(b))) return false;
 
   const supportsDecisions = supportsDecisionReplay(rulesVersion);
   if (!supportsDecisions &&
@@ -103,7 +103,9 @@ export function canReplay(configuration: SavedSimulationConfiguration): boolean
 export function reproduceFight(configuration: SavedSimulationConfiguration, seed: number): CombatLog
 {
   if (!canReplay(configuration)) throw new Error("Simulation requires a matching rules version and distinct participants.");
-  const legacyS1 = configuration.rulesVersion !== COMBAT_RULES_VERSION && configuration.rulesVersion !== DUEL_15_RULES_VERSION;
+  const legacyTargetPenalties = configuration.rulesVersion !== COMBAT_RULES_VERSION;
+  const legacyS1 = legacyTargetPenalties && configuration.rulesVersion !== DUEL_16_RULES_VERSION
+    && configuration.rulesVersion !== DUEL_15_RULES_VERSION;
   const legacyW16 = legacyS1 && configuration.rulesVersion !== DUEL_14_RULES_VERSION;
   const legacyW14 = legacyW16 && configuration.rulesVersion !== DUEL_13_RULES_VERSION;
   const legacyW13 = legacyW14 && configuration.rulesVersion !== DUEL_12_RULES_VERSION;
@@ -114,6 +116,7 @@ export function reproduceFight(configuration: SavedSimulationConfiguration, seed
     ? legacyValuePolicy : resolvePolicy(policy);
   return runCombat(configuration.a, configuration.b, {
     seed,
+    legacyTargetPenalties,
     legacyS1,
     legacyW16,
     legacyW14,

@@ -88,7 +88,7 @@ export function matchesTagBan(
   return tags?.some(tag => tag.trim().toLowerCase() === forbidden) === true;
 }
 
-export function includesAttack(effects: Effect[], legacyW16 = false): boolean
+export function includesAttack(effects: Effect[], legacyW16 = false, legacyTargetPenalties = false): boolean
 {
   const includesDamageOrRoll = flattenEffects(effects).some(effect => effect.type === "damage" || effect.type === "roll");
   if (includesDamageOrRoll || legacyW16) return includesDamageOrRoll;
@@ -97,7 +97,13 @@ export function includesAttack(effects: Effect[], legacyW16 = false): boolean
   const affectsOpponent = (effect: Effect) =>
     (effect.type !== "contested" || effect.onWinTarget !== "self") &&
     (effect.type !== "save" || effect.who !== "self");
-  return flattenEffects(effects, affectsOpponent).some(effect => effect.type === "control" || effect.type === "status");
+  return flattenEffects(effects, affectsOpponent).some(effect => {
+    if (effect.type === "control" || effect.type === "status") return true;
+    if (legacyTargetPenalties || effect.type !== "stat" || effect.mode !== "target") return false;
+    // Stat deltas are flat signed values. The duration is a clock, not a penalty.
+    return effect.critDisabled || Object.entries(effect).some(([key, value]) =>
+      key !== "duration" && typeof value === "number" && value < 0);
+  });
 }
 
 export function prepareStanceAccumulation(m: ManeuverDefinition): ManeuverDefinition

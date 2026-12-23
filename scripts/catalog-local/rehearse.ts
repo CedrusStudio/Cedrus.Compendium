@@ -22,7 +22,7 @@ export function outsideSources(out: string, inputs: string[])
   }
 }
 
-function inspect(directory: string)
+export function inspect(directory: string)
 {
   const hashes: Evidence = {};
   const data = new Map<string, RecordData[]>();
@@ -75,6 +75,7 @@ const save = (path: string, value: string | Buffer) => writeFileSync(path, value
 
 export function rehearse(
   input: string, history: string[], out: string, sourceRevision: string, engineRevision: string, revision: () => string,
+  reviewedManeuvers?: ReadonlyMap<string, RecordData>,
 )
 {
   if (![sourceRevision, engineRevision].every(value => /^[0-9a-f]{40}$/u.test(value)))
@@ -86,7 +87,7 @@ export function rehearse(
   const batches: DataChangeSet[] = [];
   const content = contentCollections.map(model => {
     const records = original.data.get(model)!;
-    const proposals = contentDrafts(model, records, source, engineRevision);
+    const proposals = contentDrafts(model, records, source, engineRevision, reviewedManeuvers);
     batches.push(...proposals);
     const rows = proposals.flatMap(set => set.rows);
     return {
@@ -96,7 +97,7 @@ export function rehearse(
     };
   });
   const links = linkPlan(input, history);
-  links.changes.forEach(checkMembershipChange);
+  links.changes.forEach(change => checkMembershipChange(change));
   const changes = batches.flatMap(batch => batch.rows.map(row => ({
     model: row.collection, id: row.id, patch: row.proposed,
   })));

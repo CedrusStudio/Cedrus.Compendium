@@ -22,7 +22,9 @@ export function duelManeuver(maneuver: ManeuverDefinition, claws = false): Maneu
     const prepared = prepareClaws(reviewLegacyDamage(maneuver), claws);
     return prepareStanceAccumulation(prepareWarriorManeuver(prepared));
   }
-  return { ...maneuver, effects: [], simulatable: false, unsupportedReason: review.reason };
+  const explicitReason = maneuver.simulatable === false && !maneuver.effects.length
+    ? maneuver.unsupportedReason?.trim() : undefined;
+  return { ...maneuver, effects: [], simulatable: false, unsupportedReason: explicitReason || review.reason };
 }
 
 export function maneuverOmission(maneuver: ManeuverDefinition, snapshot?: CombatantSnapshot): string | undefined

@@ -102,7 +102,8 @@ function classify(definition: ManeuverDefinition, valid: boolean): { content: Co
   {
     const clarification = name === "Zmiażdżenie" && definition.unsupportedReason === "brak implementacji efektu"
       ? "Reguła wymusza obrażenia krytyczne niezależnie od wyniku rzutu. Silnik nie rozlicza tej zamiany." : undefined;
-    const reason = clarification ?? current.unsupportedReason ?? "Manewr wymaga osobnego rozliczenia.";
+    const explicit = definition.simulatable === false && !definition.effects.length && definition.unsupportedReason?.trim();
+    const reason = clarification ?? (explicit || current.unsupportedReason || "Manewr wymaga osobnego rozliczenia.");
     return { content: manual(normalized, reason), support: "manual", reason };
   }
 

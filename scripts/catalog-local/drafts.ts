@@ -61,12 +61,17 @@ export function draftRow(
 }
 
 /** Propose exactly one patch per changed rank. No effect data is inferred from a missing field. */
-export function contentDrafts(model: ContentCollection, records: RecordData[], source: Source, engineRevision: string)
+export function contentDrafts(
+  model: ContentCollection, records: RecordData[], source: Source, engineRevision: string,
+  reviewedManeuvers?: ReadonlyMap<string, RecordData>,
+)
 {
   const rows: DataChangeRow[] = [];
   for (const record of records)
   {
     const patch = patchOf(model, structuredClone(record));
+    if (model === "Maneuver" && reviewedManeuvers?.has(String(record.id)))
+      Object.assign(patch, reviewedManeuvers.get(String(record.id)));
     if (Object.keys(patch).length === 0) continue;
     const updated = { ...record, ...patch };
     if (canonicalJson(updated) === canonicalJson(record)) continue;
@@ -92,14 +97,14 @@ const membershipFields: Record<string, readonly string[]> = {
   Weapon: ["characterIds"], Spell: ["characterIds"], PowerSpecification: ["characterIds"],
 };
 
-export function checkMembershipChange({ model, id, patch }: Change)
+export function checkMembershipChange({ model, id, patch }: Change, restoreOriginal = false)
 {
   if (!Object.hasOwn(membershipFields, model) || !id || !Object.keys(patch).length)
     throw new Error("Invalid relationship target.");
   for (const [field, ids] of Object.entries(patch))
   {
     if (!membershipFields[model].includes(field) || !Array.isArray(ids) ||
-      ids.some(value => typeof value !== "string" || !value) || new Set(ids).size !== ids.length)
+      ids.some(value => typeof value !== "string" || !value) || (!restoreOriginal && new Set(ids).size !== ids.length))
       throw new Error("Invalid relationship field or repeated ID.");
   }
 }

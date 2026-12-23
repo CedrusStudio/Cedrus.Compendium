@@ -135,6 +135,25 @@ describe("W13 selections from the unassessed warrior library", () =>
     expect(legacy.events).toContainEqual({ kind: "pass", actorId: "B", reason: "controlled" });
   });
 
+  it("blocks an opponent penalty under full defense from duel-17 while preserving duel-16", () =>
+  {
+    const stance = selected("stance", "Postawa Pełna Defensywna", 1);
+    const maneuver = toManeuverDefinition({
+      ...defaultManeuver, name: "Popielny Dech", id: "breath", tags: [],
+      effects: [{ type: "save", who: "target", pool: { pool: [{ anyOf: [{ group: "attributes", key: "reflex" }] }] },
+        st: 7, onFail: [{ type: "stat", mode: "target", reductionBonus: -2, physicalDamage: -2, duration: 1, roundEnd: true }] }],
+    });
+    const config = {
+      a: { ...actor, stance, maneuvers: [maneuver] }, b: rival, rulesVersion: COMBAT_RULES_VERSION, count: 1,
+      seedStart: 7, maxRounds: 1, policyA: { name: "scripted", sequence: [maneuver.name] },
+    };
+    expect(reproduceFight(config, 7).events.some(e => e.kind === "maneuver" || e.kind === "saveTest")).toBe(false);
+    expect(reproduceFight({ ...config, rulesVersion: "duel-16" }, 7).events.some(e => e.kind === "saveTest")).toBe(true);
+    expect(includesAttack([{ type: "stat", mode: "self", duration: 1, physicalDamage: -2, dodge: 3 }])).toBe(false);
+    expect(includesAttack([{ type: "save", who: "self", st: 8, pool: { pool: [] },
+      onFail: [{ type: "stat", mode: "target", duration: 1, reductionBonus: -3 }] }])).toBe(false);
+  });
+
   it("allows a defensive maneuver with self-targeted control or status consequences", () =>
   {
     expect(includesAttack([

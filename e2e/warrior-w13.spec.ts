@@ -73,7 +73,7 @@ test('W13 carries an explicit stance and state and a forced Riposta into the wor
     request.method() === 'POST' && new URL(request.url()).pathname === '/api/combat-lab/simulations');
   await page.getByRole('button', { name: 'Zapisz bieg', exact: true }).click();
   expect((await save).postDataJSON().configuration).toMatchObject({
-    rulesVersion: 'duel-16', b: { stance: { warlordChoice: 'attack' }, state: { name: state.name }, riposte: 2 },
+    rulesVersion: 'duel-17', b: { stance: { warlordChoice: 'attack' }, state: { name: state.name }, riposte: 2 },
   });
 });
 
@@ -82,6 +82,9 @@ test('W13 makes the timing rulings accessible in the handbook', async ({ page })
   for (const [slug, phrase] of [
     ['postawy', 'Przy awansie z I na II'], ['stany', 'Nie wraca automatycznie'],
     ['manewry', 'Chybienie zużywa premię'],
+    ['manewry', 'Remis wystarcza do obrony. Po porażce od razu'],
+    ['manewry', 'Koszt pozostaje także po chybieniu.'],
+    ['manewry', 'Zastosuj nową kolejność od następnej rundy.'],
     ['manewry', 'Przy użyciu w rundzie 2 premia działa do końca rundy 4'],
     ['manewry', 'odejmij 2 od obrażeń każdego własnego trafionego ataku fizycznego'],
     ['postawy', 'Przy 6 dostępnych punktach możesz wejść w rangę I, ale nie II'],

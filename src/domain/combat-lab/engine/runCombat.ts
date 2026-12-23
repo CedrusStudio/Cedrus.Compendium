@@ -68,6 +68,8 @@ export type CombatOptions =
   legacyW16?: boolean;
   /** Keep duel-14 and earlier martial threat estimates and spell consumption of roll modifiers. */
   legacyS1?: boolean;
+  /** Through duel-16 an attack ban missed maneuvers that only lowered an opponent's stats. */
+  legacyTargetPenalties?: boolean;
 };
 
 type TurnRules = { distanceST: number; legacyDuel: boolean; legacyManeuverInterruptions: boolean };
@@ -94,8 +96,8 @@ export function runCombat(
   const legacyModes = rules.legacyManeuverInterruptions || !!options.legacyW13;
   const legacyStrategy = legacyModes || !!options.legacyW14;
   const legacyW16 = legacyStrategy || !!options.legacyW16;
-  const runtimeA = createRuntime(a, legacyModes, legacyW16, options.legacyS1);
-  const runtimeB = createRuntime(b, legacyModes, legacyW16, options.legacyS1);
+  const runtimeA = createRuntime(a, legacyModes, legacyW16, options.legacyS1, options.legacyTargetPenalties);
+  const runtimeB = createRuntime(b, legacyModes, legacyW16, options.legacyS1, options.legacyTargetPenalties);
   const policies = new Map<string, ActionPolicy>([
     [runtimeA.snapshot.id, policyForFight(options.policyA ?? greedyDamagePolicy, log, legacyStrategy)],
     [runtimeB.snapshot.id, policyForFight(options.policyB ?? basicAttackPolicy, log, legacyStrategy)],

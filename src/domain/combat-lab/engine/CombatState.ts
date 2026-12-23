@@ -117,6 +117,7 @@ export type CombatantRuntime =
   legacyW16?: boolean;
   /** Frozen duel-6 through duel-14 keep the original threat forecast and spell consumption. */
   legacyS1?: boolean;
+  legacyTargetPenalties?: boolean;
   opponentPerks?: OpponentPerkMemory;
   currentHp: number;
   defenseSpent: RoundDefense;
@@ -168,13 +169,14 @@ export type CombatState =
   round: number;
 };
 
-export function createRuntime(snapshot: CombatantSnapshot, legacyW13?: boolean, legacyW16?: boolean, legacyS1?: boolean): CombatantRuntime
+export function createRuntime(snapshot: CombatantSnapshot, legacyW13?: boolean, legacyW16?: boolean, legacyS1?: boolean, legacyTargetPenalties?: boolean): CombatantRuntime
 {
   return {
     snapshot,
     ...(legacyW13 && { legacyW13 }),
     ...(legacyW16 && { legacyW16 }),
     ...((legacyW16 || legacyS1) && { legacyS1: true }),
+    ...((legacyW16 || legacyS1 || legacyTargetPenalties) && { legacyTargetPenalties: true }),
     currentHp: snapshot.maxHp,
     defenseSpent: createRoundDefense(),
     barrier: snapshot.barrier,
