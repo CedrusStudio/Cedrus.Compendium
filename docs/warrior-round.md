@@ -13,8 +13,8 @@ W4 implements the owner's rulings on [combat](../public/data/rulebook/system-wal
 [W14](warrior-decisions.md#replay-boundary) introduced `duel-13`.
 [W16](warrior-rulings.md#w16-qualification) introduced `duel-14`.
 [S1](warrior-stabilization.md) introduced `duel-15`.
-[New runs](catalog-qualification.md#storage-and-replay) use `duel-17`. Replay supports
-compatible frozen `duel-6` through `duel-16` selections with distinct participants.
+[New runs](warrior-profile-study.md#storage-and-replay) use `duel-18`. Replay supports
+compatible frozen `duel-6` through `duel-17` selections with distinct participants.
 Older summaries remain readable. Start a new selection for current rules.
 
 ## Running a fight

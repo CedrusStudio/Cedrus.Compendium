@@ -45,9 +45,8 @@ equipment, actions, choices and opponent.
 Intersect the decision IDs with direct maneuver assignments on the 54 cards
 selected by the [warrior tags](../src/domain/ai-character-generation/powerTiers.ts).
 Of the 34 ranks needing a ruling across 23 families, three ranks occur on
-six warriors. Start with Długi Naciąg (three cards), Napór (two) and Surowa
-Siła (one). Clarify fractional bonuses and the base and recipient of the
-penalty before automating those ranks. Of the 513 ranks with missing engine
+six warriors. The [profile follow-up](warrior-profile-study.md#attribute-and-defense-rules)
+resolves Długi Naciąg (three cards), Napór (two) and Surowa Siła (one). Of the 513 ranks with missing engine
 behavior, 100 occur on 37 warriors across 63 families. Use actual assignments
 and compatible profiles to prioritize further work. An assignment alone
 does not establish that the selected policy will use the maneuver.
@@ -71,13 +70,14 @@ these totals. Prices, requirements and scope of play are unchanged.
 
 ## Storage and replay
 
-New fights use `duel-17`. Full Defense also blocks offensive actions
+This rehearsal used `duel-17`. See the [warrior profile study](warrior-profile-study.md)
+for current rules and the later pass over the 54 cards. Full Defense also blocks offensive actions
 expressed as hostile stat penalties or suppression of critical hits,
 including effects inside a save. Allowing an enemy debuff without direct
 damage would otherwise let Popielny Dech bypass the stance. Defensive
 reactions remain available. Compatible saved fights from `duel-6` through
 `duel-16` retain their historical rules, subject to the [script cursor
-limitation](warrior-decisions.md#replay-boundary). Designer reads comparisons
+limitation](warrior-decisions.md#replay-boundary). That version of Designer reads comparisons
 from `duel-13` through `duel-17`.
 
 ## Verification and limits
@@ -106,7 +106,8 @@ Do not infer overall balance. All 54 warrior cards lack a recorded balance
 talent, so the fallback is k6 without a bonus. The review used the first
 attack profile on 53 cards and the first defense profile on 53. Seven
 ranged cards had a melee projection and eight profiles had no available
-maneuver. Verify the [profile assumptions](warrior-profiles.md) and
+maneuver. The [next study](warrior-profile-study.md) revisits those choices.
+Verify the [profile assumptions](warrior-profiles.md) and
 manual perk totals before drawing conclusions about individual builds.
 
 ## Reproduce the private candidate

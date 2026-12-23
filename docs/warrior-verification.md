@@ -4,7 +4,7 @@ Use this map to close local verification of supported warrior duels. The
 [roadmap](../ROADMAP.md#otwarte-prace) owns product status. The
 [rulings](warrior-rulings.md) link the handbook, sheet behavior, simulation
 boundaries and regression cases. Combat Lab can now take a reviewed warrior
-profile through a [`duel-17` fight](catalog-qualification.md#storage-and-replay), explain an ability's contribution in replay
+profile through a [`duel-18` fight](warrior-profile-study.md#storage-and-replay), explain an ability's contribution in replay
 and reproduce a Designer comparison from frozen inputs.
 
 | Work | What can close locally | Where to verify |
@@ -23,12 +23,14 @@ W18 candidate and records a separate strategy and equipment study. Use the
 preparing a new duel.
 
 [S1–S4](warrior-stabilization.md) records the fixes, the repeated
-measurements and the remaining conditions for deployment.
+measurements and the remaining conditions for deployment. The later
+[profile study](warrior-profile-study.md) checks the selected attacks,
+42 more ranks and 221 equal-price pairs on the local candidate.
 
 ## Checks for local closure
 
 1. Use the [development checks](development.md#verification) for the changed
-   code and the cases linked from the rulings. Check new `duel-17` behavior
+   code and the cases linked from the rulings. Check new `duel-18` behavior
    and historical fixtures at their own engine versions. Keep the saved
    sequence limitation with any result it affects.
 2. Walk through the [browser checks](../e2e/README.md#co-jest-sprawdzane) with

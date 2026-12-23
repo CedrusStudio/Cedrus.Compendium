@@ -407,6 +407,24 @@ private. Use a new directory after an interrupted run.
 * Both reviews remain pending. See the [W16 decision record](../docs/warrior-qualification.md)
   before starting the [guarded change procedure](#guarded-content-change-sets).
 
+## Warrior profile study
+
+Use the [qualified rehearsal](../docs/catalog-qualification.md#reproduce-the-private-candidate)
+as `$inputFolder` (its `catalog/rehearsal` directory). Choose a fresh
+private `$output` outside the input. Run from a committed worktree.
+
+```powershell
+node --import ./scripts/ts-alias-hooks.mjs scripts/warrior-balance/runQualified.ts --input "$inputFolder" --out "$output"
+```
+
+The [runner](warrior-balance/runQualified.ts) checks the exact source digest
+and `duel-18`, creates 54 Designer comparisons, checks replay and writes
+the ordered matrix, screening panel, shortlist and confirmations.
+Validate all five SHA-256 digests in `complete.json`. Treat a partial output
+directory as incomplete. The [profile study](../docs/warrior-profile-study.md)
+defines the variants and the limits on interpreting prices. Keep all sheets,
+receipts and raw outcomes private. The runner reads local files only.
+
 ## Offline warrior validation (V3)
 
 Run the [V3 protocol](../docs/warrior-validation.md#v3-protocol-fixed-before-collection)
@@ -416,7 +434,7 @@ containing the original `inputs.json`, `shortlist.json` and
 must match. [S4](../docs/warrior-stabilization.md) reruns the same design
 under `duel-15`. The [local catalog review](../docs/catalog-rehearsal.md)
 repeated it under `duel-16` and the [qualification](../docs/catalog-qualification.md)
-under `duel-17`. The output distinguishes source and execution rules.
+under `duel-17`. The current runner uses `duel-18`. The output distinguishes source and execution rules.
 Keep the archive unchanged even after repeating the price study. Select a fresh private
 destination outside the input directory. No database or API is used.
 

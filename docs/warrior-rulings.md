@@ -7,6 +7,17 @@ changes, update its chapter, the relevant row here, its example and its test
 in the same change. A different simulation result also needs a replay decision.
 Keep the original catalog description and any proposal separately reviewable.
 
+## Profile decisions
+
+Use the [profile review](warrior-profiles.md) to choose an attack and equipment.
+Tags alone never require a weapon to use a maneuver. The [melee rules](warrior-melee.md)
+cover the choice of weapon die, contest penalties and the fist requirement.
+The [shot rules](warrior-shots.md) cover both weapons, accuracy and damage.
+The [attribute and defense rules](warrior-profile-study.md#attribute-and-defense-rules)
+include examples for Napór, Surowa Siła and Długi Naciąg. A two-turn
+crossbow skips the next own shot after firing, even on a miss. The shooter
+can still react and defend.
+
 ## Local catalog review
 
 The [second review](catalog-qualification.md) records the melee costs,
