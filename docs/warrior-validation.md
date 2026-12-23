@@ -229,13 +229,27 @@ seeds to the original estimates.
 | Designer duelist vs shield | 62.21% | 70.02% |
 | Designer spear vs shield | 11.72% | 39.16% |
 | W6 armor 2, no stance / defensive / offensive | 27.15 / 33.79 / 37.70% | 27.15 / 33.98 / 37.70% |
-| W6 armor 6, no stance / defensive / offensive | 57.52 / 66.41 / 65.62% | 57.52 / 71.09 / 65.62% |
+| W6 armor 6, no stance / defensive / offensive | 57.52 / 66.41 / 65.63% | 57.52 / 71.09 / 65.63% |
 
-Each figure uses 1,024 fights. The examples have different maneuver
+Each figure uses 1,024 fights. Offensive III at armor 6 scored 672
+wins at both limits (65.625%, rounded up at the half). The examples
+have different maneuver
 kits. The stance rows hold the fighter and opponent fixed within the
 row. Rank III Offensive led on light protection in these conditions.
 Rank III Defensive led on the heavier profile after sixteen rounds.
 Do not infer a class ranking from these examples.
+
+### Evidence reconciliation
+
+The main panel and two diagnostics together account for 503,808
+simulations per run. Of these, 385,024 use the pinned V3 runner.
+The two diagnostic scripts and results are retained with the private
+study evidence. Comparison imports and the repeated execution check
+reproduction and contribute no additional observations. The stored
+outcome order is by seed, with the subject in metric slot A even after
+the seat swap. In the shooting case, the reversed subject check yielded
+220 melee and 907 ranged elimination wins for the opponent. Both sums
+with their respective subject wins equal 1,024.
 
 ## V4 decision record
 
