@@ -17,7 +17,10 @@ export function StudyReport({ completed, stale, verified }: { completed: Complet
   const { study } = completed;
   const { input, comparison, baseline, variant, labels } = study;
   const [note, setNote] = useState(completed.note);
-  const [price, setPrice] = useState(String(completed.hypotheticalPrice ?? ""));
+  // Offline comparisons can omit a hypothetical price. Show the listed price
+  // until edited, keeping the optional field absent when re-exported.
+  const [trialPrice, setTrialPrice] = useState(completed.hypotheticalPrice?.toString());
+  const price = trialPrice ?? study.control?.price.toString() ?? "";
   const [error, setError] = useState("");
   const priceInvalid = !!study.control && (!price || !Number.isFinite(+price) || +price < 0 || +price > 100000);
   const means = [comparison.baseline, comparison.variant].map(summary =>
@@ -37,7 +40,7 @@ export function StudyReport({ completed, stale, verified }: { completed: Complet
       setError(cause instanceof Error ? cause.message : "Sprawdź dane profilu przed zapisem.");
       return;
     }
-    const json = exportStudy({ study, note, hypotheticalPrice: study.control ? +price : undefined });
+    const json = exportStudy({ study, note, hypotheticalPrice: study.control && trialPrice !== undefined ? +trialPrice : undefined });
     const blob = new Blob([json], { type: "application/json" });
     if (blob.size > maxReceiptBytes)
     {
@@ -90,7 +93,7 @@ export function StudyReport({ completed, stale, verified }: { completed: Complet
             <RuleCoverage snapshot={variant.b} opponent={variant.a} />}
         </details>
       </div>
-      {study.control && <PriceReview study={study} price={price} setPrice={setPrice} invalid={priceInvalid} />}
+      {study.control && <PriceReview study={study} price={price} setPrice={setTrialPrice} invalid={priceInvalid} />}
       <ComparisonResults baseline={baseline} variant={variant} labels={labels} result={comparison} evidence={study.evidence} />
       <div className="space-y-3 rounded-lg border p-4">
         <label className="block text-sm font-medium">Decyzja projektowa i uzasadnienie

@@ -70,6 +70,25 @@ test("W15 compares copies, follows a chart to a seed and verifies local decision
     await expect(result).toContainText("Odtworzono z pliku");
     if (kind === "maneuvers")
     {
+      const trial = result.getByLabel("Próbna cena drugiego manewru");
+      await expect(trial).toHaveValue("3");
+      const listed = receipt.input.subject.maneuvers.find((m: { id: string }) => m.id === receipt.input.change.secondId).price;
+      delete receipt.hypotheticalPrice;
+      receipt.note = "Porównanie bez ceny próbnej";
+      await file.setInputFiles({ name: "offline.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(receipt)) });
+      await expect(note).toHaveValue(receipt.note);
+      await expect(trial).toHaveValue(String(listed));
+      const save = result.getByRole("button", { name: "Pobierz porównanie JSON" });
+      await expect(save).toBeEnabled();
+      const offlineDownload = page.waitForEvent("download");
+      await save.click();
+      const offline = testInfo.outputPath("offline.json");
+      await (await offlineDownload).saveAs(offline);
+      expect(JSON.parse(await readFile(offline, "utf8"))).toEqual(receipt);
+      await trial.fill("");
+      await expect(save).toBeDisabled();
+      await trial.fill("0");
+      await expect(save).toBeEnabled();
       await result.getByText("Które zdolności zadziałały?", { exact: true }).click();
       await result.getByLabel("Ślad w dzienniku").selectOption("effect");
       for (const arm of ["baseline", "variant"])

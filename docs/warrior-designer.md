@@ -17,7 +17,10 @@ entirely or spend its action without a confirmed effect.
 
 In **Cena manewrów**, check each move against the control without either
 move. Read the gain and gain per listed price separately in A and B.
-The control also changes seats. A warning marks a reversal, a tie,
+The control also changes seats. An offline comparison can omit the trial
+price. In that case the panel displays the learning price from the frozen
+profile. Downloading without editing preserves the absent trial price.
+An explicit zero remains valid. A warning marks a reversal, a tie,
 a disappearing benefit or insufficient use evidence. The trace in this
 view covers seat A. A missing warning cannot establish a fair price.
 The [offline price study](warrior-prices.md) checks both seats across
