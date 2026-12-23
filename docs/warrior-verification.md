@@ -17,6 +17,9 @@ and reproduce a Designer comparison from frozen inputs.
 | W15–W17 · Designer and qualification | Compare copies and replay the first difference from a saved comparison. Identify which assignments are resolved and which are projected. Follow an ability to its event and distinguish declaration, cost, capacity and confirmed effect. | [Designer technical protocol](warrior-comparison-protocol.md#technical-acceptance), [W16 qualification](warrior-qualification.md), [W17 assignments and traces](warrior-ability-review.md) |
 | W18 · Balance on reviewed pairs | Reproduce the frozen profiles and paired results under the recorded engine and policy. Read both seats, actual ability use and unresolved outcomes. Compare the original eight-round result with the [longer limits](warrior-prices.md#does-the-round-limit-change-the-comparison). | [Balance study protocol and results](warrior-prices.md) |
 
+The [V1–V4 review](warrior-validation.md) applies these checks to the
+W18 candidate and records a separate strategy and equipment study.
+
 ## Checks for local closure
 
 1. Use the [development checks](development.md#verification) for the changed

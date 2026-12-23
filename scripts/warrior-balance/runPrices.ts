@@ -1,8 +1,7 @@
-import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { fileURLToPath } from "node:url";
+import { revision } from "./revision";
 import { parseArgs } from "node:util";
 import { availableParallelism } from "node:os";
 import { Worker } from "node:worker_threads";
@@ -13,15 +12,6 @@ import { assign, guardChecks, panel, type Assignment, type measureCase } from ".
 import { loadBalanceProfiles, type WarriorProfile } from "./profiles";
 
 type Result = ReturnType<typeof measureCase>;
-
-function revision()
-{
-  const cwd = fileURLToPath(new URL("../../", import.meta.url));
-  const git = (...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", windowsHide: true }).trim();
-  if (git("status", "--porcelain", "--untracked-files=all", "--", "scripts", "src", "package.json", "package-lock.json"))
-    throw new Error("Run the study from a committed source tree.");
-  return git("rev-parse", "HEAD");
-}
 
 function runBatch(profiles: WarriorProfile[], cases: Assignment[]): Promise<Result[]>
 {

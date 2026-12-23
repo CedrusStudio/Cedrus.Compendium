@@ -385,6 +385,31 @@ private. Use a new directory after an interrupted run.
 * Both reviews remain pending. See the [W16 decision record](../docs/warrior-qualification.md)
   before starting the [guarded change procedure](#guarded-content-change-sets).
 
+## Offline warrior validation (V3)
+
+Run the [V3 protocol](../docs/warrior-validation.md#v3-protocol-fixed-before-collection)
+from a clean commit. Point the archive at the W18 primary directory
+containing the original `inputs.json`, `shortlist.json` and
+`remaining.json`. All three digests must match. Select a fresh private
+destination outside the input directory. No database or API is used.
+
+```powershell
+node --import ./scripts/ts-alias-hooks.mjs --test scripts/warrior-balance/guardTiming.test.ts
+if ($LASTEXITCODE) { throw 'Guard policy tests failed' }
+npm run study-warrior-validation -- --archive "$archive" --out "$output"
+if ($LASTEXITCODE) { throw 'Incomplete V3 study' }
+Get-FileHash (Join-Path $output 'results.json')
+```
+
+The [runner](warrior-balance/runValidation.ts) records the source commit,
+runtime, rule version, seed range, outcome codes and expected count in
+`plan.json`. Only a successful run produces `results.json`. Keep both
+files private. In each row, character zero of `outcomes` corresponds to
+the first seed. Outcomes and HP lost refer to the subject regardless
+of seat. Use the same revision and Node version in a second directory
+for a byte comparison. The [guard options](warrior-balance/guardTiming.ts)
+are study interventions and are not saved application strategies.
+
 ## Offline warrior price study (W18)
 
 Use the [fixed protocol and findings](../docs/warrior-prices.md). This
