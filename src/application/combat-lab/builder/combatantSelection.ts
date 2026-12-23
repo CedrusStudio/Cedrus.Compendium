@@ -19,12 +19,23 @@ export type CombatantSelection =
   attackKind: AttackKind;
   /** Shield declared for this simulation. Undefined means no declaration. */
   usesShield?: boolean;
+  /** Heavy armor worn for this simulation. */
+  usesHeavyArmor?: boolean;
   criticalReduction?: number;
   /** Which offense profile to lead with (defaults to the character's default). */
   offenseId?: string;
   focusOffenseId?: string;
   /** Claws declared for this melee offense in the simulation. */
   clawsOffenseId?: string;
+  /** Unarmed combat declared for this melee offense in the simulation. */
+  unarmedOffenseId?: string;
+  addMartialParry?: boolean;
+  addMartialDamage?: boolean;
+  defensiveMartialMissing?: boolean;
+  /** Die category preferred by the selected armed melee profile against an unarmed foe. */
+  unarmedAdvantage?: "weapon" | "damage";
+  /** Hand chosen for Knightly Move, tied to the selected melee offense. */
+  knightWeapon?: { offenseId: string; weapon: NonNullable<CombatantSnapshot["knightWeapon"]> };
   /** Which defense profile to guard with (defaults to the character's default). */
   defenseId?: string;
   /** Buff-profile ids active for this simulation (overrides the character's own). */
@@ -60,12 +71,21 @@ export function createSelection(characterId: string, characterName: string): Com
  */
 export function buildSnapshotFromSelection(character: Character, selection: CombatantSelection): CombatantSnapshot
 {
+  const sameCharacter = selection.characterId === character.id;
+  const knightWeapon = selection.knightWeapon?.offenseId === selection.offenseId ? selection.knightWeapon?.weapon : undefined;
   const snapshot = toCombatantSnapshot(character, {
     attackKind: selection.attackKind,
     offenseId: selection.offenseId,
-    focusOffenseId: selection.characterId === character.id ? selection.focusOffenseId : undefined,
-    clawsOffenseId: selection.characterId === character.id ? selection.clawsOffenseId : undefined,
+    focusOffenseId: sameCharacter ? selection.focusOffenseId : undefined,
+    clawsOffenseId: sameCharacter ? selection.clawsOffenseId : undefined,
+    unarmedOffenseId: sameCharacter ? selection.unarmedOffenseId : undefined,
+    addMartialParry: sameCharacter ? selection.addMartialParry : undefined,
+    addMartialDamage: sameCharacter ? selection.addMartialDamage : undefined,
+    defensiveMartialMissing: sameCharacter ? selection.defensiveMartialMissing : undefined,
+    unarmedAdvantage: sameCharacter ? selection.unarmedAdvantage : undefined,
+    knightWeapon: sameCharacter ? knightWeapon : undefined,
     usesShield: selection.usesShield,
+    usesHeavyArmor: sameCharacter ? selection.usesHeavyArmor : undefined,
     criticalReduction: selection.criticalReduction,
     overrideActiveBuffProfileIds: selection.activeBuffProfileIds,
     extraBuffProfiles: selection.extraBuffProfiles,

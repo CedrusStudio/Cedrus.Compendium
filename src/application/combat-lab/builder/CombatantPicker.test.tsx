@@ -9,7 +9,8 @@ import { CombatantPicker } from "@/application/combat-lab/builder/CombatantPicke
 import { buildSnapshotFromSelection, createSelection, type CombatantSelection } from "@/application/combat-lab/builder/combatantSelection";
 import { CreateEmptyCharacter } from "@/domain/characters/Character";
 import type { ModeFamily } from "@/domain/combat-lab/effects/ModeDefinition";
-import { makeOffense, makeSnapshot } from "@/domain/combat-lab/engine/__tests__/engineFixtures";
+import { makeDefense, makeOffense, makeSnapshot } from "@/domain/combat-lab/engine/__tests__/engineFixtures";
+import { w10WarriorManeuverReviews } from "@/domain/combat-lab/engine/warriorManeuvers";
 import { COMBAT_RULES_VERSION, type SavedSimulationConfiguration } from "@/domain/combat-lab/persistence/SavedSimulation";
 import { reproduceFight } from "@/domain/combat-lab/persistence/reproduceFight";
 
@@ -54,7 +55,33 @@ const shieldFighter = {
     structuredRequirements: [{ kind: "ranked" as const, group: "equipment" as const, targetKey: "shield", value: 2 }],
   }],
 };
-const characters = [character, clawFighter, otherClawFighter, shieldFighter];
+function w10Maneuver(rule: typeof w10WarriorManeuverReviews[number]["rule"])
+{
+  const { name, grade, castTime, cooldown, original, structuredRequirements } =
+    w10WarriorManeuverReviews.find(rank => rank.rule === rule)!;
+  return { ...defaultManeuver, id: rule, name, grade, castTime, cooldown, description: original, structuredRequirements: [...structuredRequirements] };
+}
+
+const knight = {
+  ...character,
+  id: "knight",
+  name: "Rycerz",
+  offenses: [
+    { ...makeOffense("two-weapons", 1, 4), secondaryWeapon: makeOffense("dagger", 1, 2).leadingWeapon },
+    { ...makeOffense("fists", 1, 1), name: "Pięści bez broni" },
+  ],
+  defenses: [makeDefense("main"), makeDefense("alternate")],
+  defaultDefenseId: "main",
+  perks: [{
+    ...defaultPerk, id: "defensive-martial", name: "Defensywna walka wręcz", grade: 2,
+    description: "Dodaje 2 redukcji z parowania walcząc wręcz przeciwko przeciwnikowi używającemu walki wręcz.",
+  }],
+  maneuvers: [w10Maneuver("knightlyMove"), w10Maneuver("steelClad")],
+};
+const shieldSpecialists = (["shieldAttack", "tailTuck"] as const).map(w10Maneuver).map(maneuver => ({
+  ...character, id: maneuver.id, name: maneuver.name, maneuvers: [maneuver],
+}));
+const characters = [character, clawFighter, otherClawFighter, shieldFighter, knight, ...shieldSpecialists];
 
 const guarded: ModeFamily = {
   name: "Stan wymagający braku tarczy",
@@ -232,6 +259,152 @@ it("also asks before a possible change into a guarded stance", () =>
   const value = { ...createSelection(character.id, character.name), stanceRepertoire: [{ ...guarded, baseGrade: 1 }] };
   render(<CombatantPicker title="Postać A" value={value} onChange={vi.fn()} />);
   expect(screen.getByRole("radiogroup", { name: /Czy postać używa tarczy/ })).toBeVisible();
+});
+
+it.each(shieldSpecialists)("offers shield use for $id", async fighter =>
+{
+  const user = userEvent.setup();
+  const updates = vi.fn<(selection: CombatantSelection | null) => void>();
+  const selection = createSelection(fighter.id, fighter.name);
+  render(<CombatantPicker title="A" value={selection} onChange={updates} />);
+  const group = screen.getByRole("radiogroup", { name: /Czy postać używa tarczy/ });
+  expect(group).toHaveAccessibleDescription(new RegExp(fighter.maneuvers[0]!.name));
+  await user.click(within(group).getByRole("radio", { name: "Używa tarczy" }));
+  expect(buildSnapshotFromSelection(fighter, updates.mock.lastCall![0]!).usesShield).toBe(true);
+});
+
+it("keeps the knight's explicit hand on one melee profile and passes heavy armor to the snapshot", async () =>
+{
+  const user = userEvent.setup();
+  const updates = vi.fn<(selection: CombatantSelection | null) => void>();
+  function Picker()
+  {
+    const [selection, setSelection] = useState<CombatantSelection | null>(() => createSelection(knight.id, knight.name));
+    return <CombatantPicker title="A" value={selection} onChange={(next) => {
+      updates(next);
+      setSelection(next);
+    }} />;
+  }
+  render(<Picker />);
+
+  const armor = screen.getByRole("checkbox", { name: "Używa ciężkiej zbroi" });
+  const weapon = () => screen.getByRole("combobox", { name: "Broń dla Rycerskiego Ruchu" });
+  const latest = () => updates.mock.lastCall![0]!;
+  expect(armor).not.toBeChecked();
+  expect(weapon()).toHaveTextContent("Automatycznie");
+  await user.click(armor);
+  await user.click(weapon());
+  await user.click(screen.getByRole("option", { name: "Broń dodatkowa" }));
+  const knightSnapshot = buildSnapshotFromSelection(knight, latest());
+  expect(knightSnapshot).toMatchObject({ knightWeapon: "secondaryWeapon", usesHeavyArmor: true });
+  expect(buildSnapshotFromSelection(knight, { ...latest(), attackKind: "rangedPhysical" }).knightWeapon).toBeUndefined();
+  expect(buildSnapshotFromSelection(knight, { ...latest(), offenseId: "fists" }).knightWeapon).toBeUndefined();
+  expect(buildSnapshotFromSelection(character, latest()).usesHeavyArmor).toBeUndefined();
+
+  await user.click(screen.getByRole("combobox", { name: "Ofensywa" }));
+  await user.click(screen.getByRole("option", { name: "Pięści bez broni" }));
+  expect(screen.queryByRole("combobox", { name: "Broń dla Rycerskiego Ruchu" })).not.toBeInTheDocument();
+  expect(latest().knightWeapon).toBeUndefined();
+  expect(armor).toBeChecked();
+  await user.click(armor);
+  expect(buildSnapshotFromSelection(knight, latest()).usesHeavyArmor).toBeUndefined();
+
+  await user.click(screen.getByRole("combobox", { name: "Ofensywa" }));
+  await user.click(screen.getByRole("option", { name: "offense-two-weapons" }));
+  expect(weapon()).toHaveTextContent("Automatycznie");
+});
+
+it("requires a fresh unarmed declaration for each selected melee offense regardless of its name", async () =>
+{
+  const user = userEvent.setup();
+  const updates = vi.fn<(selection: CombatantSelection | null) => void>();
+  function Picker()
+  {
+    const [selection, setSelection] = useState<CombatantSelection | null>(() =>
+      ({ ...createSelection(knight.id, knight.name), offenseId: "fists" }));
+    return <CombatantPicker title="A" value={selection} onChange={(next) => {
+      updates(next);
+      setSelection(next);
+    }} />;
+  }
+  render(<Picker />);
+
+  const unarmed = () => screen.getByRole("checkbox", { name: "Atakuje bez broni" });
+  const latest = () => updates.mock.lastCall![0]!;
+  expect(unarmed()).not.toBeChecked();
+  await user.click(screen.getByText("Premia przeciw nieuzbrojonemu"));
+  const advantage = screen.getByRole("combobox", { name: "Dodatkowa kość przeciw nieuzbrojonemu" });
+  expect(advantage).toHaveTextContent("Automatycznie");
+  await user.click(advantage);
+  expect(screen.getByRole("option", { name: "Kość obrażeń" })).toHaveAttribute("aria-disabled", "true");
+  await user.click(screen.getByRole("option", { name: "Kość broni" }));
+  expect(latest().unarmedAdvantage).toBe("weapon");
+  expect(buildSnapshotFromSelection(knight, latest()).unarmedAdvantage).toBe("weapon");
+  await user.click(unarmed());
+  expect(screen.queryByText("Premia przeciw nieuzbrojonemu")).not.toBeInTheDocument();
+  expect(unarmed()).toHaveAccessibleDescription(/Deklaracja dotyczy tylko wybranej ofensywy/);
+  expect(latest().unarmedAdvantage).toBeUndefined();
+  const fistSelection = latest();
+  expect(buildSnapshotFromSelection(knight, fistSelection).unarmedOffenseId).toBe("fists");
+  expect(buildSnapshotFromSelection(knight, { ...fistSelection, offenseId: "two-weapons" }).unarmedOffenseId).toBeUndefined();
+
+  await user.click(screen.getByRole("combobox", { name: "Ofensywa" }));
+  await user.click(screen.getByRole("option", { name: "offense-two-weapons" }));
+  expect(unarmed()).not.toBeChecked();
+  await user.click(unarmed());
+  expect(buildSnapshotFromSelection(knight, latest()).unarmedOffenseId).toBe("two-weapons");
+  await user.click(screen.getByRole("combobox", { name: "Rodzaj ataku" }));
+  await user.click(screen.getByRole("option", { name: /Dystans fizyczny/ }));
+  expect(screen.queryByRole("checkbox", { name: "Atakuje bez broni" })).not.toBeInTheDocument();
+  expect(latest().unarmedOffenseId).toBeUndefined();
+});
+
+it("keeps authored martial bonuses by default and binds additions to their chosen profiles", async () =>
+{
+  const user = userEvent.setup();
+  const updates = vi.fn<(selection: CombatantSelection | null) => void>();
+  function Picker()
+  {
+    const [selection, setSelection] = useState<CombatantSelection | null>(() =>
+      ({ ...createSelection(knight.id, knight.name), offenseId: "fists" }));
+    return <CombatantPicker title="A" value={selection} onChange={(next) => {
+      updates(next);
+      setSelection(next);
+    }} />;
+  }
+  render(<Picker />);
+
+  await user.click(screen.getByRole("checkbox", { name: "Atakuje bez broni" }));
+  await user.click(screen.getByText("Premie Walki Wręcz", { exact: true }));
+  const parry = screen.getByRole("checkbox", { name: "Dolicz Walkę Wręcz do parowania" });
+  const damage = screen.getByRole("checkbox", { name: "Dolicz Walkę Wręcz do obrażeń" });
+  const conditional = screen.getByRole("checkbox", { name: "Dolicz premię Defensywnej walki wręcz przeciw nieuzbrojonemu (+2)" });
+  const latest = () => updates.mock.lastCall![0]!;
+  expect(parry).not.toBeChecked();
+  expect(damage).not.toBeChecked();
+  expect(conditional).not.toBeChecked();
+  expect(buildSnapshotFromSelection(knight, latest())).not.toHaveProperty("addMartialParry");
+
+  await user.click(parry);
+  await user.click(damage);
+  expect(screen.getByText(/Przeciw uzbrojonemu odejmie 2 od parowania/)).toBeInTheDocument();
+  await user.click(conditional);
+  expect(screen.getByText(/Przeciw atakom bez broni Lab doliczy 2 do parowania/)).toBeInTheDocument();
+  expect(buildSnapshotFromSelection(knight, latest())).toMatchObject({
+    addMartialParry: true, addMartialDamage: true, defensiveMartialMissing: true,
+  });
+
+  await user.click(screen.getByRole("combobox", { name: "Obrona" }));
+  await user.click(screen.getByRole("option", { name: "defense-alternate" }));
+  expect(parry).not.toBeChecked();
+  expect(conditional).not.toBeChecked();
+  expect(damage).toBeChecked();
+  expect(buildSnapshotFromSelection(knight, latest())).toMatchObject({ defaultDefenseId: "alternate", addMartialDamage: true });
+
+  await user.click(screen.getByRole("combobox", { name: "Ofensywa" }));
+  await user.click(screen.getByRole("option", { name: "offense-two-weapons" }));
+  expect(screen.queryByText("Premie Walki Wręcz", { exact: true })).not.toBeInTheDocument();
+  expect(latest().addMartialDamage).toBeUndefined();
 });
 
 it.each([

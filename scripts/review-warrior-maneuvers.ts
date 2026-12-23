@@ -4,8 +4,16 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import { parseArgs } from "node:util";
 import { z } from "zod";
 import { allowedCastTimes } from "@/domain/characters/Castable";
-import { prepareWarriorManeuver, warriorManeuverReviews, w9WarriorManeuverReviews } from "@/domain/combat-lab/engine/warriorManeuvers";
+import {
+  prepareWarriorManeuver, warriorManeuverReviews, w9WarriorManeuverReviews, w10WarriorManeuverReviews,
+} from "@/domain/combat-lab/engine/warriorManeuvers";
 import { requirementsSchema } from "@/persistence/schemas/requirementSchema";
+
+const reviewBatches = {
+  w1: { reviews: warriorManeuverReviews, inventory: "five maneuver families against W1" },
+  w9: { reviews: w9WarriorManeuverReviews, inventory: "four W9 maneuver families against the W1 export" },
+  w10: { reviews: w10WarriorManeuverReviews, inventory: "five W10 maneuver families against the W1 export" },
+};
 
 const identitySchema = z.object({
   id: z.string().regex(/^\S+$/),
@@ -71,26 +79,28 @@ function exportManeuverReview(directory: string, revision: string, destination: 
   return { rows: rows.length, changed: rows.filter(row => row.description !== row.proposal).length };
 }
 
-let w9 = false;
+let batch: keyof typeof reviewBatches = "w1";
 try
 {
   const { values, tokens } = parseArgs({
     options: {
       "from-backup": { type: "string" }, "source-revision": { type: "string" }, out: { type: "string" },
-      w9: { type: "boolean" },
+      w9: { type: "boolean" }, w10: { type: "boolean" },
     },
     tokens: true,
   });
-  w9 = values.w9 === true;
-  if (tokens.length !== (w9 ? 4 : 3) || !values["from-backup"] || !values["source-revision"] || !values.out)
+  if (values.w9 && values.w10) throw new Error("Select one review batch.");
+  if (values.w9) batch = "w9";
+  if (values.w10) batch = "w10";
+  if (tokens.length !== (batch === "w1" ? 3 : 4) || !values["from-backup"] || !values["source-revision"] || !values.out)
     throw new Error("Incomplete arguments.");
-  const reviews = w9 ? w9WarriorManeuverReviews : warriorManeuverReviews;
+  const { reviews } = reviewBatches[batch];
   console.log(JSON.stringify(exportManeuverReview(values["from-backup"], values["source-revision"], values.out, reviews), null, 2));
 }
 catch
 {
   // Validation can include fragments of the source catalog. Do not copy them to logs.
-  const familyCheck = w9 ? "Verify the four W9 maneuver families against the W1 export." : "Verify the five maneuver families against W1.";
+  const familyCheck = `Verify the ${reviewBatches[batch].inventory}.`;
   console.error("Offline maneuver review failed. Check --from-backup (Maneuver.json), --source-revision (40 hex), and --out (new file outside the export, existing parent). " + familyCheck);
   process.exitCode = 1;
 }

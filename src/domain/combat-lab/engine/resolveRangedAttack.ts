@@ -74,6 +74,27 @@ export type RangedAttackOptions =
 
 const MISS: RangedAttackResolution = { hit: false, attackRoll: 0, st: 0, raw: 0, reduced: 0, dealt: 0, critical: false };
 
+/** Both strategy and resolution evaluate the same threshold before rolling. */
+export function prepareRangedHitTest(
+  attacker: CombatantSnapshot,
+  defender: CombatantSnapshot,
+  options: Pick<RangedAttackOptions, "distanceST" | "shotReflex" | "attackerBuffs" | "defenderBuffs" | "offenseOverride">,
+)
+{
+  const precision = effectivePrecision(attacker.precision, options.attackerBuffs ?? []);
+  const reflex = effectiveReflex(defender.reflex, options.defenderBuffs ?? []);
+  const shot = !options.offenseOverride && attacker.attackKind === "rangedPhysical";
+  const reflexST = getStatisticTotalTestValue(reflex);
+  const cover = shot ? options.shotReflex ?? 0 : 0;
+  return {
+    precisionGrade: precision.grade,
+    precisionBonus: getStatisticTotalTestValue(precision),
+    st: Math.max(reflexST + cover, options.distanceST),
+    stWithoutCover: Math.max(reflexST, options.distanceST),
+    cover,
+  };
+}
+
 export function resolveRangedAttack(
   attacker: CombatantSnapshot,
   defender: CombatantSnapshot,
@@ -84,16 +105,9 @@ export function resolveRangedAttack(
   const baseOffense = options.offenseOverride ?? selectDefaultOffense(attacker);
   if (!baseOffense) return { ...MISS };
 
-  // To-hit: precyzja test vs max(refleks obrońcy, ST odległości). Active buffs
-  // raise the attacker's precyzja and the defender's refleks.
-  const precision = effectivePrecision(attacker.precision, options.attackerBuffs ?? []);
-  const reflex = effectiveReflex(defender.reflex, options.defenderBuffs ?? []);
-  const attackRoll = roll(precision.grade, random) + getStatisticTotalTestValue(precision);
-  const shot = !options.offenseOverride && attacker.attackKind === "rangedPhysical";
-  const reflexST = getStatisticTotalTestValue(reflex);
-  const cover = shot ? options.shotReflex ?? 0 : 0;
-  const st = Math.max(reflexST + cover, options.distanceST);
-  const test = { attackRoll, st, ...(cover && { stWithoutCover: Math.max(reflexST, options.distanceST) }) };
+  const { precisionGrade, precisionBonus, st, stWithoutCover, cover } = prepareRangedHitTest(attacker, defender, options);
+  const attackRoll = roll(precisionGrade, random) + precisionBonus;
+  const test = { attackRoll, st, ...(cover && { stWithoutCover }) };
 
   if (attackRoll <= st)
   {

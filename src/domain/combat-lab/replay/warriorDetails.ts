@@ -3,7 +3,7 @@ import type { CombatEvent } from "../engine/CombatLog";
 
 const pools: Record<WarriorDicePool, string> = {
   leadingWeapon: "broń główna",
-  secondaryWeapon: "druga broń",
+  secondaryWeapon: "broń dodatkowa",
   damageBonus: "obrażenia",
   additionalDamageBonus: "dodatkowe obrażenia",
   maneuverDamage: "obrażenia manewru",
@@ -18,6 +18,18 @@ function dieLabel(die: { pool: WarriorDicePool; index: number; grade: number }):
 
 export function warriorDetails(event: CombatEvent): string
 {
+  if (event.kind === "contestedTest" && event.shieldAttack)
+  {
+    const { modifier, defense, damage } = event.shieldAttack;
+    const adjustment = modifier > 0 ? " +1" : modifier < 0 ? " −1" : "";
+    return ` · Atak Tarczą · Siła${adjustment} przeciw ${defense === "strength" ? "Sile" : "Zręczności"} · +${damage} obr. do ciosu`;
+  }
+  if (event.kind === "maneuver" && event.tailBlock !== undefined)
+    return ` · blok +${event.tailBlock} do końca rundy`;
+  if (event.kind === "reaction" && event.steelCost !== undefined)
+    return ` · pancerz −${event.steelCost}, Niewrażliwość +1 do końca rundy`;
+  if (event.kind === "reaction" && event.boxerParry !== undefined)
+    return ` · parowanie +${event.boxerParry} przeciw atakom bez broni · następny atak fizyczny −${event.boxerParry} obr.`;
   if (event.kind === "contestedTest" && event.piercing)
   {
     const { modifier, defense, damage } = event.piercing;
@@ -42,6 +54,17 @@ export function warriorDetails(event: CombatEvent): string
       parts.push(`Nagła Zasłona · ST ${before} → ${event.st} · ${changed ? "premia zapobiegła trafieniu" : "wynik bez zmian"}`);
     }
   }
+  if (event.kind === "attack")
+  {
+    if (event.martialDamage) parts.push(`Walka Wręcz · korekta obrażeń ${event.martialDamage > 0 ? "+" : ""}${event.martialDamage}`);
+    if (event.martialParry) parts.push(`Walka Wręcz · korekta parowania celu ${event.martialParry > 0 ? "+" : ""}${event.martialParry}`);
+    if (event.knightWeapon) parts.push(`Rycerski Ruch · +1 kość (${pools[event.knightWeapon]})`);
+    if (event.shieldBonus !== undefined) parts.push(`Atak Tarczą +${event.shieldBonus} obr.`);
+    if (event.proneWeapon) parts.push(`Cel obalony · +1 kość (${pools[event.proneWeapon]})`);
+    if (event.advantageDie) parts.push(`Przeciw nieuzbrojonemu · +1 kość (${pools[event.advantageDie]})`);
+  }
+  if (event.boxerPenalty)
+    parts.push(event.kind === "rangedAttack" && !event.hit ? "Garda Pięściarza · kara zużyta przy chybieniu" : `Garda Pięściarza −${event.boxerPenalty} obr.`);
   if (event.kind === "attack" && event.piercingBonus !== undefined)
     parts.push(`Przebijające Uderzenie +${event.piercingBonus} obr.`);
   if (event.revenge) parts.push(`Odwet +${event.revenge} obr.`);

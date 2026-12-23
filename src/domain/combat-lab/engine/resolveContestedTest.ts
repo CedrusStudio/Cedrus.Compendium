@@ -91,6 +91,30 @@ export function expectedSideResult(skills: Skills, side: TestSide): number
   return value + (grade * 2 + 1) / 2;
 }
 
+/** Estimate a margin-based value over ordinary dice. Use evenly spaced faces on oversized dice. */
+export function expectedContestValue(
+  attack: Pick<ReturnType<typeof prepareTestRoll>, "grade" | "value">,
+  defense: Pick<ReturnType<typeof prepareTestRoll>, "grade" | "value">,
+  valueOfMargin: (margin: number) => number,
+): number
+{
+  const attackFaces = 2 * attack.grade;
+  const defenseFaces = 2 * defense.grade;
+  const attackSamples = Math.min(32, attackFaces);
+  const defenseSamples = Math.min(32, defenseFaces);
+  let total = 0;
+  for (let i = 0; i < attackSamples; i++)
+  {
+    const attackResult = attack.value + Math.floor((i + 0.5) * attackFaces / attackSamples) + 1;
+    for (let j = 0; j < defenseSamples; j++)
+    {
+      const defenseResult = defense.value + Math.floor((j + 0.5) * defenseFaces / defenseSamples) + 1;
+      total += valueOfMargin(attackResult - defenseResult);
+    }
+  }
+  return total / (attackSamples * defenseSamples);
+}
+
 export function resolveContestedTest(
   attackerSkills: Skills,
   defenderSkills: Skills,

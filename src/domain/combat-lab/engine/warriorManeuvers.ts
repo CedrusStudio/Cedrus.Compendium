@@ -52,7 +52,7 @@ export const warriorManeuverReviews: readonly WarriorManeuverReview[] = [
   })),
 ];
 
-type W9WarriorManeuverReview = WarriorManeuverReview & Readonly<{
+type StructuredWarriorManeuverReview = WarriorManeuverReview & Readonly<{
   structuredRequirements: readonly Requirement[];
 }>;
 
@@ -61,19 +61,24 @@ function greaterFencing(value: number): RankedRequirement
   return { kind: "ranked", group: "perks", targetKey: "Większy Fechtunek", value };
 }
 
+function shieldGrade(value: number): RankedRequirement
+{
+  return { kind: "ranked", group: "equipment", targetKey: "shield", value };
+}
+
 const sweepingTargets = ["dodatkowego wroga", "dwóch dodatkowych wrogów", "trzech dodatkowych wrogów"] as const;
 
 /** The W9 review covers ten ranks from the same frozen catalog. */
-export const w9WarriorManeuverReviews: readonly W9WarriorManeuverReview[] = [
-  ...[2, 2, 3].map((minimumShield, index): W9WarriorManeuverReview => ({
+export const w9WarriorManeuverReviews: readonly StructuredWarriorManeuverReview[] = [
+  ...[2, 2, 3].map((minimumShield, index): StructuredWarriorManeuverReview => ({
     name: "Nagła Zasłona", grade: index + 1, castTime: "Natychmiastowa", cooldown: 0, rule: "suddenCover",
     original: `Dodaje ${index + 1} redukcji tarczy oraz +1 do testu refleksu przeciw atakowi strzeleckiemu.`,
     proposal: "Gdy używasz tarczy, raz na walkę możesz wykonać ten manewr w odpowiedzi na atak, który możesz zablokować, albo na fizyczny atak strzelecki."
       + " Do końca rundy dodaj +1 do testów Refleksu przeciw fizycznym atakom strzeleckim"
       + ` oraz +${index + 1} do zwykłego bloku tarczy przeciw atakom, które można zablokować.`,
-    structuredRequirements: [{ kind: "ranked", group: "equipment", targetKey: "shield", value: minimumShield }],
+    structuredRequirements: [shieldGrade(minimumShield)],
   })),
-  ...[0, 1, 2].map((bonus): W9WarriorManeuverReview => ({
+  ...[0, 1, 2].map((bonus): StructuredWarriorManeuverReview => ({
     name: "Przebijające Uderzenie", grade: bonus + 1, castTime: "Standardowa", cooldown: 5 - bonus, rule: "piercingStrike",
     original: `Wygrany test sporny fechtunku${bonus ? ` +${bonus}` : ""} vs ${bonus ? "fechtunek lub fortel" : "fechtunek"} zadaje obrażenia równe 1 za każde 2 oczka różnicy.`,
     proposal: `Przy ciosie wręcz wykonaj test sporny Fechtunku${bonus ? ` z premią +${bonus}` : ""}.`
@@ -88,7 +93,7 @@ export const w9WarriorManeuverReviews: readonly W9WarriorManeuverReview[] = [
       + " Od wyniku odejmij punkty parowania wykorzystane już w tej rundzie.",
     structuredRequirements: [greaterFencing(5), { kind: "rankless", text: "brak gardy fechmistrza" }],
   },
-  ...sweepingTargets.map((targets, index): W9WarriorManeuverReview => ({
+  ...sweepingTargets.map((targets, index): StructuredWarriorManeuverReview => ({
     name: "Zamaszysty Cios", grade: index + 1, castTime: "Standardowa", cooldown: 1, rule: "sweepingStrike",
     original: `Atakujesz ${targets} w zasięgu. Obrażenia zadane w punkty zdrowia przeciwników są dzielone na pół (zaokrąglane w dół).`,
     proposal: `Zaatakuj ${index === 0 ? "2 cele" : `od 2 do ${index + 2} celów`} w zasięgu. Rzuć kośćmi broni i obrażeń raz dla wszystkich celów.`
@@ -100,7 +105,60 @@ export const w9WarriorManeuverReviews: readonly W9WarriorManeuverReview[] = [
   })),
 ];
 
-const reviewedRanks = [...warriorManeuverReviews, ...w9WarriorManeuverReviews];
+const shieldAttackRanks = [
+  { originalStrength: "siły-1", originalMargin: "przewagi w teście spornym", modifier: " z karą −1", minimumShield: 2 },
+  { originalStrength: "siły", originalMargin: "przewagi w teście spornym", modifier: "", minimumShield: 3 },
+  { originalStrength: "siły+1", originalMargin: "różnicy w wygranym teście spornym", modifier: " z premią +1", minimumShield: 3 },
+] as const;
+
+/** The W10 review covers eleven ranks from the frozen W1 catalog. */
+export const w10WarriorManeuverReviews: readonly StructuredWarriorManeuverReview[] = [
+  {
+    name: "Rycerski Ruch", grade: 1, castTime: "Standardowa", cooldown: 0, rule: "knightlyMove",
+    original: "Dodaje 1 kość broni.",
+    proposal: "Raz na walkę wybierz jedną broń użytą w najbliższym ciosie wręcz."
+      + " Do tego ciosu dodaj jedną kość wybranej broni z jej premiami, krytykiem i właściwością widmową, jeśli ją ma."
+      + " Niewrażliwość działa na tę kość na zwykłych zasadach.",
+    structuredRequirements: [{ kind: "rankless", text: "klasa rycerz" }, greaterFencing(5)],
+  },
+  {
+    name: "Zakuty W Stal", grade: 1, castTime: "Natychmiastowa", cooldown: 0, rule: "steelClad",
+    original: "Tracisz 10 redukcji, zyskujesz redukcję równą 1 kości.",
+    proposal: "Raz na walkę możesz odpowiedzieć na atak, jeśli masz na sobie ciężką zbroję i co najmniej 10 niewykorzystanych punktów redukcji z pancerza."
+      + " Od tego ataku do końca rundy zmniejsz pulę redukcji z pancerza o 10 i zwiększ Niewrażliwość o 1.",
+    structuredRequirements: [
+      { kind: "ranked", group: "perks", targetKey: "Większa Wytrwałość", value: 5 },
+      { kind: "ranked", group: "equipment", targetKey: "armor.ciężka", value: 1 },
+    ],
+  },
+  ...shieldAttackRanks.map(({ originalStrength, originalMargin, modifier, minimumShield }, index): StructuredWarriorManeuverReview => ({
+    name: "Atak Tarczą", grade: index + 1, castTime: "Standardowa", cooldown: 5 - index, rule: "shieldAttack",
+    original: `Wygrany test sporny ${originalStrength} vs siła lub zręczność zadaje obrażenia równe 1 + 1 za każde oczko ${originalMargin},`
+      + " wygrany test sporny o 8 oczek skutkuje testem obalenia przeciwnika. Skala trudności zachowania równowagi równa jest różnicy oczek.",
+    proposal: `Przy ciosie wręcz z używaną tarczą wykonaj test sporny Siły${modifier}. Przed rzutem obrońca wybiera Siłę lub Zręczność.`
+      + " Przy remisie lub przegranej wykonaj zwykły cios. Jeśli wygrasz, dodaj do obrażeń tego ciosu 1 oraz 1 za każdy punkt przewagi."
+      + " Przy przewadze co najmniej 8 punktów po rozliczeniu ciosu obrońca wykonuje test równowagi o ST równym przewadze, nawet jeśli cios nie zadał obrażeń."
+      + " Wykonuje rzut z karty za Zachowanie Równowagi, a bez tej umiejętności rzuca k6 bez premii."
+      + " Jeśli nie przekroczy ST, zostaje obalony.",
+    structuredRequirements: [shieldGrade(minimumShield)],
+  })),
+  ...[2, 3, 4].map((block, index): StructuredWarriorManeuverReview => ({
+    name: "Podkulenie Ogona", grade: index + 1, castTime: "Standardowa", cooldown: 5, rule: "tailTuck",
+    original: `Dodaje ${block} redukcji z tarczy.`,
+    proposal: "Gdy używasz tarczy, możesz wykonać ten manewr jako akcję standardową razem ze zwykłym atakiem."
+      + ` Do końca rundy dodaj +${block} do bloku tarczy. Premia sumuje się z Nagłą Zasłoną.`,
+    structuredRequirements: [shieldGrade(block)],
+  })),
+  ...[6, 5, 4].map((cooldown, index): StructuredWarriorManeuverReview => ({
+    name: "Garda Pięściarza", grade: index + 1, castTime: "Natychmiastowa", cooldown, rule: "boxerGuard",
+    original: "Dodaje walke wręcz do parowania, zabiera tyle samo obrażeń w następnym ataku. Tylko przeciw walce wręcz.",
+    proposal: "Wymaga dodatniej Walki Wręcz z premią. W odpowiedzi na atak bez broni, do końca rundy dodaj do parowania przeciw atakom bez broni aktualną wartość Walki Wręcz z premią do cechy, bez premii do testu."
+      + " Zmniejsz obrażenia najbliższego własnego ataku fizycznego o tę samą wartość. Kara obowiązuje także po końcu rundy. Zużywa ją również chybienie.",
+    structuredRequirements: [],
+  })),
+];
+
+const reviewedRanks = [...warriorManeuverReviews, ...w9WarriorManeuverReviews, ...w10WarriorManeuverReviews];
 
 function hasReviewedRequirements(maneuver: ManeuverDefinition, review: WarriorManeuverReview): boolean
 {

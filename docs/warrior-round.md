@@ -5,8 +5,10 @@ W4 implements the owner's rulings on [combat](../public/data/rulebook/system-wal
 [health](../public/data/rulebook/zdrowie-i-regeneracja.json). W4 introduced `duel-5`.
 [W5](#complex-rules-and-coverage) introduced `duel-6`.
 [W8](warrior-maneuvers.md#replay-compatibility) introduced `duel-7`.
-[W9](warrior-tactics.md#replay-compatibility) uses `duel-8` for new runs
-and can replay compatible frozen `duel-6` and `duel-7` selections. Replay requires distinct participants.
+[W9](warrior-tactics.md#replay-compatibility) introduced `duel-8`.
+[W10](warrior-equipment.md) adds the equipment declarations and knockdown rules.
+New runs use `duel-9`. Replay supports compatible frozen `duel-6`, `duel-7`
+and `duel-8` selections with distinct participants.
 Older summaries remain readable. Start a new selection for current rules.
 
 ## Running a fight

@@ -1,4 +1,7 @@
 import { flattenEffects } from "../effects/Effect";
+import { isUnarmedAttack, martialValue } from "./unarmed";
+import { STEEL_PROTECTION_COST, chooseWeapon } from "./warriorTactics";
+import { selectDefaultDefense, selectDefaultOffense } from "./CombatantSnapshot";
 import { prepareWarriorManeuver } from "./warriorManeuvers";
 import { prepareClaws } from "./graspingClaws";
 import { reviewLegacyDamage } from "./legacyManeuverDamage";
@@ -24,6 +27,20 @@ export function maneuverOmission(maneuver: ManeuverDefinition, snapshot?: Combat
     if (snapshot && snapshot.usesShield !== true)
       return "Nagła Zasłona wymaga używanej tarczy. Aby ją włączyć, wybierz „Używa tarczy”.";
     return;
+  }
+  if (maneuver.warrior === "boxerGuard") return;
+  if (maneuver.warrior === "steelClad")
+    return snapshot && snapshot.usesHeavyArmor !== true
+      ? `Zakuty W Stal wymaga założonej ciężkiej zbroi i ${STEEL_PROTECTION_COST} niewydanych punktów ochrony pancerza.` : undefined;
+  if (snapshot && (maneuver.warrior === "shieldAttack" || maneuver.warrior === "tailTuck") && snapshot.usesShield !== true)
+    return `${maneuver.name} wymaga używanej tarczy. Aby włączyć manewr, wybierz „Używa tarczy”.`;
+  if (snapshot && maneuver.warrior === "shieldAttack" && snapshot.attackKind !== "melee")
+    return "Atak Tarczą wymaga ciosu wręcz.";
+  if (snapshot && maneuver.warrior === "knightlyMove")
+  {
+    const offense = selectDefaultOffense(snapshot);
+    if (snapshot.attackKind !== "melee" || isUnarmedAttack(snapshot) || !offense || !chooseWeapon(offense))
+      return "Rycerski Ruch wymaga ciosu wręcz z kością broni.";
   }
   if (snapshot && maneuver.warrior === "piercingStrike" && snapshot.attackKind !== "melee")
     return "Przebijające Uderzenie wymaga ciosu wręcz.";
@@ -62,14 +79,26 @@ export function ruleNotes(snapshot: CombatantSnapshot, opponent?: CombatantSnaps
   });
   for (const maneuver of snapshot.maneuvers)
   {
-    const reason = maneuverOmission(maneuver, snapshot);
+    const reason = maneuver.warrior === "boxerGuard" && opponent && !isUnarmedAttack(opponent)
+      ? "Garda Pięściarza wymaga ataku bez broni. Sprawdź deklarację przy profilu przeciwnika."
+      : maneuverOmission(maneuver, snapshot);
+    if (!reason && maneuver.warrior === "boxerGuard" && martialValue(snapshot.skills.attributes.martialArt) <= 0)
+      notes.push({
+        name: maneuver.name, grade: maneuver.grade, area: "cost", support: "partial",
+        reason: "Garda Pięściarza wymaga dodatniej Walki Wręcz z premią w chwili reakcji. Premia do testu się nie liczy.",
+      });
+    if (!reason && maneuver.warrior === "steelClad" && (selectDefaultDefense(snapshot)?.protection ?? 0) < STEEL_PROTECTION_COST)
+      notes.push({
+        name: maneuver.name, grade: maneuver.grade, area: "cost", support: "partial",
+        reason: `Profil ma za mało ochrony pancerza. Zakuty W Stal wymaga ${STEEL_PROTECTION_COST} niewydanych punktów w chwili reakcji. Inne redukcje się nie liczą.`,
+      });
     if (!reason && maneuver.warrior === "preciseStrike" && maneuver.grade >= 3 &&
       snapshot.attackKind === "melee" && snapshot.followUpStrike)
       notes.push({
         name: maneuver.name, grade: maneuver.grade, area: "doubles", support: "partial",
         reason: "Po przerzucie broni Lab nie przenosi wolnego przerzutu na nową kość z Ciosu za ciosem. Sprawdź ten przypadek ręcznie.",
       });
-    if (!reason && maneuver.warrior === "guard" && snapshot.maneuvers.some(other =>
+    if (!reason && (maneuver.warrior === "guard" || maneuver.warrior === "boxerGuard") && snapshot.maneuvers.some(other =>
       other.simulatable !== false && flattenEffects(other.effects).some(effect => effect.type === "damage")))
       notes.push({
         name: maneuver.name, grade: maneuver.grade, area: "cost", support: "partial",

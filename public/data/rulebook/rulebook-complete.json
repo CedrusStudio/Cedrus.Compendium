@@ -199,7 +199,7 @@
             {
               "type": "paragraph",
               "id": "paragraph-2",
-              "content": "Postać oszołomiona traci możliwość wykonywania wszelkiego rodzaju manewrów oraz jest niezdolna do używania postaw oraz połowę parowania, uników i blokowania oraz 1 kość broni. Dodatkowo zamienia kości broni w kości obrażeń."
+              "content": "Postać oszołomiona nie wykonuje manewrów i nie korzysta z postawy. Zachowuje niezależny stan. Ma połowę parowania, uników i blokowania, zaokrąglając każdą wartość w dół. Przed zastosowaniem Niewrażliwości atakujący wybiera i traci jedną kość broni, nawet widmową. Pozostałe kości zachowują premie, ale nie dają krytyków. Oszołomienie na jedną turę trwa do końca najbliższej własnej tury celu, również gdy właśnie ona trwa."
             }
           ]
         },
@@ -211,7 +211,7 @@
             {
               "type": "paragraph",
               "id": "paragraph-4",
-              "content": "Postać jest nieprzytomna."
+              "content": "Postać ogłuszona jest nieprzytomna. Nie wykonuje akcji ani reakcji, nie korzysta z postawy, parowania, uników i blokowania. Zachowuje niezależny stan i bierną ochronę. Ogłuszenie na jedną turę trwa do końca najbliższej własnej tury celu, również gdy właśnie ona trwa."
             }
           ]
         },
@@ -410,7 +410,7 @@
           ]
         }
       ],
-      "lastModified": "2025-11-11T09:57:04.631Z"
+      "lastModified": "2026-12-23T08:50:27.756Z"
     },
     {
       "id": "section-podstawy-punkty-umiejetnosci",
@@ -794,17 +794,17 @@
         {
           "type": "paragraph",
           "id": "paragraph-1",
-          "content": "**Runda** składa się z **tur**, w których postacie wykonują swoje **akcje** zgodnie z ustaloną inicjatywą. W swojej turze postać może wykonać jedną akcję **standardową**, jedną akcję **natychmiastową** fizyczną, jedną akcję **natychmiastową** magiczną i jedną akcję **nadnatychmiastową** lub jedną akcję **całorundową** i jedną akcję **nadnatychmiastową**."
+          "content": "**Runda** składa się z **tur** rozgrywanych zgodnie z inicjatywą. Na początku rundy każda postać odnawia całą pulę akcji. W rundzie możesz wykonać po jednej akcji standardowej, natychmiastowej fizycznej, natychmiastowej magicznej i nadnatychmiastowej albo jedną akcję całorundową i jedną nadnatychmiastową. Nie zamieniasz akcji na inne rodzaje."
         },
         {
           "type": "paragraph",
           "id": "paragraph-2",
-          "content": "W akcji standardowej można przykładowo wykonać atak z manewrem, zaatakować mocą wraz z zaklęciami. W akcji standardowej możesz jednocześnie wykonywać działania i poruszać się, chyba że działanie jest sprzeczne z jednoczesnym poruszaniem się."
+          "content": "W jednej akcji standardowej możesz wykonać atak bronią ze standardowym manewrem albo atak mocą ze standardowym zaklęciem. Możesz przy tym się poruszać, o ile działanie na to pozwala. Akcja całorundowa wyklucza oba zestawy."
         },
         {
           "type": "paragraph",
           "id": "paragraph-3",
-          "content": "W akcji natychmiastowej fizycznej zazwyczaj stosuje się manewry obronne, w akcji natychmiastowej magicznej zwykle jest to zaklęcie obronne. Czasami akcją natychmiastową może być dodatkowe działanie ofensywne. W tej akcji można jednocześnie coś powiedzieć chyba, że podejmowana akcja jest sprzeczna z jednoczesnym mówieniem. Można jednocześnie wykonać akcję natychmiastową fizyczną i magiczną - na przykład fizyczny unik i wzniesienie bariery."
+          "content": "Z tej samej puli korzystasz przed swoją turą, w jej trakcie i po niej. Na przykład reakcja fizyczna przed własną turą zużywa akcję natychmiastową fizyczną na tę rundę. Nadal możesz jednocześnie użyć reakcji magicznej, np. wznieść barierę. Akcja natychmiastowa może też być ofensywna. Możesz przy tym mówić, jeżeli działanie na to pozwala."
         },
         {
           "type": "paragraph",
@@ -813,7 +813,7 @@
         }
       ],
       "subsections": [],
-      "lastModified": "2025-11-11T09:57:04.634Z"
+      "lastModified": "2026-12-23T08:50:27.756Z"
     },
     {
       "id": "section-podstawy-testy",
@@ -1535,7 +1535,7 @@
             {
               "type": "paragraph",
               "id": "paragraph-1",
-              "content": "Określa poziom umiejętności w walce bez broni. Walka Wręcz daje premie do parowania i obrażeń w walce bez broni, jednak uzbrojone postacie atakujące nieuzbrojoną osobą otrzymują dodatkową kość broni. Należy pamiętać, że walcząc wręcz nie otrzymuje się premii z fechtunku do parowania."
+              "content": "Walka Wręcz określa umiejętność walki bez broni. Jej wartość wraz z premią, bez premii do testu, dolicz raz do parowania i do obrażeń ciosu bez broni. Nie doliczaj wtedy Fechtunku do parowania. W zwarciu uzbrojony atakujący przeciw nieuzbrojonemu wybiera dodatkową kość broni albo obrażeń z istniejących pul swojego ataku."
             },
             {
               "type": "paragraph",
@@ -1550,7 +1550,7 @@
             {
               "type": "paragraph",
               "id": "paragraph-4",
-              "content": "Przeciwnik niemogący używać walki bronią, ani walki wręcz przeciw osobie używającej walkę wręcz jest uznawany za nieuzbrojonego. Wtedy osoba walcząca wręcz otrzymuje dodatkową kość broni. Są to przypadki gdy przeciwnik jest na przykład unieruchomiony, powalony i niemogący się bronić, niewalczący czy oszołomiony."
+              "content": "Przeciwnika, który nie może ani użyć broni, ani walczyć bez broni, traktuj jak nieuzbrojonego na potrzeby dodatkowej kości atakującego. Tak jest przy ogłuszeniu. Samo oszołomienie, obalenie lub unieruchomienie nie wystarcza."
             }
           ],
           "subsections": [],
@@ -1670,7 +1670,7 @@
           "lastModified": "2025-11-11T09:57:04.643Z"
         }
       ],
-      "lastModified": "2025-11-11T09:57:04.640Z"
+      "lastModified": "2026-12-23T09:00:53.485Z"
     },
     {
       "id": "section-system-walki-mechanika-walki",
@@ -1779,7 +1779,7 @@
             {
               "type": "paragraph",
               "id": "paragraph-1",
-              "content": "Każda postać ma określoną szansę trafienia krytycznego i siłę trafienia krytycznego. Bazowo każda postać ma szansę trafienia krytycznego równa 0 i siłę trafienia krytycznego równą 1. Oznacza to, że gdy na kości broni wypadnie maksymalne oczko, to dodatkowo postać zadaje 1 obrażenie. Trafienie krytyczne występuje gdy na kości broni wypadnie oczko, które jest równe maksymalnej wartości minus szansa trafienia krytycznego. Przykładowo niech postać ma kość broni k12 i szanse trafienia krytycznego 3 oraz siłę trafienia krytycznego 5. Wtedy jeśli na tej kości wypadnie 9,10,11 lub 12, to dodatkowo postać zadaje 5 obrażeń."
+              "content": "Bazowa szansa trafienia krytycznego wynosi 0, a siła trafienia krytycznego 1. Na każdej kości broni wynik równy maksimum kości pomniejszonemu o szansę trafienia krytycznego lub wyższy dodaje do obrażeń siłę trafienia krytycznego. Na k12 przy szansie 3 i sile krytyka 5 wynik 9, 10, 11 lub 12 daje dodatkowe 5 obrażeń."
             },
             {
               "type": "paragraph",
@@ -1815,7 +1815,7 @@
           "lastModified": "2025-11-11T09:57:04.644Z"
         }
       ],
-      "lastModified": "2025-11-11T09:57:04.648Z"
+      "lastModified": "2026-12-23T08:50:27.756Z"
     },
     {
       "id": "section-system-walki-ataki-dystansowy",
@@ -2281,7 +2281,7 @@
             {
               "type": "paragraph",
               "id": "paragraph-1",
-              "content": "Odporność jest to wartość, od której w pierwszej kolejności odejmowane są obrażenia jakiegokolwiek rodzaju poza obrażeniami śmiertelnymi i nieuchronnymi. Dopiero nadmiar obrażeń przechodzi na redukcję. W każdej rundzie odporność jest odejmowana od obrażeń pierwszych 6 źródeł obrażeń (chyba, że mistrz gry postanowi inaczej). Stąd odporność można traktować jako redukcję na każde źródło do 6 źródeł obrażeń. Przykładowo jeśli podmiot jest atakowany przez 3 wrogów i ma 5 odporności, to na każdy atak przeciwnika zadaje 5 obrażeń mniej."
+              "content": "W każdej rundzie odejmij Odporność od każdego z pierwszych sześciu źródeł dodatnich obrażeń, chyba że mistrz gry postanowi inaczej. Obrażenia śmiertelne i nieuchronne pomijają Odporność i nie zużywają jej limitu. Cios z dodatkami to jedno źródło. Dopiero nadmiar przechodzi na redukcję. Przy Odporności 5 każdy z trzech osobnych ataków zadaje o maksymalnie 5 obrażeń mniej."
             }
           ],
           "subsections": [],
@@ -2297,7 +2297,7 @@
             {
               "type": "paragraph",
               "id": "paragraph-1",
-              "content": "Całkowita redukcja jest sumą redukcji pochodzących z poszczególnych źródeł jak uniki, parowanie, blokowanie, redukcja ze zbroi czy magii. Jeśli przeciwnik zadaje zwyczajne obrażenia (w przypadku gdy nie posiada się odporności), to od całkowitej redukcji odejmuje się zadane obrażenia. Nadmiar przechodzi w bariery, a jeśli ich nie ma to w zdrowie. Niedomiar pozostaje jako redukcja przeciwko kolejnym źródłom obrażeń. W zależności od rodzaju obrażeń część redukcji jest pominięta. Przykładowo dla obrażeń bezpośrednich do redukcji przeciwko tym obrażeniom nie są wliczane parowanie i uniki."
+              "content": "Po Odporności zastosuj niewykorzystane w tej rundzie punkty redukcji. Zwyczajne obrażenia korzystają z pełnej obrony. Blokowalne pomijają parowanie i uniki, a bezpośrednie pomijają też blokowanie. Niewykorzystana redukcja pozostaje na dalsze ataki w tej rundzie. Nadmiar obrażeń przechodzi na barierę, a potem na PŻ."
             },
             {
               "type": "paragraph",
@@ -2346,12 +2346,12 @@
             {
               "type": "paragraph",
               "id": "paragraph-1",
-              "content": "Parowanie jest związane z tym jak bardzo postać potrafi wykorzystywać swoją broń do obrony. Stąd jest to składowa całkowitej redukcji, lecz nie redukcji bezpośredniej czy blokowalnej. Parowanie jest rodzajem redukcji, który jako jeden z pierwszych (na równi z unikami) jest brany pod uwagę przy obrażeniach. Parowanie jest związane głównie z fechtunkiem w następujący sposób:"
+              "content": "Parowanie jest częścią całkowitej redukcji i działa na zwyczajne obrażenia. Decydujesz, czy najpierw zużywasz parowanie, czy uniki. Ani parowanie, ani uniki nie zmniejszają obrażeń blokowalnych i bezpośrednich."
             },
             {
               "type": "paragraph",
               "id": "paragraph-2",
-              "content": "Parowanie = fechtunek + inne"
+              "content": "Parowanie to Fechtunek i pozostałe premie. Gdy walczysz bez broni, zamiast Fechtunku stosujesz Walkę Wręcz."
             }
           ],
           "subsections": [],
@@ -2404,7 +2404,7 @@
           "lastModified": "2025-11-11T09:57:04.646Z"
         }
       ],
-      "lastModified": "2025-11-11T09:57:04.646Z"
+      "lastModified": "2026-12-23T08:50:27.756Z"
     },
     {
       "id": "section-system-walki-style-walki",
@@ -2490,16 +2490,138 @@
         {
           "type": "paragraph",
           "id": "paragraph-1",
-          "content": "Manewry są używane przez wojowników aby wyprowadzać różnorodne ataki i chronić się przed obrażeniami. Każda postać może w jednej turze wykonać 1 manewr zwyczajny, 1 manewr natychmiastowy i 1 manewr nadnatychmiastowy. Manewry natychmiastowe można stosować w dowolnej chwili - nawet po podliczeniu obrażeń przeciwnika w jego ataku, chyba że manewr mówi inaczej. Manewry nadnatychmiastowe można stosować w każdym momencie podyktowanym przez kryteria tego manewru."
+          "content": "Manewry korzystają z puli akcji na całą rundę. Standardowy manewr dołączasz do ataku. Zsumuj jego premię z obrażeniami ciosu. Obrońca reaguje przed rozliczeniem ataku, po czym stosuje obronę raz do całości. Tylko wyraźny wyjątek tworzy osobny atak z własną możliwością reakcji. Na reakcję nie odpowiada się kolejną reakcją. Jeżeli manewr wskazuje inny moment, np. przerzut po zobaczeniu kości, stosuj jego opis."
         },
         {
           "type": "paragraph",
           "id": "paragraph-2",
-          "content": "Każdy manewr ma swój czas odnowienia. Po użyciu manewru, ponowne jego użycie będzie możliwe za ilość rund równą czasowi odnowienia. Ikona walki symbolizuje oznacza, że manewru można użyć raz na walkę."
+          "content": "Czas odnowienia liczy się w rundach od użycia manewru. Jeśli wynosi 1, możesz ponownie użyć manewru w następnej rundzie. Ikona walki oznacza jedno użycie na całą walkę. Wymogi nauki, np. ranga tarczy, nie zastępują warunku używania danego wyposażenia w walce."
         }
       ],
-      "subsections": [],
-      "lastModified": "2025-11-11T09:57:04.652Z"
+      "subsections": [
+        {
+          "id": "subsection-cios-i-dodatki",
+          "title": "Cios i dodatki do obrażeń",
+          "anchor": "cios-i-dodatki",
+          "slug": "cios-i-dodatki",
+          "category": "system-walki",
+          "content": [
+            {
+              "type": "paragraph",
+              "id": "paragraph-1",
+              "content": "**Rycerski Ruch** raz na walkę dodaje do najbliższego ciosu w zwarciu jedną kość wybranej broni. Nawet przy dwóch broniach wybiera atakujący. Kość zachowuje premie, zasady krytyka i właściwość widmową wybranej broni. Podlega Niewrażliwości tak jak inne kości tej broni."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-2",
+              "content": "**Przebijające Uderzenie I–III** dołącza do ciosu wręcz test Fechtunku z modyfikatorem 0, +1 lub +2. Obrońca używa Fechtunku, a od II rangi przed rzutem może wybrać Fortel. Dodaj do ciosu 1 obrażenie za każde pełne 2 punkty przewagi. Przy remisie lub porażce pozostaje zwykły cios."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-3",
+              "content": "**Chwytne Szpony** dodają do ciosu po 1 obrażeniu za każdą kość broni i obrażeń z aktualnych profili obu stron. Licz kości po oszołomieniu i Niewrażliwości, w tym widmowe, bez tymczasowych kości. Gdy każda strona ma po dwie kości broni i jednej obrażeń, premia wynosi +6."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-4",
+              "content": "**Odwet I–III** daje +1, +2 lub +3 do ataku przeciw przeciwnikowi, przez którego straciłeś PŻ. Sama utrata bariery nie wystarcza. Deklaracja zużywa uprawnienie także przy chybieniu. Kolejne użycie wymaga ponownego zranienia przez tego przeciwnika."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-5",
+              "content": "**Zapał Wojownika** daje po +1 za każdą rzeczywiście rzucaną kość broni i obrażeń. Licz także kości drugiej broni, widmowe i dodatkowe, każdą raz. **Skupienie na Broni** działa osobno na każdą rzuconą kość broni fizycznej, także widmowej i dystansowej, bez kości obrażeń i czarów."
+            }
+          ]
+        },
+        {
+          "id": "subsection-tarcze-i-pancerz",
+          "title": "Tarcze i pancerz",
+          "anchor": "tarcze-i-pancerz",
+          "slug": "tarcze-i-pancerz",
+          "category": "system-walki",
+          "content": [
+            {
+              "type": "paragraph",
+              "id": "paragraph-1",
+              "content": "**Atak Tarczą I–III** wymaga używanej tarczy. Do ciosu wręcz wykonaj test Siły z modyfikatorem −1, 0 lub +1. Obrońca przed rzutem wybiera Siłę albo Zręczność. Po wygranej dodaj do ciosu 1 obrażenie oraz 1 za każdy punkt przewagi. Przy remisie lub przegranej wykonaj zwykły cios."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-2",
+              "content": "Przy przewadze co najmniej 8 po rozliczeniu ciosu obrońca sprawdza **Zachowanie Równowagi**, nawet jeśli nie stracił PŻ. Rzuca kością z premią z karty, a bez tej umiejętności k6 bez premii. Musi przekroczyć ST równy przewadze. Przy wyniku równym ST lub niższym zostaje obalony. Przy przewadze 8 potrzeba wyniku co najmniej 9."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-3",
+              "content": "**Podkulenie Ogona I–III** wymaga używanej tarczy. Wykonaj manewr w akcji standardowej razem ze zwykłym atakiem. Dodaj +2, +3 lub +4 do blokowania do końca tej rundy. Premia sumuje się z Nagłą Zasłoną."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-4",
+              "content": "**Nagła Zasłona I–III** raz na walkę pozwala z używaną tarczą zareagować na atak, który można blokować, lub na fizyczny strzał. Do końca rundy zwiększ blokowanie o 1, 2 lub 3 i Refleks przeciw fizycznym strzałom o 1. Strzały nadal pomijają blok. Premia do Refleksu nie zwiększa ST odległości."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-5",
+              "content": "**Zakuty W Stal** wymaga założonej ciężkiej zbroi i co najmniej 10 niewykorzystanych punktów ochrony pancerza. Raz na walkę możesz w reakcji od bieżącego ataku do końca rundy zmniejszyć pulę ochrony pancerza o 10 i zyskać 1 punkt Niewrażliwości."
+            }
+          ]
+        },
+        {
+          "id": "subsection-gardy",
+          "title": "Gardy",
+          "anchor": "gardy",
+          "slug": "gardy",
+          "category": "system-walki",
+          "content": [
+            {
+              "type": "paragraph",
+              "id": "paragraph-1",
+              "content": "**Garda I–III** pozwala w reakcji na atak, który można parować, zwiększyć parowanie do końca rundy o aktualny Fechtunek z premią, bez premii do testu. Odejmij tę samą wartość od obrażeń najbliższego własnego ataku fizycznego, również w kolejnej rundzie. Chybienie zużywa karę."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-2",
+              "content": "**Garda Pięściarza I–III** działa tylko przeciw atakom bez broni. Wymaga dodatniej wartości Walki Wręcz z premią, bez premii do testu. Przy zerze lub wartości ujemnej nie możesz użyć tej Gardy. Oblicz premię do parowania i karę do najbliższego ataku fizycznego jak w Gardzie, zastępując Fechtunek Walką Wręcz. Premia jest dodatkowa względem zwykłego parowania."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-3",
+              "content": "**Tajna Garda** raz na walkę podwaja do końca rundy całe aktualne parowanie z premiami. Odejmij zużyte już punkty. Jeśli parowanie wynosi 8 i wydano 3, zostaje 13. Gdy leżysz, najpierw oblicz połowę parowania w dół. Z 5 zostają 2, które Tajna Garda podwaja do 4. Wykluczenie Gardy Fechmistrza dotyczy nauki."
+            }
+          ]
+        },
+        {
+          "id": "subsection-wspolny-rzut-i-przerzuty",
+          "title": "Wspólny rzut i przerzuty",
+          "anchor": "wspolny-rzut-i-przerzuty",
+          "slug": "wspolny-rzut-i-przerzuty",
+          "category": "system-walki",
+          "content": [
+            {
+              "type": "paragraph",
+              "id": "paragraph-1",
+              "content": "**Zamaszysty Cios I–III** obejmuje od dwóch do odpowiednio dwóch, trzech lub czterech wrogów w zasięgu, licząc pierwszy cel. Rzuć kośćmi broni i obrażeń raz. Wyznacz jedną losową kolejność kości innych niż widmowe. Dla każdego celu pomiń z jej początku tyle kości, ile wynosi jego Niewrażliwość, wraz z premiami i krytykami tych kości. Kości widmowe pozostają."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-2",
+              "content": "Rozlicz obronę i pełną utratę bariery oddzielnie dla każdego celu. Dopiero pozostałą utratę PŻ każdego przeciwnika, również pierwszego, podziel przez dwa i zaokrąglij w dół."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-3",
+              "content": "**Echo Ciosu** wybierasz przed rzutem, rzucasz wybraną kością dwa razy i zatrzymujesz lepszy wynik. **Precyzyjny Cios I–IV** pozwala po rzucie, przed obroną, przerzucić odpowiednio jedną kość obrażeń, jedną kość broni lub obrażeń, po jednej z obu grup albo dwie dowolne kości z tych grup. Obowiązuje ostatni rzut, nawet gorszy."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-4",
+              "content": "Oba manewry dotyczą fizycznych ciosów i strzałów. Obejmują kości broni i obrażeń, także widmowe i dodatkowe. Nie obejmują testu trafienia ani zaklęć."
+            }
+          ]
+        }
+      ],
+      "lastModified": "2026-12-23T09:00:53.485Z"
     },
     {
       "id": "section-system-walki-postawy",
@@ -2589,16 +2711,16 @@
         {
           "type": "paragraph",
           "id": "paragraph-1",
-          "content": "Najczęściej postać zostaje obalona gdy w wyniku przegranego testu siłowego jej inicjatywa spadnie poniżej 0. Wtedy traci jedną rundę na podniesienie się i ponawia test inicjatywy w celu określenia kolejności. Obalona postać traci połowę uników i połowę parowania (zaokrąglone do dołu) oraz wszystkie ataki w zwarciu wymierzone w tą postać otrzymują dodatkową kość broni. Testy siłowe postaci obalonej przeciwko osobie stojącej są wykonywane z połową modyfikatora (zaokrąglone do dołu, chyba że mistrz gry postanowi inaczej), stąd łatwiej jest utrzymać obaloną postać na ziemi. Ataki postaci obalonej, które są w stanie sięgnąć wroga i są wykonalne są wykonywane z jedną kością broni mniej (chyba, że mistrz gry postanowi inaczej)."
+          "content": "Gdy w wyniku przegranego testu siłowego inicjatywa postaci spadnie poniżej 0 lub nakazuje to osobna reguła, postać zostaje obalona. Traci najbliższą własną turę na wstanie. Na jej końcu wstaje i ponownie rzuca na inicjatywę. Nowy wynik określa kolejność od następnej rundy. Pozostali zachowują swoje wyniki."
         },
         {
           "type": "paragraph",
           "id": "paragraph-2",
-          "content": "Inne przypadki upadków przeprowadza się poprzez testy zachowania równowagi o ST ustalonej przez mistrza gry."
+          "content": "Leżąca postać może reagować. Zachowuje połowę parowania i połowę uników, zaokrąglając w dół. Blokowanie pozostaje bez zmian. Każdy atak w zwarciu przeciw niej zyskuje kość broni. W teście siłowym przeciw stojącemu przeciwnikowi leżący stosuje połowę modyfikatora w dół, chyba że mistrz gry postanowi inaczej. Jeśli leżący może wykonać atak i dosięgnąć wroga, traci w tym ataku jedną kość broni, chyba że mistrz gry postanowi inaczej. W innych przypadkach upadku mistrz gry określa ST Zachowania Równowagi."
         }
       ],
       "subsections": [],
-      "lastModified": "2025-11-11T09:57:04.648Z"
+      "lastModified": "2026-12-23T08:50:27.756Z"
     },
     {
       "id": "section-system-walki-szarza",
@@ -2657,11 +2779,11 @@
         {
           "type": "paragraph",
           "id": "paragraph-1",
-          "content": "Walcząc z przeciwnikiem, który nie posiada broni otrzymujemy dodatkową kość broni lub obrażeń (do wyboru). Osoba bez broni nie otrzymuje premii z fechtunku do parowania, ale otrzymuje premię z walki wręcz do parowania i obrażeń."
+          "content": "W zwarciu tylko uzbrojony atakujący przeciw nieuzbrojonemu otrzymuje jedną dodatkową kość. Wybiera kość broni albo obrażeń z istniejących pul ataku. Bez puli kości obrażeń może wybrać tylko kość broni. Dla tej premii uznaj przeciwnika z bronią za nieuzbrojonego tylko wtedy, gdy nie może użyć broni ani walczyć bez niej. Samo oszołomienie lub obalenie nie wystarcza. Gdy obie strony walczą bez broni, żadna nie dostaje tej kości. Osoba bez broni dodaje Walkę Wręcz do parowania zamiast Fechtunku oraz raz do obrażeń ciosu. Premia z Defensywnej Walki Wręcz obowiązuje tylko wtedy, gdy obie strony walczą bez broni."
         }
       ],
       "subsections": [],
-      "lastModified": "2025-11-11T09:57:04.650Z"
+      "lastModified": "2026-12-23T09:00:53.485Z"
     },
     {
       "id": "section-system-walki-zwarcie-w-walce",
@@ -3133,7 +3255,7 @@
             {
               "type": "paragraph",
               "id": "paragraph-1",
-              "content": "Przeżywalność to całkowita ilość obrażeń jakie postać jest w stanie przyjąć **poniżej** zera wciąż walcząc. Jeśli postać otrzymuje obrażenia, które sprowadzają jej życie poniżej zera, to zazwyczaj postać pada nieprzytomna lub jest niezdolna do walki. Jednakże dodatkowe zdolności mogą pozwolić postaci dalej walczyć aż do progu przeżywalności."
+              "content": "Postać z dodatnią Przeżywalnością i Determinacją może dalej walczyć przy 0 PŻ i poniżej zera, aż do ujemnej wartości Przeżywalności włącznie. Przy Przeżywalności 5 może walczyć przy −5 PŻ, a przy −6 PŻ wypada z walki. Gdy którakolwiek z tych cech wynosi 0, postać wypada z walki już przy 0 PŻ."
             }
           ],
           "subsections": [],
@@ -3150,14 +3272,14 @@
             {
               "type": "paragraph",
               "id": "paragraph-1",
-              "content": "Determinacja to ilość rund, które postać jest w stanie walczyć ze zdrowiem pomiędzy zerem a przeżywalnością. Jeśli ilość rund przekracza determinację, postać pada nieprzytomna i w zależności od okoliczności traci przytomność albo umiera."
+              "content": "Determinacja określa liczbę własnych tur, które postać może zakończyć przy 0 PŻ lub mniej w granicach Przeżywalności. Liczy się także tura, w której postać spadła do 0 PŻ. Przy Determinacji 2 postać wypada z walki z końcem drugiej takiej tury. Uleczenie do dodatnich PŻ zeruje licznik."
             }
           ],
           "subsections": [],
           "lastModified": "2025-11-11T09:57:04.658Z"
         }
       ],
-      "lastModified": "2025-11-11T09:57:04.655Z"
+      "lastModified": "2026-12-23T08:50:27.756Z"
     },
     {
       "id": "section-zdrowie-i-regeneracja-poziom-leczenia",
@@ -4138,5 +4260,5 @@
     }
   ],
   "version": "1.0",
-  "lastUpdated": "2026-07-20T06:15:39.982Z"
+  "lastUpdated": "2026-12-23T09:00:53.699Z"
 }

@@ -629,7 +629,7 @@
             {
               "type": "paragraph",
               "id": "paragraph-1",
-              "content": "Określa poziom umiejętności w walce bez broni. Walka Wręcz daje premie do parowania i obrażeń w walce bez broni, jednak uzbrojone postacie atakujące nieuzbrojoną osobą otrzymują dodatkową kość broni. Należy pamiętać, że walcząc wręcz nie otrzymuje się premii z fechtunku do parowania."
+              "content": "Walka Wręcz określa umiejętność walki bez broni. Jej wartość wraz z premią, bez premii do testu, dolicz raz do parowania i do obrażeń ciosu bez broni. Nie doliczaj wtedy Fechtunku do parowania. W zwarciu uzbrojony atakujący przeciw nieuzbrojonemu wybiera dodatkową kość broni albo obrażeń z istniejących pul swojego ataku."
             },
             {
               "type": "paragraph",
@@ -644,7 +644,7 @@
             {
               "type": "paragraph",
               "id": "paragraph-4",
-              "content": "Przeciwnik niemogący używać walki bronią, ani walki wręcz przeciw osobie używającej walkę wręcz jest uznawany za nieuzbrojonego. Wtedy osoba walcząca wręcz otrzymuje dodatkową kość broni. Są to przypadki gdy przeciwnik jest na przykład unieruchomiony, powalony i niemogący się bronić, niewalczący czy oszołomiony."
+              "content": "Przeciwnika, który nie może ani użyć broni, ani walczyć bez broni, traktuj jak nieuzbrojonego na potrzeby dodatkowej kości atakującego. Tak jest przy ogłuszeniu. Samo oszołomienie, obalenie lub unieruchomienie nie wystarcza."
             }
           ],
           "subsections": [],
@@ -764,7 +764,7 @@
           "lastModified": "2025-11-11T09:57:04.643Z"
         }
       ],
-      "lastModified": "2025-11-11T09:57:04.640Z"
+      "lastModified": "2026-12-23T09:00:53.485Z"
     }
   ]
 }

@@ -4,7 +4,7 @@ import type { CombatLogBuilder } from "./CombatLog";
 import { activeBuffProfiles, type CombatantRuntime } from "./CombatState";
 import { effectiveSkills } from "./buffs";
 import { opponentPerkTrigger } from "./opponentMemory";
-import { prepareTestRoll, resolveContestedTest } from "./resolveContestedTest";
+import { expectedContestValue, prepareTestRoll, resolveContestedTest } from "./resolveContestedTest";
 
 const fencing: SkillRef = { group: "attributes", key: "fencing" };
 const artifice: SkillRef = { group: "attributes", key: "artifice" };
@@ -35,19 +35,7 @@ export function expectedPiercingBonus(actor: CombatantRuntime, opponent: Combata
   const test = contest(grade);
   const a = prepareTestRoll(skills(actor), test.attacker);
   const b = prepareTestRoll(skills(opponent), test.defender);
-  const samplesA = Math.min(32, 2 * a.grade);
-  const samplesB = Math.min(32, 2 * b.grade);
-  let total = 0;
-  for (let i = 0; i < samplesA; i++)
-  {
-    const attack = a.value + Math.floor((i + 0.5) * 2 * a.grade / samplesA);
-    for (let j = 0; j < samplesB; j++)
-    {
-      const defense = b.value + Math.floor((j + 0.5) * 2 * b.grade / samplesB);
-      total += bonus(attack - defense);
-    }
-  }
-  return total / (samplesA * samplesB);
+  return expectedContestValue(a, b, bonus);
 }
 
 /** Only the pending blow receives the bonus. The test itself never deals damage. */

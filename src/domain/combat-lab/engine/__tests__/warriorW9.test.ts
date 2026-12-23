@@ -60,7 +60,7 @@ describe("W9 defensive windows", () =>
   {
     for (const kind of ["rangedMagic", "rangedPhysical"] as const)
     {
-      const log = runCombat({ ...foe, attackKind: kind }, actor, { seed: 4, policyB: valuePolicy, maxRounds: 2 });
+      const log = runCombat({ ...foe, attackKind: kind }, actor, { seed: 4, policyB: scriptedPolicy([cover.name]), maxRounds: 2 });
       const incoming = log.events.filter(e => e.kind === "rangedAttack" && e.targetId === actor.id);
       expect(log.events.filter(e => e.kind === "reaction")).toMatchObject([{ coverBlock: 3, cooldown: 0 }]);
       expect(incoming[1]).not.toHaveProperty("stWithoutCover");
@@ -76,7 +76,7 @@ describe("W9 defensive windows", () =>
     const shot = { ...foe, attackKind: "rangedPhysical" as const };
     const trial = (precision: number, distanceST: number) => runCombat({
       ...shot, precision: stat(precision),
-    }, actor, { seed: 4, policyB: valuePolicy, maxRounds: 1, distanceST })
+    }, actor, { seed: 4, policyB: scriptedPolicy([cover.name]), maxRounds: 1, distanceST })
       .events.filter(e => e.kind === "rangedAttack").find(e => e.targetId === actor.id);
     const face = trial(0, 5)!.attackRoll;
     const stopped = trial(9 - face, 5)!;

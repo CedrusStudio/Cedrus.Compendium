@@ -24,6 +24,8 @@ import { selectDefaultOffense, type AttackKind } from "@/domain/combat-lab/engin
 import { toManeuverDefinition } from "@/domain/combat-lab/effects/ManeuverDefinition";
 import { duelManeuver } from "@/domain/combat-lab/engine/ruleCoverage";
 import { isGraspingClaws } from "@/domain/combat-lab/engine/graspingClaws";
+import { defensiveMartialRank } from "@/domain/combat-lab/engine/unarmed";
+import type { DamageOffense } from "@/domain/characters/combat/Offense";
 import { canFocusOffense, readWarriorPerks } from "@/domain/characters/combat/warriorPerks";
 import { flattenEffects, type Effect } from "@/domain/combat-lab/effects/Effect";
 import { Card, CardContent, CardHeader, CardTitle } from "@/common/components/ui/card";
@@ -46,6 +48,17 @@ const SHIELD_ANSWERS = [
   { id: "no-shield", label: "Nie używa tarczy", usesShield: false },
 ] as const;
 
+const KNIGHT_WEAPONS = {
+  auto: "Automatycznie (najlepsza kość)",
+  leadingWeapon: "Broń główna",
+  secondaryWeapon: "Broń dodatkowa",
+} as const;
+
+function hasDice(pool: DamageOffense | undefined): boolean
+{
+  return !!pool && pool.amount > 0 && pool.grade > 0;
+}
+
 export type CombatantPickerProps =
 {
   title: string;
@@ -57,10 +70,14 @@ export function CombatantPicker({ title, value, onChange }: CombatantPickerProps
 {
   const [search, setSearch] = useState("");
   const shieldId = useId();
+  const knightWeaponId = useId();
+  const unarmedHelpId = useId();
+  const unarmedAdvantageId = useId();
   const focusId = useId();
   const clawsId = useId();
   const attackKindId = useId();
   const offenseProfileId = useId();
+  const defenseProfileId = useId();
   const [tempKind, setTempKind] = useState<TempBuffKind>("damage");
   const [tempValue, setTempValue] = useState(1);
   const { characters } = useSearchCharactersSummary(search, emptyUlid);
@@ -68,23 +85,48 @@ export function CombatantPicker({ title, value, onChange }: CombatantPickerProps
   const { specifications } = usePowerSpecifications(character);
   const requiresNoShield = (effects: Effect[]) =>
     flattenEffects(effects).some(effect => effect.type === "stat" && effect.requiresNoShield);
-  const hasCover = character?.maneuvers?.some(m => duelManeuver(toManeuverDefinition(m)).warrior === "suddenCover");
+  const maneuvers = character?.maneuvers.map(m => duelManeuver(toManeuverDefinition(m))) ?? [];
+  const shieldManeuverNames = [...new Set(maneuvers
+    .filter(({ warrior }) => warrior === "suddenCover" || warrior === "shieldAttack" || warrior === "tailTuck")
+    .map(m => m.name))];
+  const hasSteelClad = maneuvers.some(({ warrior }) => warrior === "steelClad");
+  const hasKnightlyMove = maneuvers.some(({ warrior }) => warrior === "knightlyMove");
   const requiresUnshielded = [value?.state, value?.stance, ...(value?.stanceRepertoire ?? [])]
     .some(mode => mode && Object.values(mode.variantsByGrade).some(requiresNoShield))
     || character?.maneuvers?.some(m => m.simulatable !== false && requiresNoShield(m.effects ?? []));
-  const showShieldChoice = hasCover || requiresUnshielded;
+  const showShieldChoice = shieldManeuverNames.length > 0 || requiresUnshielded;
   const focusGrade = readWarriorPerks(character?.perks ?? []).weaponFocus;
-  const offenseId = character?.offenses.find(o => o.id === value?.offenseId)?.id
-    ?? (character ? selectDefaultOffense(character)?.id : undefined);
+  const offense = character?.offenses.find(o => o.id === value?.offenseId)
+    ?? (character ? selectDefaultOffense(character) : undefined);
+  const offenseId = offense?.id;
   const hasUniqueOffense = canFocusOffense(character?.offenses ?? [], offenseId);
-  const showClawsChoice = value?.attackKind === "melee" && character?.id === value.characterId
-    && hasUniqueOffense && character.maneuvers.some(isGraspingClaws);
+  const hasMeleeOffense = value?.attackKind === "melee" && character?.id === value.characterId && hasUniqueOffense;
+  const showClawsChoice = hasMeleeOffense && character?.maneuvers.some(isGraspingClaws);
+  const isUnarmed = !!offenseId && value?.offenseId === offenseId && value.unarmedOffenseId === offenseId;
+  const defensiveRank = isUnarmed ? defensiveMartialRank(character?.perks ?? []) : 0;
+  const hasLeadingWeapon = hasDice(offense?.leadingWeapon);
+  const hasSecondaryWeapon = hasDice(offense?.secondaryWeapon);
+  const hasWeaponDice = hasLeadingWeapon || hasSecondaryWeapon;
+  const hasDamageDice = hasDice(offense?.damageBonus) || hasDice(offense?.additionalDamageBonus);
+  const showKnightWeapon = hasMeleeOffense && !isUnarmed && hasKnightlyMove && hasLeadingWeapon && hasSecondaryWeapon;
+  const knightWeapon = value?.offenseId === offenseId && value?.knightWeapon?.offenseId === offenseId
+    ? value?.knightWeapon?.weapon : undefined;
   const shieldAnswer = SHIELD_ANSWERS.find(answer => answer.usesShield === value?.usesShield);
 
   // Powers that have castable spells AND a specification offering >1 offense —
   // only these need a PowerOffense choice.
   const spellPowers = (character?.powers ?? []).filter(p =>
     p.spells.length > 0 && (specifications[p.powerSpecificationId]?.offenses.length ?? 0) > 1);
+
+  const changeAttackProfile = (change: { attackKind?: AttackKind; offenseId?: string }) =>
+  {
+    if (!value) return;
+    onChange({
+      ...value, ...change, focusOffenseId: undefined, clawsOffenseId: undefined,
+      unarmedOffenseId: undefined, unarmedAdvantage: undefined, knightWeapon: undefined,
+      addMartialParry: undefined, addMartialDamage: undefined, defensiveMartialMissing: undefined,
+    });
+  };
 
   const setSpellOffense = (powerId: string, index: number) =>
   {
@@ -151,9 +193,7 @@ export function CombatantPicker({ title, value, onChange }: CombatantPickerProps
               <Label htmlFor={attackKindId} className="text-xs text-muted-foreground">Rodzaj ataku</Label>
               <Select
                 value={value.attackKind}
-                onValueChange={(kind) => onChange({
-                  ...value, attackKind: kind as AttackKind, focusOffenseId: undefined, clawsOffenseId: undefined,
-                })}
+                onValueChange={(kind) => changeAttackProfile({ attackKind: kind as AttackKind })}
               >
                 <SelectTrigger id={attackKindId}><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -169,14 +209,116 @@ export function CombatantPicker({ title, value, onChange }: CombatantPickerProps
                 <Label htmlFor={offenseProfileId} className="text-xs text-muted-foreground">Ofensywa</Label>
                 <Select
                   value={offenseId}
-                  onValueChange={(id) => onChange({
-                    ...value, offenseId: id, focusOffenseId: undefined, clawsOffenseId: undefined,
-                  })}
+                  onValueChange={(id) => changeAttackProfile({ offenseId: id })}
                 >
                   <SelectTrigger id={offenseProfileId}><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {character.offenses.map(o => (
                       <SelectItem key={o.id} value={o.id}>{o.name || "Ofensywa"}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
+            {hasMeleeOffense && offenseId && (
+              <div className="space-y-1">
+                <label className="flex items-center gap-2 text-sm">
+                  <Checkbox
+                    checked={isUnarmed}
+                    aria-describedby={isUnarmed ? unarmedHelpId : undefined}
+                    onCheckedChange={checked => onChange({
+                      ...value,
+                      offenseId,
+                      unarmedOffenseId: checked === true ? offenseId : undefined,
+                      unarmedAdvantage: undefined,
+                      knightWeapon: undefined,
+                      addMartialParry: undefined,
+                      addMartialDamage: undefined,
+                      defensiveMartialMissing: undefined,
+                    })}
+                  />
+                  Atakuje bez broni
+                </label>
+                {isUnarmed && (
+                  <>
+                    <p id={unarmedHelpId} className="text-xs text-muted-foreground">
+                      Deklaracja dotyczy tylko wybranej ofensywy. Domyślnie Lab zachowuje wpisane parowanie i obrażenia.
+                      {defensiveRank > 0 && (value.defensiveMartialMissing
+                        ? ` Przeciw atakom bez broni Lab doliczy ${defensiveRank} do parowania.`
+                        : ` Lab zakłada, że premia obronna jest już wpisana. Przeciw uzbrojonemu odejmie ${defensiveRank} od parowania.`)}
+                    </p>
+                    <details className="space-y-1">
+                      <summary className="cursor-pointer text-xs text-muted-foreground">Premie Walki Wręcz</summary>
+                      <p className="text-xs text-muted-foreground">
+                        Zaznacz tylko premie, których brakuje w wybranych profilach.
+                      </p>
+                      <label className="flex items-center gap-2 text-sm">
+                        <Checkbox
+                          checked={value.addMartialParry === true}
+                          onCheckedChange={checked => onChange({ ...value, addMartialParry: checked === true ? true : undefined })}
+                        />
+                        Dolicz Walkę Wręcz do parowania
+                      </label>
+                      <label className="flex items-center gap-2 text-sm">
+                        <Checkbox
+                          checked={value.addMartialDamage === true}
+                          onCheckedChange={checked => onChange({ ...value, addMartialDamage: checked === true ? true : undefined })}
+                        />
+                        Dolicz Walkę Wręcz do obrażeń
+                      </label>
+                      {defensiveRank > 0 && (
+                        <label className="flex items-center gap-2 text-sm">
+                          <Checkbox
+                            checked={value.defensiveMartialMissing === true}
+                            onCheckedChange={checked => onChange({ ...value, defensiveMartialMissing: checked === true ? true : undefined })}
+                          />
+                          Dolicz premię Defensywnej walki wręcz przeciw nieuzbrojonemu (+{defensiveRank})
+                        </label>
+                      )}
+                    </details>
+                  </>
+                )}
+              </div>
+            )}
+
+            {hasMeleeOffense && !isUnarmed && (hasWeaponDice || hasDamageDice) && offenseId && (
+              <details className="space-y-1">
+                <summary className="cursor-pointer text-xs text-muted-foreground">Premia przeciw nieuzbrojonemu</summary>
+                <Label htmlFor={unarmedAdvantageId} className="sr-only">Dodatkowa kość przeciw nieuzbrojonemu</Label>
+                <Select
+                  value={value.offenseId === offenseId ? value.unarmedAdvantage ?? "auto" : "auto"}
+                  onValueChange={(bonus) => onChange({
+                    ...value,
+                    offenseId,
+                    unarmedAdvantage: bonus === "weapon" || bonus === "damage" ? bonus : undefined,
+                  })}
+                >
+                  <SelectTrigger id={unarmedAdvantageId}><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="auto">Automatycznie (najlepsza kość)</SelectItem>
+                    <SelectItem value="weapon" disabled={!hasWeaponDice}>Kość broni</SelectItem>
+                    <SelectItem value="damage" disabled={!hasDamageDice}>Kość obrażeń</SelectItem>
+                  </SelectContent>
+                </Select>
+              </details>
+            )}
+
+            {showKnightWeapon && offenseId && (
+              <div className="flex flex-col gap-1">
+                <Label htmlFor={knightWeaponId} className="text-xs text-muted-foreground">Broń dla Rycerskiego Ruchu</Label>
+                <Select
+                  value={knightWeapon ?? "auto"}
+                  onValueChange={(weapon) => onChange({
+                    ...value,
+                    offenseId,
+                    knightWeapon: weapon === "leadingWeapon" || weapon === "secondaryWeapon" ? { offenseId, weapon } : undefined,
+                  })}
+                >
+                  <SelectTrigger id={knightWeaponId}><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {Object.entries(KNIGHT_WEAPONS).map(([id, label]) => (
+                      <SelectItem key={id} value={id}>{label}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -221,12 +363,12 @@ export function CombatantPicker({ title, value, onChange }: CombatantPickerProps
 
             {character && character.defenses.length > 1 && (
               <div className="flex flex-col gap-1">
-                <Label className="text-xs text-muted-foreground">Obrona</Label>
+                <Label htmlFor={defenseProfileId} className="text-xs text-muted-foreground">Obrona</Label>
                 <Select
                   value={value.defenseId ?? character.defaultDefenseId ?? character.defenses[0]?.id}
-                  onValueChange={(id) => onChange({ ...value, defenseId: id })}
+                  onValueChange={(id) => onChange({ ...value, defenseId: id, addMartialParry: undefined, defensiveMartialMissing: undefined })}
                 >
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger id={defenseProfileId}><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {character.defenses.map(d => (
                       <SelectItem key={d.id} value={d.id}>{d.name || "Obrona"}</SelectItem>
@@ -277,7 +419,8 @@ export function CombatantPicker({ title, value, onChange }: CombatantPickerProps
               <div className="flex flex-col gap-1.5">
                 <p id={shieldId} className="text-sm font-medium">Czy postać używa tarczy w tej walce?</p>
                 <p id={shieldId + "-help"} className="text-xs text-muted-foreground">
-                  {hasCover && "Nagła Zasłona działa po wybraniu „Używa tarczy”. "}
+                  {shieldManeuverNames.length === 1 && `${shieldManeuverNames[0]} działa po wybraniu „Używa tarczy”. `}
+                  {shieldManeuverNames.length > 1 && `${shieldManeuverNames.join(", ")} działają po wybraniu „Używa tarczy”. `}
                   {requiresUnshielded && "Efekt wymagający walki bez tarczy działa tylko po wybraniu „Nie używa tarczy”."}
                 </p>
                 <RadioGroup
@@ -298,6 +441,16 @@ export function CombatantPicker({ title, value, onChange }: CombatantPickerProps
                   ))}
                 </RadioGroup>
               </div>
+            )}
+
+            {hasSteelClad && (
+              <label className="flex items-center gap-2 text-sm">
+                <Checkbox
+                  checked={value.usesHeavyArmor === true}
+                  onCheckedChange={checked => onChange({ ...value, usesHeavyArmor: checked === true ? true : undefined })}
+                />
+                Używa ciężkiej zbroi
+              </label>
             )}
 
             {character && character.buffProfiles.length > 0 && (

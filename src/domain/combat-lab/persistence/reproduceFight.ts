@@ -4,9 +4,10 @@
  * can reconstruct a log only when the matching rules are available.
  */
 
-import { COMBAT_RULES_VERSION, DUEL_6_RULES_VERSION, DUEL_7_RULES_VERSION, type SavedSimulationConfiguration } from "@/domain/combat-lab/persistence/SavedSimulation";
+import { COMBAT_RULES_VERSION, DUEL_6_RULES_VERSION, DUEL_7_RULES_VERSION, DUEL_8_RULES_VERSION, type SavedPolicy, type SavedSimulationConfiguration } from "@/domain/combat-lab/persistence/SavedSimulation";
 import type { CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { CombatLog } from "@/domain/combat-lab/engine/CombatLog";
+import { legacyValuePolicy } from "../engine/ai/policy";
 import { resolvePolicy } from "@/domain/combat-lab/engine/ai/resolvePolicy";
 import { runCombat } from "@/domain/combat-lab/engine/runCombat";
 
@@ -17,19 +18,28 @@ function hasReplayIdentity(snapshot: CombatantSnapshot): boolean
   return typeof snapshot?.id === "string" && snapshot.id.trim() !== "" && Array.isArray(snapshot.maneuvers);
 }
 
+function legacyIdentity(snapshot: CombatantSnapshot): boolean
+{
+  return hasReplayIdentity(snapshot) && snapshot.unarmedOffenseId === undefined && snapshot.unarmedAdvantage === undefined
+    && snapshot.knightWeapon === undefined && snapshot.usesHeavyArmor === undefined && snapshot.balance === undefined
+    && snapshot.addMartialParry === undefined && snapshot.addMartialDamage === undefined
+    && snapshot.defensiveMartialRank === undefined && snapshot.defensiveMartialMissing === undefined;
+}
+
 /** Duel-6 replays use frozen effects. A warrior marker requires duel-7. */
 export function isDuel6CompatibleSnapshot(snapshot: CombatantSnapshot): boolean
 {
-  return hasReplayIdentity(snapshot) && snapshot.maneuvers.every(maneuver =>
+  return legacyIdentity(snapshot) && snapshot.maneuvers.every(maneuver =>
     maneuver != null && typeof maneuver === "object" && !("warrior" in maneuver));
 }
 
-/** A saved duel-7 may already include the five W8 markers. Keep its exact choices. */
-function isDuel7CompatibleSnapshot(snapshot: CombatantSnapshot): boolean
+const duel7Markers = new Set(["revenge", "guard", "zeal", "echo", "preciseStrike"]);
+const duel8Markers = new Set([...duel7Markers, "suddenCover", "secretGuard", "piercingStrike", "sweepingStrike"]);
+
+function compatibleMarkers(snapshot: CombatantSnapshot, markers: ReadonlySet<string>): boolean
 {
-  return hasReplayIdentity(snapshot) && snapshot.maneuvers.every(m => m != null && typeof m === "object" &&
-    (!("warrior" in m) || m.warrior === "revenge" || m.warrior === "guard" || m.warrior === "zeal" ||
-      m.warrior === "echo" || m.warrior === "preciseStrike"));
+  return legacyIdentity(snapshot) && snapshot.maneuvers.every(m => m != null && typeof m === "object" &&
+    (!("warrior" in m) || (m.warrior !== undefined && markers.has(m.warrior))));
 }
 
 export function canReplay(configuration: SavedSimulationConfiguration): boolean
@@ -40,8 +50,8 @@ export function canReplay(configuration: SavedSimulationConfiguration): boolean
   if (rulesVersion === COMBAT_RULES_VERSION)
     return hasReplayIdentity(a) && hasReplayIdentity(b);
 
-  if (rulesVersion === DUEL_7_RULES_VERSION)
-    return isDuel7CompatibleSnapshot(a) && isDuel7CompatibleSnapshot(b);
+  const markers = rulesVersion === DUEL_7_RULES_VERSION ? duel7Markers : rulesVersion === DUEL_8_RULES_VERSION ? duel8Markers : undefined;
+  if (markers) return compatibleMarkers(a, markers) && compatibleMarkers(b, markers);
 
   return rulesVersion === DUEL_6_RULES_VERSION && isDuel6CompatibleSnapshot(a) && isDuel6CompatibleSnapshot(b);
 }
@@ -53,10 +63,14 @@ export function canReplay(configuration: SavedSimulationConfiguration): boolean
 export function reproduceFight(configuration: SavedSimulationConfiguration, seed: number): CombatLog
 {
   if (!canReplay(configuration)) throw new Error("Simulation requires a matching rules version and distinct participants.");
+  // A pre-W10 strategy spent Sudden Cover even when it could not affect a shot.
+  const strategy = (policy?: SavedPolicy) => configuration.rulesVersion !== COMBAT_RULES_VERSION && policy?.name === "value"
+    ? legacyValuePolicy : resolvePolicy(policy);
   return runCombat(configuration.a, configuration.b, {
     seed,
-    policyA: resolvePolicy(configuration.policyA),
-    policyB: resolvePolicy(configuration.policyB),
+    legacyDuel: configuration.rulesVersion !== COMBAT_RULES_VERSION,
+    policyA: strategy(configuration.policyA),
+    policyB: strategy(configuration.policyB),
     maxRounds: configuration.maxRounds,
     distanceST: configuration.distanceST,
   });

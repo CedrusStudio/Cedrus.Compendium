@@ -24,6 +24,7 @@ import { selectDefaultOffense } from "@/domain/combat-lab/engine/CombatantSnapsh
 import { applyOffenseBuff } from "@/domain/characters/buffs/applyBuffProfile";
 import { expectedOffenseDamage, expectedDamageSpec } from "@/domain/combat-lab/engine/ai/expectedDamage";
 import { canApplyStatEffect, statEffectDefenseRolls, statEffectToProfile } from "@/domain/combat-lab/effects/statBuff";
+import { opposedSkills } from "../opposedSkills";
 import { expectedSideResult } from "@/domain/combat-lab/engine/resolveContestedTest";
 import { countScaleSource, scaleTimes } from "@/domain/combat-lab/engine/scaleSource";
 import { getEffectPlugin } from "@/domain/combat-lab/plugins/registry";
@@ -102,8 +103,8 @@ function effectValue(self: CombatantRuntime, opponent: CombatantRuntime, effect:
       // roughly to certain win/loss.
       // Te same liczby, co potem w `resolveContestedTest` — inaczej AI wybiera
       // manewr na podstawie wartości sprzed buffów, a rzut idzie po innych.
-      const margin = expectedSideResult(effectiveSkills(self.snapshot.skills, activeBuffProfiles(self)), effect.attacker)
-        - expectedSideResult(effectiveSkills(opponent.snapshot.skills, activeBuffProfiles(opponent)), effect.defender);
+      const margin = expectedSideResult(opposedSkills(self, opponent), effect.attacker)
+        - expectedSideResult(opposedSkills(opponent, self), effect.defender);
       const pWin = Math.max(0, Math.min(1, 0.5 + margin / 20));
       return pWin * expectedManeuverValue(self, opponent, effect.onWin);
     }

@@ -13,12 +13,13 @@
 
 import { readEventPerks, type EventPerks, type RuleNote } from "@/domain/characters/combat/complexRules";
 import type { WarlordChoice } from "@/domain/characters/combat/warlord";
+import { defensiveMartialRank } from "./unarmed";
 import { usesClaws } from "./graspingClaws";
 import { duelManeuver, duelStanceOption } from "./ruleCoverage";
 import { canFocusOffense, readWarriorPerks, withWeaponFocus, type FocusContribution, type WarriorPerks } from "@/domain/characters/combat/warriorPerks";
 import type { Character } from "@/domain/characters/Character";
 import type { Defense } from "@/domain/characters/combat/Defense";
-import type { Offense } from "@/domain/characters/combat/Offense";
+import type { Offense, WeaponSlot } from "@/domain/characters/combat/Offense";
 import type { Statistic } from "@/domain/characters/statistics/Statistic";
 import type { Attributes } from "@/domain/characters/statistics/Attributes";
 import type { Characteristics } from "@/domain/characters/statistics/Characteristics";
@@ -77,7 +78,17 @@ export type SnapshotMode =
   tags?: string[];
 };
 
-export type CombatantSnapshot = EventPerks &
+type WarriorEquipment = {
+  usesHeavyArmor?: boolean;
+  unarmedOffenseId?: string;
+  addMartialParry?: boolean;
+  addMartialDamage?: boolean;
+  defensiveMartialMissing?: boolean;
+  unarmedAdvantage?: "weapon" | "damage";
+  knightWeapon?: WeaponSlot;
+};
+
+export type CombatantSnapshot = WarriorEquipment & EventPerks &
 {
   eventNotes?: RuleNote[];
   /** Participant key. For repeated cards sourceCharacterId preserves the original key. */
@@ -122,6 +133,8 @@ export type CombatantSnapshot = EventPerks &
   precision: Statistic;
   /** Defensive stat used as ranged to-hit ST (refleks). */
   reflex: Statistic;
+  defensiveMartialRank?: number;
+  balance?: { grade: number; bonus: number };
   /**
    * Raw attributes + characteristics (post-buff) for contested tests (T2c).
    * `precision`/`initiative`/`reflex` above are duplicated here for convenience;
@@ -144,7 +157,7 @@ export type CombatantSnapshot = EventPerks &
   buffProfiles: BuffProfile[];
 };
 
-export type SnapshotOptions =
+export type SnapshotOptions = WarriorEquipment &
 {
   /**
    * Override the maneuver definitions (with authored `effects`). If omitted,
@@ -254,9 +267,13 @@ export function toCombatantSnapshot(character: Character, options: SnapshotOptio
   const defaultOffenseId = options.offenseId && buffed.offenses.some(o => o.id === options.offenseId)
     ? options.offenseId : buffed.defaultOffenseId;
   const selected = selectDefaultOffense({ offenses: buffed.offenses, defaultOffenseId });
-  const clawsOffenseId = (options.attackKind ?? "melee") === "melee" && !!options.clawsOffenseId &&
-    options.clawsOffenseId === selected?.id && (!options.offenseId || options.offenseId === selected.id) &&
-    buffed.offenses.filter(o => o.id === selected.id).length === 1 ? selected.id : undefined;
+  const meleeProfile = (options.attackKind ?? "melee") === "melee" && selected &&
+    (!options.offenseId || options.offenseId === selected.id) &&
+    buffed.offenses.filter(o => o.id === selected.id).length === 1 ? selected : undefined;
+  const clawsOffenseId = meleeProfile && options.clawsOffenseId === meleeProfile.id ? meleeProfile.id : undefined;
+  const unarmed = meleeProfile && options.unarmedOffenseId === meleeProfile.id;
+  const defensiveRank = unarmed ? defensiveMartialRank(buffed.perks ?? []) : 0;
+  const balance = buffed.talents?.find(t => t.name.trim().toLowerCase() === "zachowanie równowagi");
   const maneuvers = (options.maneuverDefinitions ?? buffed.maneuvers.map(toManeuverDefinition))
     .map(m => duelManeuver(m, !!clawsOffenseId));
   for (const note of notes)
@@ -303,6 +320,21 @@ export function toCombatantSnapshot(character: Character, options: SnapshotOptio
     stanceOptions: options.stanceOptions?.map(duelStanceOption),
     state: options.state,
     usesShield: options.usesShield,
+    ...(options.usesHeavyArmor !== undefined && { usesHeavyArmor: options.usesHeavyArmor }),
+    ...(unarmed && {
+      unarmedOffenseId: meleeProfile.id,
+      ...(options.addMartialParry && { addMartialParry: true }),
+      ...(options.addMartialDamage && { addMartialDamage: true }),
+      ...(defensiveRank && {
+        defensiveMartialRank: defensiveRank,
+        ...(options.defensiveMartialMissing && { defensiveMartialMissing: true }),
+      }),
+    }),
+    ...(meleeProfile && options.unarmedOffenseId !== meleeProfile.id && options.unarmedAdvantage &&
+      { unarmedAdvantage: options.unarmedAdvantage }),
+    ...(meleeProfile && !unarmed && options.knightWeapon && meleeProfile[options.knightWeapon]?.amount && { knightWeapon: options.knightWeapon }),
+    ...(balance && Number.isSafeInteger(balance.grade) && balance.grade > 0 && Number.isSafeInteger(balance.bonus)
+      && { balance: { grade: balance.grade, bonus: balance.bonus } }),
     initiative: buffed.attributes.initiative,
     precision: buffed.attributes.precision,
     reflex: buffed.attributes.reflex,

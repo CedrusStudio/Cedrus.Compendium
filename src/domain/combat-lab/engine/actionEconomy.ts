@@ -1,7 +1,9 @@
 import { canUseCombatAction, type CombatAction } from "@/domain/characters/combat/CombatActions";
 import type { ManeuverDefinition } from "@/domain/combat-lab/effects/ManeuverDefinition";
 import type { DamageType, ForbiddenActionKind } from "@/domain/combat-lab/effects/Effect";
-import { effectiveOffense } from "./buffs";
+import { canTradeArmor, knightWeapon } from "./warriorTactics";
+import { effectiveOffense, effectiveSkills } from "./buffs";
+import { martialValue } from "./unarmed";
 import { selectDefaultOffense, type SnapshotMode, type SnapshotSpell } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { CombatantRuntime } from "@/domain/combat-lab/engine/CombatState";
 import { activeBuffProfiles, canAct, isStaggered, modeApplies } from "@/domain/combat-lab/engine/CombatState";
@@ -48,7 +50,9 @@ export function availableProactiveManeuvers(runtime: CombatantRuntime, opponent?
     if (maneuver.warrior)
     {
       if (isReactiveManeuver(maneuver) || maneuver.warrior === "preciseStrike" || maneuver.warrior === "sweepingStrike") continue;
-      if (maneuver.warrior === "piercingStrike" && runtime.snapshot.attackKind !== "melee") continue;
+      if ((maneuver.warrior === "shieldAttack" || maneuver.warrior === "tailTuck") && runtime.snapshot.usesShield !== true) continue;
+      if ((maneuver.warrior === "piercingStrike" || maneuver.warrior === "shieldAttack") && runtime.snapshot.attackKind !== "melee") continue;
+      if (maneuver.warrior === "knightlyMove" && !knightWeapon(runtime)) continue;
       if (!hasPhysicalAttack(runtime)) continue;
       if ((maneuver.warrior === "echo" || maneuver.warrior === "zeal") && !hasDamageDie(runtime)) continue;
       if (maneuver.warrior === "revenge" && (!opponent || !runtime.hurtBy?.has(opponent.snapshot.id))) continue;
@@ -116,7 +120,7 @@ export function isTagForbidden(runtime: CombatantRuntime, tags: string[] | undef
 /** A direct damage effect is not necessarily a shot. The reflex bonus requires a physical ranged attack. */
 export type ReactionWindow = DamageType | "shot";
 
-export function availableReactiveManeuvers(runtime: CombatantRuntime, window?: ReactionWindow): Action[]
+export function availableReactiveManeuvers(runtime: CombatantRuntime, window?: ReactionWindow, unarmed = false): Action[]
 {
   // Zakaz manewrów obejmuje też reakcje — „nie można używać manewrów" nie ma
   // wyjątku dla natychmiastowych, a to one są zwykle najcenniejsze.
@@ -125,6 +129,9 @@ export function availableReactiveManeuvers(runtime: CombatantRuntime, window?: R
   const actions: Action[] = [];
   for (const maneuver of runtime.snapshot.maneuvers)
   {
+    if (maneuver.warrior === "boxerGuard" && (!unarmed || window !== "zwyczajne" ||
+      martialValue(effectiveSkills(runtime.snapshot.skills, activeBuffProfiles(runtime)).attributes.martialArt) <= 0)) continue;
+    if (maneuver.warrior === "steelClad" && !canTradeArmor(runtime)) continue;
     if (maneuver.warrior === "suddenCover")
     {
       if (runtime.snapshot.usesShield !== true) continue;

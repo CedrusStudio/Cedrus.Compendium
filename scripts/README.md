@@ -267,7 +267,7 @@ coverage and the difference between selecting and using a maneuver.
 
 Use the [W8 input precautions](#warrior-maneuver-review-w8) with a fresh
 destination. The `--w9` option selects ten ranks across four families.
-Omitting it reproduces the W8 draft.
+Omitting both version flags reproduces the W8 draft.
 
 ```powershell
 git rev-parse HEAD
@@ -280,6 +280,23 @@ Check the export hash, source revision, `databaseWrites` of zero, original
 fields and proposals. Only the three Zamaszysty Cios ranks should have a
 `duelOmissionReason`. Follow [W9](../docs/warrior-tactics.md) to check the
 seven duel ranks and the separate calculator. Keep all drafts local.
+
+## Equipment review (W10)
+
+Use the [W8 input precautions](#warrior-maneuver-review-w8) with an unused
+destination. Select exactly one batch. The `--w10` option reviews eleven
+ranks across five families. Do not combine it with `--w9`.
+
+```powershell
+git rev-parse HEAD
+node --import ./scripts/ts-alias-hooks.mjs scripts/review-warrior-maneuvers.ts --w10 --from-backup=backup/<snapshot> --source-revision=<40-hex-catalog-revision> --out=backup/w10-review-01.json
+if ($LASTEXITCODE) { throw 'Incomplete W10 review' }
+node node_modules/vitest/vitest.mjs run src/__tests__/scripts/warriorManeuverReview.test.ts src/domain/combat-lab/engine/__tests__/warriorManeuvers.test.ts src/domain/combat-lab/engine/__tests__/warriorW10.test.ts src/domain/combat-lab/engine/__tests__/shieldAttack.test.ts src/domain/combat-lab/engine/__tests__/suddenCoverPolicy.test.ts src/domain/combat-lab/persistence/__tests__/warriorReplay.test.ts
+```
+
+Check the export hash, revision, original fields and `databaseWrites` of zero.
+The [W10 guide](../docs/warrior-equipment.md) distinguishes learning conditions,
+combat declarations and current resource checks. Keep the draft local.
 
 ## Effect authoring validation
 

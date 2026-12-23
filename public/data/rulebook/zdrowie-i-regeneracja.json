@@ -84,7 +84,7 @@
             {
               "type": "paragraph",
               "id": "paragraph-1",
-              "content": "Przeżywalność to całkowita ilość obrażeń jakie postać jest w stanie przyjąć **poniżej** zera wciąż walcząc. Jeśli postać otrzymuje obrażenia, które sprowadzają jej życie poniżej zera, to zazwyczaj postać pada nieprzytomna lub jest niezdolna do walki. Jednakże dodatkowe zdolności mogą pozwolić postaci dalej walczyć aż do progu przeżywalności."
+              "content": "Postać z dodatnią Przeżywalnością i Determinacją może dalej walczyć przy 0 PŻ i poniżej zera, aż do ujemnej wartości Przeżywalności włącznie. Przy Przeżywalności 5 może walczyć przy −5 PŻ, a przy −6 PŻ wypada z walki. Gdy którakolwiek z tych cech wynosi 0, postać wypada z walki już przy 0 PŻ."
             }
           ],
           "subsections": [],
@@ -101,14 +101,14 @@
             {
               "type": "paragraph",
               "id": "paragraph-1",
-              "content": "Determinacja to ilość rund, które postać jest w stanie walczyć ze zdrowiem pomiędzy zerem a przeżywalnością. Jeśli ilość rund przekracza determinację, postać pada nieprzytomna i w zależności od okoliczności traci przytomność albo umiera."
+              "content": "Determinacja określa liczbę własnych tur, które postać może zakończyć przy 0 PŻ lub mniej w granicach Przeżywalności. Liczy się także tura, w której postać spadła do 0 PŻ. Przy Determinacji 2 postać wypada z walki z końcem drugiej takiej tury. Uleczenie do dodatnich PŻ zeruje licznik."
             }
           ],
           "subsections": [],
           "lastModified": "2025-11-11T09:57:04.658Z"
         }
       ],
-      "lastModified": "2025-11-11T09:57:04.655Z"
+      "lastModified": "2026-12-23T08:50:27.756Z"
     },
     {
       "id": "section-zdrowie-i-regeneracja-poziom-leczenia",

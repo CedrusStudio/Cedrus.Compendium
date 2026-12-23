@@ -35,8 +35,10 @@ cannot trigger it. The perk bonus still requires manual adjudication.
 
 The simulated defender maximizes total test value plus die grade, choosing
 Fechtunek on a tie. The value policy estimates the offensive bonus from
-pairs of die faces, sampling at most 32 positions per die. It scores Nagła
-Zasłona by rank even where the distance threshold dominates Reflex.
+pairs of die faces, sampling at most 32 positions per die. The original W9 policy scored Nagła
+Zasłona by rank even where the distance threshold dominated Reflex.
+[W10](warrior-equipment.md#simulator-choices-and-limits) checks if the
+reaction can change the outcome of a physical shot before spending it.
 These are simulation choices. A player can save a reaction for later.
 
 ## Check one shared roll
@@ -98,7 +100,8 @@ a price change or a general win rate.
 
 ## Replay compatibility
 
-New simulations use `duel-8`. [Replay](../src/domain/combat-lab/persistence/reproduceFight.ts)
+W9 introduced `duel-8`. [W10](warrior-equipment.md#replay-compatibility)
+uses `duel-9` for new simulations. [Replay](../src/domain/combat-lab/persistence/reproduceFight.ts)
 requires two distinct participants. A frozen `duel-6` snapshot accepts no
 warrior markers. A `duel-7` snapshot can include the five W8 markers.
 Neither accepts W9 markers. Older summaries remain readable. Start a new

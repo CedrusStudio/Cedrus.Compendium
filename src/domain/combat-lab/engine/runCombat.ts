@@ -16,7 +16,7 @@ import { CombatLogBuilder } from "@/domain/combat-lab/engine/CombatLog";
 import type { CombatState, CombatantRuntime } from "@/domain/combat-lab/engine/CombatState";
 import { createRuntime, canAct, isStaggered, activeBuffProfiles, modeApplies, tickForbiddenActions, tickForbiddenTags } from "@/domain/combat-lab/engine/CombatState";
 import { createRng } from "@/domain/combat-lab/rng/Rng";
-import { orderDuel } from "./initiative";
+import { orderDuel, orderByInitiative, standUp } from "./initiative";
 import { duelParticipants } from "./participants";
 import { resolveAttack } from "@/domain/combat-lab/engine/resolveAttack";
 import { resolveRangedAttack, rangedCategory, DISTANCE_ST } from "@/domain/combat-lab/engine/resolveRangedAttack";
@@ -27,7 +27,10 @@ import { dealDamage, resolveDamageReduction, bypassesBarrier, applyDamageMultipl
 import { applyEffects } from "@/domain/combat-lab/engine/applyEffect";
 import type { ManeuverDefinition } from "../effects/ManeuverDefinition";
 import { resolvePiercingStrike } from "./piercingStrike";
-import { declareDefense, finishStrike, prepareStrike } from "./warriorRuntime";
+import { resolveShieldAttack, resolveShieldAttackKnockdown } from "./shieldAttack";
+import { isUnarmedAttack } from "./unarmed";
+import { knightWeapon } from "./warriorTactics";
+import { activeShotReflex, declareDefense, declareTailTuck, finishStrike, prepareStrike } from "./warriorRuntime";
 import { clawsDice, usesClaws } from "./graspingClaws";
 import { beginRoundModes, turnModeEffects } from "./roundModes";
 import { availableProactiveManeuvers, availableReactiveManeuvers, availableSpells, isActionForbidden, isTagForbidden, availableAttack, recordAction, endRoundLedger, type Action, type ReactionWindow } from "@/domain/combat-lab/engine/actionEconomy";
@@ -45,7 +48,11 @@ export type CombatOptions =
   maxActionsPerTurn?: number;
   /** Shooting-distance ST for ranged attacks (rulebook table). Default: Normalny (5). */
   distanceST?: number;
+  /** Frozen duel-6 through duel-8 fights did not grant a die against an incapacitated target. */
+  legacyDuel?: boolean;
 };
+
+type TurnRules = { distanceST: number; legacyDuel: boolean };
 
 export function runCombat(
   snapshotA: CombatantSnapshot,
@@ -55,7 +62,7 @@ export function runCombat(
 {
   const maxRounds = options.maxRounds ?? 100;
   const maxActionsPerTurn = options.maxActionsPerTurn ?? 12;
-  const distanceST = options.distanceST ?? DISTANCE_ST.normalny;
+  const rules = { distanceST: options.distanceST ?? DISTANCE_ST.normalny, legacyDuel: !!options.legacyDuel };
   const rng = createRng(options.seed);
   const random = rng.next;
   const log = new CombatLogBuilder(options.seed);
@@ -76,7 +83,8 @@ export function runCombat(
     combatants: state.combatants.map(c => ({ id: c.snapshot.id, name: c.snapshot.name, maxHp: c.snapshot.maxHp })),
   });
 
-  const order = orderDuel(runtimeA, runtimeB, rng, log);
+  let order = orderDuel(runtimeA, runtimeB, rng, log);
+  let reorder = false;
 
   let endReason: CombatEndReason = "timeout";
 
@@ -84,6 +92,11 @@ export function runCombat(
   {
     state.round = round;
     log.push({ kind: "roundStart", round });
+    if (reorder)
+    {
+      order = orderByInitiative(runtimeA, runtimeB, rng, log);
+      reorder = false;
+    }
     if (round > 1)
       for (const actor of order) endRoundLedger(actor);
     beginRoundModes(runtimeA, runtimeB, policies, { random, log });
@@ -105,21 +118,26 @@ export function runCombat(
 
       // Turn-triggered effects retain the wearer's turn and elimination checkpoints.
       const opponent = firstLivingOpponent(state, actor);
-      if (opponent && canAct(actor)) autoCastModes(actor, opponent, random, log);
+      if (opponent && canAct(actor) && !actor.prone) autoCastModes(actor, opponent, random, log);
 
-      if (canAct(actor))
+      if (canAct(actor) && !actor.prone)
       {
         if (opponent?.alive)
         {
-          takeTurn(actor, opponent, policies, random, log, maxActionsPerTurn, distanceST);
+          takeTurn(actor, opponent, policies, random, log, maxActionsPerTurn, rules);
         }
       }
       else if (actor.alive)
       {
-        log.push({ kind: "pass", actorId: actor.snapshot.id, reason: "controlled" });
+        log.push({ kind: "pass", actorId: actor.snapshot.id, reason: actor.prone ? "wstawanie po obaleniu" : "controlled" });
       }
 
       finishTurn(actor, round, log);
+      if (actor.alive && actor.prone)
+      {
+        standUp(actor, rng, log);
+        reorder = true;
+      }
 
       const living = state.combatants.filter(c => c.alive);
       if (living.length <= 1)
@@ -146,7 +164,7 @@ function takeTurn(
   random: () => number,
   log: CombatLogBuilder,
   maxActionsPerTurn: number,
-  distanceST: number,
+  rules: TurnRules,
 ): void
 {
   const policy = policies.get(actor.snapshot.id)!;
@@ -165,6 +183,7 @@ function takeTurn(
       if (maneuver.warrior === "revenge") actor.hurtBy?.delete(opponent.snapshot.id);
       recordAction(actor, pick);
       log.push({
+        ...(maneuver.warrior === "tailTuck" && declareTailTuck(actor, maneuver.grade)),
         kind: "maneuver", actorId: actor.snapshot.id, targetId: opponent.snapshot.id,
         maneuverId: maneuver.id, maneuverName: maneuver.name, castTime: maneuver.castTime, cooldown: maneuver.cooldown,
       });
@@ -202,14 +221,15 @@ function takeTurn(
       && (a.kind !== "spell" || (pick.kind === "spell" && pick.spell === a.spell))) ?? options[0]!;
     const window: ReactionWindow = chosen.kind === "attack" ? "zwyczajne"
       : chosen.kind === "ranged" && actor.snapshot.attackKind === "rangedPhysical" ? "shot" : "blokowane";
-    reactToAttack(opponent, actor, policies, random, log, window);
+    reactToAttack(opponent, actor, policies, random, log, window, rules.distanceST,
+      chosen.kind === "attack" && isUnarmedAttack(actor.snapshot));
     if (!canAct(actor) || !opponent.alive) return;
     const legal = chosen.kind === "spell"
       ? availableSpells(actor).some(a => a.spell === chosen.spell)
       : !!availableAttack(actor);
     if (!legal) return;
 
-    executeAttack(actor, opponent, chosen, random, log, distanceST, policy, supplement);
+    executeAttack(actor, opponent, chosen, random, log, rules, policy, supplement);
     recordAction(actor, chosen);
     checkLethalHealthForBoth(actor, opponent, log);
     if (!canAct(actor) || !opponent.alive) return;
@@ -224,33 +244,41 @@ function executeAttack(
   action: AttackAction,
   random: () => number,
   log: CombatLogBuilder,
-  distanceST: number,
+  rules: TurnRules,
   policy: ActionPolicy,
   supplement?: ManeuverDefinition,
 ): void
 {
+  const { distanceST } = rules;
   const before = { ...opponent.defenseSpent };
   const barrier = opponent.barrier;
   const staggered = isStaggered(actor);
   const suppressCrit = actor.critSuppressedRemaining > 0 || actor.activeBuffs.some(b => (b.modeSlot || b.roundEnd) && b.suppressCrit && modeApplies(actor, b));
   // A reaction may cancel the pending contest while leaving the underlying weapon attack legal.
-  const piercingBonus = action.kind === "attack" && supplement?.warrior === "piercingStrike"
-    && !staggered && !isActionForbidden(actor, "maneuvers") && !isTagForbidden(actor, supplement.tags, "maneuvers")
-    ? resolvePiercingStrike(actor, opponent, supplement.grade, random, log) : undefined;
+  const pending = action.kind === "attack" && supplement && !staggered &&
+    !isActionForbidden(actor, "maneuvers") && !isTagForbidden(actor, supplement.tags, "maneuvers") ? supplement : undefined;
+  const piercingBonus = pending?.warrior === "piercingStrike"
+    ? resolvePiercingStrike(actor, opponent, pending.grade, random, log) : undefined;
+  const shield = pending?.warrior === "shieldAttack"
+    ? resolveShieldAttack(actor, opponent, pending.grade, random, log) : undefined;
   const strike = action.kind === "spell" || actor.snapshot.attackKind === "rangedMagic"
-    ? undefined : prepareStrike(actor, opponent, policy, supplement, piercingBonus);
+    ? undefined : prepareStrike(actor, opponent, policy, supplement, piercingBonus ?? shield?.damage);
   if (action.kind === "attack")
   {
     // The defender has reacted. Read current immunity and stagger before the single hit.
     const claws = actor.rollMods.some(usesClaws) ? clawsDice(actor, opponent) : undefined;
     const rollMods = claws ? actor.rollMods.map(mod => usesClaws(mod)
       ? { ...mod, bonus: claws.own + claws.opponent } : mod) : actor.rollMods;
+    const weapon = pending?.warrior === "knightlyMove" ? knightWeapon(actor) : undefined;
     const result = resolveAttack(actor.snapshot, opponent.snapshot, random, {
+      knightWeapon: weapon,
+      defenderProne: opponent.prone,
+      defenderIncapacitated: !rules.legacyDuel && !canAct(opponent),
       attackerStaggered: staggered,
       defenderStaggered: isStaggered(opponent),
       disabledGuards: !canAct(opponent),
       attackerBuffs: activeBuffProfiles(actor, "melee"),
-      defenderBuffs: activeBuffProfiles(opponent),
+      defenderBuffs: activeBuffProfiles(opponent, undefined, isUnarmedAttack(actor.snapshot)),
       defenseSpent: opponent.defenseSpent,
       rollMods,
       ...strike?.modifiers,
@@ -265,6 +293,12 @@ function executeAttack(
       kind: "attack", castTime: "Standardowa",
       ...effects,
       ...(piercingBonus !== undefined && { piercingBonus }),
+      ...(shield && { shieldBonus: shield.damage }),
+      ...(weapon && { knightWeapon: weapon }),
+      ...(result.proneWeapon && { proneWeapon: result.proneWeapon }),
+      ...(result.advantageDie && { advantageDie: result.advantageDie }),
+      ...(result.martialParry && { martialParry: result.martialParry }),
+      ...(result.martialDamage && { martialDamage: result.martialDamage }),
       ...(claws && { claws }),
       ...(result.followUpStrike && { followUpStrike: result.followUpStrike }),
       ...(result.followUpStrikePending && { followUpStrikePending: result.followUpStrikePending }),
@@ -282,6 +316,12 @@ function executeAttack(
       reduction: result.breakdown.reduction,
       immunityDice: result.breakdown.immunityDice,
     });
+    if (shield?.knockdownSt !== undefined)
+    {
+      checkLethalHealth(opponent, log);
+      if (opponent.alive && resolveShieldAttackKnockdown(actor, opponent, shield.knockdownSt, random, log))
+        opponent.prone = true;
+    }
   }
   else if (action.kind === "ranged")
   {
@@ -289,7 +329,7 @@ function executeAttack(
     const result = resolveRangedAttack(actor.snapshot, opponent.snapshot, random, {
       distanceST,
       category: rangedCategory(kind),
-      shotReflex: opponent.activeBuffs.find(buff => buff.shotReflex)?.shotReflex,
+      shotReflex: activeShotReflex(opponent),
       disabledGuards: !canAct(opponent),
       defenderStaggered: isStaggered(opponent),
       attackerStaggered: isStaggered(actor),
@@ -380,6 +420,8 @@ function reactToAttack(
   random: () => number,
   log: CombatLogBuilder,
   window: ReactionWindow,
+  distanceST: number = DISTANCE_ST.normalny,
+  unarmed = false,
 ): void
 {
   // A reaction never opens another reaction window. One immediate and
@@ -387,14 +429,15 @@ function reactToAttack(
   const policy = policies.get(defender.snapshot.id)!;
   for (let i = 0; i < 2; i++)
   {
-    const reactive = availableReactiveManeuvers(defender, window);
+    const reactive = availableReactiveManeuvers(defender, window, unarmed);
     if (!reactive.length) return;
-    const choice = policy.chooseAction(defender, attacker, [{ kind: "pass" }, ...reactive]);
+    const choice = policy.chooseAction(defender, attacker, [{ kind: "pass" }, ...reactive],
+      window === "shot" ? { kind: "shotReaction", distanceST } : undefined);
     if (choice.kind !== "maneuver" || !reactive.some(a => a.kind === "maneuver" && a.maneuver === choice.maneuver)) return;
     const { maneuver } = choice;
     recordAction(defender, choice);
     log.push({
-      ...declareDefense(defender, maneuver),
+      ...declareDefense(defender, maneuver, unarmed),
       kind: "reaction", actorId: defender.snapshot.id, targetId: attacker.snapshot.id,
       maneuverId: maneuver.id, maneuverName: maneuver.name, castTime: maneuver.castTime, cooldown: maneuver.cooldown,
     });
@@ -418,7 +461,7 @@ function tickStatuses(
     {
       const perStack = rollDamageSpec(status.tick.damage, random);
       const amount = perStack * status.stacks;
-      const defense = defenseForHit(runtime.snapshot, activeBuffProfiles(runtime), isStaggered(runtime), !canAct(runtime));
+      const defense = defenseForHit(runtime.snapshot, activeBuffProfiles(runtime), isStaggered(runtime), !canAct(runtime), runtime.prone);
       const before = { ...runtime.defenseSpent };
       const barrier = runtime.barrier;
       const { dealt, resistance } = resolveDamageReduction(amount, defense, status.tick.damageType, runtime.defenseSpent);

@@ -3,18 +3,21 @@ import type { ActionPolicy } from "./ai/policy";
 import type { CombatLogBuilder } from "./CombatLog";
 import type { CombatantRuntime } from "./CombatState";
 import { activeBuffProfiles, isStaggered } from "./CombatState";
+import { isUnarmedAttack } from "./unarmed";
 import { selectDefaultOffense } from "./CombatantSnapshot";
 import { availableRerolls, recordAction, type Action } from "./actionEconomy";
 import { defenseForHit, effectiveOffense, effectiveSkills } from "./buffs";
 import { applyImmunity } from "./rollOffense";
 import { expectedEchoGain, type PreciseStrikeRank, type WarriorDiceDetails, type WarriorDiceModifiers } from "./warriorDice";
+import { expectedShieldAttackBonus } from "./shieldAttack";
+import { expectedTacticGain, STEEL_PROTECTION_COST, tailBlock } from "./warriorTactics";
 import { expectedPiercingBonus } from "./piercingStrike";
 import { statEffectToProfile } from "../effects/statBuff";
 
 type ManeuverAction = Extract<Action, { kind: "maneuver" }>;
 
 export function prepareStrike(
-  actor: CombatantRuntime, opponent: CombatantRuntime, policy: ActionPolicy, supplement?: ManeuverDefinition, piercingBonus = 0,
+  actor: CombatantRuntime, opponent: CombatantRuntime, policy: ActionPolicy, supplement?: ManeuverDefinition, contestBonus = 0,
 )
 {
   const rerolls = actor.snapshot.maneuvers.some(m => m.warrior === "preciseStrike")
@@ -44,8 +47,10 @@ export function prepareStrike(
   if (supplement?.warrior === "zeal") dice.zeal = true;
   if (rerolls.length) dice.preciseStrike = chooseReroll;
   const warriorDice = dice.zeal || dice.echo || dice.preciseStrike ? dice : undefined;
-  if (!guardPenalty && !revenge && !piercingBonus && !warriorDice) return;
-  return { selectedReroll: () => reroll, revenge, guardPenalty, modifiers: { warriorDice, damageDelta: revenge + piercingBonus - guardPenalty } };
+  const boxerPenalty = actor.boxerPenalty ?? 0;
+  if (!guardPenalty && !boxerPenalty && !revenge && !contestBonus && !warriorDice) return;
+  return { selectedReroll: () => reroll, revenge, guardPenalty, boxerPenalty,
+    modifiers: { warriorDice, damageDelta: revenge + contestBonus - guardPenalty - boxerPenalty } };
 }
 
 /** A policy can authorize a reroll. The actual choice to reroll is made after seeing the faces. */
@@ -66,10 +71,12 @@ export function finishStrike(
     });
   }
   if (strike.guardPenalty) actor.guardPenalty = undefined;
+  if (strike.boxerPenalty) actor.boxerPenalty = undefined;
   return {
     ...(dice && { warriorDice: dice }),
     ...(hit && strike.revenge && { revenge: strike.revenge }),
     ...(strike.guardPenalty && { guardPenalty: strike.guardPenalty }),
+    ...(strike.boxerPenalty && { boxerPenalty: strike.boxerPenalty }),
   };
 }
 
@@ -78,8 +85,13 @@ export function warriorScore(
   self: CombatantRuntime, opponent: CombatantRuntime, maneuver: ManeuverDefinition, includeDefense: boolean,
 ): number
 {
+  if (maneuver.warrior === "steelClad") return includeDefense ? expectedTacticGain(self, opponent, "steelClad") : 0;
+  if (maneuver.warrior === "boxerGuard") return includeDefense && !self.boxerPenalty ? guardValue(self, true) : 0;
+  if (maneuver.warrior === "shieldAttack") return expectedShieldAttackBonus(self, opponent, maneuver.grade);
+  if (maneuver.warrior === "knightlyMove") return expectedTacticGain(self, opponent, "knightlyMove");
+  if (maneuver.warrior === "tailTuck") return includeDefense ? tailBlock(maneuver.grade) : 0;
   if (maneuver.warrior === "suddenCover") return includeDefense ? maneuver.grade : 0;
-  if (maneuver.warrior === "secretGuard") return includeDefense ? parryValue(self) : 0;
+  if (maneuver.warrior === "secretGuard") return includeDefense ? parryValue(self, isUnarmedAttack(opponent.snapshot)) : 0;
   if (maneuver.warrior === "sweepingStrike") return 0;
   if (maneuver.warrior === "guard") return includeDefense && !self.guardPenalty ? guardValue(self) : 0;
   if (maneuver.warrior === "piercingStrike") return expectedPiercingBonus(self, opponent, maneuver.grade);
@@ -100,43 +112,71 @@ export function warriorScore(
   );
 }
 
-function parryValue(actor: CombatantRuntime): number
+function parryValue(actor: CombatantRuntime, incomingUnarmed = false): number
 {
-  return Math.max(0, defenseForHit(actor.snapshot, activeBuffProfiles(actor), isStaggered(actor))?.parry ?? 0);
+  return Math.max(0, defenseForHit(actor.snapshot, activeBuffProfiles(actor), isStaggered(actor), false, actor.prone, incomingUnarmed)?.parry ?? 0);
+}
+
+export const SUDDEN_COVER_SHOT_REFLEX = 1;
+
+export function activeShotReflex(runtime: CombatantRuntime): number | undefined
+{
+  return runtime.activeBuffs.find(buff => buff.shotReflex)?.shotReflex;
+}
+
+export function declareTailTuck(actor: CombatantRuntime, grade: number)
+{
+  const block = tailBlock(grade);
+  const profile = statEffectToProfile({ type: "stat", mode: "self", block, duration: 1, roundEnd: true });
+  actor.activeBuffs.push({ profile, remaining: 1, roundEnd: true });
+  return { tailBlock: block };
 }
 
 /** Grow capacity without resetting the amounts already spent in the round. */
-export function declareDefense(actor: CombatantRuntime, maneuver: ManeuverDefinition)
+export function declareDefense(actor: CombatantRuntime, maneuver: ManeuverDefinition, incomingUnarmed = false)
 {
+  if (maneuver.warrior === "steelClad")
+  {
+    const profile = statEffectToProfile({
+      type: "stat", mode: "self", protection: -STEEL_PROTECTION_COST, immunity: 1, duration: 1, roundEnd: true,
+    });
+    actor.activeBuffs.push({ profile, remaining: 1, roundEnd: true });
+    return { steelCost: STEEL_PROTECTION_COST };
+  }
+  if (maneuver.warrior === "boxerGuard") return { boxerParry: declareGuard(actor, true) };
   if (maneuver.warrior === "guard") return { guardParry: declareGuard(actor) };
   if (maneuver.warrior === "secretGuard")
   {
-    const parry = parryValue(actor);
-    const profile = statEffectToProfile({ type: "stat", mode: "self", parry, duration: 1, roundEnd: true });
+    const parry = parryValue(actor, incomingUnarmed);
+    // Double the current whole points. The profile is applied before the prone divisor.
+    const extra = actor.prone ? parry * 2 : parry;
+    const profile = statEffectToProfile({ type: "stat", mode: "self", parry: extra, duration: 1, roundEnd: true });
     actor.activeBuffs.push({ profile, remaining: 1, roundEnd: true });
     return { secretParry: parry };
   }
   if (maneuver.warrior === "suddenCover")
   {
     const profile = statEffectToProfile({ type: "stat", mode: "self", block: maneuver.grade, duration: 1, roundEnd: true });
-    actor.activeBuffs.push({ profile, remaining: 1, roundEnd: true, shotReflex: 1 });
+    actor.activeBuffs.push({ profile, remaining: 1, roundEnd: true, shotReflex: SUDDEN_COVER_SHOT_REFLEX });
     return { coverBlock: maneuver.grade };
   }
   return {};
 }
 
 // Preserve the amount at declaration. Later changes to the statistic cannot change the cost.
-function guardValue(actor: CombatantRuntime): number
+function guardValue(actor: CombatantRuntime, boxer = false): number
 {
-  const { fencing } = effectiveSkills(actor.snapshot.skills, activeBuffProfiles(actor)).attributes;
-  return Math.max(0, fencing.value + fencing.bonus);
+  const { fencing, martialArt } = effectiveSkills(actor.snapshot.skills, activeBuffProfiles(actor)).attributes;
+  const stat = boxer ? martialArt : fencing;
+  return Math.max(0, stat.value + stat.bonus);
 }
 
-export function declareGuard(actor: CombatantRuntime): number
+export function declareGuard(actor: CombatantRuntime, boxer = false): number
 {
-  const amount = guardValue(actor);
+  const amount = guardValue(actor, boxer);
   const profile = statEffectToProfile({ type: "stat", mode: "self", parry: amount, duration: 1, roundEnd: true });
-  actor.activeBuffs.push({ profile, remaining: 1, roundEnd: true });
-  actor.guardPenalty = (actor.guardPenalty ?? 0) + amount;
+  actor.activeBuffs.push({ profile, remaining: 1, roundEnd: true, ...(boxer && { unarmedOnly: true }) });
+  if (boxer) actor.boxerPenalty = (actor.boxerPenalty ?? 0) + amount;
+  else actor.guardPenalty = (actor.guardPenalty ?? 0) + amount;
   return amount;
 }

@@ -14,6 +14,7 @@
  * resource-pool model until Scenario Builder, v0.4).
  */
 
+import { opposedSkills } from "./opposedSkills";
 import type { DamageType, Effect, EffectCondition } from "@/domain/combat-lab/effects/Effect";
 import type { CombatantRuntime } from "@/domain/combat-lab/engine/CombatState";
 import type { CombatLogBuilder } from "@/domain/combat-lab/engine/CombatLog";
@@ -103,7 +104,7 @@ function applyEffect(
         return;
       }
       const raw = rollDamageSpec(resolveDamageSpecGrade(effect.damage, source, target), ctx.random);
-      const defense = defenseForHit(target.snapshot, activeBuffProfiles(target), isStaggered(target), !canAct(target));
+      const defense = defenseForHit(target.snapshot, activeBuffProfiles(target), isStaggered(target), !canAct(target), target.prone);
       const before = { ...target.defenseSpent };
       const previousBarrier = target.barrier;
       const { dealt, resistance } = resolveDamageReduction(raw, defense, effect.damageType, target.defenseSpent);
@@ -365,8 +366,8 @@ function applyEffect(
       // samo jak buff źródła.
       const defenderSkills = trackOpponentTestSkills(source, target);
       const res = resolveContestedTest(
-        effectiveSkills(source.snapshot.skills, activeBuffProfiles(source)),
-        effectiveSkills(target.snapshot.skills, activeBuffProfiles(target)),
+        opposedSkills(source, target),
+        opposedSkills(target, source),
         effect,
         ctx.random,
         defenderSkills,

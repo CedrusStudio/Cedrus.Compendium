@@ -27,9 +27,14 @@ analizatorów i zapisanych biegów prowadzi `/combat-lab`.
   tworzy propozycje offline. Katalog zachowuje pierwotne dane.
 - [Manewry W9](../docs/warrior-tactics.md) obejmują Nagłą Zasłonę, Tajną
   Gardę i Przebijające Uderzenie w pojedynku. Zamaszysty Cios ma osobną
-  zakładkę do rozliczenia jednego rzutu na 2–4 cele. Nowe symulacje
-  korzystają z `duel-8`. Lab odtwarza zgodne zapisy `duel-6` i `duel-7`.
+  zakładkę do rozliczenia jednego rzutu na 2–4 cele. W9 wprowadził `duel-8`.
   [Przegląd W9](../scripts/README.md#warrior-tactics-review-w9) wymaga opcji `--w9`.
+- [Manewry W10](../docs/warrior-equipment.md) obejmują Rycerski Ruch,
+  Zakutego W Stal, Atak Tarczą, Podkulenie Ogona i Gardę Pięściarza.
+  Lab zachowuje wpisane premie Walki Wręcz. Sprawdź deklaracje profili
+  i warunki Defensywnej Walki Wręcz. Nowe symulacje korzystają z `duel-9`.
+  Lab odtwarza zgodne zapisy `duel-6`, `duel-7` i `duel-8`.
+  [Przegląd W10](../scripts/README.md#equipment-review-w10) wymaga opcji `--w10`.
 - [Kontrole deweloperskie](../docs/development.md#verification) opisują dobór
   testów. [Testy przeglądarkowe](../e2e/README.md) obejmują analizatory po
   nawigacji i rzeczywisty worker z kontrolowanym API.

@@ -12,9 +12,12 @@ import type { Action } from "@/domain/combat-lab/engine/actionEconomy";
 import { selectDefaultOffense, type SnapshotMode } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import { expectedOffenseDamage, expectedEffectDamage } from "@/domain/combat-lab/engine/ai/expectedDamage";
 import { expectedManeuverValue, expectedStatProfile } from "@/domain/combat-lab/engine/ai/policyValue";
+import { canCoverChangeShot } from "./suddenCover";
 import { applyOffenseBuff } from "@/domain/characters/buffs/applyBuffProfile";
 import { canApplyStatEffect } from "@/domain/combat-lab/effects/statBuff";
 import type { Effect } from "@/domain/combat-lab/effects/Effect";
+
+export type ActionContext = { readonly kind: "shotReaction"; readonly distanceST: number };
 
 export interface ActionPolicy
 {
@@ -23,7 +26,7 @@ export interface ActionPolicy
    * Choose one action from `available` (never empty — callers pass at least a
    * "pass" fallback). Must be deterministic given identical inputs.
    */
-  chooseAction(self: CombatantRuntime, opponent: CombatantRuntime, available: Action[]): Action;
+  chooseAction(self: CombatantRuntime, opponent: CombatantRuntime, available: Action[], context?: ActionContext): Action;
 }
 
 /** Pick the highest-scoring action; stable on ties (keeps the first / a "pass"). */
@@ -153,6 +156,16 @@ export const greedyDamagePolicy: ActionPolicy =
   },
 };
 
+/** Preserve historical decisions when reproducing duel-8 fights. */
+export const legacyValuePolicy: ActionPolicy =
+{
+  name: "value",
+  chooseAction(self, opponent, available)
+  {
+    return argmax(self, opponent, available, valueScore);
+  },
+};
+
 /**
  * Value policy: like greedy, but scores maneuvers by a broader heuristic that
  * also credits buffs (offense/defense gains), debuffs, control (denying the
@@ -162,9 +175,14 @@ export const greedyDamagePolicy: ActionPolicy =
 export const valuePolicy: ActionPolicy =
 {
   name: "value",
-  chooseAction(self, opponent, available)
+  chooseAction(self, opponent, available, context)
   {
-    return argmax(self, opponent, available, valueScore);
+    return argmax(self, opponent, available, (defender, attacker, action) =>
+    {
+      if (context?.kind === "shotReaction" && action.kind === "maneuver" && action.maneuver.warrior === "suddenCover"
+        && !canCoverChangeShot(defender, attacker, context.distanceST)) return -Infinity;
+      return valueScore(defender, attacker, action);
+    });
   },
 };
 

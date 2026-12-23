@@ -14,12 +14,14 @@ import type { CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnap
 import type { FocusContribution } from "@/domain/characters/combat/warriorPerks";
 import type { FollowUpStrikeRoll } from "@/domain/characters/combat/followUpStrike";
 import { focusContribution, selectDefaultOffense } from "@/domain/combat-lab/engine/CombatantSnapshot";
-import { applyStaggerToOffense, stripCritical } from "@/domain/characters/combat/Offense";
+import { isUnarmedAttack, martialValue } from "./unarmed";
+import { armedAdvantage, extraWeapon, withProfileDie, type AdvantagePool } from "./warriorTactics";
+import { applyStaggerToOffense, stripCritical, type WeaponSlot } from "@/domain/characters/combat/Offense";
 import { applyCriticalDamageReduction } from "@/domain/characters/combat/DefenseResolution";
 import { rollMeleeDamage } from "@/domain/combat-lab/engine/rollOffense";
 import { resolveDamageReduction, type RoundDefense } from "@/domain/combat-lab/engine/damage";
 import type { RollModifierEffect } from "@/domain/combat-lab/effects/Effect";
-import { effectiveOffense, defenseForHit } from "@/domain/combat-lab/engine/buffs";
+import { effectiveOffense, defenseForHit, effectiveSkills, unarmedParryAdjustment } from "@/domain/combat-lab/engine/buffs";
 import type { BuffProfile } from "@/domain/characters/buffs/BuffProfile";
 import type { RandomSource } from "@/domain/combat-lab/rng/Rng";
 
@@ -46,6 +48,10 @@ export type AttackResolution =
   warriorDice?: WarriorDiceDetails;
   followUpStrike?: FollowUpStrikeRoll;
   followUpStrikePending?: true;
+  proneWeapon?: WeaponSlot;
+  advantageDie?: AdvantagePool;
+  martialDamage?: number;
+  martialParry?: number;
 };
 
 export type AttackModifiers =
@@ -55,6 +61,9 @@ export type AttackModifiers =
   /** Defender is staggered → half block/parry/dodge. */
   defenderStaggered?: boolean;
   disabledGuards?: boolean;
+  defenderProne?: boolean;
+  defenderIncapacitated?: boolean;
+  knightWeapon?: WeaponSlot;
   /** Active buff/debuff profiles on the attacker (raise the offense). */
   attackerBuffs?: BuffProfile[];
   /** Active buff/debuff profiles on the defender (raise/lower the defense). */
@@ -90,19 +99,35 @@ export function resolveAttack(
 
   // Active buffs raise the attacker's offense (e.g. a self-buff maneuver used
   // earlier this turn) and adjust the defender's defense.
-  const buffedOffense = effectiveOffense(baseOffense, modifiers.attackerBuffs ?? []);
+  let buffedOffense = effectiveOffense(baseOffense, modifiers.attackerBuffs ?? []);
+  if (modifiers.knightWeapon) buffedOffense = withProfileDie(buffedOffense, modifiers.knightWeapon);
+  const unarmed = isUnarmedAttack(attacker);
+  const advantageDie = attacker.attackKind === "melee" && !unarmed && (isUnarmedAttack(defender) || modifiers.defenderIncapacitated)
+    ? armedAdvantage(buffedOffense, attacker.unarmedAdvantage) : undefined;
+  if (advantageDie) buffedOffense = withProfileDie(buffedOffense, advantageDie);
+  const proneWeapon = modifiers.defenderProne ? extraWeapon(buffedOffense) : undefined;
+  if (proneWeapon) buffedOffense = withProfileDie(buffedOffense, proneWeapon);
   const offense = modifiers.attackerStaggered ? applyStaggerToOffense(buffedOffense)
     : modifiers.suppressCrit ? stripCritical(buffedOffense) : buffedOffense;
-  const defense = defenseForHit(defender, modifiers.defenderBuffs ?? [], !!modifiers.defenderStaggered, modifiers.disabledGuards);
+  const profiles = modifiers.defenderBuffs ?? [];
+  const defense = defenseForHit(defender, profiles, !!modifiers.defenderStaggered, modifiers.disabledGuards, modifiers.defenderProne, unarmed);
+  const martialParry = !modifiers.disabledGuards && unarmedParryAdjustment(defender, profiles, unarmed);
+  const martialDamage = unarmed && attacker.addMartialDamage
+    ? martialValue(effectiveSkills(attacker.skills, modifiers.attackerBuffs ?? []).attributes.martialArt) : 0;
   const followUpStrikeRank = attacker.attackKind === "melee" ? attacker.followUpStrike : undefined;
   const rolled = rollMeleeDamage(offense, defense?.immunity ?? 0, random, modifiers.rollMods ?? [], followUpStrikeRank, modifiers.warriorDice);
-  const raw = modifiers.damageDelta ? Math.max(0, rolled.total + modifiers.damageDelta) : rolled.total;
+  const adjustment = (modifiers.damageDelta ?? 0) + martialDamage;
+  const raw = adjustment ? Math.max(0, rolled.total + adjustment) : rolled.total;
   const afterCritical = applyCriticalDamageReduction(raw, rolled.criticalBonus, defender.criticalReduction ?? 0);
   const { dealt, resistance, reduction } = resolveDamageReduction(afterCritical, defense, "zwyczajne", modifiers.defenseSpent);
 
   return {
     raw,
     reduced: raw - dealt,
+    ...(proneWeapon && { proneWeapon }),
+    ...(advantageDie && { advantageDie }),
+    ...(martialParry && { martialParry }),
+    ...(martialDamage && { martialDamage }),
     ...(rolled.warriorDice && { warriorDice: rolled.warriorDice }),
     dealt,
     critical: rolled.critical,

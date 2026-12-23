@@ -47,6 +47,7 @@ export type ActiveBuff =
   physicalDamage?: number;
   /** Nagła Zasłona changes only the threshold for physical shots. */
   shotReflex?: number;
+  unarmedOnly?: boolean;
   remaining: number;
 };
 
@@ -112,6 +113,8 @@ export type CombatantRuntime =
   rollMods: RollModifierEffect[];
   /** The next physical attack pays this debt, even across a round boundary. */
   guardPenalty?: number;
+  boxerPenalty?: number;
+  prone?: boolean;
   /** Combatant IDs are duel identities, including mirror matches. */
   hurtBy?: Set<string>;
   /** Outcome of this combatant's most recent attack (for onCritical / onDamageDealt conditions). */
@@ -209,12 +212,12 @@ export function modeApplies(runtime: CombatantRuntime, entry: { modeSlot?: "stan
   return entry.modeSlot !== "stance" || (canAct(runtime) && !isStaggered(runtime));
 }
 
-export function activeBuffProfiles(runtime: CombatantRuntime, attackKind?: AttackKind): BuffProfile[]
+export function activeBuffProfiles(runtime: CombatantRuntime, attackKind?: AttackKind, incomingUnarmed = false): BuffProfile[]
 {
   const profiles: BuffProfile[] = [];
   for (const buff of runtime.activeBuffs)
   {
-    if (!modeApplies(runtime, buff)) continue;
+    if (!modeApplies(runtime, buff) || (buff.unarmedOnly && !incomingUnarmed)) continue;
     const profile = buff.profile;
     if (attackKind === "rangedMagic" && buff.physicalDamage)
     {

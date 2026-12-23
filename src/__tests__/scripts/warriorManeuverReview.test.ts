@@ -4,11 +4,15 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmdirSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { warriorManeuverReviews, w9WarriorManeuverReviews } from "@/domain/combat-lab/engine/warriorManeuvers";
+import {
+  warriorManeuverReviews, w9WarriorManeuverReviews, w10WarriorManeuverReviews,
+} from "@/domain/combat-lab/engine/warriorManeuvers";
 
 const revision = "a".repeat(40);
+const batches = { w1: warriorManeuverReviews, w9: w9WarriorManeuverReviews, w10: w10WarriorManeuverReviews };
+type Batch = keyof typeof batches;
 
-function fixture(w9: boolean)
+function fixture(batch: Batch)
 {
   const path = mkdtempSync(join(tmpdir(), "compendium-warrior-review-"));
   const input = join(path, "input");
@@ -18,8 +22,8 @@ function fixture(w9: boolean)
   const characterFile = join(input, "Character.json");
   mkdirSync(input);
   writeFileSync(characterFile, "Deliberately unreadable character data.");
-  const reviews = w9 ? w9WarriorManeuverReviews : warriorManeuverReviews;
-  const otherReviews = w9 ? warriorManeuverReviews : w9WarriorManeuverReviews;
+  const reviews = batches[batch];
+  const otherReviews = Object.values(batches).filter(value => value !== reviews).flat();
   const records = [...reviews, ...otherReviews].map((review, index) => ({
     id: `test-${index}`,
     name: review.name,
@@ -48,12 +52,12 @@ function fixture(w9: boolean)
     }))));
   }
   write();
-  function run(destination = output)
+  function run(destination = output, extraArgs: string[] = [])
   {
     return spawnSync(process.execPath, [
       "--import", "./scripts/ts-alias-hooks.mjs", "scripts/review-warrior-maneuvers.ts",
       "--from-backup=" + input, "--source-revision=" + revision, "--out=" + destination,
-      ...(w9 ? ["--w9"] : []),
+      ...(batch === "w1" ? [] : [`--${batch}`]), ...extraArgs,
     ], { encoding: "utf8", env: { ...process.env, DATABASE_CONNECTION_STRING: "" } });
   }
   function clean()
@@ -72,9 +76,9 @@ afterEach(() => {
   cleanFixture = undefined;
 });
 
-function createFixture(w9 = false)
+function createFixture(batch: Batch = "w1")
 {
-  const files = fixture(w9);
+  const files = fixture(batch);
   cleanFixture = files.clean;
   return files;
 }
@@ -119,9 +123,9 @@ describe("offline warrior maneuver review command", () =>
     expect(existsSync(output)).toBe(false);
   });
 
-  it.each([false, true])("protects the output and source paths with --w9=%s", w9 =>
+  it.each(["w1", "w9", "w10"] as const)("protects the output and source paths for %s", batch =>
   {
-    const { input, output, inside, run } = createFixture(w9);
+    const { input, output, inside, run } = createFixture(batch);
     const files = readdirSync(input);
     writeFileSync(output, "Existing review");
 
@@ -130,26 +134,33 @@ describe("offline warrior maneuver review command", () =>
     expect(run(inside).status).toBe(1);
     expect(readdirSync(input)).toEqual(files);
   });
+
+  it.each(["--w9", "--w10"])("rejects --w10 combined with %s", extraFlag =>
+  {
+    const { output, run } = createFixture("w10");
+    expect(run(output, [extraFlag]).status).toBe(1);
+    expect(existsSync(output)).toBe(false);
+  });
 });
 
-describe("W9 offline warrior maneuver review", () =>
+describe.each([{ batch: "w9", count: 10 }, { batch: "w10", count: 11 }] as const)("$batch offline warrior maneuver review", ({ batch, count }) =>
 {
-  it("selects just the ten W9 ranks from the full source inventory", () =>
+  it("selects just the requested ranks from the full source inventory", () =>
   {
-    const { input, source, output, rows, run } = createFixture(true);
+    const { input, source, output, rows, run } = createFixture(batch);
     const before = readFileSync(source);
     const files = readdirSync(input);
 
     const result = run();
     expect(result.status, result.stderr).toBe(0);
-    expect(JSON.parse(result.stdout)).toEqual({ rows: 10, changed: 10 });
+    expect(JSON.parse(result.stdout)).toEqual({ rows: count, changed: count });
     const text = readFileSync(output, "utf8");
     expect(text).not.toContain("private-");
     expect(JSON.parse(text)).toEqual({
       schemaVersion: 1, status: "draft", sourceRevision: revision, databaseWrites: 0,
       inputSha256: createHash("sha256").update(before).digest("hex"),
       rows: rows.map((metadata, index) => {
-        const review = w9WarriorManeuverReviews[index]!;
+        const review = batches[batch][index]!;
         return {
           ...metadata, proposal: review.proposal, rule: review.rule,
           ...(review.rule === "sweepingStrike" && { duelOmissionReason: expect.stringContaining("1:1") }),
@@ -161,12 +172,12 @@ describe("W9 offline warrior maneuver review", () =>
   });
 
   it.each(["description", "action time", "cooldown", "requirements", "duplicate rank", "extra rank", "missing rank"] as const)(
-    "rejects W9 source drift in %s without emitting a receipt", change =>
+    "rejects source drift in %s without emitting a receipt", change =>
     {
-      const { source, output, rows, write, run } = createFixture(true);
+      const { source, output, rows, write, run } = createFixture(batch);
       const first = rows[0]!;
       if (change === "description") first.description = "Inny skutek. private-description";
-      if (change === "action time") first.castTime = "Standardowa";
+      if (change === "action time") first.castTime = "Nadnatychmiastowa";
       if (change === "cooldown") first.cooldown += 1;
       if (change === "requirements") first.structuredRequirements = [];
       if (change === "duplicate rank") rows.push({ ...first, id: "another-id" });
@@ -177,7 +188,7 @@ describe("W9 offline warrior maneuver review", () =>
 
       const result = run();
       expect(result.status).toBe(1);
-      expect(result.stderr).toContain("W9");
+      expect(result.stderr).toContain(batch.toUpperCase());
       expect(result.stderr).not.toContain("private-");
       expect(existsSync(output)).toBe(false);
       expect(readFileSync(source)).toEqual(before);

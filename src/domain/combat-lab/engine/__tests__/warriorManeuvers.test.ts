@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { toManeuverDefinition, type ManeuverDefinition } from "../../effects/ManeuverDefinition";
-import { prepareWarriorManeuver, warriorManeuverReviews, w9WarriorManeuverReviews } from "../warriorManeuvers";
+import { duelManeuver } from "../ruleCoverage";
+import { prepareWarriorManeuver, warriorManeuverReviews, w9WarriorManeuverReviews, w10WarriorManeuverReviews } from "../warriorManeuvers";
 
 const echo = toManeuverDefinition({
   id: "another-catalog-id",
@@ -211,3 +212,60 @@ describe("W9 warrior maneuver descriptions", () =>
     expect(omitted).toMatchObject({ simulatable: false, description: review.original, unsupportedReason: expect.any(String) });
   });
 });
+
+describe("W10 warrior maneuver descriptions", () =>
+{
+  it("covers the eleven reviewed ranks only", () =>
+  {
+    expect(w10WarriorManeuverReviews.map(({ name, grade }) => [name, grade])).toEqual([
+      ["Rycerski Ruch", 1], ["Zakuty W Stal", 1],
+      ["Atak Tarczą", 1], ["Atak Tarczą", 2], ["Atak Tarczą", 3],
+      ["Podkulenie Ogona", 1], ["Podkulenie Ogona", 2], ["Podkulenie Ogona", 3],
+      ["Garda Pięściarza", 1], ["Garda Pięściarza", 2], ["Garda Pięściarza", 3],
+    ]);
+  });
+
+  it.each(w10WarriorManeuverReviews)("projects $name $grade in a new snapshot", review =>
+  {
+    const source = w10Definition(review);
+    const before = structuredClone(source);
+    const prepared = duelManeuver(source);
+
+    expect(prepared).toEqual({ ...before, description: review.proposal, warrior: review.rule });
+    expect(duelManeuver({ ...source, description: review.proposal })).toEqual(prepared);
+    expect(duelManeuver(prepared)).toBe(prepared);
+    expect(source).toEqual(before);
+  });
+
+  it("withholds the rule when either of the reviewed requirements changes", () =>
+  {
+    const review = w10WarriorManeuverReviews.find(rank => rank.rule === "steelClad")!;
+    const source = w10Definition(review);
+    for (const requirement of review.structuredRequirements)
+    {
+      const prepared = duelManeuver({ ...source, structuredRequirements: [requirement] });
+      expect(prepared).not.toHaveProperty("warrior");
+      expect(prepared).toMatchObject({ simulatable: false, description: review.original, unsupportedReason: expect.any(String) });
+    }
+  });
+
+  it("discards a marker supplied by an unreviewed catalog record", () =>
+  {
+    const review = w10WarriorManeuverReviews.find(rank => rank.rule === "knightlyMove")!;
+    const raw = { ...w10Definition(review), description: "Dodaje 2 kości broni.", warrior: review.rule };
+    const definition = toManeuverDefinition(raw);
+    expect(definition).not.toHaveProperty("warrior");
+    const prepared = duelManeuver(definition);
+    expect(prepared).not.toHaveProperty("warrior");
+    expect(prepared.simulatable).toBe(false);
+  });
+});
+
+function w10Definition(review: typeof w10WarriorManeuverReviews[number]): ManeuverDefinition
+{
+  return toManeuverDefinition({
+    ...echo, name: review.name, grade: review.grade, description: review.original, castTime: review.castTime,
+    cooldown: review.cooldown,
+    structuredRequirements: review.structuredRequirements.length ? [...review.structuredRequirements].reverse() : undefined,
+  });
+}

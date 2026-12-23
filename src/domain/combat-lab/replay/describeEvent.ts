@@ -77,6 +77,8 @@ function describeBaseEvent(event: CombatEvent, nameOf: NameLookup): string
   {
     case "combatStart":
       return `Początek walki: ${event.combatants.map(c => nameOf(c.id)).join(" vs ")}`;
+    case "standUp":
+      return `${nameOf(event.actorId)} wstaje po obaleniu. Nowa inicjatywa od kolejnej rundy: ${event.initiative}`;
     case "initiative":
       return `Inicjatywa: ${event.order.map(o => `${nameOf(o.id)} (${[o.roll, ...(o.tieBreaks ?? [])].join(" → ")})`).join(", ")}`;
     case "roundStart":
@@ -153,6 +155,12 @@ function describeBaseEvent(event: CombatEvent, nameOf: NameLookup): string
     case "contestedTest":
       return `Test sporny ${nameOf(event.sourceId)} vs ${nameOf(event.targetId)}: ${event.attackerResult} vs ${event.defenderResult} (margines ${event.margin >= 0 ? "+" : ""}${event.margin}) → ${event.win ? "wygrana" : "przegrana"}`;
     case "saveTest":
+      if (event.shieldAttack)
+      {
+        const die = event.balanceFallback ? "k6 bez premii" : "rzut z karty";
+        return `Zachowanie Równowagi · ${nameOf(event.targetId)} · ${die} · wynik ${event.roll}, trzeba przekroczyć ST ${event.st} · `
+          + (event.failed ? "obalenie, utrata najbliższej tury" : "cel utrzymał równowagę");
+      }
       return `Test ${nameOf(event.targetId)} o ST ${event.st}: wynik ${event.roll} → ${event.failed ? `porażka (o ${event.failMargin})` : "sukces"}`;
     case "chanceRolled":
       return `Rzut na szansę ${event.chance}%: ${event.passed ? "sukces" : "porażka"}`;

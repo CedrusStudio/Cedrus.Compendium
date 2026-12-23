@@ -6,6 +6,7 @@
  * character sheet stay consistent.
  */
 
+import { parryAdjustment } from "./unarmed";
 import type { Offense } from "@/domain/characters/combat/Offense";
 import type { Defense } from "@/domain/characters/combat/Defense";
 import type { Statistic } from "@/domain/characters/statistics/Statistic";
@@ -30,15 +31,26 @@ export function effectiveDefense(defense: Defense, profiles: BuffProfile[]): Def
   return profiles.reduce((current, profile) => applyDefenseBuff(current, profile.defense), defense);
 }
 
+export function unarmedParryAdjustment(snapshot: CombatantSnapshot, profiles: BuffProfile[], incomingUnarmed: boolean): number
+{
+  if (!snapshot.unarmedOffenseId) return 0;
+  const stat = effectiveSkills(snapshot.skills, profiles).attributes.martialArt;
+  return parryAdjustment(snapshot, stat, incomingUnarmed);
+}
+
 /** A combatant without a stored defense still benefits from a defense grant.
  * Every incoming damage path applies the same layers and stagger rule. */
-export function defenseForHit(snapshot: CombatantSnapshot, profiles: BuffProfile[], staggered: boolean, disabledGuards = false): Defense | undefined
+export function defenseForHit(snapshot: CombatantSnapshot, profiles: BuffProfile[], staggered: boolean, disabledGuards = false, prone = false, incomingUnarmed = false): Defense | undefined
 {
   const base = selectDefaultDefense(snapshot);
-  if (!base && !profiles.length) return undefined;
-  const defense = effectiveDefense(base ?? { id: "", name: "", ...createDefaultDefenseBuff() }, profiles);
+  const adjustment = unarmedParryAdjustment(snapshot, profiles, incomingUnarmed);
+  if (!base && !profiles.length && !adjustment) return undefined;
+  const current = effectiveDefense(base ?? { id: "", name: "", ...createDefaultDefenseBuff() }, profiles);
+  const defense = adjustment ? { ...current, parry: current.parry + adjustment } : current;
   if (disabledGuards) return disableGuards(defense);
-  return staggered ? halveGuards(defense) : defense;
+  const guards = staggered ? halveGuards(defense) : defense;
+  if (!prone) return guards;
+  return { ...guards, parry: Math.floor(guards.parry / 2), dodge: Math.floor(guards.dodge / 2) };
 }
 
 /** Precyzja with active profiles' precision buffs applied (ranged to-hit). */
