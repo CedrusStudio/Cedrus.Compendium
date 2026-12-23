@@ -14,14 +14,14 @@ import type { CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnap
 import type { FocusContribution } from "@/domain/characters/combat/warriorPerks";
 import type { FollowUpStrikeRoll } from "@/domain/characters/combat/followUpStrike";
 import { focusContribution, selectDefaultOffense } from "@/domain/combat-lab/engine/CombatantSnapshot";
-import { isUnarmedAttack, martialValue } from "./unarmed";
+import { isUnarmedAttack } from "./unarmed";
 import { armedAdvantage, extraWeapon, withProfileDie, type AdvantagePool } from "./warriorTactics";
 import { applyStaggerToOffense, stripCritical, type WeaponSlot } from "@/domain/characters/combat/Offense";
 import { applyCriticalDamageReduction } from "@/domain/characters/combat/DefenseResolution";
 import { rollMeleeDamage } from "@/domain/combat-lab/engine/rollOffense";
 import { resolveDamageReduction, type RoundDefense } from "@/domain/combat-lab/engine/damage";
 import type { RollModifierEffect } from "@/domain/combat-lab/effects/Effect";
-import { effectiveOffense, defenseForHit, effectiveSkills, unarmedParryAdjustment } from "@/domain/combat-lab/engine/buffs";
+import { effectiveOffense, defenseForHit, unarmedDamageAdjustment, unarmedParryAdjustment } from "@/domain/combat-lab/engine/buffs";
 import type { BuffProfile } from "@/domain/characters/buffs/BuffProfile";
 import type { RandomSource } from "@/domain/combat-lab/rng/Rng";
 
@@ -126,8 +126,7 @@ export function resolveAttack(
   const profiles = modifiers.defenderBuffs ?? [];
   const defense = defenseForHit(defender, profiles, !!modifiers.defenderStaggered, modifiers.disabledGuards, modifiers.defenderProne, unarmed);
   const martialParry = !modifiers.disabledGuards && unarmedParryAdjustment(defender, profiles, unarmed);
-  const martialDamage = unarmed && attacker.addMartialDamage
-    ? martialValue(effectiveSkills(attacker.skills, modifiers.attackerBuffs ?? []).attributes.martialArt) : 0;
+  const martialDamage = unarmedDamageAdjustment(attacker, modifiers.attackerBuffs ?? []);
   const followUpStrikeRank = attacker.attackKind === "melee" ? attacker.followUpStrike : undefined;
   const rolled = rollMeleeDamage(offense, defense?.immunity ?? 0, random, modifiers.rollMods ?? [], followUpStrikeRank, modifiers.warriorDice, modifiers.legacyW16);
   const adjustment = (modifiers.damageDelta ?? 0) + martialDamage;

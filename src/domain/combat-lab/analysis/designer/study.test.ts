@@ -69,14 +69,46 @@ describe("paired design studies", () =>
     expect(study.variant.a.maneuvers[0].cost).toEqual(second.cost);
   });
 
-  it("keeps historical receipts frozen and accepts the nested amount of a healing effect", () =>
+  it.each(["duel-13", "duel-14", "duel-15"])("keeps %s receipts frozen and accepts the nested amount of a healing effect", version =>
   {
     const healer = structuredClone(subject);
     healer.maneuvers[0].effects = [{ type: "heal", amount: { amount: 1, grade: 3, bonus: 2 } }];
     Object.assign(healer.maneuvers[0], { cooldown: null });
-    const study = runStudy({ ...common, subject: healer, change: changes[0] }, "duel-13");
+    const study = runStudy({ ...common, subject: healer, change: changes[0] }, version);
     const text = exportStudy({ study, note: "" });
-    expect(replayStudy(text).study.baseline.rulesVersion).toBe("duel-13");
+    expect(replayStudy(text).study.baseline.rulesVersion).toBe(version);
+    expect(exportStudy(replayStudy(text))).toBe(text);
+  });
+
+  it("checks the adjusted values without changing how earlier receipts replay", () =>
+  {
+    const nearLimit = structuredClone(subject);
+    nearLimit.defenses[0].protection = 999_950;
+    nearLimit.offenses[0].damageBonus.bonus = -999_950;
+    const input = { ...common, subject: nearLimit };
+    expect(() => prepareStudy({ ...input, change: { kind: "damage", delta: -51 } }))
+      .toThrow(/Wariant po zmianie · atak 1 · obrażenia · premia/);
+    expect(() => prepareStudy({ ...input, change: { kind: "protection", delta: 50 } })).not.toThrow();
+    const higher = { ...input, change: { kind: "protection" as const, delta: 100 } };
+    expect(() => prepareStudy(higher)).toThrow(/Wariant po zmianie · obrona 1 · ochrona pancerza/);
+    expect(() => prepareStudy(higher, "duel-14")).not.toThrow();
+  });
+
+  it("applies replay bounds to all three roles before preparing a study", () =>
+  {
+    const tooHigh = structuredClone(subject);
+    tooHigh.offenses[0].leadingWeapon.grade = 101;
+    const tooMany = structuredClone(opponent);
+    tooMany.offenses[0].leadingWeapon.amount = 110;
+    expect(() => prepareStudy({ ...common, subject: tooHigh, change: changes[0] }))
+      .toThrow(/Postać A · atak 1 · broń główna · ranga.*101.*100/);
+    expect(() => runStudy({ ...common, opponent: tooMany, change: changes[1] }))
+      .toThrow(/Przeciwnik B.*liczba kości.*110/);
+    expect(() => prepareStudy({ ...common, change: { kind: "archetype", replacement: tooHigh } }))
+      .toThrow(/Drugi archetyp.*ranga/);
+    tooHigh.offenses[0].leadingWeapon.grade = 100;
+    const study = runStudy({ ...common, subject: tooHigh, change: changes[0], count: 1 });
+    const text = exportStudy({ study, note: "" });
     expect(exportStudy(replayStudy(text))).toBe(text);
   });
 

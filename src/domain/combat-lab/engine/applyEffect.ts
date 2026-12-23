@@ -370,8 +370,7 @@ function applyEffect(
 
     case "roll":
     {
-      // Queue a roll modifier on the caster; the next attack this turn consumes
-      // it (see runCombat). Transient — not duration-based.
+      // Queue a roll modifier on the caster for an eligible attack this turn.
       source.rollMods.push(effect);
       ctx.log.push({
         kind: "buff",

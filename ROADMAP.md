@@ -21,17 +21,16 @@ zwycięstw przez eliminację o 67,09 p.p. [W18](docs/warrior-prices.md)
 pokazuje też wpływ limitu rund. Potwierdź wybrane profile i warunki
 zwycięstwa przed dalszą oceną cen.
 
-1. Przed rozbudową walki popraw prognozę zagrożenia dla pięści,
-   rozliczenie premii i ślad manewru przy zaklęciu między deklaracją
-   a ciosem. Dodaj walidację profilu przed rozpoczęciem próby
-   w Projektancie. Sprawdź zgodność powtórek ze starszymi zapisami `duel-2`.
+1. [Stabilizacja S1–S4](docs/warrior-stabilization.md) obejmuje rozliczenie
+   ciosu, powtórki, sprawdzanie profili, rozpoznawanie opisów i ponowną
+   weryfikację wyników. Przed oceną balansu potwierdź używaną broń,
+   rodzaj ataku i premie na kartach z porównania.
 2. Rozpatrz osobno [propozycje opisów](docs/warrior-qualification.md)
    oraz [powiązania kart](docs/warrior-ability-review.md). Zmiana tekstu
    wymaga weryfikacji rozpoznania rangi. Decyzje o zapisie danych
    i wdrożeniu pozostają po stronie właściciela.
-3. Po stabilizacji pojedynków sprawdź 2 na 2, następnie ruch i zasięg,
-   potem potwory w konkretnym spotkaniu. Kalibracja trudności wymaga
-   rozegranych spotkań. Rozszerzenie magii pozostaje dalszym zadaniem.
+3. Pozostajemy przy pojedynkach. Odkładamy walki grupowe, ruch, zasięg,
+   kalibrację spotkań i dalsze rozszerzenia systemu.
 
 ### Pozostałe prace produktowe
 

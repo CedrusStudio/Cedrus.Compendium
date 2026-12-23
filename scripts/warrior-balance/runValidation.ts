@@ -5,7 +5,7 @@ import { parseArgs } from "node:util";
 import { summarizeFight, type PairedOutcome } from "@/domain/combat-lab/analysis/designer/pairedComparison";
 import { runCombat } from "@/domain/combat-lab/engine/runCombat";
 import { resolvePolicy } from "@/domain/combat-lab/engine/ai/resolvePolicy";
-import { COMBAT_RULES_VERSION } from "@/domain/combat-lab/persistence/SavedSimulation";
+import { COMBAT_RULES_VERSION, DUEL_14_RULES_VERSION } from "@/domain/combat-lab/persistence/SavedSimulation";
 import { loadPlugins } from "@/domain/combat-lab/plugins/loadPlugins";
 import { revision } from "./revision";
 import { guardTiming } from "./guardTiming";
@@ -80,13 +80,13 @@ function main()
     throw new Error("Choose a destination outside the W18 input directory.");
   const commit = revision();
   const inputs = pinned<{ profiles: WarriorProfile[]; rules: string }>(source, "inputs");
-  if (inputs.rules !== COMBAT_RULES_VERSION || inputs.rules !== "duel-14") throw new Error("Unexpected rules.");
+  if (inputs.rules !== DUEL_14_RULES_VERSION || COMBAT_RULES_VERSION !== "duel-15") throw new Error("Unexpected rules.");
   type Cases = ReturnType<typeof measureCase>[];
   loadPlugins();
   const cases = comparisons(inputs.profiles, [...pinned<Cases>(source, "shortlist"), ...pinned<Cases>(source, "remaining")]);
   const seats: Seat[] = ["A", "B"];
   const expected = cases.reduce((n, c) => n + c.arms.length, 0) * caps.length * seats.length * range.count;
-  const header = { commit, node: process.version, hashes, rules: inputs.rules, range, caps, codes, expected };
+  const header = { commit, node: process.version, hashes, sourceRules: inputs.rules, rules: COMBAT_RULES_VERSION, range, caps, codes, expected };
   mkdirSync(out, { mode: 0o700 });
   const save = (name: string, data: unknown) =>
     writeFileSync(join(out, name + ".json"), JSON.stringify(data) + "\n", { flag: "wx", mode: 0o600 });

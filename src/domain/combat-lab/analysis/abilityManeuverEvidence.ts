@@ -170,6 +170,15 @@ export function maneuverEvidenceReader(
       observe(frame, index, "cost", hit ? "guard-attack-cost" : "guard-cost-consumed");
   }
 
+  function closeAction(): void
+  {
+    reactingToManeuver = false;
+    primary = undefined;
+    reaction = undefined;
+    lastReactionIndex = undefined;
+    interrupted = undefined;
+  }
+
   function flush(eventIndex: number, detail: string, endTurn = false): void
   {
     for (const frame of pending.values())
@@ -181,13 +190,9 @@ export function maneuverEvidenceReader(
     if (interrupted !== undefined && queuedAddition && !queuedAddition.frame.resolutionSeen)
       observe(queuedAddition.frame, interrupted, "interrupted", "reaction-interruption");
     pending.clear();
-    reactingToManeuver = false;
-    primary = undefined;
-    reaction = undefined;
+    closeAction();
     queuedRolls = 0;
     queuedAddition = undefined;
-    lastReactionIndex = undefined;
-    interrupted = undefined;
     if (endTurn) shieldSave = undefined;
   }
 
@@ -286,7 +291,6 @@ export function maneuverEvidenceReader(
       }
       case "attack":
       case "rangedAttack":
-      case "spellCast":
       {
         const { actorId, targetId } = event;
         function report(warrior: Warrior, kind: AbilityObservationKind = "effect", detail: string = warrior): Frame | undefined
@@ -297,20 +301,17 @@ export function maneuverEvidenceReader(
           observe(frame, index, kind, detail);
           return frame;
         }
-        if (event.kind !== "spellCast")
-        {
-          const dice = event.warriorDice;
-          if (dice?.echo) report("echo", dice.echo.kept !== dice.echo.faces[0] ? "effect" : "limited");
-          if (dice?.zeal) report("zeal", dice.zeal.bonus > 0 ? "effect" : "limited");
-          if (dice?.preciseStrike)
-            report("preciseStrike", dice.preciseStrike.rerolls.some(roll => roll.kept !== roll.before) ? "effect" : "limited");
-          if (dice?.sureBlow)
-            report("sureBlow", dice.sureBlow.kept !== dice.sureBlow.face || dice.sureBlow.criticalSuppressed ? "effect" : "limited");
-          if (event.revenge !== undefined) report("revenge", event.revenge > 0 ? "effect" : "limited");
-          const hit = event.kind === "attack" || event.hit;
-          consumeGuard(actorId, "guard", event.guardPenalty, index, hit);
-          consumeGuard(actorId, "boxerGuard", event.boxerPenalty, index, hit);
-        }
+        const dice = event.warriorDice;
+        if (dice?.echo) report("echo", dice.echo.kept !== dice.echo.faces[0] ? "effect" : "limited");
+        if (dice?.zeal) report("zeal", dice.zeal.bonus > 0 ? "effect" : "limited");
+        if (dice?.preciseStrike)
+          report("preciseStrike", dice.preciseStrike.rerolls.some(roll => roll.kept !== roll.before) ? "effect" : "limited");
+        if (dice?.sureBlow)
+          report("sureBlow", dice.sureBlow.kept !== dice.sureBlow.face || dice.sureBlow.criticalSuppressed ? "effect" : "limited");
+        if (event.revenge !== undefined) report("revenge", event.revenge > 0 ? "effect" : "limited");
+        const hit = event.kind === "attack" || event.hit;
+        consumeGuard(actorId, "guard", event.guardPenalty, index, hit);
+        consumeGuard(actorId, "boxerGuard", event.boxerPenalty, index, hit);
         if (event.kind === "attack")
         {
           if (event.cleaveBonus !== undefined) report("cleave", event.cleaveBonus !== 0 ? "effect" : "limited");
@@ -357,6 +358,18 @@ export function maneuverEvidenceReader(
         flush(index, "no-effect-receipt");
         return;
       }
+      case "spellCast":
+        if (interrupted !== undefined) flush(index, "no-effect-receipt");
+        else
+        {
+          // A separate spell closes the reaction window. Physical maneuver
+          // markers remain pending until an eligible hit or the turn boundary.
+          closeAction();
+          queuedRolls = event.retainedMeleeRolls ?? 0;
+          if (!queuedRolls || queuedAddition?.frame.source.id !== event.actorId || queuedAddition.frame.targetId !== event.targetId)
+            queuedAddition = undefined;
+        }
+        return;
     }
 
     if (event.kind === "contestedTest" && !event.modeSource)

@@ -91,10 +91,8 @@ export function MatchupAnalyzer()
               ))}
             </ul>
           )}
-          <div className="flex flex-wrap items-start gap-3">
-            <CombatantPicker title="Dodaj postać" value={draft} onChange={setDraft} />
-            <Button variant="outline" disabled={!draft} onClick={addDraft} className="mt-8">Dodaj do macierzy</Button>
-          </div>
+          <CombatantPicker title="Dodaj postać" value={draft} onChange={setDraft}
+            addAction={{ label: "Dodaj do macierzy", onAdd: addDraft }} />
         </CardContent>
       </Card>
 

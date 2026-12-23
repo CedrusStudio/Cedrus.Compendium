@@ -2,6 +2,7 @@ import type { CombatantSnapshot } from "../../engine/CombatantSnapshot";
 import { DISTANCE_ST } from "../../engine/resolveRangedAttack";
 import { COMBAT_RULES_VERSION, type SavedSimulationConfiguration } from "../../persistence/SavedSimulation";
 import { abilitySeries, type AbilityTotal } from "../abilitySeries";
+import { checkAdjustedProfile, checkProfiles } from "./profileValidation";
 import { buildVariants, type VariantChange } from "./variants";
 import { comparePairedFights, countEliminations, type PairedComparisonResult } from "./pairedComparison";
 
@@ -49,6 +50,7 @@ export function signed(value: number): string
 
 export function prepareStudy(input: DesignerInput, rulesVersion: string = COMBAT_RULES_VERSION): StudyPlan
 {
+  checkProfiles(input);
   const { subject, opponent, change, count, seedStart, maxRounds, policyA, policyB } = input;
   if (subject.id === opponent.id || (change.kind === "archetype" && change.replacement.id === opponent.id))
     throw new Error("Wybierz innego przeciwnika niż porównywane postacie.");
@@ -57,6 +59,9 @@ export function prepareStudy(input: DesignerInput, rulesVersion: string = COMBAT
   if ((change.kind === "damage" || change.kind === "protection") && Math.abs(change.delta) > 100)
     throw new Error("Zmiana musi mieścić się w zakresie od −100 do 100.");
   const [first, second] = buildVariants(subject, change);
+  // duel-13/14 receipts checked the original inputs only. Preserve their replay boundary.
+  if (rulesVersion === COMBAT_RULES_VERSION && (change.kind === "damage" || change.kind === "protection"))
+    checkAdjustedProfile(second);
   const configuration = (a: CombatantSnapshot): SavedSimulationConfiguration => ({
     rulesVersion, a, b: opponent, policyA: { name: policyA }, policyB: { name: policyB },
     seedStart, count, maxRounds, distanceST: DISTANCE_ST.normalny,

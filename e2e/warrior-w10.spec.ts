@@ -131,7 +131,7 @@ test('W10 carries an explicit weapon, heavy armor and unarmed offense into the w
   await page.getByRole('button', { name: 'Zapisz bieg', exact: true }).click();
   const { configuration, result } = (await savedRun).postDataJSON();
   expect(configuration).toMatchObject({
-    rulesVersion: 'duel-14',
+    rulesVersion: 'duel-15',
     a: { knightWeapon: 'secondaryWeapon', usesHeavyArmor: true, unarmedAdvantage: 'damage' },
     b: {
       unarmedOffenseId: opponentOffense.id, unarmedDamageDiceOmitted: 1,
@@ -164,7 +164,7 @@ test('W10 carries an explicit weapon, heavy armor and unarmed offense into the w
   await expect(page.getByRole('heading', { name: runName, exact: true })).toBeVisible();
   await expect(page.getByText(/Zachowanie Równowagi · wariant k6 \+ 3/).first()).toBeVisible();
   await expect(page.getByText(/Pominięte bazowe kości obrażeń/).first()).toBeVisible();
-  await expect(page.getByText('Wersja reguł: duel-14', { exact: true })).toBeVisible();
+  await expect(page.getByText('Wersja reguł: duel-15', { exact: true })).toBeVisible();
   await expect(page.getByText('Rycerski Ruch · strona A · manewr: 1', { exact: true })).toBeVisible();
   await expectPageFits(page);
 });

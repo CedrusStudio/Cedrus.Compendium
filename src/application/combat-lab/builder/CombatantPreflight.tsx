@@ -7,6 +7,8 @@ import {
 } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import { ruleNotes } from "@/domain/combat-lab/engine/ruleCoverage";
 import { CoverageList } from "../report/RuleCoverage";
+import { CombatantDeclarations, ProfileReviewNotes } from "./CombatantProfilePanel";
+import type { CombatantProfileReview } from "./combatantProfileReview";
 
 const labels: Record<MembershipKind, string> = {
   maneuvers: "Manewry", perks: "Atuty", stances: "Postawy", states: "Stany",
@@ -55,10 +57,11 @@ function modeLabel(mode: SnapshotMode)
   return `${mode.name} · ranga ${mode.baseGrade}${variant}`;
 }
 
-export function CombatantPreflight({ snapshot, opponent, membership }: {
+export function CombatantPreflight({ snapshot, opponent, membership, profileReview }: {
   snapshot: CombatantSnapshot;
   opponent?: CombatantSnapshot;
   membership?: DuelMembership;
+  profileReview?: CombatantProfileReview;
 })
 {
   const [showRules, setShowRules] = useState(false);
@@ -77,6 +80,7 @@ export function CombatantPreflight({ snapshot, opponent, membership }: {
       <DuelMembershipSummary membership={membership} />
       <div className="space-y-1">
         <h5 className="font-medium">Wybrane do tej walki</h5>
+        {opponent && <CombatantDeclarations snapshot={snapshot} />}
         <dl className="grid gap-x-3 gap-y-1 min-[400px]:grid-cols-[auto_1fr]">
           <dt className="text-muted-foreground">Ofensywa</dt><dd>{offense ? offense.name || "Profil bez nazwy" : "Brak"}</dd>
           <dt className="text-muted-foreground">Obrona</dt><dd>{defense ? defense.name || "Profil bez nazwy" : "Brak"}</dd>
@@ -85,6 +89,7 @@ export function CombatantPreflight({ snapshot, opponent, membership }: {
           <dt className="text-muted-foreground">Repertuar</dt><dd>{snapshot.stanceOptions?.map(modeLabel).join(", ") || "Brak"}</dd>
         </dl>
       </div>
+      {profileReview && <ProfileReviewNotes review={profileReview} />}
       <div>
         <button type="button" className="min-h-8 text-left font-medium underline underline-offset-2"
           aria-expanded={showAbilities} onClick={() => setShowAbilities(!showAbilities)}>

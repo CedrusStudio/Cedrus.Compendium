@@ -302,7 +302,7 @@ describe("W12 warrior maneuver descriptions", () =>
   {
     const source = duelManeuver(w12Definition(review));
     const drift: Partial<ManeuverDefinition>[] = [
-      { description: review.proposal + " " },
+      { description: review.proposal + " Premia obejmuje również inne cele." },
       { grade: 4 },
       { cooldown: review.cooldown + 1 },
       { castTime: "Pełnorundowa", cost: { castTime: "Pełnorundowa" } },

@@ -1,10 +1,9 @@
-import { COMBAT_RULES_VERSION, DUEL_13_RULES_VERSION, type SavedSimulationConfiguration } from "@/domain/combat-lab/persistence/SavedSimulation";
+import { supportsDecisionReplay, type SavedSimulationConfiguration } from "@/domain/combat-lab/persistence/SavedSimulation";
 import { formatPolicy } from "../builder/policyPresentation";
 
 export function StrategySummary({ configuration }: { configuration: SavedSimulationConfiguration })
 {
-  const oldSequence = configuration.rulesVersion !== COMBAT_RULES_VERSION &&
-    configuration.rulesVersion !== DUEL_13_RULES_VERSION && configuration.count > 1 &&
+  const oldSequence = !supportsDecisionReplay(configuration.rulesVersion) && configuration.count > 1 &&
     [configuration.policyA, configuration.policyB].some(policy => policy?.name === "scripted" && (policy.sequence?.length ?? 0) > 1);
   return (
     <dl className="grid gap-2 text-sm [overflow-wrap:anywhere] sm:grid-cols-2 print:grid-cols-2" aria-label="Strategie pojedynku">

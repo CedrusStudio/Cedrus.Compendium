@@ -58,8 +58,8 @@ analizatorów i zapisanych biegów prowadzi `/combat-lab`.
   decyzje”, aby odróżnić rezygnację od braku legalnej reakcji. Raport pokazuje
   strategie i przykładowe decyzje. Profil „Defensywna (plugin)” zachowuje
   dotychczasowe działanie.
-  Nowe symulacje używają `duel-14`. Lab odtwarza zgodne zapisy od `duel-6` do
-  `duel-13`. W seriach skryptowanych do `duel-12` nie zapisano pozycji sekwencji
+  Nowe symulacje używają `duel-15`. Lab odtwarza zgodne zapisy od `duel-6` do
+  `duel-14`. W seriach skryptowanych do `duel-12` nie zapisano pozycji sekwencji
   dla poszczególnych walk. Ograniczenia opisuje [zgodność zapisów](../docs/warrior-decisions.md#replay-boundary).
 - [Projektant W15](../docs/warrior-designer.md) otwiera przykłady, kopie postaci
   z widoków Matchupy i Balans oraz parę z obliczonej macierzy. Porównaj archetypy,
@@ -72,7 +72,7 @@ analizatorów i zapisanych biegów prowadzi `/combat-lab`.
   obecnej wersji walki bez zmiany struktury zapisanych biegów.
 - [Kwalifikacja W16](../docs/warrior-qualification.md) oddziela reguły
   automatyczne od częściowych i ręcznych. Projektant sprawdza kompletność
-  profili i odtwarza porównania `duel-13` oraz `duel-14` według zapisanej wersji.
+  profili i odtwarza porównania `duel-13`, `duel-14` oraz `duel-15` według zapisanej wersji.
   Próba zmiany i wycofania opisów odbyła się wyłącznie w izolacji.
 - [Przegląd W17](../docs/warrior-ability-review.md) obejmuje przypisania,
   pominięte reguły i przejście ze zdolności do zdarzenia w walce.
@@ -83,8 +83,9 @@ analizatorów i zapisanych biegów prowadzi `/combat-lab`.
   [Mapa weryfikacji W1–W18](../docs/warrior-verification.md) oddziela
   kontrolę pojedynków od decyzji o danych, cenach i wdrożeniu.
 - [Przegląd V1–V4](../docs/warrior-validation.md) obejmuje reguły, dane,
-  opisy i porównania strategii. Wymienia otwarte błędy oraz warunki
-  dalszych prac nad pojedynkami i walką grupową.
+  opisy i porównania strategii. [Stabilizacja S1–S4](../docs/warrior-stabilization.md)
+  odpowiada na jego ustalenia w granicach pojedynku. Walka grupowa, ruch
+  i zasięg pozostają poza obecnym zakresem.
 - [Kontrole deweloperskie](../docs/development.md#verification) opisują dobór
   testów. [Testy przeglądarkowe](../e2e/README.md) obejmują analizatory po
   nawigacji i rzeczywisty worker z kontrolowanym API.

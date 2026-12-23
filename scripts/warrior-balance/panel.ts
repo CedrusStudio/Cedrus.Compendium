@@ -1,5 +1,4 @@
 import { prepareStudy, runStudy, type DesignerInput } from "@/domain/combat-lab/analysis/designer/study";
-import { checkProfiles } from "@/domain/combat-lab/analysis/designer/receipt";
 import { comparisonManeuvers } from "@/domain/combat-lab/analysis/designer/variants";
 import { estimate, measureArm, reviewGates, type Context, type Seat } from "./measure";
 import type { WarriorProfile } from "./profiles";
@@ -26,7 +25,6 @@ function input(subject: WarriorProfile, rival: WarriorProfile, pair: Pair, polic
 function shortlisted(subject: WarriorProfile, rival: WarriorProfile, pair: Pair)
 {
   const args = input(subject, rival, pair, "balanced", { seedStart: 15001, count: 4 });
-  checkProfiles(args);
   const study = runStudy(args);
   return !subject.unresolved && !rival.unresolved &&
     [study.evidence.baseline, study.evidence.variant].every((rows, i) =>
@@ -46,7 +44,6 @@ function measureContext(subject: WarriorProfile, rival: WarriorProfile, pair: Pa
   range: { seedStart: number; count: number }): Context[]
 {
   const args = input(subject, rival, pair, policy, range);
-  checkProfiles(args);
   const plan = prepareStudy(args);
   const control = plan.control;
   if (!control || control.price !== pair.price) throw new Error("Missing price control.");
@@ -98,7 +95,6 @@ export function guardChecks(profiles: WarriorProfile[])
         source: "roster", subject: actor, opponent, change: { kind: "damage", delta: 0 },
         policyA: "balanced", policyB: "balanced", maxRounds: panel.maxRounds, ...panel.screening,
       };
-      checkProfiles(args);
       const { baseline } = prepareStudy(args);
       return {
         rivalUnarmed: j === 1, seats: seats.map(seat => {

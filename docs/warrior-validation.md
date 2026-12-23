@@ -265,9 +265,7 @@ with their respective subject wins equal 1,024.
    correct the P2 findings above with historical replay checks. Align
    export validation and decide the compatibility scope for existing
    saves. Repeat the affected studies on any changed engine.
-4. **Next test a two-on-two encounter** with a shared clock, shared
-   attack roll, separate defenses and per-target reaction windows.
-   Continue with movement and range, actual monsters and encounter
-   calibration. Keep expanded magic later. The [verification map](warrior-verification.md#next-acceptance-gates)
-   lists the acceptance cases. Human adjudication and playtesting
-   remain open. This review grants no deployment approval.
+4. **Owner follow-up.** [S1–S4](warrior-stabilization.md) supersedes
+   the earlier expansion proposal. Keep the scope to existing duels.
+   Human adjudication and playtesting remain open. This review grants
+   no deployment approval.

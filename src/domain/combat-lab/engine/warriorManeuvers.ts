@@ -2,6 +2,7 @@ import type { CastTime } from "@/domain/characters/Castable";
 import type { RankedRequirement, Requirement } from "@/domain/requirements/Requirement";
 import { requirementsEqual } from "@/domain/requirements/applyStructuredRequirement";
 import type { ManeuverDefinition } from "../effects/ManeuverDefinition";
+import { revisedWarriorManeuverDescription } from "./warriorManeuverDescriptions";
 
 type WarriorManeuverReview = Readonly<{
   name: string;
@@ -12,6 +13,8 @@ type WarriorManeuverReview = Readonly<{
   proposal: string;
   rule: NonNullable<ManeuverDefinition["warrior"]>;
   structuredRequirements?: readonly Requirement[];
+  // W8 legacy projection predates learning-context checks.
+  revisedLearningRequirements?: readonly Requirement[];
   duelOmissionReason?: string;
 }>;
 
@@ -22,31 +25,41 @@ const preciseStrikeDice = [
   "dwie dowolne kości",
 ] as const;
 
-/** The W1 rank inventory and the full wording accepted for a new snapshot. */
+function fencingOrCunning(value: number): Requirement
+{
+  return { kind: "anyOf", options: [greaterFencing(value), greaterCunning(value)] };
+}
+
+/** The W1 rank inventory and the two historical wordings. */
 export const warriorManeuverReviews: readonly WarriorManeuverReview[] = [
   ...[1, 2, 3].map(grade => ({
     name: "Odwet", grade, castTime: "Standardowa" as const, cooldown: 3, rule: "revenge" as const,
+    revisedLearningRequirements: [],
     original: `Dodaje +${grade} do obrażeń ataku wymierzonego w osobę, która zadała obrażenia podmiotowi (po redukcji).`,
     proposal: `Jeśli przeciwnik odebrał ci PŻ, dodaj +${grade} do obrażeń ataku fizycznego wręcz lub dystansowego przeciw niemu. Kolejny Odwet przeciw temu samemu przeciwnikowi wymaga, by znów odebrał ci PŻ.`,
   })),
-  ...[7, 6, 5].map((cooldown, index) => ({
-    name: "Garda", grade: index + 1, castTime: "Natychmiastowa" as const, cooldown, rule: "guard" as const,
+  ...[2, 3, 5].map((fencing, index) => ({
+    name: "Garda", grade: index + 1, castTime: "Natychmiastowa" as const, cooldown: 7 - index, rule: "guard" as const,
+    revisedLearningRequirements: [greaterFencing(fencing)],
     original: "Dodaje fechtunek do parowania, zabiera tyle samo obrażeń w następnym ataku.",
     proposal: "Do końca rundy dodaj do parowania aktualną wartość Fechtunku wraz z jego premią, bez premii do testu. Zmniejsz obrażenia najbliższego własnego ataku fizycznego o tę samą wartość. Kara obowiązuje także po końcu rundy. Zużywa ją również chybienie.",
   })),
   {
     name: "Zapał Wojownika", grade: 1, castTime: "Standardowa", cooldown: 4, rule: "zeal",
+    revisedLearningRequirements: [greaterFencing(2)],
     original: "Dodaje +1 do obrażeń kości broni i kości obrażeń.",
     proposal: "W ataku fizycznym wręcz lub dystansowym dodaj +1 do obrażeń za każdą rzuconą kość broni i każdą rzuconą kość obrażeń. Liczą się obie bronie oraz kości widmowe i dodatkowe. Premia sumuje się ze Skupieniem na Broni.",
   },
   {
     name: "Echo Ciosu", grade: 1, castTime: "Standardowa", cooldown: 4, rule: "echo",
+    revisedLearningRequirements: [fencingOrCunning(2)],
     original: "Wybierasz kostkę i rzucasz dwiema takimi kostkami; bierzesz lepszy wynik.",
     proposal: "Przed rzutem obrażeń w ataku fizycznym wręcz lub dystansowym wybierz jedną kość broni lub obrażeń, także widmową lub dodatkową. Rzuć dwiema takimi samymi kośćmi i użyj wyższego wyniku.",
   },
   ...preciseStrikeDice.map((dice, index) => ({
     name: "Precyzyjny Cios", grade: index + 1, castTime: "Nadnatychmiastowa" as const, cooldown: 8,
     rule: "preciseStrike" as const,
+    revisedLearningRequirements: [fencingOrCunning([3, 5, 6, 8][index]!)],
     original: `Możesz przerzucić ${dice}.`,
     proposal: `Po rzucie obrażeń w ataku fizycznym wręcz lub dystansowym, przed rozliczeniem obrony, możesz przerzucić ${dice}. W dozwolonej kategorii możesz wybrać także kości widmowe i dodatkowe. Obowiązuje nowy wynik, nawet jeśli jest gorszy.`,
   })),
@@ -233,12 +246,28 @@ const reviewedRanks = [
   ...warriorManeuverReviews, ...w9WarriorManeuverReviews, ...w10WarriorManeuverReviews, ...w12WarriorManeuverReviews,
 ];
 
-function hasReviewedRequirements(maneuver: ManeuverDefinition, review: WarriorManeuverReview): boolean
+function hasReviewedRequirements(maneuver: ManeuverDefinition, expected: readonly Requirement[] | undefined): boolean
 {
-  const expected = review.structuredRequirements;
   if (!expected) return true;
   const actual = maneuver.structuredRequirements ?? [];
   return actual.length === expected.length && expected.every(requirement => actual.some(candidate => requirementsEqual(requirement, candidate)));
+}
+
+/** Preserve wording, numbers, signs and punctuation. Normalize presentation only. */
+function normalizeDescription(text: string): string
+{
+  return text.normalize("NFC").trim().replace(/\s+/gu, " ").replace(/−(?=\d)/gu, "-");
+}
+
+function matchReviewedDescription(description: string, review: WarriorManeuverReview)
+{
+  const text = normalizeDescription(description);
+  if (text === normalizeDescription(review.original) || text === normalizeDescription(review.proposal))
+    return { description: review.proposal, requirements: review.structuredRequirements };
+
+  const revised = revisedWarriorManeuverDescription(review.rule, review.grade);
+  if (revised && text === normalizeDescription(revised))
+    return { description: revised, requirements: review.revisedLearningRequirements ?? review.structuredRequirements };
 }
 
 /** Project an unassessed catalog rank when creating a new duel snapshot. */
@@ -254,20 +283,20 @@ export function prepareWarriorManeuver(maneuver: ManeuverDefinition): ManeuverDe
     return omitWarriorManeuver(maneuver);
   }
 
-  if ((maneuver.description !== review.original && maneuver.description !== review.proposal) ||
-    maneuver.castTime !== review.castTime || maneuver.cooldown !== review.cooldown ||
+  const wording = matchReviewedDescription(maneuver.description, review);
+  if (!wording || maneuver.castTime !== review.castTime || maneuver.cooldown !== review.cooldown ||
     maneuver.cost.castTime !== review.castTime || maneuver.cost.essence != null || maneuver.hardRequirements.length ||
-    !hasReviewedRequirements(maneuver, review))
+    !hasReviewedRequirements(maneuver, wording.requirements))
     return omitWarriorManeuver(maneuver);
 
   if (review.duelOmissionReason)
     return {
-      ...maneuver, description: review.proposal, warrior: review.rule,
+      ...maneuver, description: wording.description, warrior: review.rule,
       simulatable: false, unsupportedReason: review.duelOmissionReason,
     };
 
-  if (maneuver.warrior === review.rule && maneuver.description === review.proposal) return maneuver;
-  return { ...maneuver, description: review.proposal, warrior: review.rule };
+  if (maneuver.warrior === review.rule && maneuver.description === wording.description) return maneuver;
+  return { ...maneuver, description: wording.description, warrior: review.rule };
 }
 
 function omitWarriorManeuver(maneuver: ManeuverDefinition): ManeuverDefinition

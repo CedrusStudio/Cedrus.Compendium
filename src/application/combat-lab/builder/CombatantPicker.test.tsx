@@ -31,6 +31,7 @@ vi.mock("@/application/combat-lab/hooks/useModeFamilies", () => ({
 
 const character = {
   ...CreateEmptyCharacter({ name: "Próbna postać", shortName: "Próbna", description: "", tags: [] }),
+  equipment: { weapons: [], armors: [], shields: [], inventory: [], mounts: [] },
   states: [],
   perks: [{ ...defaultPerk, id: "p", name: "Skupienie na Broni", grade: 2 }],
   offenses: [makeOffense("sword", 2, 4, 1)],

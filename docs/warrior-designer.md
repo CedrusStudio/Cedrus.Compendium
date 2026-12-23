@@ -25,7 +25,9 @@ several strategies and rivals.
 
 ## Replay checks in W16
 
-Designer imports frozen `duel-13` and `duel-14` comparisons. Both arms
+[S1](warrior-stabilization.md) applies the import limits before running a
+study, including the replacement profile. Designer imports frozen comparisons
+from `duel-13`, `duel-14` and `duel-15`. Both arms
 must use the same rules. The reader validates the combatants, including
 nested dice, defenses, skills, buffs and effects, before simulating.
 It compares the recalculated results with the receipt before JSON can

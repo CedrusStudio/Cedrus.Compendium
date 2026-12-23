@@ -6,6 +6,7 @@ import { Button } from "@/common/components/ui/button";
 import { Input } from "@/common/components/ui/input";
 import type { DuelMembership } from "@/domain/characters/characterMembership";
 import { CombatantPreflight } from "../../builder/CombatantPreflight";
+import type { CombatantProfileReview } from "../../builder/combatantProfileReview";
 import { PolicySelect } from "../../builder/PolicySelect";
 import { designerExamples } from "@/domain/combat-lab/analysis/designer/examples";
 import { comparisonManeuvers, type VariantChange } from "@/domain/combat-lab/analysis/designer/variants";
@@ -20,6 +21,7 @@ export type DesignerRoster = {
   source: DesignerInput["source"];
   entries: CombatantSnapshot[];
   memberships?: ReadonlyMap<string, DuelMembership | undefined>;
+  profileReviews?: ReadonlyMap<string, CombatantProfileReview>;
   policy: string;
   count: number;
 };
@@ -138,11 +140,13 @@ export function DesignerPanel({ roster, onBack }: { roster?: DesignerRoster; onB
                 <div key={label} className="grid gap-3 md:grid-cols-2">
                   <div className="min-w-0">
                     <strong>{label} · A · {a.name}</strong>
-                    <CombatantPreflight snapshot={a} opponent={b} membership={roster.memberships?.get(cardId)} />
+                    <CombatantPreflight snapshot={a} opponent={b} membership={roster.memberships?.get(cardId)}
+                      profileReview={roster.profileReviews?.get(cardId)} />
                   </div>
                   <div className="min-w-0">
                     <strong>{label} · B · {b.name}</strong>
-                    <CombatantPreflight snapshot={b} opponent={a} membership={roster.memberships?.get(b.id)} />
+                    <CombatantPreflight snapshot={b} opponent={a} membership={roster.memberships?.get(b.id)}
+                      profileReview={roster.profileReviews?.get(b.id)} />
                   </div>
                 </div>
               ))}

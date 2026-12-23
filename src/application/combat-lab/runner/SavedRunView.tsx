@@ -76,7 +76,12 @@ export function SavedRunView({ id }: { id: string })
       />
 
       {!canReplay(configuration) ? (
-        <p role="status">Wynik historyczny. Brak zgodnej wersji reguł lub odrębnych identyfikatorów stron. Wyświetlamy zachowane podsumowanie bez ponownego symulowania walki.</p>
+        <p role="status" className="text-sm [overflow-wrap:anywhere]">
+          Wynik historyczny{configuration.rulesVersion ? " · " + configuration.rulesVersion : ""}.
+          {" "}{configuration.rulesVersion === "duel-2"
+            ? "Ta wersja zachowuje podsumowanie. Odtworzenie pojedynczych walk wymaga silnika z oryginalnymi regułami."
+            : "Brak zgodnej wersji reguł lub odrębnych identyfikatorów stron. Wyświetlamy zapisane podsumowanie."}
+        </p>
       ) : (
         <Card>
           <CardHeader><CardTitle className="text-base">Podgląd pojedynczej walki</CardTitle></CardHeader>

@@ -143,9 +143,5 @@ and connects the picker to combat evidence. Its correction preview
 remains unapplied. [W18](warrior-prices.md) checks price comparisons on the same export.
 The two large gaps narrowed under longer limits. Review the timing of
 Guard and define the encounter objective before changing prices.
-Next test a two-on-two scenario with one shared attack,
-independent defense ledgers and a shared round clock. Add distance and
-movement when a decision changes with the target's position. Choose
-monster abilities from a real encounter once those dependencies work.
-Calibrate encounter difficulty last against played encounters and held-out
-groups. Keep expanded magic support behind those steps.
+[S1–S4](warrior-stabilization.md) focuses on the verified duel model.
+Encounter extensions are on hold.

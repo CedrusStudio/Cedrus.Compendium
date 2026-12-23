@@ -73,7 +73,7 @@ test('W13 carries an explicit stance and state and a forced Riposta into the wor
     request.method() === 'POST' && new URL(request.url()).pathname === '/api/combat-lab/simulations');
   await page.getByRole('button', { name: 'Zapisz bieg', exact: true }).click();
   expect((await save).postDataJSON().configuration).toMatchObject({
-    rulesVersion: 'duel-14', b: { stance: { warlordChoice: 'attack' }, state: { name: state.name }, riposte: 2 },
+    rulesVersion: 'duel-15', b: { stance: { warlordChoice: 'attack' }, state: { name: state.name }, riposte: 2 },
   });
 });
 

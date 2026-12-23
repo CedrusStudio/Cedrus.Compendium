@@ -114,6 +114,8 @@ export type CombatantRuntime =
   legacyW13?: boolean;
   /** Frozen duel-6 through duel-13 keep the original claw counts and attack bans. */
   legacyW16?: boolean;
+  /** Frozen duel-6 through duel-14 keep the original threat forecast and spell consumption. */
+  legacyS1?: boolean;
   opponentPerks?: OpponentPerkMemory;
   currentHp: number;
   defenseSpent: RoundDefense;
@@ -125,8 +127,8 @@ export type CombatantRuntime =
   /** Damage multipliers in effect (procent / mnożnik), applied post-reduction. */
   activeMultipliers: ActiveMultiplier[];
   /**
-   * Roll modifiers (T2b) queued for THIS turn's attack — set by a `roll` effect
-   * and consumed (cleared) by the next attack. Transient, not duration-based.
+   * Roll modifiers (T2b) queued by a `roll` effect for this turn.
+   * A spell leaves melee-only modifiers available for the weapon attack.
    */
   rollMods: RollModifierEffect[];
   /** The next physical attack pays this debt, even across a round boundary. */
@@ -165,12 +167,13 @@ export type CombatState =
   round: number;
 };
 
-export function createRuntime(snapshot: CombatantSnapshot, legacyW13?: boolean, legacyW16?: boolean): CombatantRuntime
+export function createRuntime(snapshot: CombatantSnapshot, legacyW13?: boolean, legacyW16?: boolean, legacyS1?: boolean): CombatantRuntime
 {
   return {
     snapshot,
     ...(legacyW13 && { legacyW13 }),
     ...(legacyW16 && { legacyW16 }),
+    ...((legacyW16 || legacyS1) && { legacyS1: true }),
     currentHp: snapshot.maxHp,
     defenseSpent: createRoundDefense(),
     barrier: snapshot.barrier,
@@ -257,6 +260,11 @@ export function activeBuffProfiles(runtime: CombatantRuntime, attackKind?: Attac
     else profiles.push(profile);
   }
   return profiles;
+}
+
+export function rollModifiersAfterSpell(runtime: CombatantRuntime, rollMods = runtime.rollMods): RollModifierEffect[]
+{
+  return runtime.legacyS1 ? [] : rollMods.filter(mod => mod.modifier === "meleeDamage");
 }
 
 /** Timed bans age on the recipient's turn. A declaration owns its bans

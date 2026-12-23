@@ -90,10 +90,8 @@ export function BalanceAnalyzer()
               ))}
             </ul>
           )}
-          <div className="flex flex-wrap items-start gap-3">
-            <CombatantPicker title="Dodaj postać" value={draft} onChange={setDraft} />
-            <Button variant="outline" disabled={!draft} onClick={addDraft} className="mt-8">Dodaj do rosteru</Button>
-          </div>
+          <CombatantPicker title="Dodaj postać" value={draft} onChange={setDraft}
+            addAction={{ label: "Dodaj do rosteru", onAdd: addDraft }} />
           {allLoaded && roster.length > 1 && <Button variant="outline" className="w-fit max-w-full" onClick={() =>
             setDesigner({
               source: "roster", ...captureRoster(roster, byId),

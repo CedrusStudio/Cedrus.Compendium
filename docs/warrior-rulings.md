@@ -105,6 +105,23 @@ status without an offensive tag. Opaque plugins and unclassified debuffs
 still need manual review. Keep earlier behavior for saved `duel-13`
 and older fights.
 
+## S1 duel corrections
+
+The declared melee threat includes the same Walka Wręcz adjustment as the
+resolved blow when the selected unarmed profile has the option to add it
+enabled. This uses the effective skill value and ordinary bonus, including
+applicable buffs. Profiles with damage already entered as a total keep that
+total.
+
+A separate spell consumes its eligible roll modifiers, even on a miss.
+Queued melee-only additions stay available for the next melee attack in the
+same turn. Interruption can still cancel the maneuver's unresolved addition.
+An ability trace links a physical maneuver to the physical attack receipt
+that confirms its application, including when a separate spell resolves first.
+The spell receipt records retained melee rolls when it carries any forward.
+Saved `duel-14` and earlier duels retain their original forecast and roll
+consumption.
+
 ## Evidence limits
 
 The W1 export contains 218 characters. Of 1,500 direct maneuver references,

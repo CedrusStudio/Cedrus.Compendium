@@ -2,9 +2,9 @@ import type { DamageSpec } from "../../effects/Effect";
 import { flattenEffects } from "../../effects/Effect";
 import type { ManeuverDefinition } from "../../effects/ManeuverDefinition";
 import { availableAttack, availableSpells, recordAction, type Action, type ReactionWindow } from "../actionEconomy";
-import { effectiveOffense } from "../buffs";
+import { effectiveOffense, unarmedDamageAdjustment } from "../buffs";
 import { selectDefaultOffense } from "../CombatantSnapshot";
-import { activeBuffProfiles, canAct, isStaggered, suppressCriticals, type CombatantRuntime } from "../CombatState";
+import { activeBuffProfiles, canAct, isStaggered, rollModifiersAfterSpell, suppressCriticals, type CombatantRuntime } from "../CombatState";
 import { prepareMeleeOffense } from "../resolveAttack";
 import { prepareRangedHitTest, rangedHitChance } from "../resolveRangedAttack";
 import { activeShotReflex } from "../warriorRuntime";
@@ -22,8 +22,9 @@ function profileDamage(actor: CombatantRuntime, target: CombatantRuntime, action
 {
   if (action.kind === "attack")
   {
+    const attackerBuffs = activeBuffProfiles(actor, "melee");
     const prepared = prepareMeleeOffense(actor.snapshot, target.snapshot, {
-      attackerBuffs: activeBuffProfiles(actor, "melee"),
+      attackerBuffs,
       knightWeapon: supplement?.warrior === "knightlyMove" ? knightWeapon(actor) : undefined,
       defenderProne: target.prone, defenderIncapacitated: !canAct(target),
       attackerStaggered: isStaggered(actor), suppressCrit: suppressCriticals(actor),
@@ -31,7 +32,8 @@ function profileDamage(actor: CombatantRuntime, target: CombatantRuntime, action
     if (!prepared) return 0;
     const bonus = actor.rollMods.reduce((sum, mod) => mod.modifier !== "meleeDamage" ? sum
       : sum + (mod.grade ? mod.grade + 0.5 : mod.bonus ?? 0), 0);
-    return Math.max(0, expectedOffenseDamage(prepared.offense) + bonus - (actor.guardPenalty ?? 0) - (actor.boxerPenalty ?? 0));
+    const martialDamage = actor.legacyS1 ? 0 : unarmedDamageAdjustment(actor.snapshot, attackerBuffs);
+    return Math.max(0, expectedOffenseDamage(prepared.offense) + bonus + martialDamage - (actor.guardPenalty ?? 0) - (actor.boxerPenalty ?? 0));
   }
   const base = action.kind === "spell" ? action.spell.offense : selectDefaultOffense(actor.snapshot);
   const kind = action.kind === "spell" ? "rangedMagic" : actor.snapshot.attackKind;
@@ -45,7 +47,8 @@ function nextOpportunity(actor: CombatantRuntime, target: CombatantRuntime, decl
   if (declaration.kind === "attack")
   {
     if (declaration.last) return 0;
-    after = { ...actor, actions: [...actor.actions], resources: { ...actor.resources }, rollMods: [] };
+    const rollMods = declaration.action.kind === "spell" ? rollModifiersAfterSpell(actor) : [];
+    after = { ...actor, actions: [...actor.actions], resources: { ...actor.resources }, rollMods };
     recordAction(after, declaration.action);
   }
   function estimate(action: Attack)

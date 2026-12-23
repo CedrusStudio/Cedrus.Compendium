@@ -26,6 +26,7 @@ describe('saved run compatibility', () => {
     show(version);
     expect(screen.getByText('Stored summary')).toBeVisible();
     expect(screen.getByRole('status')).toHaveTextContent('Wynik historyczny');
+    if (version) expect(screen.getByRole('status')).toHaveTextContent(version);
     expect(screen.queryByText('Replay')).toBeNull();
   });
 
@@ -35,8 +36,8 @@ describe('saved run compatibility', () => {
     expect(screen.queryByText('Replay')).toBeNull();
   });
 
-  it('offers replay for a compatible configuration', () => {
-    show(COMBAT_RULES_VERSION);
+  it.each(['duel-13', 'duel-14', COMBAT_RULES_VERSION])('offers replay for supported %s', version => {
+    show(version);
     expect(screen.getByText('Replay')).toBeVisible();
   });
 });

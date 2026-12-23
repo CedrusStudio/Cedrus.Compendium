@@ -14,7 +14,7 @@ import { selectDefaultOffense, type CombatantSnapshot } from "@/domain/combat-la
 import type { CombatLog, CombatEndReason } from "@/domain/combat-lab/engine/CombatLog";
 import { CombatLogBuilder } from "@/domain/combat-lab/engine/CombatLog";
 import type { CombatState, CombatantRuntime } from "@/domain/combat-lab/engine/CombatState";
-import { createRuntime, canAct, isStaggered, activeBuffProfiles, suppressCriticals, tickForbiddenActions, tickForbiddenTags } from "@/domain/combat-lab/engine/CombatState";
+import { createRuntime, canAct, isStaggered, activeBuffProfiles, rollModifiersAfterSpell, suppressCriticals, tickForbiddenActions, tickForbiddenTags } from "@/domain/combat-lab/engine/CombatState";
 import { createRng } from "@/domain/combat-lab/rng/Rng";
 import { orderDuel, orderByInitiative, standUp } from "./initiative";
 import { duelParticipants } from "./participants";
@@ -66,6 +66,8 @@ export type CombatOptions =
   legacyW14?: boolean;
   /** Keep duel-13 and earlier profile dice and action restrictions on replay. */
   legacyW16?: boolean;
+  /** Keep duel-14 and earlier martial threat estimates and spell consumption of roll modifiers. */
+  legacyS1?: boolean;
 };
 
 type TurnRules = { distanceST: number; legacyDuel: boolean; legacyManeuverInterruptions: boolean };
@@ -92,8 +94,8 @@ export function runCombat(
   const legacyModes = rules.legacyManeuverInterruptions || !!options.legacyW13;
   const legacyStrategy = legacyModes || !!options.legacyW14;
   const legacyW16 = legacyStrategy || !!options.legacyW16;
-  const runtimeA = createRuntime(a, legacyModes, legacyW16);
-  const runtimeB = createRuntime(b, legacyModes, legacyW16);
+  const runtimeA = createRuntime(a, legacyModes, legacyW16, options.legacyS1);
+  const runtimeB = createRuntime(b, legacyModes, legacyW16, options.legacyS1);
   const policies = new Map<string, ActionPolicy>([
     [runtimeA.snapshot.id, policyForFight(options.policyA ?? greedyDamagePolicy, log, legacyStrategy)],
     [runtimeB.snapshot.id, policyForFight(options.policyB ?? basicAttackPolicy, log, legacyStrategy)],
@@ -200,7 +202,7 @@ function takeTurn(
   // A standard maneuver accompanies a weapon attack. A full-round maneuver
   // occupies the whole standard phase. Initiative never creates a second budget.
   let supplement: ManeuverDefinition | undefined;
-  const rollModsBeforeManeuver = actor.rollMods.length;
+  let rollModsBeforeManeuver = actor.rollMods.length;
   let maneuverRollCount = 0;
   const proactive = availableProactiveManeuvers(actor, opponent);
   const kick = proactive.find(a => a.kind === "maneuver" && a.maneuver.warrior === "trickKick");
@@ -275,12 +277,21 @@ function takeTurn(
       // The declaration already spent its costs. Only the unresolved additions to this attack are lost.
       supplement = undefined;
       actor.rollMods.splice(rollModsBeforeManeuver, maneuverRollCount);
+      maneuverRollCount = 0;
     }
     if ((supplement?.warrior === "sureBlow" || supplement?.warrior === "sureShot" || supplement?.warrior === "steadyShot")
       && (isActionForbidden(actor, "maneuvers") || isTagForbidden(actor, supplement.tags, "maneuvers")))
       supplement = undefined;
+    const queuedRolls = actor.rollMods;
     executeAttack(actor, opponent, chosen, random, log, rules, policy, supplement, immediate);
-    maneuverRollCount = 0;
+    if (chosen.kind === "spell" && maneuverRollCount && actor.rollMods.length)
+    {
+      // Adjust the maneuver's slice after spell-eligible rolls have been spent.
+      const maneuverRolls = queuedRolls.slice(rollModsBeforeManeuver, rollModsBeforeManeuver + maneuverRollCount);
+      maneuverRollCount = rollModifiersAfterSpell(actor, maneuverRolls).length;
+      rollModsBeforeManeuver = rollModifiersAfterSpell(actor, queuedRolls.slice(0, rollModsBeforeManeuver)).length;
+    }
+    else maneuverRollCount = 0;
     recordAction(actor, chosen);
     checkLethalHealthForBoth(actor, opponent, log);
     if (!canAct(actor) || !opponent.alive) return;
@@ -457,7 +468,7 @@ function executeAttack(
       offenseOverride: action.spell.offense,
       suppressCrit,
     });
-    actor.rollMods = []; // consumed by this cast
+    actor.rollMods = rollModifiersAfterSpell(actor);
     const dealt = result.hit ? applyDamageMultipliers(result.dealt, attackMultipliers(actor, opponent)) : 0;
     const attackModifiers = result.hit ? modeDamageContributions(actor, "rangedMagic") : undefined;
     actor.lastAttack = { critical: result.critical, dealt };
@@ -466,6 +477,7 @@ function executeAttack(
     const remainingEssence = actor.resources.essence - action.spell.costEssence;
     log.push({
       kind: "spellCast", castTime: action.spell.castTime, cooldown: action.spell.cooldown,
+      ...(actor.rollMods.length > 0 && { retainedMeleeRolls: actor.rollMods.length }),
       ...(steelResistance && { steelResistance: { ...steelResistance, amount: result.breakdown?.temporaryReduction ?? 0 } }),
       ...(result.breakdown && {
         immunityRemoved: result.breakdown.immunityDice,

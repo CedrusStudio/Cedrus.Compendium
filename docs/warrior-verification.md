@@ -4,7 +4,7 @@ Use this map to close local verification of supported warrior duels. The
 [roadmap](../ROADMAP.md#otwarte-prace) owns product status. The
 [rulings](warrior-rulings.md) link the handbook, sheet behavior, simulation
 boundaries and regression cases. Combat Lab can now take a reviewed warrior
-profile through a `duel-14` fight, explain an ability's contribution in replay
+profile through a `duel-15` fight, explain an ability's contribution in replay
 and reproduce a Designer comparison from frozen inputs.
 
 | Work | What can close locally | Where to verify |
@@ -18,12 +18,14 @@ and reproduce a Designer comparison from frozen inputs.
 | W18 · Balance on reviewed pairs | Reproduce the frozen profiles and paired results under the recorded engine and policy. Read both seats, actual ability use and unresolved outcomes. Compare the original eight-round result with the [longer limits](warrior-prices.md#does-the-round-limit-change-the-comparison). | [Balance study protocol and results](warrior-prices.md) |
 
 The [V1–V4 review](warrior-validation.md) applies these checks to the
-W18 candidate and records a separate strategy and equipment study.
+W18 candidate and records a separate strategy and equipment study. Use the
+[profile review panel](warrior-profiles.md) to check those assumptions when
+preparing a new duel.
 
 ## Checks for local closure
 
 1. Use the [development checks](development.md#verification) for the changed
-   code and the cases linked from the rulings. Check new `duel-14` behavior
+   code and the cases linked from the rulings. Check new `duel-15` behavior
    and historical fixtures at their own engine versions. Keep the saved
    sequence limitation with any result it affects.
 2. Walk through the [browser checks](../e2e/README.md#co-jest-sprawdzane) with
@@ -44,18 +46,7 @@ their own acceptance. See the [W16 decisions](warrior-qualification.md#decisions
 
 ## Next acceptance gates
 
-1. **Groups.** Replay a two-on-two fight with a shared round clock and one
-   shared attack roll. Show target selection, action costs and each target's
-   defense spending and reactions. Compare the shared roll against the existing
-   [calculator](warrior-tactics.md#check-one-shared-roll).
-2. **Movement and range.** Reproduce a turn where a move changes which target
-   is legal. Verify the movement cost, range before resolution and the same
-   decision in replay.
-3. **Monsters.** Select abilities from a real encounter once those dependencies
-   pass. Compare the recorded turns and results with human adjudication.
-   Calibrate difficulty separately against played encounters and held-out groups.
-4. **Expanded spellcasting.** Defer until those encounter checks pass. Then
-   define the supported targeting, cost, interruption and duration cases,
-   and verify them against the rulebook and replay.
-
-See the [qualification sequence](warrior-qualification.md#next-investment).
+Use [S1–S4](warrior-stabilization.md) to verify supported duels and
+compare reviewed profiles. Resolve card assumptions before interpreting a
+price comparison. Group combat, movement, range and encounter extensions
+are on hold. Human testing and deployment are separate decisions.

@@ -43,6 +43,39 @@ The W1 review uses complete wording patterns and preserves captured values. Prop
 
 Effect notes are prompts for review of stored mappings. They compare selected readable modifiers with top-level stat fields and flag specific targeting or test-stat differences. For mappings made entirely of flat stat and damage entries, the review also flags possible gaps in defensive dice, penalties, scaling, target restrictions, area, choices, costs and event timing. Check these against the rest of the catalog entry, which can record limits separately. Wrapped, custom and conditional effects require semantic review. A report without effect notes provides no evidence of mechanical equivalence. W1 generates editorial proposals for owner review and does not apply them.
 
+## Reviewed maneuver wording in Combat Lab
+
+A fresh duel uses the [reviewed family and rank](../src/domain/combat-lab/engine/warriorManeuvers.ts)
+and checks activation time, cooldown, action cost and applicable requirements before
+projecting the rule. Authored effects and explicit assessments take precedence.
+The matcher accepts the original description, the W16 proposal and the
+[post-V2 wording](../src/domain/combat-lab/engine/warriorManeuverDescriptions.ts)
+for each revised rank. It normalizes Unicode composition, whitespace and the
+typographic minus before a number. Other textual changes require another review.
+The post-V2 W8 wordings also check the reviewed learning requirements. Original
+and W16 W8 wordings retain their historical learning-context behavior.
+
+A recognized new description stays with the fresh snapshot. Original and W16
+inputs keep the existing W16 display wording. The rule, effects and coverage
+are the same across the accepted descriptions. The three Zamaszysty Cios ranks
+keep the specific group-calculator explanation in the duel. Catalog descriptions
+and saved snapshots remain source records.
+
+The [offline draft builder](../scripts/warrior-review/revise-drafts.ts) takes the
+frozen export and the four qualified W16 bundles. It verifies the original row
+hashes, compares duel projections and qualification, and writes four pending
+description-only bundles to a new private directory. The 11 retained wordings
+reuse the W16 proposals. Keep the four earlier bundles as evidence.
+
+```powershell
+node --import ./scripts/ts-alias-hooks.mjs scripts/warrior-review/revise-drafts.ts --from-backup "<original export>" --qualified "<qualified W16 directory>" --candidate-base "<full candidate base revision>" --out "<new private drafts directory>"
+```
+
+The two approvals remain pending in every row. Use the
+[guarded change procedure](../scripts/README.md#guarded-content-change-sets)
+for any later owner-authorized operation.
+
+
 ## Scope and interpretation
 
 Use the tag list for the warrior category from [powerTiers.ts](../src/domain/ai-character-generation/powerTiers.ts).

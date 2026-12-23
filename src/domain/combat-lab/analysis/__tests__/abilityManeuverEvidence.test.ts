@@ -3,7 +3,7 @@ import type { Effect } from "../../effects/Effect";
 import type { ManeuverDefinition } from "../../effects/ManeuverDefinition";
 import type { CombatEvent, CombatLog } from "../../engine/CombatLog";
 import { makeOffense, makeSnapshot } from "../../engine/__tests__/engineFixtures";
-import { scriptedPolicy } from "../../engine/ai/policy";
+import { greedyDamagePolicy, scriptedPolicy } from "../../engine/ai/policy";
 import { runCombat } from "../../engine/runCombat";
 import { collectAbilityEvidence } from "../abilityEvidence";
 
@@ -51,6 +51,30 @@ const stat = (value: number) => ({ grade: 1, value, bonus: 0, testBonus: 0 });
 
 describe("maneuver provenance", () =>
 {
+  it.each([false, true])("credits a plain melee addition after a spell only when the log confirms retention (legacy=%s)", legacyS1 =>
+  {
+    const move = maneuver("extra", undefined, 1, [{ type: "roll", modifier: "meleeDamage", bonus: 2 }]);
+    const magic = makeOffense("magic", 0, 0);
+    magic.damageBonus.bonus = 20;
+    const a = { ...makeSnapshot("a", {
+      offense: makeOffense("blade", 1, 1), initiativeValue: 30, precisionValue: 30, maneuvers: [move],
+    }), spells: [{ id: "instant", name: "Instant", offense: magic, castTime: "Natychmiastowa" as const, costEssence: 0 }] };
+    const b = makeSnapshot("b", { maxHp: 100 });
+    const fight = runCombat(a, b, {
+      seed: 33, maxRounds: 1, legacyS1, policyA: greedyDamagePolicy,
+    });
+    const spellIndex = fight.events.findIndex(event => event.kind === "spellCast");
+    const hitIndex = fight.events.findIndex(event => event.kind === "attack" && event.actorId === a.id);
+    const buffIndex = fight.events.findIndex(event => event.kind === "buff" && event.profileId === "roll:meleeDamage");
+    const result = collectAbilityEvidence(fight, [a, b]).find(row => row.id === move.id)?.observations;
+
+    expect(spellIndex).toBeGreaterThan(buffIndex);
+    expect(hitIndex).toBeGreaterThan(spellIndex);
+    expect(result?.filter(item => item.kind === "effect")).toEqual(legacyS1 ? [] : [
+      { kind: "effect", detail: "melee-addition", eventIndex: hitIndex, relatedEventIndex: buffIndex },
+    ]);
+  });
+
   it.each([false, true])("tracks Finta and Podstępne Kopnięcie through a shared attack (interrupted=%s)", interrupted =>
   {
     const feint = maneuver("Finta", "feint");

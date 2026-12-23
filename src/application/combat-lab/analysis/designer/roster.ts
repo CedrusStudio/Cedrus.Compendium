@@ -1,11 +1,20 @@
 import type { Character } from "@/domain/characters/Character";
-import { buildSnapshotFromSelection, type CombatantSelection } from "../../builder/combatantSelection";
+import { buildSnapshotFromSelection, duelCardAbilities, type CombatantSelection } from "../../builder/combatantSelection";
+import { reviewCombatantProfile } from "../../builder/combatantProfileReview";
 
-// Membership describes the source card when the roster was frozen. Keep it
-// separate from the engine configuration, worker request and portable receipt.
+// Freeze source-card evidence alongside the snapshots for the Designer UI.
 export function captureRoster(roster: CombatantSelection[], byId: ReadonlyMap<string, Character>)
 {
-  const entries = roster.map(selection => buildSnapshotFromSelection(byId.get(selection.characterId)!, selection));
-  const memberships = new Map(entries.map(({ id }) => [id, byId.get(id)?.duelMembership]));
-  return { entries, memberships };
+  const cards = roster.flatMap(selection => {
+    const character = byId.get(selection.characterId);
+    if (!character) return [];
+    const snapshot = buildSnapshotFromSelection(character, selection);
+    const profileReview = reviewCombatantProfile(duelCardAbilities(character), snapshot, selection);
+    return [{ snapshot, membership: character.duelMembership, profileReview }];
+  });
+  return {
+    entries: cards.map(({ snapshot }) => snapshot),
+    memberships: new Map(cards.map(({ snapshot, membership }) => [snapshot.id, membership])),
+    profileReviews: new Map(cards.map(({ snapshot, profileReview }) => [snapshot.id, profileReview])),
+  };
 }

@@ -32,9 +32,9 @@ export function StudyReport({ completed, stale, verified }: { completed: Complet
   function download()
   {
     try { checkProfiles(input); }
-    catch
+    catch (cause)
     {
-      setError("Profil wykracza poza zakres odtwarzania plików. Wynik pozostaje dostępny w widoku.");
+      setError(cause instanceof Error ? cause.message : "Sprawdź dane profilu przed zapisem.");
       return;
     }
     const json = exportStudy({ study, note, hypotheticalPrice: study.control ? +price : undefined });

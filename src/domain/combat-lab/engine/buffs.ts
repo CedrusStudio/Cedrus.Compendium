@@ -6,7 +6,7 @@
  * character sheet stay consistent.
  */
 
-import { parryAdjustment } from "./unarmed";
+import { isUnarmedAttack, martialValue, parryAdjustment } from "./unarmed";
 import type { Offense } from "@/domain/characters/combat/Offense";
 import type { Defense } from "@/domain/characters/combat/Defense";
 import type { Statistic } from "@/domain/characters/statistics/Statistic";
@@ -36,6 +36,13 @@ export function unarmedParryAdjustment(snapshot: CombatantSnapshot, profiles: Bu
   if (!snapshot.unarmedOffenseId) return 0;
   const stat = effectiveSkills(snapshot.skills, profiles).attributes.martialArt;
   return parryAdjustment(snapshot, stat, incomingUnarmed);
+}
+
+/** Additional damage only when the selected profile excludes Walka Wręcz. */
+export function unarmedDamageAdjustment(snapshot: CombatantSnapshot, profiles: BuffProfile[]): number
+{
+  if (!snapshot.addMartialDamage || !isUnarmedAttack(snapshot)) return 0;
+  return martialValue(effectiveSkills(snapshot.skills, profiles).attributes.martialArt);
 }
 
 /** A combatant without a stored defense still benefits from a defense grant.

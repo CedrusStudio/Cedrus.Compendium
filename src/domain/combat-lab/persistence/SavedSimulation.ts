@@ -1,9 +1,8 @@
 /**
  * Persisted shape of a simulation run. Thanks to the engine's determinism we do
  * NOT store fight logs — we store the two combatant snapshots + the seed range,
- * so any individual fight can be reproduced exactly by re-running `runCombat`
- * with `seedStart + i`. That keeps records tiny even for 100k-fight runs and
- * lets Combat Replay open any fight from a saved run.
+ * so compatible runs can be replayed with their original rules and seed.
+ * Other versions retain the aggregate without simulating a different fight.
  *
  * The doc's two concepts map onto one Mongo document:
  *   - "Simulation"       → `configuration` (inputs).
@@ -26,7 +25,8 @@ export type SavedPolicy =
 };
 
 /** Bump on simulation rule changes, independently of the result's JSON schema. */
-export const COMBAT_RULES_VERSION = "duel-14";
+export const COMBAT_RULES_VERSION = "duel-15";
+export const DUEL_14_RULES_VERSION = "duel-14";
 export const DUEL_13_RULES_VERSION = "duel-13";
 export const DUEL_12_RULES_VERSION = "duel-12";
 export const DUEL_11_RULES_VERSION = "duel-11";
@@ -35,6 +35,12 @@ export const DUEL_9_RULES_VERSION = "duel-9";
 export const DUEL_8_RULES_VERSION = "duel-8";
 export const DUEL_7_RULES_VERSION = "duel-7";
 export const DUEL_6_RULES_VERSION = "duel-6";
+
+/** Decision events, per-fight script cursors and paired studies started together in duel-13. */
+export function supportsDecisionReplay(version: unknown): boolean
+{
+  return version === COMBAT_RULES_VERSION || version === DUEL_14_RULES_VERSION || version === DUEL_13_RULES_VERSION;
+}
 
 export type SavedSimulationConfiguration =
 {

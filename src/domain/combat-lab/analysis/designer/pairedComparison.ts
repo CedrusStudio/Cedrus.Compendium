@@ -1,7 +1,7 @@
 import type { CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { CombatEvent, CombatLog } from "@/domain/combat-lab/engine/CombatLog";
 import { canReplay, reproduceFight } from "@/domain/combat-lab/persistence/reproduceFight";
-import { COMBAT_RULES_VERSION, DUEL_13_RULES_VERSION, type SavedSimulationConfiguration } from "@/domain/combat-lab/persistence/SavedSimulation";
+import { supportsDecisionReplay, type SavedSimulationConfiguration } from "@/domain/combat-lab/persistence/SavedSimulation";
 import { addManeuverUse, isManeuverUse } from "@/domain/combat-lab/simulation/maneuverUses";
 import type { ManeuverUse } from "@/domain/combat-lab/simulation/RawResult";
 import { firstPairedDifference, samePairedData, type PairedDifference } from "./pairedEvents";
@@ -66,7 +66,7 @@ function validateConfiguration(configuration: SavedSimulationConfiguration): voi
     throw new RangeError("Invalid paired comparison seed range.");
   if (maxRounds === undefined || !Number.isSafeInteger(maxRounds) || maxRounds < 1 || maxRounds > MAX_DESIGNER_ROUNDS)
     throw new RangeError("Invalid paired comparison round limit.");
-  if ((rulesVersion !== COMBAT_RULES_VERSION && rulesVersion !== DUEL_13_RULES_VERSION) || !canReplay(configuration))
+  if (!supportsDecisionReplay(rulesVersion) || !canReplay(configuration))
     throw new Error("Paired comparison requires supported Designer rules and distinct participants.");
 }
 
