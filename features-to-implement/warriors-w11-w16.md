@@ -11,7 +11,7 @@ i ograniczeń symulacji. [Status Combat Lab](combat-lab-STATUS.md) opisuje dost�
 | [W12](#w12) | Zrealizowany lokalnie | Które kolejne manewry poszerzą zbiór porównywalnych postaci? |
 | [W13](#w13) | Zrealizowany lokalnie | Z czego pochodzi każdy punkt i kiedy wygasa? |
 | [W14](#w14) | Zrealizowany lokalnie | Czy wynik zależy od postaci czy od wyboru strategii? |
-| [W15](#w15) | Plan | Czy projektant potrafi samodzielnie porównać zmiany i uzasadnić decyzję? |
+| [W15](#w15) | Zrealizowany lokalnie · próba techniczna | Czy projektant potrafi samodzielnie porównać zmiany i uzasadnić decyzję? |
 | [W16](#w16) | Plan | Co można bezpiecznie przyjąć i przygotować do wdrożenia? |
 
 Właściciel zasad rozstrzyga sporne interpretacje i zatwierdza zmiany katalogu.
@@ -115,8 +115,6 @@ każdy z 72 wariantów obejmuje 64 ziarna. Porównano powtórki, zamianę stron
 i obie kolejności inicjatywy. Dodatkowa próba izoluje moment użycia Osłony.
 Przy słabym otwarciu z szansą ogłuszenia 35% przeżyły 114 ze 128 postaci
 chronionych od razu i 95 ze 128 przy opóźnieniu. To scenariusz syntetyczny.
-W W15 rozdzielać wyeliminowanie przeciwnika, przewagę PŻ przy limicie rund
-i wynik nierozstrzygnięty. Utrzymać porównania po zamianie stron.
 
 <a id="w15"></a>
 ## W15 · Narzędzie dla projektanta
@@ -132,6 +130,13 @@ wzorców porównania i odtwarzania badań.
 od pytania do decyzji o zmianie. Porównać dwa archetypy, premię +2 obrażeń
 i dwie zdolności o tym samym koszcie. Zachować założenia, ograniczenia i dane
 do odtworzenia. Przy braku uczestników próba zastępcza pozostaje techniczna.
+
+**Wynik lokalny** — [Projektant](../docs/warrior-designer.md) porównuje
+przykłady albo kopie z Balansu i macierzy. Słupek wykresu prowadzi do pierwszej
+różnicy w konkretnej parze walk. Zapis JSON obejmuje parametry, wyniki i decyzję.
+Po zamianie miejsc pokazujemy eliminacje oddzielnie. W [próbie technicznej](../docs/warrior-comparison-protocol.md)
+kolejność korzyści z +2 obrażeń i +2 ochrony zależała od miejsca wojownika.
+Próba nie rozstrzyga o zmianie zasad ani o wygodzie obsługi przez człowieka.
 
 <a id="w16"></a>
 ## W16 · Kwalifikacja i przygotowanie wdrożenia

@@ -6,6 +6,7 @@
  * win-rate heatmap.
  */
 
+import { DesignerPanel, type DesignerRoster } from "./designer/DesignerPanel";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { X } from "lucide-react";
@@ -25,6 +26,7 @@ import { PolicySelect } from "@/application/combat-lab/builder/PolicySelect";
 
 export function MatchupAnalyzer()
 {
+  const [designer, setDesigner] = useState<DesignerRoster>();
   const [roster, setRoster] = useState<CombatantSelection[]>([]);
   const [draft, setDraft] = useState<CombatantSelection | null>(null);
   const [count, setCount] = useState(500);
@@ -49,18 +51,22 @@ export function MatchupAnalyzer()
 
   const removeEntry = (characterId: string) => setRoster(prev => prev.filter(r => r.characterId !== characterId));
 
+  const [computed, setComputed] = useState<DesignerRoster>();
+  const snapshots = () => roster.map(sel => buildSnapshotFromSelection(byId.get(sel.characterId)!, sel));
+
+  if (designer) return <DesignerPanel roster={designer} onBack={() => setDesigner(undefined)} />;
+
   const handleRun = async () =>
   {
     if (!allLoaded) return;
     const spec: PolicySpec = { name: policy };
-    const entries = roster.map(sel => ({
-      snapshot: buildSnapshotFromSelection(byId.get(sel.characterId)!, sel),
-      policy: spec,
-    }));
+    const frozen = snapshots();
+    const entries = frozen.map(snapshot => ({ snapshot, policy: spec }));
 
     try
     {
       await run({ entries, count, seedStart: 0 });
+      setComputed({ source: "matrix", entries: frozen, count, policy });
     }
     catch (error)
     {
@@ -97,11 +103,15 @@ export function MatchupAnalyzer()
         <CardContent className="flex flex-wrap items-end gap-4">
           <div className="flex flex-col gap-1">
             <Label className="text-xs text-muted-foreground">Walk na parę</Label>
-            <Input type="number" className="w-32" value={count} onChange={e => setCount(Math.max(1, Number(e.target.value) || 0))} />
+            <Input type="number" className="w-32" value={count} onChange={e => setCount(Math.max(1, Math.trunc(Number(e.target.value) || 0)))} />
           </div>
           <PolicySelect label="Strategia (wszyscy)" value={policy} onChange={setPolicy} />
           <Button onClick={handleRun} disabled={!allLoaded || isLoading || isRunning}>
             {isRunning ? "Liczę…" : "Policz macierz"}
+          </Button>
+          <Button variant="outline" disabled={!allLoaded || isLoading || isRunning}
+            onClick={() => setDesigner({ source: "roster", entries: snapshots(), policy, count: 128 })}>
+            Porównaj w Projektancie
           </Button>
           {isRunning && progress && progress.total > 0 && (
             <span className="text-sm text-muted-foreground">{progress.completed} / {progress.total} par</span>
@@ -110,14 +120,18 @@ export function MatchupAnalyzer()
         </CardContent>
       </Card>
 
-      {matrix && (
+      {matrix && computed && (
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between">
             <CardTitle className="text-base">Macierz Win Rate ({matrix.count} walk / para)</CardTitle>
             <Button variant="outline" size="sm" onClick={() => downloadCsv("matchupy", matchupToCsv(matrix))}>Eksport CSV</Button>
           </CardHeader>
           <CardContent>
-            <MatchupHeatmap matrix={matrix} />
+            <p className="mb-2 text-sm text-muted-foreground">Ostatnia obliczona macierz · otwiera kopie z chwili obliczeń.</p>
+            <MatchupHeatmap matrix={matrix} onSelect={(i, j) => {
+              const { entries } = computed;
+              setDesigner({ ...computed, entries: [entries[i], entries[j], ...entries.filter((_, k) => k !== i && k !== j)] });
+            }} />
           </CardContent>
         </Card>
       )}

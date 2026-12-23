@@ -61,6 +61,15 @@ analizatorów i zapisanych biegów prowadzi `/combat-lab`.
   Nowe symulacje używają `duel-13`. Lab odtwarza zgodne zapisy od `duel-6` do
   `duel-12`. W starych seriach skryptowanych nie zapisano pozycji sekwencji
   dla poszczególnych walk. Ograniczenia opisuje [zgodność zapisów](../docs/warrior-decisions.md#replay-boundary).
+- [Projektant W15](../docs/warrior-designer.md) otwiera przykłady, kopie postaci
+  z widoków Matchupy i Balans oraz parę z obliczonej macierzy. Porównaj archetypy,
+  obrażenia, ochronę lub dwa manewry o tej samej cenie. Wybierz słupek, aby znaleźć
+  pierwszą różnicę w walce. Pobierz lokalny plik z notatką przed zmianą widoku.
+  „Odtwórz z pliku” przelicza wyniki bez zapisywania postaci i symulacji w bazie.
+  [Panel](../src/application/combat-lab/analysis/designer/DesignerPanel.tsx)
+  przekazuje obliczenia do [workera](../src/application/combat-lab/worker/comparison.worker.ts).
+  [Porównanie](../src/domain/combat-lab/analysis/designer/study.ts) używa
+  obecnej wersji walki bez zmiany struktury zapisanych biegów.
 - [Kontrole deweloperskie](../docs/development.md#verification) opisują dobór
   testów. [Testy przeglądarkowe](../e2e/README.md) obejmują analizatory po
   nawigacji i rzeczywisty worker z kontrolowanym API.

@@ -6,6 +6,7 @@
  * mobility) plus a ranking table. Static + instant — no simulation needed.
  */
 
+import { DesignerPanel, type DesignerRoster } from "./designer/DesignerPanel";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { X } from "lucide-react";
@@ -30,6 +31,7 @@ const COLORS = ["#3b82f6", "#ef4444", "#10b981", "#a855f7", "#f59e0b", "#06b6d4"
 
 export function BalanceAnalyzer()
 {
+  const [designer, setDesigner] = useState<DesignerRoster>();
   const [roster, setRoster] = useState<CombatantSelection[]>([]);
   const [draft, setDraft] = useState<CombatantSelection | null>(null);
 
@@ -53,6 +55,8 @@ export function BalanceAnalyzer()
       return row;
     });
   }, [report]);
+
+  if (designer) return <DesignerPanel roster={designer} onBack={() => setDesigner(undefined)} />;
 
   const addDraft = () =>
   {
@@ -89,6 +93,11 @@ export function BalanceAnalyzer()
             <CombatantPicker title="Dodaj postać" value={draft} onChange={setDraft} />
             <Button variant="outline" disabled={!draft} onClick={addDraft} className="mt-8">Dodaj do rosteru</Button>
           </div>
+          {allLoaded && roster.length > 1 && <Button variant="outline" className="w-fit max-w-full" onClick={() =>
+            setDesigner({
+              source: "roster", entries: roster.map(sel => buildSnapshotFromSelection(byId.get(sel.characterId)!, sel)),
+              count: 128, policy: "balanced",
+            })}>Porównaj w Projektancie</Button>}
         </CardContent>
       </Card>
 

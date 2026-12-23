@@ -145,4 +145,4 @@ legacy strategies and plugins do not acquire tactical explanations.
 Check the [decision boundaries](../src/domain/combat-lab/engine/__tests__/warriorW14.test.ts),
 [heuristics](../src/domain/combat-lab/engine/__tests__/tacticalPolicy.test.ts),
 [worker and saved replay](../e2e/warrior-w14.spec.ts) and
-[next design questions](../features-to-implement/warriors-w11-w16.md#w15).
+[paired comparisons in Designer](warrior-designer.md).

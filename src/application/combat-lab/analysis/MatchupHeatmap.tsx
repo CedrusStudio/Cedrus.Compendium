@@ -9,7 +9,10 @@
 import type { MatchupMatrix } from "@/domain/combat-lab/analysis/matchup";
 import { averageWinRates } from "@/domain/combat-lab/analysis/matchup";
 
-export function MatchupHeatmap({ matrix }: { matrix: MatchupMatrix })
+export function MatchupHeatmap({ matrix, onSelect }: {
+  matrix: MatchupMatrix;
+  onSelect?: (row: number, column: number) => void;
+})
 {
   const { combatants, winRates } = matrix;
   const averages = averageWinRates(matrix);
@@ -39,7 +42,13 @@ export function MatchupHeatmap({ matrix }: { matrix: MatchupMatrix })
                     style={value === null ? undefined : { backgroundColor: cellColor(value), color: textColor(value) }}
                     title={value === null ? "" : `${rowC.name} vs ${colC.name}: ${(value * 100).toFixed(1)}%`}
                   >
-                    {value === null ? "—" : `${(value * 100).toFixed(0)}%`}
+                    {value === null ? "—" : onSelect ? (
+                      <button type="button" className="min-h-8 min-w-9 rounded-sm underline underline-offset-2 focus-visible:outline-2"
+                        aria-label={`Porównaj w Projektancie · ${rowC.name} przeciw ${colC.name} · ${(value * 100).toFixed(1)}%`}
+                        onClick={() => onSelect(i, j)}>
+                        {`${(value * 100).toFixed(0)}%`}
+                      </button>
+                    ) : `${(value * 100).toFixed(0)}%`}
                   </td>
                 );
               })}
@@ -49,7 +58,8 @@ export function MatchupHeatmap({ matrix }: { matrix: MatchupMatrix })
         </tbody>
       </table>
       <p className="mt-2 text-xs text-muted-foreground">
-        Zielony = wysoki Win Rate atakującego (A) w danym starciu, czerwony = niski. Ostatnia kolumna: średni Win Rate w matchupach.
+        Zielony oznacza więcej zwycięstw strony A, czerwony mniej. Wliczamy prowadzenie na punkty.
+        {onSelect && " Wybierz procent, aby otworzyć tę parę w Projektancie."}
       </p>
     </div>
   );

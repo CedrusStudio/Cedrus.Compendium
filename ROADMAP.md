@@ -49,8 +49,11 @@ wyposażenia i przeciwniku bez broni.
 stanów oraz atutów warunkowych. Na kopii W1 odwzorowuje 71 z 83 przypisań
 postaw wojowników. [W14](docs/warrior-decisions.md) pozwala prześledzić wybór
 i koszt reakcji w powtórce. Porównanie sześciu strategii uwzględnia zamianę
-stron i obie kolejności inicjatywy. [W15](features-to-implement/warriors-w11-w16.md#w15)
-ma ułatwić porównywanie wariantów przez projektanta.
+stron i obie kolejności inicjatywy. [Projektant W15](docs/warrior-designer.md)
+pozwala porównać kopie postaci, dojść od wykresu do różnicy w dziennikach
+i odtworzyć wynik z pliku. Zakończono lokalną próbę techniczną.
+[Kwalifikacja W16](features-to-implement/warriors-w11-w16.md#w16)
+obejmie aktualność danych, przegląd i przygotowanie wdrożenia.
 
 ### Pozostałe prace produktowe
 

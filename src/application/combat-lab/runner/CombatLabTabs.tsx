@@ -4,6 +4,7 @@ import type { ComponentType, ReactNode } from "react";
 import { SimulationRunner } from "@/application/combat-lab/runner/SimulationRunner";
 import { SavedRunsList } from "@/application/combat-lab/runner/SavedRunsList";
 import { MatchupAnalyzer } from "@/application/combat-lab/analysis/MatchupAnalyzer";
+import { DesignerPanel } from "../analysis/designer/DesignerPanel";
 import { BalanceAnalyzer } from "@/application/combat-lab/analysis/BalanceAnalyzer";
 import { ProbabilityExplorer } from "@/application/combat-lab/analysis/ProbabilityExplorer";
 import { SynergyAnalyzer } from "@/application/combat-lab/analysis/SynergyAnalyzer";
@@ -30,8 +31,12 @@ const TABS: TabDef[] = [
     description: "Uruchom pojedynczy matchup A vs B na tysiącach deterministycznych walk. Wybierz dwie postacie (z wzmocnieniami na czas symulacji), strategie i liczbę walk → podsumowanie, statystyki, zapis biegu i podgląd pojedynczej walki (Replay).",
   },
   {
+    value: "designer", label: "Projektant", Component: DesignerPanel,
+    description: "Wypróbuj porównania na gotowych przykładach. Żeby użyć własnych kart, dodaj je w zakładce Matchupy lub Balans i wybierz „Porównaj w Projektancie”.",
+  },
+  {
     value: "matchups", label: "Matchupy", Component: MatchupAnalyzer,
-    description: "Macierz N×N Win Rate dla wielu postaci naraz — które buildy mają słabe, a które mocne starcia. Dodaj postacie do rosteru, ustaw liczbę walk na parę → heatmapa (zielony = przewaga atakującego).",
+    description: "Dodaj postacie, oblicz macierz i wybierz wynik, żeby zmienić jeden z wariantów w Projektancie. Możesz też od razu porównać kopie kart.",
   },
   {
     value: "balance", label: "Balans", Component: BalanceAnalyzer,

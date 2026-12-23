@@ -1,0 +1,85 @@
+import { describe, expect, it } from "vitest";
+import { designerExamples } from "./examples";
+import { type DesignerInput, prepareStudy, priceEffect, runStudy } from "./study";
+import { exportStudy, replayStudy } from "./receipt";
+import { reproducePairedFight, comparePairedFights } from "./pairedComparison";
+import { computeMatchupMatrix } from "../matchup";
+import { resolvePolicy } from "../../engine/ai/resolvePolicy";
+
+const [subject, opponent, replacement] = designerExamples();
+const [first, second] = subject.maneuvers;
+const common = {
+  source: "examples", subject, opponent, policyA: "balanced", policyB: "balanced",
+  seedStart: 15001, count: 10, maxRounds: 8,
+} as const;
+const changes: DesignerInput["change"][] = [
+  { kind: "damage", delta: 2 },
+  { kind: "protection", delta: 2 },
+  { kind: "archetype", replacement },
+  { kind: "maneuvers", firstId: first.id, secondId: second.id },
+];
+
+describe("paired design studies", () =>
+{
+  it.each(changes)("round trips both decisions and events for $kind", change =>
+  {
+    const input = { ...common, change };
+    const original = JSON.stringify(input);
+    const study = runStudy(input);
+    const text = exportStudy({ study, note: "Dalsza próba", hypotheticalPrice: study.control ? 0 : undefined });
+    const copy = replayStudy(text);
+    expect(exportStudy(copy)).toBe(text);
+    expect(JSON.stringify(input)).toBe(original);
+    for (const pair of study.comparison.pairs)
+      expect(reproducePairedFight(copy.study.baseline, copy.study.variant, pair.seed).difference).toEqual(pair.difference);
+  });
+
+  it("uses the ordered matrix's actual win rate, including timeout leads", () =>
+  {
+    const input = { ...common, source: "matrix" as const, seedStart: 0, maxRounds: 100, change: changes[0] };
+    const { baseline, comparison } = runStudy(input);
+    const matrix = computeMatchupMatrix([subject, opponent].map(snapshot => ({ snapshot, policy: resolvePolicy(baseline.policyA) })), { count: common.count });
+    const { eliminationWin, timeoutWin } = comparison.baseline.outcomes;
+    expect((eliminationWin + timeoutWin) / common.count).toBe(matrix.winRates[0][1]);
+  });
+
+  it("keeps policies attached to their characters after swapping seats", () =>
+  {
+    const study = runStudy({ ...common, policyB: "basicAttack", change: changes[0] });
+    const reverse = computeMatchupMatrix([
+      { snapshot: opponent, policy: resolvePolicy(study.baseline.policyB) },
+      { snapshot: subject, policy: resolvePolicy(study.baseline.policyA) },
+    ], common);
+    // Compare the second seat directly, not the opposite matrix cell where A rolls initiative first.
+    const reversed = { ...study.baseline, a: opponent, b: subject, policyA: study.baseline.policyB, policyB: study.baseline.policyA };
+    const { outcomes } = comparePairedFights(reversed, reversed).baseline;
+    expect((outcomes.eliminationWin + outcomes.timeoutWin) / common.count).toBe(reverse.winRates[0][1]);
+    expect(study.reversed.baselineWins).toBe(outcomes.eliminationLoss);
+  });
+
+  it("isolates price from action cost and retains the third arm", () =>
+  {
+    const study = runStudy({ ...common, change: changes[3] });
+    const control = study.control!.configuration;
+    expect(control.a.maneuvers).toEqual([]);
+    expect(study.controlWins).toEqual(comparePairedFights(study.baseline, control).variant.outcomes.eliminationWin);
+    expect(priceEffect(5, 3, 10, 2)).toEqual({ gain: 20, perUnit: 10 });
+    expect(priceEffect(5, 3, 10, 4)).toEqual({ gain: 20, perUnit: 5 });
+    expect(priceEffect(3, 5, 10, 0)).toEqual({ gain: -20, perUnit: null });
+    expect(study.variant.a.maneuvers[0].cost).toEqual(second.cost);
+  });
+
+  it("rejects invalid roles, forged metrics, a different engine and oversized die grades", () =>
+  {
+    expect(() => prepareStudy({ ...common, change: { kind: "archetype", replacement: opponent } })).toThrow();
+    expect(() => prepareStudy({ ...common, change: { kind: "damage", delta: 101 } })).toThrow();
+    const study = runStudy({ ...common, change: changes[0] });
+    const file = JSON.parse(exportStudy({ study, note: "" }));
+    expect(() => replayStudy(JSON.stringify({ ...file, rulesVersion: "duel-12" }))).toThrow();
+    const altered = structuredClone(file);
+    altered.comparison.pairs[1].variant.rounds++;
+    expect(() => replayStudy(JSON.stringify(altered))).toThrow("Niezgodność");
+    file.input.subject.offenses[0].leadingWeapon.grade = 100000;
+    expect(() => replayStudy(JSON.stringify(file))).toThrow("Nieobsługiwane");
+  });
+});
