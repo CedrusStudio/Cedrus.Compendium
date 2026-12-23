@@ -10,7 +10,7 @@
  * Crossing the inclusive survival range stops the combatant immediately.
  */
 
-import type { CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
+import { selectDefaultOffense, type CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { CombatLog, CombatEndReason } from "@/domain/combat-lab/engine/CombatLog";
 import { CombatLogBuilder } from "@/domain/combat-lab/engine/CombatLog";
 import type { CombatState, CombatantRuntime } from "@/domain/combat-lab/engine/CombatState";
@@ -22,7 +22,8 @@ import { resolveAttack } from "@/domain/combat-lab/engine/resolveAttack";
 import { resolveRangedAttack, rangedCategory, DISTANCE_ST } from "@/domain/combat-lab/engine/resolveRangedAttack";
 import { defenseForHit } from "./buffs";
 import { eliminationThreshold } from "@/domain/characters/combat/FightingAbility";
-import { defenseTrace } from "./defenseTrace";
+import { defenseTrace, modeDefenseTrace } from "./defenseTrace";
+import { modeDamageContributions } from "./modeProvenance";
 import { dealDamage, resolveDamageReduction, bypassesBarrier, applyDamageMultipliers } from "@/domain/combat-lab/engine/damage";
 import { applyEffects } from "@/domain/combat-lab/engine/applyEffect";
 import type { ManeuverDefinition } from "../effects/ManeuverDefinition";
@@ -34,7 +35,9 @@ import { isUnarmedAttack } from "./unarmed";
 import { knightWeapon } from "./warriorTactics";
 import { activeShotReflex, declareDefense, declareTailTuck, finishStrike, prepareStrike } from "./warriorRuntime";
 import { clawsDice, usesClaws } from "./graspingClaws";
-import { beginRoundModes, turnModeEffects } from "./roundModes";
+import { applyModeEffects, beginRoundModes, turnModeEffects } from "./roundModes";
+import { syncStanceSuspension } from "./modeLifecycle";
+import { beginOpponentPerkTurn, consumeSteelResistance, endOpponentPerkTurn, riposteAgainst } from "./opponentMemory";
 import { availableProactiveManeuvers, availableReactiveManeuvers, availableSpells, isActionForbidden, isTagForbidden, availableAttack, recordAction, endRoundLedger, type Action, type ReactionWindow } from "@/domain/combat-lab/engine/actionEconomy";
 import { basicAttackPolicy, greedyDamagePolicy, type ActionPolicy } from "@/domain/combat-lab/engine/ai/policy";
 import { rollDamageSpec } from "@/domain/combat-lab/engine/rollOffense";
@@ -54,6 +57,8 @@ export type CombatOptions =
   legacyDuel?: boolean;
   /** Frozen duel-6 through duel-9 fights kept some pending bonuses after a counter staggered the attacker. */
   legacyManeuverInterruptions?: boolean;
+  /** Frozen duel-6 through duel-11 fights use the original mode and opponent-perk behavior. */
+  legacyW13?: boolean;
 };
 
 type TurnRules = { distanceST: number; legacyDuel: boolean; legacyManeuverInterruptions: boolean };
@@ -76,8 +81,8 @@ export function runCombat(
   const log = new CombatLogBuilder(options.seed);
 
   const { a, b } = duelParticipants(snapshotA, snapshotB);
-  const runtimeA = createRuntime(a);
-  const runtimeB = createRuntime(b);
+  const runtimeA = createRuntime(a, options.legacyW13);
+  const runtimeB = createRuntime(b, options.legacyW13);
   const policies = new Map<string, ActionPolicy>([
     [runtimeA.snapshot.id, options.policyA ?? greedyDamagePolicy],
     [runtimeB.snapshot.id, options.policyB ?? basicAttackPolicy],
@@ -111,18 +116,19 @@ export function runCombat(
         endRoundLedger(actor);
         tickRelentlessBlows(actor);
       }
-    beginRoundModes(runtimeA, runtimeB, policies, { random, log });
+    beginRoundModes(runtimeA, runtimeB, policies, { random, log }, round);
 
     for (const actor of order)
     {
       if (!actor.alive) continue;
 
       log.push({ kind: "turnStart", round, actorId: actor.snapshot.id });
+      beginOpponentPerkTurn(actor);
 
       tickStatuses(actor, random, log);
       checkLethalHealth(actor, log);
       tickControls(actor);
-      tickBuffs(actor);
+      tickBuffs(actor, log);
       tickMultipliers(actor);
       tickForbiddenTags(actor);
       tickForbiddenActions(actor);
@@ -206,7 +212,7 @@ function takeTurn(
         maneuverId: maneuver.id, maneuverName: maneuver.name, castTime: maneuver.castTime, cooldown: maneuver.cooldown,
       });
       applyEffects(maneuver.effects, actor, opponent, {
-        random, log,
+        random, log, maneuverAttack: true,
         beforeDamage(source, target, category)
         {
           if (!canAct(source) || isStaggered(source)) return false;
@@ -289,8 +295,16 @@ function executeAttack(
   const suppressCrit = suppressCriticals(actor);
   const additions = action.kind === "attack"
     ? resolveBlowAdditions(actor, opponent, supplement, kick, random, log) : undefined;
-  const strike = action.kind === "spell" || actor.snapshot.attackKind === "rangedMagic"
-    ? undefined : prepareStrike(actor, opponent, policy, supplement, additions?.damage);
+  const melee = action.kind === "attack";
+  const incomingUnarmed = melee && isUnarmedAttack(actor.snapshot);
+  const modeDefense = modeDefenseTrace(opponent, { melee, incomingUnarmed });
+  const physical = melee || (action.kind === "ranged" && actor.snapshot.attackKind === "rangedPhysical");
+  const perkApplies = (opponent.opponentPerks?.steelResistance || actor.opponentPerks?.activeRiposte)
+    && (action.kind === "spell" || selectDefaultOffense(actor.snapshot));
+  const steelResistance = perkApplies ? consumeSteelResistance(opponent, actor) : undefined;
+  const riposte = perkApplies && physical ? riposteAgainst(actor, opponent) : undefined;
+  const strike = physical
+    ? prepareStrike(actor, opponent, policy, supplement, (additions?.damage ?? 0) + (riposte?.amount ?? 0)) : undefined;
   if (action.kind === "attack" && additions)
   {
     const { marker, piercingBonus, shield, relentlessBonus } = additions;
@@ -308,20 +322,24 @@ function executeAttack(
       defenderStaggered: isStaggered(opponent),
       disabledGuards: !canAct(opponent),
       attackerBuffs: activeBuffProfiles(actor, "melee"),
-      defenderBuffs: activeBuffProfiles(opponent, undefined, isUnarmedAttack(actor.snapshot)),
+      defenderBuffs: activeBuffProfiles(opponent, undefined, incomingUnarmed),
       defenseSpent: opponent.defenseSpent,
+      temporaryReductionCapacity: steelResistance?.rank,
       rollMods,
       ...strike?.modifiers,
       suppressCrit,
     });
     actor.rollMods = []; // consumed by this attack
     const dealt = applyDamageMultipliers(result.dealt, attackMultipliers(actor, opponent));
+    const attackModifiers = modeDamageContributions(actor, "melee");
     actor.lastAttack = { critical: result.critical, dealt };
     const effects = finishStrike(strike, actor, opponent, result.warriorDice, true, log);
     const remainingHp = dealDamage(opponent, dealt, false, actor.snapshot.id);
     log.push({
       kind: "attack", castTime: "Standardowa",
       ...effects,
+      ...(riposte && { riposte }),
+      ...(steelResistance && { steelResistance: { ...steelResistance, amount: result.breakdown.temporaryReduction ?? 0 } }),
       ...(piercingBonus !== undefined && { piercingBonus }),
       ...(relentlessBonus && { relentlessBonus }),
       ...(result.cleaveBonus !== undefined && { cleaveBonus: result.cleaveBonus }),
@@ -334,7 +352,8 @@ function executeAttack(
       ...(claws && { claws }),
       ...(result.followUpStrike && { followUpStrike: result.followUpStrike }),
       ...(result.followUpStrikePending && { followUpStrikePending: result.followUpStrikePending }),
-      defense: defenseTrace(opponent, before, barrier, result.breakdown.resistance, result.breakdown.criticalReduction),
+      defense: defenseTrace(opponent, before, barrier, result.breakdown.resistance, result.breakdown.criticalReduction, modeDefense),
+      ...(attackModifiers && { attackModifiers }),
       ...(staggered && { staggered }),
       ...(result.weaponFocus && { weaponFocus: result.weaponFocus }),
       actorId: actor.snapshot.id,
@@ -369,12 +388,14 @@ function executeAttack(
       attackerBuffs: activeBuffProfiles(actor, kind),
       defenderBuffs: activeBuffProfiles(opponent),
       defenseSpent: opponent.defenseSpent,
+      temporaryReductionCapacity: steelResistance?.rank,
       rollMods: actor.rollMods,
       ...strike?.modifiers,
       suppressCrit,
     });
     actor.rollMods = []; // consumed by this attack
     const dealt = result.hit ? applyDamageMultipliers(result.dealt, attackMultipliers(actor, opponent)) : 0;
+    const attackModifiers = result.hit ? modeDamageContributions(actor, kind) : undefined;
     actor.lastAttack = { critical: result.critical, dealt };
     const effects = finishStrike(strike, actor, opponent, result.warriorDice, result.hit, log);
     const remainingHp = result.hit ? dealDamage(opponent, dealt, false, actor.snapshot.id) : opponent.currentHp;
@@ -383,11 +404,14 @@ function executeAttack(
       ...(result.stWithoutCover !== undefined && { stWithoutCover: result.stWithoutCover }),
       ...(result.shotTest && { shotTest: result.shotTest }),
       ...effects,
+      ...(result.hit && riposte && { riposte }),
+      ...(steelResistance && { steelResistance: { ...steelResistance, amount: result.breakdown?.temporaryReduction ?? 0 } }),
       ...(staggered && kind === "rangedPhysical" && { staggered }),
       ...(result.breakdown && {
         immunityRemoved: result.breakdown.immunityDice,
-        defense: defenseTrace(opponent, before, barrier, result.breakdown.resistance, result.breakdown.criticalReduction),
+        defense: defenseTrace(opponent, before, barrier, result.breakdown.resistance, result.breakdown.criticalReduction, modeDefense),
       }),
+      ...(attackModifiers && { attackModifiers }),
       ...(result.weaponFocus && { weaponFocus: result.weaponFocus }),
       actorId: actor.snapshot.id,
       targetId: opponent.snapshot.id,
@@ -412,22 +436,26 @@ function executeAttack(
       attackerBuffs: activeBuffProfiles(actor, "rangedMagic"),
       defenderBuffs: activeBuffProfiles(opponent),
       defenseSpent: opponent.defenseSpent,
+      temporaryReductionCapacity: steelResistance?.rank,
       rollMods: actor.rollMods,
       offenseOverride: action.spell.offense,
       suppressCrit,
     });
     actor.rollMods = []; // consumed by this cast
     const dealt = result.hit ? applyDamageMultipliers(result.dealt, attackMultipliers(actor, opponent)) : 0;
+    const attackModifiers = result.hit ? modeDamageContributions(actor, "rangedMagic") : undefined;
     actor.lastAttack = { critical: result.critical, dealt };
     const remainingHp = result.hit ? dealDamage(opponent, dealt, false, actor.snapshot.id) : opponent.currentHp;
     // Essence is deducted in recordAction (called right after); report the value it will hold.
     const remainingEssence = actor.resources.essence - action.spell.costEssence;
     log.push({
       kind: "spellCast", castTime: action.spell.castTime, cooldown: action.spell.cooldown,
+      ...(steelResistance && { steelResistance: { ...steelResistance, amount: result.breakdown?.temporaryReduction ?? 0 } }),
       ...(result.breakdown && {
         immunityRemoved: result.breakdown.immunityDice,
-        defense: defenseTrace(opponent, before, barrier, result.breakdown.resistance, result.breakdown.criticalReduction),
+        defense: defenseTrace(opponent, before, barrier, result.breakdown.resistance, result.breakdown.criticalReduction, modeDefense),
       }),
+      ...(attackModifiers && { attackModifiers }),
       actorId: actor.snapshot.id,
       targetId: opponent.snapshot.id,
       spellId: action.spell.id,
@@ -476,7 +504,9 @@ function reactToAttack(
       kind: "reaction", actorId: defender.snapshot.id, targetId: attacker.snapshot.id,
       maneuverId: maneuver.id, maneuverName: maneuver.name, castTime: maneuver.castTime, cooldown: maneuver.cooldown,
     });
-    applyEffects(maneuver.effects, defender, attacker, { random, log, onDamage: target => checkLethalHealth(target, log) });
+    applyEffects(maneuver.effects, defender, attacker, {
+      random, log, maneuverAttack: true, onDamage: target => checkLethalHealth(target, log),
+    });
     checkLethalHealthForBoth(attacker, defender, log);
     if (!canAct(attacker) || !canAct(defender)) return;
   }
@@ -499,10 +529,11 @@ function tickStatuses(
       const defense = defenseForHit(runtime.snapshot, activeBuffProfiles(runtime), isStaggered(runtime), !canAct(runtime), runtime.prone);
       const before = { ...runtime.defenseSpent };
       const barrier = runtime.barrier;
+      const modes = modeDefenseTrace(runtime, { prone: true });
       const { dealt, resistance } = resolveDamageReduction(amount, defense, status.tick.damageType, runtime.defenseSpent);
       const remainingHp = dealDamage(runtime, dealt, bypassesBarrier(status.tick.damageType), status.sourceId);
       log.push({ kind: "statusTick", targetId: runtime.snapshot.id, status: status.status, amount, remainingHp,
-        defense: defenseTrace(runtime, before, barrier, resistance) });
+        defense: defenseTrace(runtime, before, barrier, resistance, 0, modes) });
       checkLethalHealth(runtime, log);
       if (!runtime.alive) break;
     }
@@ -532,9 +563,14 @@ function tickControls(runtime: CombatantRuntime): void
     .filter(c => c.control === "stun" || --c.remaining > 0);
 }
 
-function tickBuffs(runtime: CombatantRuntime): void
+function tickBuffs(runtime: CombatantRuntime, log: CombatLogBuilder): void
 {
-  runtime.activeBuffs = runtime.activeBuffs.filter(buff => buff.modeSlot || buff.roundEnd || --buff.remaining > 0);
+  runtime.activeBuffs = runtime.activeBuffs.filter(buff => {
+    if (buff.modeSlot || buff.roundEnd || --buff.remaining > 0) return true;
+    if (buff.modeSource) log.push({ kind: "modeLifecycle", actorId: runtime.snapshot.id, modeSource: buff.modeSource,
+      change: "effectExpired", effect: buff.profile.id, reason: "początek tury" });
+    return false;
+  });
 }
 
 function tickMultipliers(runtime: CombatantRuntime): void
@@ -546,12 +582,14 @@ function tickMultipliers(runtime: CombatantRuntime): void
 
 function autoCastModes(actor: CombatantRuntime, opponent: CombatantRuntime, random: () => number, log: CombatLogBuilder): void
 {
-  for (const active of [isStaggered(actor) ? undefined : actor.activeStance, actor.activeState])
+  for (const slot of ["stance", "state"] as const)
   {
+    if (slot === "stance" && isStaggered(actor)) continue;
+    const active = slot === "stance" ? actor.activeStance : actor.activeState;
     const effects = turnModeEffects(active);
     if (effects.length === 0) continue;
 
-    applyEffects(effects, actor, opponent, { random, log, onDamage: target => checkLethalHealth(target, log) });
+    applyModeEffects(effects, slot, actor, opponent, { random, log, onDamage: target => checkLethalHealth(target, log) });
     checkLethalHealthForBoth(actor, opponent, log);
     if (!canAct(actor) || !opponent.alive) return;
   }
@@ -584,7 +622,13 @@ function finishTurn(actor: CombatantRuntime, round: number, log: CombatLogBuilde
   const usingReserve = actor.alive && actor.currentHp <= 0;
   if (usingReserve) actor.roundsDowned++;
   const determinationLeft = actor.snapshot.lethalRounds - actor.roundsDowned;
-  log.push({ kind: "turnEnd", round, actorId: actor.snapshot.id, ...(usingReserve && { determinationLeft }) });
+  syncStanceSuspension(actor, log);
+  const expiredRiposte = endOpponentPerkTurn(actor);
+  log.push({
+    kind: "turnEnd", round, actorId: actor.snapshot.id,
+    ...(usingReserve && { determinationLeft }),
+    ...(expiredRiposte && { expiredRiposte }),
+  });
   if (usingReserve && determinationLeft <= 0)
   {
     actor.alive = false;
@@ -601,6 +645,7 @@ function checkLethalHealthForBoth(actor: CombatantRuntime, opponent: CombatantRu
 function checkLethalHealth(runtime: CombatantRuntime, log: CombatLogBuilder): void
 {
   if (!runtime.alive || runtime.currentHp > 0) return;
+  syncStanceSuspension(runtime, log);
 
   const lethalHp = eliminationThreshold(runtime.snapshot);
   if (runtime.currentHp > lethalHp) return;

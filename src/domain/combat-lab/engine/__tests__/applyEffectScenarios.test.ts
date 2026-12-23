@@ -117,12 +117,12 @@ describe('combat effects and their targets', () => {
     expect(target.forbiddenTags).toEqual([]);
   });
 
-  it('uses the active state when a stance is absent and safely handles no active mode', () => {
+  it('retains the fallback to the other active slot for legacy duels', () => {
     const { source, target, context } = fight();
     applyEffects([{ type: 'stanceRank', target: 'state', delta: 1, duration: 2 }], source, target, context);
     expect(source.activeState).toBeUndefined();
     const mode = { name: 'Skupienie', baseGrade: 1, variantsByGrade: { 1: [], 2: [] } };
-    const withState = createRuntime({ ...source.snapshot, state: mode });
+    const withState = createRuntime({ ...source.snapshot, state: mode }, true);
     applyEffects([
       { type: 'stanceRank', delta: 1, duration: 2 },
       { type: 'stanceRank', target: 'state', delta: 2, duration: 1 },
@@ -130,7 +130,7 @@ describe('combat effects and their targets', () => {
     expect(withState.activeState).toMatchObject({ rankBonus: 2, rankBonusRemaining: 2 });
     expect(withState.activeStance).toBeUndefined();
 
-    const withStance = createRuntime({ ...source.snapshot, stance: mode });
+    const withStance = createRuntime({ ...source.snapshot, stance: mode }, true);
     applyEffects([{ type: 'stanceRank', target: 'state', delta: 1, duration: 2 }], withStance, target, context);
     expect(withStance.activeStance).toMatchObject({ rankBonus: 1, rankBonusRemaining: 2 });
   });

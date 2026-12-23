@@ -75,7 +75,7 @@ describe("W12 feint and trick kick contests", () =>
         kind: "contestedTest", sourceId: "actor", targetId: "defender",
         attackerResult: artifice + 1, defenderResult: fencing + 1, margin: artifice - fencing, win: damage > 0,
         warriorContest: { kind: "trickKick", modifier: 0, defense: "fencing", damage },
-        ...(damage > 0 && { opponentPerk: { perk: "riposte", rank: 2, initiatorId: "actor", wearerId: "defender" } }),
+        ...(damage > 0 && { opponentPerk: { perk: "riposte", rank: 2, initiatorId: "actor", wearerId: "defender", timing: "nextOwnTurn" } }),
       }]);
       expect(defender.currentHp).toBe(defender.snapshot.maxHp);
     },

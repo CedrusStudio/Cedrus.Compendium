@@ -13,6 +13,7 @@ import { runCombat } from "../runCombat";
 import { ruleNotes } from "../ruleCoverage";
 import { selectMode } from "../selectMode";
 import { makeOffense, makeSnapshot } from "./engineFixtures";
+import { basicAttackPolicy, type ActionPolicy } from "../ai/policy";
 
 const blank = CreateEmptyCharacter({ name: "A", shortName: "A", tags: [], description: "" });
 const flat = { ...makeOffense("sword", 0, 0), damageBonus: { amount: 0, bonus: 10, grade: 1, isPhantom: false } };
@@ -66,6 +67,42 @@ describe("complex duels", () => {
       expect(mode.review?.support).toBe("manual");
       expect(mode.variantsByGrade[3]).toEqual([]);
     }
+  });
+
+  it("uses the rank-I upgrade preference and accepts a separately chosen Warlord re-entry", () => {
+    const stance = selectMode("stance", family, 1, "defense");
+    const reentry = selectMode("stance", family, 2, "attack");
+    const other = { name: "Other", baseGrade: 1, variantsByGrade: {
+      1: [{ type: "stat", mode: "self", duration: 1, damage: 1 }],
+      2: [{ type: "stat", mode: "self", duration: 1, damage: 4 }],
+    } } as const;
+    const accumulate = { ...defaultPerk, id: "rank", name: "Rank", castTime: "Standardowa" as const, cooldown: 0,
+      effects: [{ type: "stanceRank", target: "stance", delta: 1, duration: 2 } as const], hardRequirements: [],
+      cost: { castTime: "Standardowa" as const } };
+    const a = { ...makeSnapshot("A", { offense: flat, maxHp: 120, maneuvers: [accumulate] }),
+      stance, stanceOptions: [reentry, { ...other, variantsByGrade: { 1: [...other.variantsByGrade[1]], 2: [...other.variantsByGrade[2]] } }] };
+    let declarations = 0;
+    const policy: ActionPolicy = {
+      name: "leave in round three and re-enter in round five",
+      chooseAction(self, opponent, options) {
+        const change = options.find(action => action.kind === "stanceChange");
+        if (change && [3, 5].includes(++declarations)) return change;
+        return options.find(action => action.kind === "maneuver") ?? basicAttackPolicy.chooseAction(self, opponent, options);
+      },
+    };
+    const { events } = runCombat(a, defender, { seed: 110, maxRounds: 5, policyA: policy });
+    expect(events.filter(event => event.kind === "attack" && event.actorId === "A")).toMatchObject([
+      { raw: 11, attackModifiers: [{ source: { grade: 1 }, values: { damage: 1 } }] },
+      { raw: 11, attackModifiers: [{ source: { grade: 2, choice: "defense" }, values: { damage: 1 } }] },
+      { raw: 14, attackModifiers: [{ source: { grade: 2, name: "Other" }, values: { damage: 4 } }] },
+      { raw: 11, attackModifiers: [{ source: { grade: 1, name: "Other" }, values: { damage: 1 } }] },
+      { raw: 12, attackModifiers: [{ source: { grade: 2, choice: "attack" }, values: { damage: 2 } }] },
+    ]);
+    expect(events.filter(event => event.kind === "attack" && event.actorId === "B")).toMatchObject([
+      { dealt: 9 }, { dealt: 8 }, { dealt: 10 }, { dealt: 10 }, { dealt: 9 },
+    ]);
+    expect(events).toContainEqual(expect.objectContaining({ kind: "modeLifecycle", change: "rankExpired",
+      modeSource: expect.objectContaining({ name: "Other", grade: 1 }) }));
   });
 
   it("blocks misleading attack and pack projections, preserving the original sheet and a real action", () => {

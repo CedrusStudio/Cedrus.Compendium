@@ -43,8 +43,12 @@ na sesji z graczami i wdrożenie pozostają otwarte.
 w tym łączenie Finty z Podstępnym Kopnięciem oraz dwa sposoby celowania.
 Na tym samym profilu co w W10 liczba kwalifikujących się przypisań
 wzrosła z 210 do 240 bez tarczy, a z 277 do 307 przy obu deklaracjach
-wyposażenia i przeciwniku bez broni. [W13](features-to-implement/warriors-w11-w16.md#w13)
-obejmuje teraz postawy, stany i atuty.
+wyposażenia i przeciwniku bez broni.
+
+[W13](docs/warrior-modes.md) rozdziela wpisane wartości i efekty postaw,
+stanów oraz atutów warunkowych. Na kopii W1 odwzorowuje 71 z 83 przypisań
+postaw wojowników. [W14](features-to-implement/warriors-w11-w16.md#w14)
+porówna strategie i koszt zużycia reakcji przed kolejnym atakiem.
 
 ### Pozostałe prace produktowe
 

@@ -7,6 +7,7 @@
 import { warriorDetails } from "./warriorDetails";
 import { actionCostLabel } from "@/domain/characters/combat/CombatActions";
 import { describeDefense } from "@/domain/combat-lab/engine/defenseTrace";
+import { describeModeContributions, modeSourceLabel } from "@/domain/combat-lab/engine/modeProvenance";
 import type { FocusContribution } from "@/domain/characters/combat/warriorPerks";
 import type { CombatEvent } from "@/domain/combat-lab/engine/CombatLog";
 import { STAT_BUFF_DEFENSE_DICE } from "@/domain/combat-lab/effects/statBuff";
@@ -60,14 +61,29 @@ export function describeEvent(event: CombatEvent, nameOf: NameLookup): string
     description += " · Cios za ciosem · układ kości wymaga ręcznego rozliczenia";
   if ("opponentPerk" in event && event.opponentPerk)
   {
-    const { perk, rank, initiatorId, wearerId } = event.opponentPerk;
+    const { perk, rank, initiatorId, wearerId, timing, refreshed } = event.opponentPerk;
     const name = perk === "riposte" ? "Riposta" : "Stalowy Opór";
-    description += ` · ${name} (ranga ${rank}, ${nameOf(wearerId)} wobec ${nameOf(initiatorId)}) · moment i premia do rozliczenia ręcznego`;
+    const window = timing === "nextOwnTurn" ? "w najbliższej własnej turze"
+      : timing === "nextAttack" ? "przy najbliższym ataku tego przeciwnika"
+      : "moment i premia do rozliczenia ręcznego";
+    description += ` · ${name} (ranga ${rank}, ${nameOf(wearerId)} wobec ${nameOf(initiatorId)}) · ${window}${refreshed ? ", odnowiono premię" : ""}`;
+  }
+  if ("riposte" in event && event.riposte)
+    description += ` · Riposta +${event.riposte.amount} obr. wobec ${nameOf(event.riposte.initiatorId)}`;
+  if ("steelResistance" in event && event.steelResistance)
+  {
+    const { rank, amount, initiatorId } = event.steelResistance;
+    const used = "hit" in event && !event.hit ? "zużyta przy chybieniu" : `wykorzystana redukcja ${amount}`;
+    description += ` · Stalowy Opór (ranga ${rank}) wobec ${nameOf(initiatorId)} · ${used}`;
   }
   description += warriorDetails(event);
+  if (event.modeSource && event.kind !== "modeLifecycle") description += ` · źródło: ${modeSourceLabel(event.modeSource)}`;
+  if ("attackModifiers" in event) description += describeModeContributions(event.attackModifiers);
   if ("defense" in event) description += describeDefense(event.defense);
   if (event.kind === "turnEnd" && event.determinationLeft !== undefined)
     description += event.determinationLeft ? ` · pozostałe tury walki ${event.determinationLeft}` : " · koniec Determinacji, postać wypada z walki";
+  if (event.kind === "turnEnd" && event.expiredRiposte)
+    description += ` · Riposta wygasa wobec ${event.expiredRiposte.map(source => nameOf(source.initiatorId)).join(", ")}`;
   return description;
 }
 
@@ -108,12 +124,22 @@ function describeBaseEvent(event: CombatEvent, nameOf: NameLookup): string
       return `${nameOf(event.targetId)}: ${what} ×${event.factor} (${event.duration} r.)`;
     }
     case "stanceRank":
-      return `${nameOf(event.actorId)}: ranga ${event.target === "state" ? "stanu" : "postawy"} ${event.delta >= 0 ? "+" : ""}${event.delta} (${event.duration} r.)`;
+      return `${nameOf(event.actorId)}: ranga ${event.target === "state" ? "stanu" : "postawy"} ${event.delta >= 0 ? "+" : ""}${event.delta} (${event.duration} r.)`
+        + (event.starts === "nextRound" ? " · od następnej rundy" : "");
     case "stanceChange":
     {
       const when = event.timing === "roundStart" ? "na początku rundy" : event.timing === "beforeAttack" ? "przed atakiem" : "po ataku";
       const from = event.from ? `z „${event.from}" ` : "";
       return `${nameOf(event.actorId)} zmienia postawę ${from}na „${event.to}" (ranga ${event.grade}, ${when})`;
+    }
+    case "modeLifecycle":
+    {
+      const changes = {
+        entered: "wejście", left: "wyjście", suppressed: "zawieszenie", resumed: "wznowienie",
+        rankChanged: "zmiana rangi", rankExpired: "koniec zmiany rangi", effectExpired: "wygaśnięcie premii",
+      } as const;
+      return `${nameOf(event.actorId)}: ${changes[event.change]} · ${modeSourceLabel(event.modeSource)}`
+        + (event.reason ? ` · ${event.reason}` : "");
     }
     case "maneuver":
       return `${nameOf(event.actorId)} używa: ${event.maneuverName}`;

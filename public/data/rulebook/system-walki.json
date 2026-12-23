@@ -1066,9 +1066,33 @@
               "content": "Oba manewry są standardowe i dotyczą wyłącznie strzałów fizycznych. Każdy odnawia się po 5 rundach. W jednym strzale możesz użyć tylko jednego z nich."
             }
           ]
+        },
+        {
+          "id": "subsection-atuty-po-wymuszonym-tescie",
+          "title": "Atuty po wymuszonym teście",
+          "anchor": "atuty-po-wymuszonym-tescie",
+          "slug": "atuty-po-wymuszonym-tescie",
+          "category": "system-walki",
+          "content": [
+            {
+              "type": "paragraph",
+              "id": "paragraph-w13-1",
+              "content": "**Riposta I–III** wymaga przegrania testu Fechtunku wymuszonego przez przeciwnika. W najbliższej własnej turze dodawaj 1, 2 albo 3 obrażenia do każdego trafionego ataku fizycznego przeciw temu przeciwnikowi. Premia wygasa na koniec tej tury, także gdy ją tracisz. Wybór Fortelu zamiast Fechtunku nie wyzwala Riposty."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-w13-2",
+              "content": "**Stalowy Opór I–III** wymaga wygrania testu Siły wymuszonego przez przeciwnika. Najbliższy atak tego przeciwnika podlegający redukcji otrzymuje 1, 2 lub 3 dodatkowe punkty redukcji. Może to być już cios po Ataku Tarczą, osobny atak manewrem, strzał lub zaklęcie. Chybienie zużywa premię. Po odporności wykorzystaj najpierw Stalowy Opór, potem zwykłe warstwy. Jeśli po odporności pozostaje 5 obrażeń, Stalowy Opór II i 5 parowania, zachowasz 2 parowania."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-w13-3",
+              "content": "Oba atuty dotyczą rzeczywiście użytej umiejętności i konkretnego przeciwnika. Remis nie wyzwala żadnego z nich. Kolejny taki sam wynik odświeża premię bez sumowania. Okresowe obrażenia, np. trucizny, nie są odrębnymi atakami."
+            }
+          ]
         }
       ],
-      "lastModified": "2026-12-23T09:54:52.994Z"
+      "lastModified": "2026-12-23T11:47:22.849Z"
     },
     {
       "id": "section-system-walki-postawy",
@@ -1101,10 +1125,30 @@
           "type": "paragraph",
           "id": "paragraph-4",
           "content": "**Postawa Defensywna I–VI** zwiększa odporność odpowiednio o 1, 2, 4, 6, 8 lub 11 i zmniejsza obrażenia fizyczne o 1, 2, 3, 4, 5 lub 6. Odejmij karę raz od całego trafionego ataku fizycznego, również przy dwóch broniach i manewrze dodanym do ciosu. Nie stosuj jej do zaklęć ani strzałów magicznych."
+        },
+        {
+          "type": "paragraph",
+          "id": "paragraph-w13-1",
+          "content": "**Postawa Ofensywna I–VI** dodaje 1, 2, 4, 6, 8 lub 11 obrażeń raz do trafionego ataku fizycznego. Zmniejsz łączną dostępną redukcję o rangę postawy, do minimum zera. Przy 10 dostępnych punktach i randze III pozostaje 7, nawet jeśli premia ogólna wynosi zero. Odporność pozostaje bez zmian."
+        },
+        {
+          "type": "paragraph",
+          "id": "paragraph-w13-2",
+          "content": "**Postawa Pełna Defensywna I–V** dodaje do redukcji rangę postawy i do odporności rangę powiększoną o 1. Nie wolno atakować, używać ofensywnych manewrów ani rzucać ofensywnych zaklęć. Można się bronić i korzystać z reakcji obronnych. Postawa nie pozwala odpoczywać."
+        },
+        {
+          "type": "paragraph",
+          "id": "paragraph-w13-3",
+          "content": "**Postawa Wojmistrza I–V** w I randze dodaje 1 do obrażeń i 1 do redukcji. W kolejnych rangach rozdziel odpowiednio 2 i 1, 3 i 2, 4 i 3 albo 6 i 5. Przy każdym wejściu zdecyduj, która wartość zwiększa obrażenia, a która ogólną pulę redukcji na rundę. Obrażenia dodaj raz do całego trafionego ataku fizycznego. Przy zmianie rangi zachowaj wybór. Przy awansie z I na II wybierz wariant w chwili awansu."
+        },
+        {
+          "type": "paragraph",
+          "id": "paragraph-w13-4",
+          "content": "**Akumulacja Postaw I–III** podnosi rangę aktywnej postawy o 1 w kolejnych 2, 3 lub 4 rundach. Po użyciu I rangi w pierwszej rundzie efekt obejmuje rundy drugą i trzecią. Po zmianie postawy podwyższasz rangę nowej. Bez postawy premia nie przechodzi na stan. Po upływie czasu wracasz do zwykłej rangi."
         }
       ],
       "subsections": [],
-      "lastModified": "2026-12-23T09:34:53.077Z"
+      "lastModified": "2026-12-23T11:47:22.849Z"
     },
     {
       "id": "section-system-walki-stany",
@@ -1127,10 +1171,20 @@
           "type": "paragraph",
           "id": "paragraph-3",
           "content": "**Ostrość Umysłu** dodaje 2 obrażenia raz do całego trafionego ataku fizycznego niezależnie od Siły. Z Postawą Defensywną V daje łącznie −3 obrażenia, także przy dwóch broniach. Oba modyfikatory pomiń przy zaklęciach, strzałach magicznych i niezależnych efektach obrażeń."
+        },
+        {
+          "type": "paragraph",
+          "id": "paragraph-w13-1",
+          "content": "Stan wyklucza postawę tylko wtedy, gdy zawiera taki zakaz. Gdy zakaz dotyczy aktywnej postawy, wyjdź z niej całkowicie. Dotyczy to także Postawy Wojmistrza z oznaczeniami defensywnym i ofensywnym, gdy stan wyklucza defensywę. Po ustaniu zakazu możesz ponownie wybrać tę postawę. Nie wraca automatycznie."
+        },
+        {
+          "type": "paragraph",
+          "id": "paragraph-w13-2",
+          "content": "**Wir Walki I–IV** wyklucza postawy defensywne i odejmuje 1 od dostępnej redukcji. Kolejne rangi zwiększają Siłę i Budowę odpowiednio o 1 i 1, 2 i 1, 2 i 2 lub 3 i 3."
         }
       ],
       "subsections": [],
-      "lastModified": "2026-12-23T09:34:53.077Z"
+      "lastModified": "2026-12-23T11:47:22.849Z"
     },
     {
       "id": "section-system-walki-poruszanie-sie-w-walce",

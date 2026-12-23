@@ -11,6 +11,7 @@ import { martialValue } from "./unarmed";
 import { selectDefaultOffense, type SnapshotMode, type SnapshotSpell } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { CombatantRuntime } from "@/domain/combat-lab/engine/CombatState";
 import { activeBuffProfiles, canAct, isStaggered, modeApplies } from "@/domain/combat-lab/engine/CombatState";
+import { matchesTagBan, includesAttack } from "../effects/warriorModes";
 
 export type Action =
   | { kind: "attack" }
@@ -35,7 +36,9 @@ function canManeuver(runtime: CombatantRuntime, maneuver: ManeuverDefinition): b
 {
   return maneuver.simulatable !== false && (maneuver.effects.length > 0 || !!maneuver.warrior)
     && canUseCombatAction(actionCost(runtime, { kind: "maneuver", maneuver }), runtime.actions)
-    && !isTagForbidden(runtime, maneuver.tags, "maneuvers");
+    && !isTagForbidden(runtime, maneuver.tags, "maneuvers")
+    && (runtime.legacyW13 || !isActionForbidden(runtime, "attack") ||
+      !includesAttack(maneuver.effects));
 }
 
 export function isReactiveManeuver(maneuver: ManeuverDefinition): boolean
@@ -126,10 +129,7 @@ export function isTagForbidden(runtime: CombatantRuntime, tags: string[] | undef
 {
   if (!tags || tags.length === 0 || runtime.forbiddenTags.length === 0) return false;
 
-  const owned = new Set(tags.map(tag => tag.trim().toLowerCase()));
-
-  return runtime.forbiddenTags.some(ban =>
-    modeApplies(runtime, ban) && (ban.scope === "all" || ban.scope === scope) && owned.has(ban.tag.trim().toLowerCase()));
+  return runtime.forbiddenTags.some(ban => modeApplies(runtime, ban) && matchesTagBan(tags, ban, scope));
 }
 
 /** A direct damage effect is not necessarily a shot. The reflex bonus requires a physical ranged attack. */

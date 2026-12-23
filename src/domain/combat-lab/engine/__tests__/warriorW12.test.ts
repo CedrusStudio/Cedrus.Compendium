@@ -52,6 +52,7 @@ describe("W12 paired declarations and frozen inputs", () =>
     }));
     const labels = actual.events.map(event => describeEvent(event, id => id));
     expect(labels.some(text => text.includes(reaction ? "puli redukcji ogólnej" : m.name + " ·"))).toBe(true);
+    expect(canReplay({ ...restored, rulesVersion: "duel-11" })).toBe(true);
     for (const version of ["duel-6", "duel-7", "duel-8", "duel-9", "duel-10"])
     {
       expect(canReplay({ ...restored, rulesVersion: version })).toBe(false);

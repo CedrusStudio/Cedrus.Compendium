@@ -28,18 +28,20 @@ function allowsPostTurnAction(action: CombatAction): boolean
 
 type RoundOptions = {
   actionRestriction?: ActionRestriction;
+  allowAction?: (action: CombatAction) => boolean;
   onEndTurn?: () => void;
   onNextRound?: () => void;
   onReset?: () => void;
 };
 
-function useRoundHistory({ actionRestriction, onEndTurn, onNextRound, onReset }: RoundOptions = {})
+function useRoundHistory({ actionRestriction, allowAction, onEndTurn, onNextRound, onReset }: RoundOptions = {})
 {
   const [history, setHistory] = useState<Entry[]>([]);
   const [resetCount, setResetCount] = useState(0);
 
   const canUse = (action: CombatAction, entries: readonly Entry[]) =>
     actionRestriction !== "all"
+    && (!allowAction || allowAction(action))
     && !(actionRestriction === "maneuvers" && action.kind === "maneuver")
     && (!turnHasEnded(entries) || allowsPostTurnAction(action))
     && canUseCombatAction(action, entries.filter(entry => entry !== "turnEnd"));

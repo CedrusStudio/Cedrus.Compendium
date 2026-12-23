@@ -8,8 +8,9 @@ W4 implements the owner's rulings on [combat](../public/data/rulebook/system-wal
 [W9](warrior-tactics.md#replay-compatibility) introduced `duel-8`.
 [W10](warrior-equipment.md) adds the equipment declarations and knockdown rules.
 [W11](warrior-rulings.md) introduced `duel-10`.
-[W12](warrior-combinations.md) uses `duel-11` for new runs. Replay supports
-compatible frozen `duel-6` through `duel-10` selections with distinct participants.
+[W12](warrior-combinations.md) introduced `duel-11`.
+[W13](warrior-modes.md) uses `duel-12` for new runs. Replay supports
+compatible frozen `duel-6` through `duel-11` selections with distinct participants.
 Older summaries remain readable. Start a new selection for current rules.
 
 ## Running a fight
@@ -116,8 +117,8 @@ saved with the run. Absence of a note does not certify every legacy effect.
 | Rule | Supported scenario | Limit on interpretation |
 | --- | --- | --- |
 | Cios za ciosem | One pair of equal natural results on the same melee weapon adds one damage die, k4/k6/k8 by rank. On the sheet, explicitly mark the attack as melee. | Count weapon dice that remain in the chosen roll, before bonuses. Extra damage cannot trigger another die. Triples, multiple pairs and matches across weapons require manual resolution. |
-| Riposta and Stalowy Opór | A lost fencing test or won strength test forced by an opponent records the perk, rank and forcing participant in replay. | The bonus and its duration remain manual. Without a recorded effect capable of forcing the test, this matchup cannot evaluate the perk. |
-| Postawa Wojmistrza | Compare fixed strategies in Combat Lab. Rank I gives +1/+1. For ranks II–V choose the higher damage or higher reduction variant in the initial stance and any switch options. | The scenario adds damage once per physical hit and increases the round reduction pool. Each re-entry uses the same choice. Rank II–V bonuses require a choice even if the stance started at rank I and a maneuver raised its rank. This is a scenario assumption pending a ruling. |
+| Riposta and Stalowy Opór | [Strict opponent tests](warrior-modes.md) trigger physical damage on the next own turn or first-use reduction on the next eligible attack. | Check the actual statistic. Without a recorded effect capable of forcing the test, this matchup cannot evaluate the perk. |
+| Postawa Wojmistrza | Compare either split on each entry. Rank I gives +1/+1. Declare the preferred split for a later promotion from I. | Lab uses the planned choice for that entry or promotion. With no choice it skips the higher-rank pair. The [breakdown](warrior-modes.md) distinguishes entered values, passive changes and defense spent. |
 | Ściana z tarcz | Inspect the rank and reason for exclusion. | Cover on both sides, shield orientation, movement and incoming fire require a spatial scenario. |
 | Stadne Wycie and group attacks | Identify allies, targets and shared limits needed for a separate encounter. | A duel cannot determine the strength of a group or the value of an area effect. |
 

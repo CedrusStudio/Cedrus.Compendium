@@ -2,8 +2,8 @@
 
 /**
  * Load stance/state rank families from the shared library for the Combat Lab
- * picker. Characters don't carry stances/states on the sheet (engine-model-gaps
- * §1), so a combatant's active stance is chosen from the library here. Records
+ * picker. The sheet can suggest an owned rank. The simulation requires an
+ * explicit selection, independent of active sheet profiles. Records
  * of the same name across grades are grouped into `ModeFamily` (variants keyed
  * by grade) so a starting grade can be picked and rank-ups can swap variants.
  */
@@ -18,22 +18,37 @@ import { groupModeFamilies, type ModeFamily } from "@/domain/combat-lab/effects/
 
 export type ModeKind = "stance" | "state";
 
+/** Fetch complete families. A single page can end in the middle of a rank ladder. */
+export async function fetchModes(kind: ModeKind, search: string): Promise<Mode[]>
+{
+  const modes: Mode[] = [];
+  const pageSize = 200;
+  let cursor: string = emptyUlid;
+  for (;;)
+  {
+    const query = SearchQueryBuilder.for(kind)
+      .searchFilter("name", search || undefined)
+      .sort("id", "asc")
+      .cursorPagination(cursor, pageSize)
+      .build();
+    const page = await searchClient.search<Mode[]>(query);
+    modes.push(...page);
+    if (page.length < pageSize) return modes;
+    const next = page.at(-1)?.id;
+    if (!next || next <= cursor) throw new Error("Nie udało się odczytać kolejnej strony rang.");
+    cursor = next;
+  }
+}
+
 export function useModeFamilies(kind: ModeKind, search: string): { families: ModeFamily[]; isLoading: boolean }
 {
   const { apiKey } = useApiKey();
 
   const { data, isLoading } = useQuery<Mode[]>({
     queryKey: ["combat-lab", "mode-families", kind, search, apiKey],
-    queryFn: async () =>
-    {
-      const query = SearchQueryBuilder.for(kind)
-        .searchFilter("name", search || undefined)
-        .cursorPagination(emptyUlid, 200)
-        .build();
-      return await searchClient.search<Mode[]>(query);
-    },
+    queryFn: () => fetchModes(kind, search),
     staleTime: 5_000,
   });
 
-  return { families: groupModeFamilies(data ?? []), isLoading };
+  return { families: groupModeFamilies(data ?? [], kind), isLoading };
 }

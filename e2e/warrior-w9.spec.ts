@@ -124,7 +124,7 @@ test('W9 carries Przebijające Uderzenie from a character into the worker, saved
     request.method() === 'POST' && new URL(request.url()).pathname === '/api/combat-lab/simulations');
   await page.getByRole('button', { name: 'Zapisz bieg', exact: true }).click();
   const { configuration, result } = (await savedRun).postDataJSON();
-  expect(configuration.rulesVersion).toBe('duel-11');
+  expect(configuration.rulesVersion).toBe('duel-12');
   expect(configuration.a.maneuvers).toMatchObject([{
     id: maneuver.id, warrior: 'piercingStrike', structuredRequirements: maneuver.structuredRequirements, effects: [],
   }]);
@@ -146,7 +146,7 @@ test('W9 carries Przebijające Uderzenie from a character into the worker, saved
   await expect(report).toHaveAttribute('href', '/combat-lab/report/mobile-run');
   await page.goto('/combat-lab/report/mobile-run');
   await expect(page.getByRole('heading', { name: runName, exact: true })).toBeVisible();
-  await expect(page.getByText('Wersja reguł: duel-11', { exact: true })).toBeVisible();
+  await expect(page.getByText('Wersja reguł: duel-12', { exact: true })).toBeVisible();
   await expect(page.getByText('Przebijające Uderzenie · strona A · manewr: 1', { exact: true })).toBeVisible();
   await expectPageFits(page);
 });

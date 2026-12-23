@@ -48,8 +48,12 @@ analizatorów i zapisanych biegów prowadzi `/combat-lab`.
   postaci znającej oba manewry. Sprawdź dwa testy i jeden cios w powtórce.
   Przy fizycznym strzale porównaj skuteczność obu manewrów celowania
   przy różnych ST. [Przegląd opisów W12](../scripts/README.md#additional-warrior-maneuver-review-w12)
-  tworzy propozycje offline. Nowe symulacje używają `duel-11`. Lab odtwarza
-  zgodne zapisy od `duel-6` do `duel-10`.
+  tworzy propozycje offline.
+- [W13](../docs/warrior-modes.md) rozdziela wpisane sumy, profile i efekty wybrane
+  w symulacji. Sprawdź zmianę postawy, niezależny stan i wygaśnięcie premii
+  w powtórce. Riposta i Stalowy Opór wymagają wyniku właściwego testu przeciw
+  konkretnemu przeciwnikowi. Na karcie gracz rozlicza atuty warunkowe ręcznie.
+  Nowe symulacje używają `duel-12`. Lab odtwarza zgodne zapisy od `duel-6` do `duel-11`.
 - [Kontrole deweloperskie](../docs/development.md#verification) opisują dobór
   testów. [Testy przeglądarkowe](../e2e/README.md) obejmują analizatory po
   nawigacji i rzeczywisty worker z kontrolowanym API.

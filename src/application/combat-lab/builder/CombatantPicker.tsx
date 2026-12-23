@@ -423,6 +423,11 @@ export function CombatantPicker({ title, value, onChange }: CombatantPickerProps
             })}
 
             <ModeSelector kind="stance" value={value.stance} onChange={(stance) => onChange({ ...value, stance })} ownModes={character?.stances.map(s => ({ name: s.name, grade: s.grade }))} />
+            {(value.stance || value.state || value.stanceRepertoire?.length) ? (
+              <p className="text-xs text-muted-foreground">
+                Aby rozliczyć premię po wejściu w tryb i po jego zakończeniu, wybierz profile bazowe bez premii tego trybu.
+              </p>
+            ) : null}
             <StanceRepertoireSelector
               active={value.stance}
               value={value.stanceRepertoire ?? []}

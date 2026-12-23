@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { Character } from "@/domain/characters/Character";
+import type { CombatProfileSource } from "@/application/common/combat/combatProfileSources";
 import { calculateTotalHealth, splitHealthDamage } from "@/domain/characters/combat/Health";
 import BarrierCard from "./BarrierCard";
 import DefenseCard from "./DefenseCard";
@@ -10,13 +11,15 @@ import HealthCard from "./HealthCard";
 type CombatVitalsProps =
 {
   character: Pick<Character, "health" | "characteristics" | "attributes" | "defenses" | "defaultDefenseId">;
+  baseDefenses?: Character["defenses"];
+  profileSources?: readonly CombatProfileSource[];
   round: number;
   staggered?: boolean;
   disabledGuards?: boolean;
   onVitalsChange?: (vitals: { hp: number; barrier: number }) => void;
 };
 
-export default function CombatVitals({ character, round, staggered, disabledGuards, onVitalsChange }: CombatVitalsProps)
+export default function CombatVitals({ character, baseDefenses, profileSources, round, staggered, disabledGuards, onVitalsChange }: CombatVitalsProps)
 {
   const [healthIncrease, setHealthIncrease] = useState(0);
   const [barrierIncrease, setBarrierIncrease] = useState(0);
@@ -58,7 +61,16 @@ export default function CombatVitals({ character, round, staggered, disabledGuar
         />
       </div>
       <div className="lg:col-span-2 flex w-full">
-        <DefenseCard defenses={character.defenses} defaultDefenseId={character.defaultDefenseId} round={round} staggered={staggered} disabledGuards={disabledGuards} onApplyDamage={applyDamage} />
+        <DefenseCard
+          defenses={character.defenses}
+          baseDefenses={baseDefenses}
+          profileSources={profileSources}
+          defaultDefenseId={character.defaultDefenseId}
+          round={round}
+          staggered={staggered}
+          disabledGuards={disabledGuards}
+          onApplyDamage={applyDamage}
+        />
       </div>
     </div>
   );

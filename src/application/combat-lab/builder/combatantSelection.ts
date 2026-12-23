@@ -96,10 +96,10 @@ export function buildSnapshotFromSelection(character: Character, selection: Comb
     powerSpecifications: selection.powerSpecifications,
     spellOffenseSelection: selection.spellOffenseSelection,
     stance: selection.stance,
-    // The starting stance rides along so the engine can offer a way BACK to it
-    // after a switch; `availableStanceChanges` filters out whatever is active.
+    // Ordinary starting stances remain reachable after a switch. Warlord
+    // declarations use independently selected re-entry variants.
     stanceOptions: selection.stanceRepertoire && selection.stanceRepertoire.length > 0
-      ? [...(selection.stance ? [selection.stance] : []), ...selection.stanceRepertoire]
+      ? [...(selection.stance && !selection.stance.warlordGrades ? [selection.stance] : []), ...selection.stanceRepertoire]
       : undefined,
     state: selection.state,
   });

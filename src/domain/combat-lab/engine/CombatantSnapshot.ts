@@ -1,6 +1,6 @@
 /**
- * A flattened, simulation-ready copy of a character. All buff/stance/state
- * modifiers are baked in up-front (via `applyActiveBuffProfile`), health is
+ * A flattened, simulation-ready copy of a character. Ordinary modifiers
+ * are baked in up-front. The engine owns both mode slots. Health is
  * pre-computed, and maneuvers are resolved to `ManeuverDefinition`s so the
  * engine never has to touch the rich `Character` graph during the hot loop.
  *
@@ -249,6 +249,12 @@ function buildSpells(
   return spells;
 }
 
+/** The duel owns both mode slots. Saved sheet toggles would survive a switch or double an explicit selection. */
+export function duelProfileSource(character: Character): Character
+{
+  return { ...character, activeStanceModifierProfileIds: [], activeStateModifierProfileIds: [] };
+}
+
 /**
  * Build a `CombatantSnapshot` from a character, baking in active modifiers.
  */
@@ -268,7 +274,7 @@ export function toCombatantSnapshot(character: Character, options: SnapshotOptio
   const withActiveOverride = options.overrideActiveBuffProfileIds
     ? { ...source, activeBuffProfileIds: options.overrideActiveBuffProfileIds }
     : source;
-  let buffed = applyActiveBuffProfile(withActiveOverride);
+  let buffed = applyActiveBuffProfile(duelProfileSource(withActiveOverride));
   if (options.extraBuffProfiles && options.extraBuffProfiles.length > 0)
     buffed = applyBuffProfiles(buffed, options.extraBuffProfiles);
 

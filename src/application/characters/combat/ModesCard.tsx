@@ -17,6 +17,7 @@ type ModesCardProps =
 {
   name: string;
   modes: Mode[];
+  excluded?: string[];
   selectedModeId?: string;
   onSelectedModeIdChange?: (modeId: string | undefined) => void;
   linkedProfiles?: LinkedModeProfile[];
@@ -36,7 +37,7 @@ type LinkedModeProfile =
 
 const NONE_SELECTED_MODE = '__none__';
 
-export default function ModesCard({ name, modes, selectedModeId, onSelectedModeIdChange, linkedProfiles = [], disabled = false }: ModesCardProps)
+export default function ModesCard({ name, modes, excluded, selectedModeId, onSelectedModeIdChange, linkedProfiles = [], disabled = false }: ModesCardProps)
 {
   const [internalSelectedModeId, setInternalSelectedModeId] = useState<string | undefined>(undefined);
   const resolvedSelectedModeId = selectedModeId ?? internalSelectedModeId;
@@ -74,7 +75,7 @@ export default function ModesCard({ name, modes, selectedModeId, onSelectedModeI
             <SelectItem value={NONE_SELECTED_MODE}>{displayedText.none}</SelectItem>
             {
               modes.map(mode => (
-                <SelectItem key={mode.id} value={mode.id}>
+                <SelectItem key={mode.id} value={mode.id} disabled={excluded?.includes(mode.id)}>
                   <Label htmlFor={mode.id} className="flex items-center gap-3" >
                     <div className="flex items-start text-start gap-2">
                       <Field value={mode.grade} className="gap-1">

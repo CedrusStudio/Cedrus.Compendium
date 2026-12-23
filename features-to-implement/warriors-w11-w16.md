@@ -9,7 +9,7 @@ i ograniczeń symulacji. [Status Combat Lab](combat-lab-STATUS.md) opisuje dost�
 | --- | --- | --- |
 | [W11](#w11) | Zrealizowany lokalnie | Czy podręcznik, karta i Lab tak samo rozliczają uzgodnione sytuacje? |
 | [W12](#w12) | Zrealizowany lokalnie | Które kolejne manewry poszerzą zbiór porównywalnych postaci? |
-| [W13](#w13) | Plan | Z czego pochodzi każdy punkt i kiedy wygasa? |
+| [W13](#w13) | Zrealizowany lokalnie | Z czego pochodzi każdy punkt i kiedy wygasa? |
 | [W14](#w14) | Plan | Czy wynik zależy od postaci czy od wyboru strategii? |
 | [W15](#w15) | Plan | Czy projektant potrafi samodzielnie porównać zmiany i uzasadnić decyzję? |
 | [W16](#w16) | Plan | Co można bezpiecznie przyjąć i przygotować do wdrożenia? |
@@ -85,6 +85,16 @@ momentem aktywacji i wygaśnięcia. Dla sum ręcznych pokazywać przyjęte zało
 **Warunek zakończenia** — projektant może odtworzyć obrażenia, parowanie i
 odporność z rozbicia na karcie i w powtórce. Testy obejmują zmianę postawy,
 utratę jej korzyści, trwanie stanu, brak aktywacji i ponowne użycie bez podwojenia.
+
+**Wynik lokalny** — [rozbicie W13](../docs/warrior-modes.md) i
+[rozstrzygnięcia](../docs/warrior-rulings.md#w13-decisions) obejmują zmianę
+postawy i rangi, niezależny stan, wykluczenia, Ripostę i Stalowy Opór.
+Lab rozpoznaje 30 rang postaw i 8 rang stanów z W1. Obsługuje 71 z 83
+przypisań postaw na 25 kartach wojowników. Pozostałe 12 wymaga kontroli
+wpływu inicjatywy lub krytyków. Spośród 68 odwołań wojowników do atutów
+25 nie ma źródła w kopii. Przed oceną balansu w W16 zweryfikować 17 brakujących
+identyfikatorów na 10 kartach. Żaden potwierdzony wpis wojownika nie daje
+Riposty ani Stalowego Oporu. Atuty sprawdzono w kontrolowanych pojedynkach.
 
 <a id="w14"></a>
 ## W14 · Decyzje przeciwników

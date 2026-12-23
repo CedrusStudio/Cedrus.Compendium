@@ -4,7 +4,7 @@
  * can reconstruct a log only when the matching rules are available.
  */
 
-import { COMBAT_RULES_VERSION, DUEL_6_RULES_VERSION, DUEL_7_RULES_VERSION, DUEL_8_RULES_VERSION, DUEL_9_RULES_VERSION, DUEL_10_RULES_VERSION, type SavedPolicy, type SavedSimulationConfiguration } from "@/domain/combat-lab/persistence/SavedSimulation";
+import { COMBAT_RULES_VERSION, DUEL_6_RULES_VERSION, DUEL_7_RULES_VERSION, DUEL_8_RULES_VERSION, DUEL_9_RULES_VERSION, DUEL_10_RULES_VERSION, DUEL_11_RULES_VERSION, type SavedPolicy, type SavedSimulationConfiguration } from "@/domain/combat-lab/persistence/SavedSimulation";
 import type { CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { CombatLog } from "@/domain/combat-lab/engine/CombatLog";
 import { legacyValuePolicy } from "../engine/ai/policy";
@@ -54,7 +54,7 @@ export function canReplay(configuration: SavedSimulationConfiguration): boolean
   const { a, b, rulesVersion } = configuration;
   if (a?.id === b?.id) return false;
 
-  if (rulesVersion === COMBAT_RULES_VERSION)
+  if (rulesVersion === COMBAT_RULES_VERSION || rulesVersion === DUEL_11_RULES_VERSION)
     return hasReplayIdentity(a) && hasReplayIdentity(b);
 
   if (rulesVersion === DUEL_10_RULES_VERSION || rulesVersion === DUEL_9_RULES_VERSION)
@@ -76,13 +76,15 @@ export function canReplay(configuration: SavedSimulationConfiguration): boolean
 export function reproduceFight(configuration: SavedSimulationConfiguration, seed: number): CombatLog
 {
   if (!canReplay(configuration)) throw new Error("Simulation requires a matching rules version and distinct participants.");
-  const preW11 = configuration.rulesVersion !== COMBAT_RULES_VERSION && configuration.rulesVersion !== DUEL_10_RULES_VERSION;
+  const legacyW13 = configuration.rulesVersion !== COMBAT_RULES_VERSION;
+  const preW11 = legacyW13 && configuration.rulesVersion !== DUEL_11_RULES_VERSION && configuration.rulesVersion !== DUEL_10_RULES_VERSION;
   const preW10 = preW11 && configuration.rulesVersion !== DUEL_9_RULES_VERSION;
   // A pre-W10 strategy spent Sudden Cover even when it could not affect a shot.
   const strategy = (policy?: SavedPolicy) => preW10 && policy?.name === "value"
     ? legacyValuePolicy : resolvePolicy(policy);
   return runCombat(configuration.a, configuration.b, {
     seed,
+    legacyW13,
     legacyDuel: preW10,
     legacyManeuverInterruptions: preW11,
     policyA: strategy(configuration.policyA),

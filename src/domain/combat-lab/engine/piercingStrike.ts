@@ -3,7 +3,7 @@ import type { RandomSource } from "../rng/Rng";
 import type { CombatLogBuilder } from "./CombatLog";
 import { activeBuffProfiles, type CombatantRuntime } from "./CombatState";
 import { effectiveSkills } from "./buffs";
-import { opponentPerkTrigger } from "./opponentMemory";
+import { forcedTestOutcome, recordOpponentPerkTrigger } from "./opponentMemory";
 import { expectedContestValue, prepareTestRoll, resolveContestedTest } from "./resolveContestedTest";
 
 const fencing: SkillRef = { group: "attributes", key: "fencing" };
@@ -46,7 +46,7 @@ export function resolvePiercingStrike(
   const selected: SkillRef[] = [];
   const test = contest(grade);
   const result = resolveContestedTest(skills(actor), skills(opponent), test, random, selected);
-  const opponentPerk = opponentPerkTrigger(actor, opponent, selected, result.win);
+  const opponentPerk = recordOpponentPerkTrigger(actor, opponent, selected, forcedTestOutcome(-result.margin));
   const damage = bonus(result.margin);
   log.push({
     kind: "contestedTest", sourceId: actor.snapshot.id, targetId: opponent.snapshot.id,

@@ -55,7 +55,7 @@ and [browser journey](../e2e/warrior-w10.spec.ts).
 [Combinations and physical shots](warrior-combinations.md) covers the eight
 families, sample rolls, comparison conditions and limits of the simulator.
 The [combat chapter](../public/data/rulebook/system-walki.json) carries the
-player-facing rules. New duels use `duel-11`. Compatible older selections
+player-facing rules. W12 introduced `duel-11`. Compatible older selections
 through `duel-10` cannot contain W12 markers.
 
 | Question | Ruling |
@@ -66,6 +66,23 @@ through `duel-10` cannot contain W12 markers.
 | Rozpłatanie | Take the floor of 10% of the complete melee blow including criticals before defense. |
 | Szczwany Ruch | Positive Fortel including the ordinary bonus, excluding the test bonus. Add to remaining general reduction through round end, starting with this eligible hit, including a shot. |
 | Aiming | Physical shots only. Pewny Strzał trades one Precision die grade above k2 for +1 on the test. Stabilny Strzał rounds the average of two complete tests up. Resolve one hit and one damage roll. |
+
+## W13 decisions
+
+[Trace a bonus](warrior-modes.md) from the interactive card through a
+`duel-12` replay. The rules refer to the opponent who forced the actual
+test. Ties never trigger these perks. A new trigger refreshes the same
+benefit against that opponent without accumulating it.
+
+| Question | Ruling |
+| --- | --- |
+| Riposta I–III | Strict loss using Fechtunek. Add rank to each landed physical attack against that opponent on the next own turn. Even a skipped turn expires it. |
+| Stalowy Opór I–III | Strict win using Siła. Apply rank after resistance and before ordinary layers against that opponent's next eligible attack, including the current shield blow, a separate maneuver, shot or spell. A miss consumes it. Periodic damage and bypasses do not. |
+| Postawa Wojmistrza | Once per landed physical attack and a general round reduction pool. Choose each time the stance is entered at II–V, keep the variant during rank changes and choose at promotion from I. The Lab can plan the choice in advance. |
+| Akumulacja Postaw | Raise the active stance in the next 2, 3 or 4 rounds. Follow replacement in that slot. No active stance means no bonus to a state. |
+| Exclusion | Only an explicit ban forces exit. A defensive ban includes a stance with both tags. The stance does not return on its own. |
+| Offensive and full defensive stances | Ofensywna lowers total available reduction with a floor of zero, leaving resistance intact. Pełna Defensywna prevents offensive actions and permits defensive reactions. |
+| Manual values | In Lab apply only explicit mode selections. Ignore active sheet stance and state modifier profiles, preserve other active bonuses and entered sums. |
 
 ## Evidence limits
 

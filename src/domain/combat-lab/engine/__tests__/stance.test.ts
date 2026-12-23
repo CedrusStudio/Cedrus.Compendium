@@ -27,13 +27,13 @@ describe("stances / states", () =>
     expect(rt.activeState).toBeUndefined();
   });
 
-  it("stanceRank effect bumps the active rank for a duration", () =>
+  it("queues the rank effect for the next round without changing the current rank", () =>
   {
     const source = createRuntime(withStance(makeSnapshot("A"), { 1: prot(2), 2: prot(5) }));
     const target = createRuntime(makeSnapshot("B"));
     applyEffects([{ type: "stanceRank", delta: 1, duration: 3 }], source, target, ctx());
-    expect(source.activeStance?.rankBonus).toBe(1);
-    expect(source.activeStance?.rankBonusRemaining).toBe(3);
+    expect(source.activeStance?.rankBonus).toBe(0);
+    expect(source.modeRankEffects).toEqual([{ slot: "stance", delta: 1, remaining: 3, pending: true }]);
   });
 
   it("auto-casts the stance's effects each turn (buff events appear for the wearer)", () =>

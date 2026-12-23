@@ -1,6 +1,7 @@
 import { defaultPerk } from "@/domain/characters/Perk";
 import { defaultManeuver } from "@/domain/characters/combat/Maneuver";
 import { SnapshotPerks, formatSnapshotAttack } from "./SnapshotAttack";
+import { selectMode } from "@/domain/combat-lab/engine/selectMode";
 import { useState } from "react";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -24,7 +25,7 @@ vi.mock("@/application/combat-lab/hooks/usePowerSpecifications", () => ({
   usePowerSpecifications: () => ({ specifications: {} }),
 }));
 vi.mock("@/application/combat-lab/hooks/useModeFamilies", () => ({
-  useModeFamilies: (kind: string) => ({ families: kind === "state" ? stateFamilies : [] }),
+  useModeFamilies: (kind: string) => ({ families: kind === "state" ? stateFamilies : [warlord] }),
 }));
 
 const character = {
@@ -102,6 +103,44 @@ const ordinary: ModeFamily = {
   variantsByGrade: { 1: [{ type: "stat", mode: "self", duration: 1, parry: 2 }] },
 };
 const stateFamilies = [guarded, ordinary];
+const warlord: ModeFamily = {
+  name: "Postawa Wojmistrza", grades: [1, 2], warlordGrades: [1, 2], tags: [],
+  variantsByGrade: { 1: [], 2: [] },
+};
+
+it("configures Warlord promotion and distinct re-entry choices", async () =>
+{
+  const user = userEvent.setup();
+  const updates = vi.fn<(selection: CombatantSelection | null) => void>();
+  function Picker()
+  {
+    const [selection, setSelection] = useState<CombatantSelection | null>(() =>
+      ({ ...createSelection(character.id, character.name), stance: selectMode("stance", warlord, 1) }));
+    return <CombatantPicker title="A" value={selection} onChange={(next) => {
+      updates(next);
+      setSelection(next);
+    }} />;
+  }
+
+  render(<Picker />);
+  const promotion = screen.getByRole("combobox", { name: /Wariant Postawy Wojmistrza przy podniesieniu rangi/ });
+  await user.selectOptions(promotion, "attack");
+  const latest = () => updates.mock.lastCall![0]!;
+  expect(latest().stance).toMatchObject({ baseGrade: 1, warlordChoice: "attack" });
+  expect(latest().stance?.variantsByGrade[2]).toMatchObject([{ physicalDamage: 2, reductionBonus: 1 }]);
+
+  const search = screen.getByPlaceholderText("Dodaj postawę…");
+  const addWarlord = async (label: RegExp) => {
+    await user.type(search, "Wojmistrza");
+    await user.click(screen.getByRole("button", { name: label }));
+  };
+  await addWarlord(/^Postawa Wojmistrza · ranga 2 · obrażenia \+1, redukcja \+2$/);
+  await addWarlord(/^Postawa Wojmistrza · ranga 2 · obrażenia \+2, redukcja \+1$/);
+
+  const snapshot = buildSnapshotFromSelection(character, latest());
+  expect(snapshot.stance?.warlordChoice).toBe("attack");
+  expect(snapshot.stanceOptions?.map(mode => [mode.baseGrade, mode.warlordChoice])).toEqual([[2, "defense"], [2, "attack"]]);
+});
 
 it("requires an explicit shield choice for Nagła Zasłona independently of stance", async () =>
 {

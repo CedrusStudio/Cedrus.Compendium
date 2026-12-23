@@ -1,3 +1,4 @@
+import { prepareStanceAccumulation } from "../effects/warriorModes";
 import { createRuntime } from "./CombatState";
 import { canChooseSureBlow } from "./sureBlow";
 import { flattenEffects } from "../effects/Effect";
@@ -16,7 +17,11 @@ import type { CombatantSnapshot, SnapshotMode } from "./CombatantSnapshot";
 export function duelManeuver(maneuver: ManeuverDefinition, claws = false): ManeuverDefinition
 {
   const review = reviewComplexRule("Maneuver", maneuver);
-  if (review?.support !== "manual") return prepareWarriorManeuver(prepareClaws(reviewLegacyDamage(maneuver), claws));
+  if (review?.support !== "manual")
+  {
+    const prepared = prepareClaws(reviewLegacyDamage(maneuver), claws);
+    return prepareStanceAccumulation(prepareWarriorManeuver(prepared));
+  }
   return { ...maneuver, effects: [], simulatable: false, unsupportedReason: review.reason };
 }
 
@@ -142,7 +147,9 @@ export function ruleNotes(snapshot: CombatantSnapshot, opponent?: CombatantSnaps
   {
     if (!mode) continue;
     const review = mode.review;
-    const reason = modeOmission(mode);
+    const reason = modeOmission(mode) ?? (snapshot.usesShield !== false &&
+      mode.variantsByGrade[mode.baseGrade]?.every(effect => effect.type === "stat" && effect.requiresNoShield)
+      ? "Wymaga jawnej deklaracji walki bez tarczy. Bez niej Lab pomija premię i karę." : undefined);
     if (!reason && !review) continue;
     if (notes.some(note => note.name === mode.name && note.grade === mode.baseGrade && note.reason === (reason ?? review?.reason))) continue;
     notes.push({

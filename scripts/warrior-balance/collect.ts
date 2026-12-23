@@ -100,8 +100,8 @@ function collectPhase(phase: keyof typeof study.phases, directory: string)
 /** Never resume into existing evidence. A failed phase cannot produce a completion receipt. */
 export function collectStudy(directory: string)
 {
-  // duel-11 preserves these frozen duel-6 fixtures. Reject new mechanics in the scenario.
-  if (COMBAT_RULES_VERSION !== "duel-11") throw new Error("Requalify the W6 study for this engine version");
+  // duel-12 preserves these frozen duel-6 fixtures. Reject new mechanics in the scenario.
+  if (COMBAT_RULES_VERSION !== "duel-12") throw new Error("Requalify the W6 study for this engine version");
   mkdirSync(directory);
   const counts: Record<string, number> = {};
   for (const phase of Object.keys(study.phases) as (keyof typeof study.phases)[])

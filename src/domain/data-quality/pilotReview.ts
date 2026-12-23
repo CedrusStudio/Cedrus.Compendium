@@ -1,3 +1,4 @@
+import { warriorModeRank } from "../combat-lab/effects/warriorModes";
 import { canonicalJson, dataChangeSetSchema, reviewSnapshot, type ContentCollection, type DataChangeRow, type DataChangeSet } from "./dataChangeSet";
 import { effectsAuthoringSchema } from "@/domain/combat-lab/effects/effectAuthoringSchema";
 
@@ -38,26 +39,24 @@ function checkSource(record: CatalogEntry, wording: string, effects: unknown): v
 function modeCandidate(record: CatalogEntry, grade: number): Candidate
 {
   if (record.effects != null || record.simulatable != null) throw new Error("Pilot source mode is already assessed; review it separately.");
-  const passive = { type: "stat", mode: "self", duration: 0 };
-  switch (record.name)
+  const name = String(record.name);
+  const rank = warriorModeRank(name === "Postawa Defensywna" ? "stance" : "state", name, grade);
+  if (!rank) throw new Error("Unknown pilot mode.");
+  checkSource(record, rank.text, null);
+  const effects = rank.effects.map(effect => ({ ...effect }));
+  switch (name)
   {
     case "Postawa Defensywna":
-    {
-      const resistance = [1, 2, 4, 6, 8, 11][grade - 1]!;
-      checkSource(record, `Zwiększa odporność o ${resistance}, zmniejsza obrażenia o ${grade}.`, null);
-      return supported([{ ...passive, resistance, physicalDamage: -grade }],
+      return supported(effects,
         "Round-start stance. Apply resistance before either turn and subtract the stated amount once per physical hit.");
-    }
     case "Defensywny Rytm":
-      checkSource(record, `Testy fechtunku -${grade}, parowanie +${grade}`, null);
       if (!Array.isArray(record.structuredRequirements) || !record.structuredRequirements.some(
         item => item?.kind === "rankless" && item.text === "brak tarczy"))
         throw new Error("Shield requirement changed; review the proposal.");
-      return supported([{ ...passive, requiresNoShield: true, parry: grade, fencingTest: -grade }],
+      return supported(effects,
         "Apply parry and fencing test modifiers only when fighting without a shield. Other prerequisites are for learning.");
     case "Ostrość Umysłu":
-      checkSource(record, "Dodaje +2 do obrażeń.", null);
-      return supported([{ ...passive, physicalDamage: 2 }],
+      return supported(effects,
         "Independent round-start state. Add two once per physical hit, including its maneuver, excluding spells.");
     default: throw new Error("Unknown pilot mode.");
   }

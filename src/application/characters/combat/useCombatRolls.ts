@@ -142,19 +142,23 @@ export const useCombatRolls = (
     });
   };
 
-  const calculateTotalDamage = () =>
+  const calculateDamageParts = () =>
   {
     const noRolls = !leadingRolls.length && !secondaryRolls.length && !damageBonusRolls.length && !additionalDamageBonusRolls.length;
     const hasDice = [effectiveOffense.leadingWeapon, effectiveOffense.secondaryWeapon, currentDamageBonus, currentAdditionalDamageBonus]
       .some(pool => pool && pool.amount > 0);
-    if (noRolls && (!hasRolled || hasDice)) return 0;
+    if (noRolls && (!hasRolled || hasDice)) return undefined;
 
     const damageBonusTotal = calculateDamageBonusForRolls(currentDamageBonus, damageBonusRolls);
     const additionalDamageBonusTotal = currentAdditionalDamageBonus ? calculateDamageBonusForRolls(currentAdditionalDamageBonus, additionalDamageBonusRolls) : 0;
     const leadingTotal = calculateWeaponDamageForRolls(effectiveOffense.leadingWeapon, leadingRolls.map(r => r[0]));
     const secondaryTotal = effectiveOffense.secondaryWeapon ? calculateWeaponDamageForRolls(effectiveOffense.secondaryWeapon, secondaryRolls.map(r => r[0])) : 0;
-    const totalDamage = damageBonusTotal + additionalDamageBonusTotal + leadingTotal + secondaryTotal + (followUpStrike?.roll ?? 0);
-    return totalDamage;
+    const followUpTotal = followUpStrike?.roll ?? 0;
+    return {
+      leading: leadingTotal, secondary: secondaryTotal, bonus: damageBonusTotal, additional: additionalDamageBonusTotal,
+      followUp: followUpTotal,
+      total: leadingTotal + secondaryTotal + damageBonusTotal + additionalDamageBonusTotal + followUpTotal,
+    };
   };
 
   const recalculateCriticalLeadingOffense = (offense: WeaponOffense) =>
@@ -205,7 +209,8 @@ export const useCombatRolls = (
     effectiveOffense,
     followUpStrike,
     followUpStrikePending: strikeTrigger === 'manual',
-    totalResult: () => calculateTotalDamage(),
+    totalResult: () => calculateDamageParts()?.total ?? 0,
+    damageParts: calculateDamageParts,
     handleRoll, 
     handleWeaponReroll, 
     handleDamageOffenseReroll,

@@ -35,6 +35,7 @@ export type ReductionBreakdown =
   /** Niewrażliwość — dice removed from the attack before rolling. */
   immunityDice: number;
   criticalReduction?: number;
+  temporaryReduction?: number;
 };
 
 export type AttackResolution =
@@ -77,6 +78,7 @@ export type AttackModifiers =
   warriorDice?: WarriorDiceModifiers;
   /** A flat modifier on this physical hit, applied once before defense. */
   damageDelta?: number;
+  temporaryReductionCapacity?: number;
   /** Attacker's crits are suppressed this attack ("nie można zadać krytyka"). */
   suppressCrit?: boolean;
 };
@@ -132,7 +134,9 @@ export function resolveAttack(
   const cleaveBonus = modifiers.cleave && attacker.attackKind === "melee" ? Math.floor(beforeCleave / 10) : undefined;
   const raw = beforeCleave + (cleaveBonus ?? 0);
   const afterCritical = applyCriticalDamageReduction(raw, rolled.criticalBonus, defender.criticalReduction ?? 0);
-  const { dealt, resistance, reduction } = resolveDamageReduction(afterCritical, defense, "zwyczajne", modifiers.defenseSpent);
+  const { dealt, resistance, reduction, temporaryReduction } = resolveDamageReduction(
+    afterCritical, defense, "zwyczajne", modifiers.defenseSpent, modifiers.temporaryReductionCapacity,
+  );
 
   return {
     raw,
@@ -153,6 +157,7 @@ export function resolveAttack(
       reduction,
       immunityDice: rolled.removedDice,
       ...(afterCritical < raw && { criticalReduction: raw - afterCritical }),
+      ...(temporaryReduction && { temporaryReduction }),
     },
   };
 }

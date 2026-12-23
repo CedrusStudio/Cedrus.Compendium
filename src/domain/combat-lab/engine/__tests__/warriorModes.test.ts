@@ -5,8 +5,9 @@ import type { ManeuverDefinition } from "@/domain/combat-lab/effects/ManeuverDef
 import { basicAttackPolicy, type ActionPolicy } from "@/domain/combat-lab/engine/ai/policy";
 import type { CombatEvent, CombatLog } from "@/domain/combat-lab/engine/CombatLog";
 import type { SnapshotMode } from "@/domain/combat-lab/engine/CombatantSnapshot";
-import { makeOffense, makeSnapshot } from "@/domain/combat-lab/engine/__tests__/engineFixtures";
+import { makeDefense, makeOffense, makeSnapshot } from "@/domain/combat-lab/engine/__tests__/engineFixtures";
 import { runCombat } from "@/domain/combat-lab/engine/runCombat";
+import { describeEvent } from "@/domain/combat-lab/replay/describeEvent";
 
 const mode = (name: string, effects: Effect[], tags: string[] = []): SnapshotMode =>
   ({ name, baseGrade: 1, variantsByGrade: { 1: effects }, tags });
@@ -43,6 +44,70 @@ function attacks(events: CombatEvent[], actorId: string)
 
 describe("warrior mode lifecycle", () =>
 {
+  it("leaves a dual-tagged stance immediately when the state forbids one tag", () =>
+  {
+    const a = {
+      ...makeSnapshot("A", { maxHp: 120, offense: flatOffense("a") }),
+      stance: mode("Mixed", [{ type: "stat", mode: "self", duration: 1, parry: 5 }], [" Guarded ", "aggressive"]),
+      state: mode("Constraint", [
+        { type: "stat", mode: "self", duration: 1, resistance: 2 },
+        { type: "forbidTag", tag: "guarded", scope: "stances", duration: 0 },
+      ]),
+    };
+    const b = makeSnapshot("B", { maxHp: 120, offense: flatOffense("b"), initiativeValue: 30 });
+    const options = { seed: 1, maxRounds: 2, policyA: basicAttackPolicy };
+    const { events } = runCombat(a, b, options);
+    expect(events.filter(event => event.kind === "modeLifecycle")).toMatchObject([
+      { change: "entered", modeSource: { slot: "state", name: "Constraint" } },
+      { change: "left", modeSource: { slot: "stance", name: "Mixed" }, reason: expect.stringContaining("guarded") },
+    ]);
+    expect(attacks(events, "B")).toMatchObject([{ dealt: 8 }, { dealt: 8 }]);
+    const legacy = runCombat(a, b, { ...options, legacyW13: true });
+    expect(legacy.events.some(event => event.kind === "modeLifecycle" || event.modeSource)).toBe(false);
+    expect(attacks(legacy.events, "B")).toMatchObject([{ dealt: 3 }, { dealt: 3 }]);
+  });
+
+  it("never applies a queued stance rank to a state", () =>
+  {
+    const rank = maneuver("Rank", [{ type: "stanceRank", target: "stance", delta: 1, duration: 2 }]);
+    const damageAt = (physicalDamage: number): Effect[] => [{ type: "stat", mode: "self", physicalDamage, duration: 1 }];
+    const a = {
+      ...makeSnapshot("A", { maxHp: 120, offense: flatOffense("a"), maneuvers: [rank] }),
+      state: { name: "Independent", baseGrade: 1, variantsByGrade: { 1: damageAt(2), 2: damageAt(9) } },
+    };
+    const b = makeSnapshot("B", { maxHp: 120, offense: flatOffense("b") });
+    const policy: ActionPolicy = {
+      name: "queue a stance rank without a stance",
+      chooseAction(self, opponent, options) {
+        return options.find(action => action.kind === "maneuver") ?? basicAttackPolicy.chooseAction(self, opponent, options);
+      },
+    };
+    const { events } = runCombat(a, b, { seed: 2, maxRounds: 3, policyA: policy });
+    expect(events.find(event => event.kind === "stanceRank")).toMatchObject({ starts: "nextRound", target: "stance" });
+    expect(attacks(events, "A").map(event => event.raw)).toEqual([12, 12, 12]);
+  });
+
+  it("subtracts a negative reduction bonus from the whole eligible pool and records the lethal-hit source", () =>
+  {
+    const a = {
+      ...makeSnapshot("A", {
+        maxHp: 7, offense: flatOffense("a"), defense: makeDefense("guard", { parry: 2, protection: 3, resistance: 1 }),
+      }),
+      stance: mode("Exposed", [{ type: "stat", mode: "self", duration: 1, reductionBonus: -3 }]),
+      state: mode("Focus", [{ type: "stat", mode: "self", duration: 1, resistance: 1 }]),
+    };
+    const b = makeSnapshot("B", { maxHp: 120, offense: flatOffense("b", 11), initiativeValue: 30 });
+    const hit = attacks(runCombat(a, b, { seed: 3, maxRounds: 1 }).events, "B")[0]!;
+    expect(hit).toMatchObject({ dealt: 7, defense: {
+      spent: { parry: 2, armor: 0 }, resistance: 2,
+      modes: { parry: 2, resistance: 2, uniqueReduction: -3, contributions: [
+        { source: { slot: "state", name: "Focus" }, values: { resistance: 1 } },
+        { source: { slot: "stance", name: "Exposed" }, values: { bonus: -3 } },
+      ] },
+    } });
+    expect(describeEvent(hit, id => id)).toContain("redukcja unikalna -3");
+  });
+
   it.each([40, 0])("activates passive defense before either initiative order and strikes only in its turn (%i)", initiativeValue =>
   {
     const a = {
@@ -151,6 +216,9 @@ describe("warrior mode lifecycle", () =>
 
     expect(log.events.filter(event => event.kind === "reaction")).toMatchObject([{ actorId: "A", maneuverId: brace.id }]);
     expect(log.events.filter(event => event.kind === "stanceChange")).toMatchObject([{ from: start.name, to: neutral.name }]);
+    expect(log.events.filter(event => event.kind === "modeLifecycle" && event.change === "effectExpired")).toMatchObject([
+      { modeSource: { slot: "stance", name: start.name }, reason: "początek tury" },
+    ]);
     expect(attacks(log.events, "B").map(event => event.dealt)).toEqual([6, 8, 8, 10]);
     expect(attacks(log.events, "A").map(event => event.raw)).toEqual([15, 10, 10, 10]);
   });

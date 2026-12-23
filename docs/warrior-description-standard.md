@@ -108,6 +108,7 @@ Re-run earlier configurations under current rules to obtain a new result.
 See the [offline catalog review](../scripts/README.md#offline-warrior-catalog-review-w1)
 and [sheet-to-duel checks](../src/domain/combat-lab/engine/__tests__/warriorPerks.test.ts).
 [W5](warrior-round.md#complex-rules-and-coverage) adds partial event handling in
-`duel-6`. For the reviewed event perks and Postawa Wojmistrza, changing the
+`duel-6`. [W13](warrior-modes.md) resolves both forced-test perks and traces
+mode contributions. For the reviewed event perks and Postawa Wojmistrza, changing the
 wording can disable the current mapping. Verify the effect against the edited
 rank before adopting the change.

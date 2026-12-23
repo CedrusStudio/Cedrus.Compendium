@@ -11,6 +11,8 @@ import { useState } from 'react';
 import { canFocusOffense } from '@/domain/characters/combat/warriorPerks';
 import { followUpStrikeDamageGrade } from '@/domain/characters/combat/followUpStrike';
 import { WeaponFocusBreakdown } from '@/application/common/combat/WeaponFocusBreakdown';
+import { OffenseProfileBreakdown } from '@/application/common/combat/CombatProfileBreakdown';
+import type { CombatProfileSource } from '@/application/common/combat/combatProfileSources';
 import { Button } from '@/ui/button';
 import { showHideIcon } from '@/common/icons';
 import { offensePreset } from '@/domain/diceRoller';
@@ -20,6 +22,8 @@ import { dicePoolNames } from '@/application/dice-roller/DiceRollerPanel';
 type OffenseCardProps = 
 {
   offenses: Offense[];
+  baseOffenses?: Offense[];
+  profileSources?: readonly CombatProfileSource[];
   defaultOffenseId?: string;
   weaponFocus?: number;
   followUpStrike?: number;
@@ -37,7 +41,7 @@ export default function OffenseCard(props: OffenseCardProps)
   return <OffenseCardContent {...props} />;
 }
 
-function OffenseCardContent({ offenses, defaultOffenseId, weaponFocus = 0, followUpStrike, melee, staggered = false }: OffenseCardProps)
+function OffenseCardContent({ offenses, baseOffenses, profileSources = [], defaultOffenseId, weaponFocus = 0, followUpStrike, melee, staggered = false }: OffenseCardProps)
 {
   const combat = useCombatRound();
   const [staggerWeapon, setStaggerWeapon] = useState<WeaponSlot>('leadingWeapon');
@@ -50,6 +54,7 @@ function OffenseCardContent({ offenses, defaultOffenseId, weaponFocus = 0, follo
     followUpStrike: rolledFollowUpStrike,
     followUpStrikePending,
     totalResult,
+    damageParts,
     handleRoll, 
     handleWeaponReroll, 
     handleDamageOffenseReroll,
@@ -80,6 +85,8 @@ function OffenseCardContent({ offenses, defaultOffenseId, weaponFocus = 0, follo
   );
 
   const selectedOffense = offenses[selectedOffenseIndex];
+  const baseOffense = baseOffenses?.[selectedOffenseIndex] ?? selectedOffense;
+  const parts = damageParts();
   const canCompareFocus = canFocusOffense(offenses, selectedOffense.id);
   const focusApplied = canCompareFocus && focusOffenseId === selectedOffense.id;
   if (focusOffenseId && (!focusApplied || weaponFocus <= 0))
@@ -150,6 +157,12 @@ function OffenseCardContent({ offenses, defaultOffenseId, weaponFocus = 0, follo
           preset={offensePreset(effectiveOffense, dicePoolNames)}
           disableInfo
         />
+        <OffenseProfileBreakdown base={baseOffense} sources={profileSources} effective={effectiveOffense}>
+          {parts && (
+            <p>Rzut (z premiami i krytykami): {parts.leading} broń wiodąca + {parts.secondary} broń dodatkowa
+              {' + '}{parts.bonus} obrażenia + {parts.additional} dodatkowe obrażenia + {parts.followUp} Cios za ciosem = {parts.total}</p>
+          )}
+        </OffenseProfileBreakdown>
         {staggered && (
           <label className="flex items-center gap-2 text-sm">
             Oszołomienie · bez krytyków · utracona kość broni

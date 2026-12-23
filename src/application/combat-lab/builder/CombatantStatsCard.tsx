@@ -2,15 +2,24 @@
 
 /**
  * Read-only preview of the exact snapshot going into the simulation — the built
- * combatant AFTER attack mode + active/temporary buffs are applied. Lets you
- * sanity-check who is actually fighting.
+ * combatant after active and temporary profiles, with starting mode effects
+ * listed separately because the engine applies them at runtime.
  */
 
 import { ChevronDown } from "lucide-react";
 import type { CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
-import { selectDefaultOffense, selectDefaultDefense } from "@/domain/combat-lab/engine/CombatantSnapshot";
+import { duelProfileSource, selectDefaultOffense, selectDefaultDefense } from "@/domain/combat-lab/engine/CombatantSnapshot";
+import { withoutBaseDamageDice } from "@/domain/combat-lab/engine/unarmed";
+import { getActiveStanceModifierProfiles, getActiveStateModifierProfiles } from "@/domain/characters/buffs/applyBuffProfile";
+import { calculateSelectedReduction } from "@/domain/characters/combat/Defense";
+import type { Character } from "@/domain/characters/Character";
+import type { CombatantSelection } from "./combatantSelection";
+import { DefenseProfileBreakdown, OffenseProfileBreakdown } from "@/application/common/combat/CombatProfileBreakdown";
+import { combatProfileSources } from "@/application/common/combat/combatProfileSources";
+import { ConditionalPerks } from "@/application/common/combat/ConditionalPerks";
 import { RuleCoverage } from "../report/RuleCoverage";
 import { formatSnapshotAttack, SnapshotPerks } from "./SnapshotAttack";
+import { SnapshotModes } from "./SnapshotModes";
 import { getStatisticTotalTestValue } from "@/domain/characters/statistics/Statistic";
 import { describeManeuver } from "@/domain/combat-lab/effects/describeManeuver";
 import { Card, CardContent } from "@/common/components/ui/card";
@@ -31,10 +40,22 @@ const ATTRIBUTE_ROWS: [keyof CombatantSnapshot["skills"]["attributes"], string][
   ["willpower", "wola"],
 ];
 
-export function CombatantStatsCard({ title, snapshot }: { title: string; snapshot: CombatantSnapshot })
+export function CombatantStatsCard({ title, snapshot, character, selection }: {
+  title: string;
+  snapshot: CombatantSnapshot;
+  character: Character;
+  selection: CombatantSelection;
+})
 {
   const offense = selectDefaultOffense(snapshot);
   const defense = selectDefaultDefense(snapshot);
+  const baseOffense = character.offenses.find(profile => profile.id === offense?.id);
+  const baseDefense = character.defenses.find(profile => profile.id === defense?.id);
+  const sources = [
+    ...combatProfileSources(duelProfileSource({ ...character, activeBuffProfileIds: selection.activeBuffProfileIds })),
+    ...selection.extraBuffProfiles.map(profile => ({ profile, label: `Porównanie w Lab · ${profile.name}` })),
+  ];
+  const omittedSheetModes = getActiveStanceModifierProfiles(character).length > 0 || getActiveStateModifierProfiles(character).length > 0;
 
   const summary = [
     ATTACK_KIND_LABELS[snapshot.attackKind] ?? snapshot.attackKind,
@@ -61,6 +82,7 @@ export function CombatantStatsCard({ title, snapshot }: { title: string; snapsho
           <Row label="Przeżywalność / determinacja" value={`${snapshot.lethalHealth} / ${snapshot.lethalRounds}`} />
         )}
 
+        {(snapshot.stance || snapshot.state) && <p className="text-xs text-muted-foreground">Wartości profili przed rozliczeniem trybów.</p>}
         {offense && (
           <div>
             <div className="text-xs font-medium text-muted-foreground">Atak</div>
@@ -69,16 +91,33 @@ export function CombatantStatsCard({ title, snapshot }: { title: string; snapsho
           </div>
         )}
 
+        {offense && baseOffense && (
+          <OffenseProfileBreakdown
+            base={baseOffense}
+            preparation={snapshot.unarmedDamageDiceOmitted ? {
+              offense: withoutBaseDamageDice(baseOffense), label: "Walka bez broni · pominięte kości obrażeń z profilu",
+            } : undefined}
+            sources={sources}
+            effective={offense}
+          />
+        )}
+
         <SnapshotPerks snapshot={snapshot} />
+        <ConditionalPerks riposte={snapshot.riposte} steelResistance={snapshot.steelResistance} />
         {!!snapshot.criticalReduction && <p className="text-xs">Redukcja obrażeń krytycznych {snapshot.criticalReduction} na trafienie</p>}
 
         {defense && (
           <div>
             <div className="text-xs font-medium text-muted-foreground">Obrona</div>
             <div className="text-xs">blok {defense.block} · parowanie {defense.parry} · unik {defense.dodge} · pancerz {defense.protection} · odporność {defense.resistance} · niewrażliwość {defense.immunity}</div>
-            <div className="text-xs text-muted-foreground">suma redukcji (blok + parowanie + unik + pancerz): <span className="font-medium text-foreground">{defense.block + defense.parry + defense.dodge + defense.protection}</span></div>
+            <div className="text-xs text-muted-foreground">pełna redukcja: <span className="font-medium text-foreground">{calculateSelectedReduction(defense, "full")}</span></div>
           </div>
         )}
+
+        {baseDefense && defense && <DefenseProfileBreakdown base={baseDefense} sources={sources} effective={defense} />}
+        {omittedSheetModes && <p className="text-xs text-muted-foreground">
+          Lab stosuje zadeklarowane postawy i stany. Zapisane na karcie profile postawy i stanu pomija.
+        </p>}
 
         <div>
           <div className="text-xs font-medium text-muted-foreground">Atrybuty</div>
@@ -92,16 +131,7 @@ export function CombatantStatsCard({ title, snapshot }: { title: string; snapsho
           </div>
         </div>
 
-        {(snapshot.stance || snapshot.state) && (
-          <div>
-            <div className="text-xs font-medium text-muted-foreground">Tryby</div>
-            <div className="text-xs">
-              {snapshot.stance && <span>postawa: {snapshot.stance.name} {snapshot.stance.baseGrade}</span>}
-              {snapshot.stance && snapshot.state && <span> · </span>}
-              {snapshot.state && <span>stan: {snapshot.state.name} {snapshot.state.baseGrade}</span>}
-            </div>
-          </div>
-        )}
+        <SnapshotModes snapshot={snapshot} />
 
         {snapshot.spells.length > 0 && (
           <div>

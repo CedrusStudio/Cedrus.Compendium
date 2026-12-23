@@ -31,7 +31,7 @@ the defensive reaction. If the attacker becomes staggered during the
 reaction, the restricted weapon attack can remain legal while the
 maneuver test is cancelled. Losing the defense with Fechtunek can record
 [Riposta](warrior-round.md#complex-rules-and-coverage). Choosing Fortel
-cannot trigger it. The perk bonus still requires manual adjudication.
+cannot trigger it. [W13](warrior-modes.md) applies the bonus on the next own turn.
 
 The simulated defender maximizes total test value plus die grade, choosing
 Fechtunek on a tie. The value policy estimates the offensive bonus from
@@ -102,7 +102,8 @@ a price change or a general win rate.
 
 W9 introduced `duel-8`. [W10](warrior-equipment.md#replay-compatibility)
 introduced `duel-9`. [W11](warrior-rulings.md) introduced `duel-10`.
-[W12](warrior-combinations.md) uses `duel-11` for new runs.
+[W12](warrior-combinations.md) introduced `duel-11`.
+[W13](warrior-modes.md) uses `duel-12` for new runs.
 [Replay](../src/domain/combat-lab/persistence/reproduceFight.ts)
 requires two distinct participants. A frozen `duel-6` snapshot accepts no
 warrior markers. A `duel-7` snapshot can include the five W8 markers.

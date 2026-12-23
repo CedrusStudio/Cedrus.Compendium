@@ -7,7 +7,8 @@
 
 import { warriorScore } from "../warriorRuntime";
 import { estimatedEffects } from "../graspingClaws";
-import { modeApplies, type CombatantRuntime } from "@/domain/combat-lab/engine/CombatState";
+import { modeApplies, toActiveMode, type CombatantRuntime } from "@/domain/combat-lab/engine/CombatState";
+import { activeModeEffects, refreshModeRank } from "../modeLifecycle";
 import type { Action } from "@/domain/combat-lab/engine/actionEconomy";
 import { selectDefaultOffense, type SnapshotMode } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import { expectedOffenseDamage, expectedEffectDamage } from "@/domain/combat-lab/engine/ai/expectedDamage";
@@ -83,6 +84,12 @@ function selfOffenseGain(self: CombatantRuntime, effects: Effect[]): number
  */
 function stanceChangeScore(self: CombatantRuntime, stance: SnapshotMode, value: (effects: Effect[]) => number): number
 {
+  if (!self.legacyW13)
+  {
+    const candidate = toActiveMode(stance)!;
+    refreshModeRank(self, candidate, "stance");
+    return value(activeModeEffects(candidate)) - value(activeModeEffects(self.activeStance));
+  }
   const candidate = stance.variantsByGrade[stance.baseGrade] ?? [];
 
   const active = self.activeStance;

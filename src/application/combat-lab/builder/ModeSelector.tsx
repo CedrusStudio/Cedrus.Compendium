@@ -55,7 +55,7 @@ export function ModeSelector({ kind, value, onChange, ownModes }: { kind: ModeKi
             )}
           </span>
           {current && current.grades.length > 1 && (
-            <Select value={String(value.baseGrade)} onValueChange={(g) => onChange(toMode(current, Number(g)))}>
+            <Select value={String(value.baseGrade)} onValueChange={(g) => onChange(selectMode(kind, current, Number(g), value.warlordChoice))}>
               <SelectTrigger className="h-8 w-24"><SelectValue /></SelectTrigger>
               <SelectContent>{current.grades.map(g => <SelectItem key={g} value={String(g)}>ranga {g}</SelectItem>)}</SelectContent>
             </Select>

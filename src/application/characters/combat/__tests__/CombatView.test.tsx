@@ -5,6 +5,7 @@ import type { Character } from '@/domain/characters/Character';
 import { useCombatRound } from '@/application/characters/combat/CombatRound';
 import { createDefaultStanceModifierProfile, createDefaultStateModifierProfile } from '@/domain/characters/buffs/BuffProfile';
 import { CreateEmptyCharacter } from '@/domain/characters/Character';
+import { defaultPerk } from '@/domain/characters/Perk';
 
 vi.mock('@/application/characters/combat/CombatVitals', () => ({
   default: ({ character, disabledGuards, onVitalsChange }: {
@@ -82,6 +83,47 @@ function createCharacter(overrides: Partial<Character> = {}): Character
 }
 
 describe('CombatView', () => {
+  it('leaves a conflicting dual-tagged stance and requires an explicit new entry', () =>
+  {
+    const character = createCharacter();
+    const stance = { ...defaultPerk, id: "dual", name: "Postawa Wojmistrza", grade: 1,
+      description: "Dodaje 1 obrażenie i 1 redukcji.", tags: ["ofensywa", "defensywa"] };
+    character.stances = [stance];
+    character.states = [{ ...defaultPerk, id: "wir", name: "Wir Walki", grade: 1,
+      description: "Zwiększa siłę i budowę o 1, zmniejsza redukcję o 1. Uniemożliwia defensywne postawy." }];
+    const profile = { ...createDefaultStanceModifierProfile(), id: "linked", linkedEntityId: stance.id };
+    profile.defense.resistance = 3;
+    character.stanceModifierProfiles = [profile];
+    character.activeStanceModifierProfileIds = [profile.id];
+    const initial = character.defenses[0].resistance;
+    const change = vi.fn();
+    render(<CombatView character={character} onSelectedStanceIdChange={change} />);
+    const states = screen.getByRole("button", { name: "Stany" });
+    const stances = screen.getByRole("button", { name: "Postawy" });
+    expect(screen.getByText(`Odporność: ${initial + 3}`)).toBeVisible();
+    fireEvent.click(states);
+    expect(change).toHaveBeenLastCalledWith(undefined);
+    expect(screen.getByText(/Aktywny stan wyklucza/)).toBeVisible();
+    fireEvent.click(stances);
+    expect(screen.getByText(`Odporność: ${initial}`)).toBeVisible();
+    fireEvent.click(states);
+    expect(screen.getByText(`Odporność: ${initial}`)).toBeVisible();
+    fireEvent.click(stances);
+    expect(screen.getByText(`Odporność: ${initial + 3}`)).toBeVisible();
+    expect(character.activeStanceModifierProfileIds).toEqual(["linked"]);
+  });
+
+  it('blocks attacks on entering full defense and releases them on exit', () =>
+  {
+    const character = createCharacter();
+    character.stances = [{ ...defaultPerk, id: "full", name: "Postawa Pełna Defensywna", grade: 1,
+      description: "Nie można atakować, dodaje 1 redukcji i 2 odporności. Nie może być użyta do odpoczynku." }];
+    render(<CombatView character={character} selectedStanceId="full" />);
+    const attack = screen.getByRole("button", { name: "Atak" });
+    expect(attack).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Postawy" }));
+    expect(attack).toBeEnabled();
+  });
   it('does not render the maneuvers card when the character has no maneuvers', () => {
     render(<CombatView character={createCharacter({ maneuvers: [] })} />);
 
@@ -182,6 +224,34 @@ describe('CombatView', () => {
     expect(states).toBeEnabled();
     fireEvent.click(states);
     expect(screen.getByText(`Odporność: ${baseResistance + 9}`)).toBeInTheDocument();
+  });
+
+  it('shows Warlord and conditional perk timing without adding their values to saved defenses', () => {
+    const character = createCharacter();
+    const stance = {
+      ...character.stances[0], name: 'Postawa Wojmistrza', grade: 1,
+      description: 'Dodaje 1 obrażenie i 1 redukcji.',
+    };
+    character.stances = [stance];
+    character.perks = [
+      { ...defaultPerk, id: 'riposte', name: 'Riposta', grade: 1,
+        description: 'Po przegranym teście fechtunku wymuszonym przez przeciwnika dodaje 1dmg na następną turę przeciw temu przeciwnikowi.' },
+      { ...defaultPerk, id: 'steel', name: 'Stalowy Opór', grade: 1,
+        description: 'Po wygranym teście siłowym wymuszonym przez przeciwnika dodaje 1 redukcji na najbliższy atak względem tego przeciwnika.' },
+    ];
+
+    render(<CombatView character={character} selectedStanceId={stance.id} />);
+
+    expect(screen.getByText('Postawa Wojmistrza 1')).toBeInTheDocument();
+    expect(screen.getByText('Riposta 1')).toBeInTheDocument();
+    expect(screen.getByText('Stalowy Opór 1')).toBeInTheDocument();
+    expect(screen.getByText(/w następnej własnej turze/)).toBeInTheDocument();
+    expect(screen.getByText(/Zużywa się także przy pudle/)).toBeInTheDocument();
+    expect(screen.getByText(`Odporność: ${character.defenses[0].resistance}`)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Oszołomienie' }));
+    expect(screen.getByText(/Korzyści postawy są zawieszone/)).toBeInTheDocument();
+    expect(screen.getByText('Riposta 1')).toBeInTheDocument();
   });
 
   it('clears stun at the end of the player turn and tracks fighting below zero', () => {

@@ -53,6 +53,7 @@ type DamageReduction =
   dealt: number;
   resistance: number;
   reduction: number;
+  temporaryReduction?: number;
 };
 
 function reductionLayers(defense: Defense, mode: ReductionType)
@@ -101,39 +102,48 @@ function spendReduction(afterResistance: number, defense: Defense, mode: Reducti
   return prevented;
 }
 
-/** Calculate damage and its breakdown, using round state when supplied. */
+/** Spend one-hit reduction after resistance and before the regular layers. */
 export function resolveDamageReduction(
   raw: number,
   defense: Defense | undefined,
   damageType: DamageType,
   defenseSpent?: RoundDefense,
+  temporaryReductionCapacity = 0,
 ): DamageReduction
 {
   if (bypassesDefense(damageType))
     return { dealt: Math.max(0, Math.round(raw)), resistance: 0, reduction: 0 };
 
   if (defenseSpent && raw > 0) defenseSpent.sources++;
-  if (!defense)
+  if (!defense && !temporaryReductionCapacity)
     return { dealt: Math.max(0, Math.round(raw)), resistance: 0, reduction: 0 };
 
   const mode = reductionModeFor(damageType);
-  const resistanceCapacity = Math.max(0, defense.resistance);
+  const resistanceCapacity = Math.max(0, defense?.resistance ?? 0);
   if (!defenseSpent)
   {
-    const reduction = calculateSelectedReduction(defense, mode);
     const afterResistance = raw - resistanceCapacity;
+    const temporaryReduction = Math.min(Math.max(0, afterResistance), temporaryReductionCapacity);
+    const afterTemporary = afterResistance - temporaryReduction;
+    const regularReduction = defense ? calculateSelectedReduction(defense, mode) : 0;
     return {
-      dealt: afterResistance <= 0 ? 0 : Math.max(0, Math.round(afterResistance - reduction)),
+      dealt: afterTemporary <= 0 ? 0 : Math.max(0, Math.round(afterTemporary - regularReduction)),
       resistance: resistanceCapacity,
-      reduction,
+      reduction: temporaryReduction + regularReduction,
+      ...(temporaryReduction && { temporaryReduction }),
     };
   }
 
   if (raw <= 0) return { dealt: 0, resistance: 0, reduction: 0 };
   const resistance = defenseSpent.sources <= RESISTANCE_SOURCE_LIMIT ? Math.min(raw, resistanceCapacity) : 0;
   const afterResistance = raw - resistance;
-  const reduction = afterResistance > 0 ? spendReduction(afterResistance, defense, mode, defenseSpent) : 0;
-  return { dealt: Math.round(afterResistance - reduction), resistance, reduction };
+  const temporaryReduction = Math.min(afterResistance, temporaryReductionCapacity);
+  const afterTemporary = afterResistance - temporaryReduction;
+  const regularReduction = defense && afterTemporary > 0 ? spendReduction(afterTemporary, defense, mode, defenseSpent) : 0;
+  return {
+    dealt: Math.round(afterTemporary - regularReduction), resistance, reduction: temporaryReduction + regularReduction,
+    ...(temporaryReduction && { temporaryReduction }),
+  };
 }
 
 /**

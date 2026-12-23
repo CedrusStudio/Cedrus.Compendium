@@ -12,6 +12,8 @@ import type { EndTurn } from "@/domain/characters/Castable";
 import type { CombatAction } from "@/domain/characters/combat/CombatActions";
 import { canKeepFighting } from "@/domain/characters/combat/FightingAbility";
 import type { BuffProfile } from "@/domain/characters/buffs/BuffProfile";
+import type { ModeSlot, ModeSource } from "./modeProvenance";
+import type { OpponentPerkMemory } from "./opponentMemory";
 
 /** An active, ticking status on a combatant. */
 export type ActiveStatus =
@@ -41,6 +43,7 @@ export type ActiveBuff =
 {
   profile: BuffProfile;
   modeSlot?: "stance" | "state";
+  modeSource?: ModeSource;
   suppressCrit?: boolean;
   roundEnd?: boolean;
   refreshGroup?: string;
@@ -69,6 +72,7 @@ export type ActiveMultiplier =
 export type ActiveForbiddenTag =
 {
   modeSlot?: "stance" | "state";
+  modeSource?: ModeSource;
   tag: string;
   scope: "maneuvers" | "stances" | "all";
   remaining: number;
@@ -92,11 +96,23 @@ export type ActiveMode =
   rankBonus: number;
   /** Rounds the rank bonus lasts (0 = none active). */
   rankBonusRemaining: number;
+  suspended?: boolean;
+};
+
+export type ModeRankEffect =
+{
+  slot: ModeSlot;
+  delta: number;
+  remaining: number;
+  pending: boolean;
 };
 
 export type CombatantRuntime =
 {
   snapshot: CombatantSnapshot;
+  /** Frozen duel-6 through duel-11 use the original mode and opponent-perk behavior. */
+  legacyW13?: boolean;
+  opponentPerks?: OpponentPerkMemory;
   currentHp: number;
   defenseSpent: RoundDefense;
   barrier: number;
@@ -128,6 +144,7 @@ export type CombatantRuntime =
   /** Independent modes selected before the first turn of a round. */
   activeStance?: ActiveMode;
   activeState?: ActiveMode;
+  modeRankEffects?: ModeRankEffect[];
   /** Library tags this combatant is currently locked out of (Amok: „defensywne"). */
   forbiddenTags: ActiveForbiddenTag[];
   /** Kinds of action locked out (Pełna Defensywna: „attack"). */
@@ -146,10 +163,11 @@ export type CombatState =
   round: number;
 };
 
-export function createRuntime(snapshot: CombatantSnapshot): CombatantRuntime
+export function createRuntime(snapshot: CombatantSnapshot, legacyW13?: boolean): CombatantRuntime
 {
   return {
     snapshot,
+    ...(legacyW13 && { legacyW13 }),
     currentHp: snapshot.maxHp,
     defenseSpent: createRoundDefense(),
     barrier: snapshot.barrier,

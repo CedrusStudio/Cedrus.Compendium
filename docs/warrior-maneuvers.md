@@ -99,7 +99,8 @@ A timeout is not a knockout. These results concern one matchup and policy.
 W8 introduced `duel-7`. [W9](warrior-tactics.md#replay-compatibility) introduced `duel-8`.
 [W10](warrior-equipment.md#replay-compatibility) introduced `duel-9`.
 [W11](warrior-rulings.md) introduced `duel-10`.
-[W12](warrior-combinations.md) uses `duel-11` for new runs.
+[W12](warrior-combinations.md) introduced `duel-11`.
+[W13](warrior-modes.md) uses `duel-12` for new runs.
 The [replay check](../src/domain/combat-lab/persistence/reproduceFight.ts)
 accepts existing `duel-6` snapshots with distinct valid participants and no
 warrior rule identifiers. Their old effects stay frozen, including any mistakes.

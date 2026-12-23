@@ -188,8 +188,8 @@ export function SimulationRunner()
 
       {(previewA || previewB) && (
         <div className="flex flex-wrap gap-4">
-          {previewA && <CombatantStatsCard title="Statystyki A" snapshot={previewA} />}
-          {previewB && <CombatantStatsCard title="Statystyki B" snapshot={previewB} />}
+          {previewA && charA && selA && <CombatantStatsCard title="Statystyki A" snapshot={previewA} character={charA} selection={selA} />}
+          {previewB && charB && selB && <CombatantStatsCard title="Statystyki B" snapshot={previewB} character={charB} selection={selB} />}
         </div>
       )}
 

@@ -93,7 +93,8 @@ partial builds, not evidence for a price change or a complete character model.
 
 ## Replay and verification
 
-New simulations use `duel-11`. Compatible frozen selections from `duel-6`
+W12 introduced `duel-11`. [W13](warrior-modes.md) uses `duel-12` for new runs.
+Compatible frozen selections from `duel-6`
 through `duel-10` retain their rules and reject W12 markers. Rebuild a selection
 to apply W12. The sheet still relies on the player's declarations and entered
 totals. The Lab cannot infer gear or correct manually included bonuses.

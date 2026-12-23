@@ -3,7 +3,7 @@ import { warlordBonuses, type WarlordChoice } from "@/domain/characters/combat/w
 import type { ModeFamily } from "../effects/ModeDefinition";
 import type { SnapshotMode } from "./CombatantSnapshot";
 
-/** Freeze the chosen variant in the duel. All subsequent entries use the same policy. */
+/** Freeze the variant for this declaration, or its planned first rank-up from I. */
 export function selectMode(kind: "state" | "stance", family: ModeFamily, grade: number, choice?: WarlordChoice): SnapshotMode
 {
   const { name, tags, variantsByGrade } = family;
@@ -21,21 +21,23 @@ export function selectMode(kind: "state" | "stance", family: ModeFamily, grade: 
     review: { ...review, support: "manual", reason: "Treść, ranga lub oznaczenie tej postawy wymaga weryfikacji. Nie doliczono premii." },
   };
   const bonus = warlordBonuses(grade, choice);
-  if (bonus)
-    for (const rank of verified)
-    {
-      const pair = warlordBonuses(rank, choice);
-      if (pair) variants[rank] = [{
-        type: "stat", mode: "self", duration: 1, physicalDamage: pair.damage, reductionBonus: pair.reduction,
-      }];
-    }
+  for (const rank of verified)
+  {
+    const pair = warlordBonuses(rank, choice);
+    if (pair) variants[rank] = [{
+      type: "stat", mode: "self", duration: 1, physicalDamage: pair.damage, reductionBonus: pair.reduction,
+    }];
+  }
+  const choiceName = choice === "attack" ? "obrażeń" : "redukcji";
   return {
     ...base, variantsByGrade: variants, warlordChoice: choice, warlordGrades: verified,
     review: bonus ? {
       ...review,
       support: "partial",
       reason: `Obrażenia fizyczne +${bonus.damage}, redukcja +${bonus.reduction}. ` +
-        (choice ? "Przy każdym wejściu Lab stosuje wybrany wariant." : "Przy zmianie rangi bez wskazanego wariantu premia wyższej rangi jest pomijana."),
+        (choice ? grade === 1 ? `Po awansie Lab stosuje wariant ${choiceName}.`
+          : `Wariant ${choiceName} obowiązuje do wyjścia z postawy.`
+          : "Przy zmianie rangi bez wskazanego wariantu premia wyższej rangi jest pomijana."),
     } : { ...review, support: "manual", reason: "Nie wybrano wariantu. Lab pomija obie premie do czasu wyboru." },
   };
 }

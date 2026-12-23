@@ -1,19 +1,6 @@
 import { WeaponFocusBreakdown } from "@/application/common/combat/WeaponFocusBreakdown";
-import type { Offense } from "@/domain/characters/combat/Offense";
-import { toDamageOffenseString, toOffenseString } from "@/domain/characters/combat/Offense";
+export { formatCombatOffense as formatSnapshotAttack } from "@/application/common/combat/CombatProfileBreakdown";
 import { selectDefaultOffense, type CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
-
-export function formatSnapshotAttack(offense: Offense): string
-{
-  return [
-    toOffenseString(offense.leadingWeapon),
-    offense.secondaryWeapon && toOffenseString(offense.secondaryWeapon),
-    toDamageOffenseString(offense.damageBonus),
-    offense.additionalDamageBonus && toDamageOffenseString(offense.additionalDamageBonus),
-  ].filter((part): part is string => !!part)
-    .map((part, index) => index > 0 && !/^[+-]/.test(part) ? "+ " + part : part)
-    .join(" ") || "—";
-}
 
 export function SnapshotPerks({ snapshot }: { snapshot: CombatantSnapshot })
 {

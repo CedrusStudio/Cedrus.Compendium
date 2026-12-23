@@ -15,13 +15,36 @@ function matchesSkill(ref: SkillRef, stat: ForcedTestStat): boolean
   return ref.group === skill.group && ref.key === skill.key;
 }
 
-export type OpponentPerkTrigger =
+export type OpponentPerkSource =
 {
-  perk: "riposte" | "steelResistance";
   rank: number;
   initiatorId: string;
   wearerId: string;
 };
+
+export type OpponentPerkTrigger = OpponentPerkSource &
+{
+  perk: "riposte" | "steelResistance";
+  timing?: "nextOwnTurn" | "nextAttack";
+  refreshed?: true;
+};
+
+export type OpponentPerkApplication = OpponentPerkSource & { amount: number };
+
+export type OpponentPerkMemory =
+{
+  pendingRiposte?: Map<string, OpponentPerkSource>;
+  activeRiposte?: Map<string, OpponentPerkSource>;
+  steelResistance?: Map<string, OpponentPerkSource>;
+};
+
+type ForcedTestOutcome = "won" | "lost" | "tie";
+
+/** Positive margin means the wearer beat the opposing roll or save threshold. */
+export function forcedTestOutcome(wearerMargin: number): ForcedTestOutcome
+{
+  return wearerMargin > 0 ? "won" : wearerMargin < 0 ? "lost" : "tie";
+}
 
 /** Only a distinct participant can force a test for another combatant's perk. */
 export function trackOpponentTestSkills(initiator: CombatantRuntime, wearer: CombatantRuntime): SkillRef[] | undefined
@@ -30,18 +53,71 @@ export function trackOpponentTestSkills(initiator: CombatantRuntime, wearer: Com
     return [];
 }
 
-export function opponentPerkTrigger(
+export function recordOpponentPerkTrigger(
   initiator: CombatantRuntime,
   wearer: CombatantRuntime,
   skills: SkillRef[] | undefined,
-  lost: boolean,
+  outcome: ForcedTestOutcome,
 ): OpponentPerkTrigger | undefined
 {
+  if (outcome === "tie" && !wearer.legacyW13) return;
+  const lost = outcome === "lost";
   const perk = lost ? "riposte" : "steelResistance";
   const stat = lost ? "fencing" : "strength";
   const rank = wearer.snapshot[perk];
-  if (rank && skills?.some(ref => matchesSkill(ref, stat)))
-    return { perk, rank, initiatorId: initiator.snapshot.id, wearerId: wearer.snapshot.id };
+  const initiatorId = initiator.snapshot.id;
+  const wearerId = wearer.snapshot.id;
+  if (!rank || initiatorId === wearerId || !skills?.some(ref => matchesSkill(ref, stat))) return;
+  const source = { rank, initiatorId, wearerId };
+  if (wearer.legacyW13) return { perk, ...source };
+
+  const memory = wearer.opponentPerks ??= {};
+  const riposte = perk === "riposte";
+  const pending = riposte ? (memory.pendingRiposte ??= new Map()) : (memory.steelResistance ??= new Map());
+  const refreshed = pending.has(initiatorId);
+  pending.set(initiatorId, source);
+  return {
+    perk, ...source,
+    timing: riposte ? "nextOwnTurn" : "nextAttack",
+    ...(refreshed && { refreshed: true }),
+  };
+}
+
+export function beginOpponentPerkTurn(wearer: CombatantRuntime): void
+{
+  const memory = wearer.opponentPerks;
+  if (!memory) return;
+  memory.activeRiposte = memory.pendingRiposte;
+  memory.pendingRiposte = undefined;
+}
+
+export function endOpponentPerkTurn(wearer: CombatantRuntime): OpponentPerkSource[] | undefined
+{
+  const memory = wearer.opponentPerks;
+  if (!memory?.activeRiposte) return;
+  const expired = [...memory.activeRiposte.values()];
+  memory.activeRiposte = undefined;
+  return expired;
+}
+
+export function riposteAgainst(wearer: CombatantRuntime, opponent: CombatantRuntime): OpponentPerkApplication | undefined
+{
+  const source = wearer.opponentPerks?.activeRiposte?.get(opponent.snapshot.id);
+  if (source) return { ...source, amount: source.rank };
+}
+
+export function consumeSteelResistance(
+  wearer: CombatantRuntime, opponent: CombatantRuntime,
+): OpponentPerkSource | undefined
+{
+  const memory = wearer.opponentPerks;
+  const pending = memory?.steelResistance;
+  if (!pending) return;
+  const source = pending.get(opponent.snapshot.id);
+  if (!source) return;
+  pending.delete(opponent.snapshot.id);
+  if (pending.size === 0) memory.steelResistance = undefined;
+  return source;
 }
 
 function forcedPool(effect: Effect): TestSide | undefined

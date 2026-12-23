@@ -79,6 +79,7 @@ export type RangedAttackOptions =
   warriorDice?: WarriorDiceModifiers;
   /** A flat modifier on this physical hit, applied once before defense. */
   damageDelta?: number;
+  temporaryReductionCapacity?: number;
   /** Override the attacker's offense (e.g. a spell's resolved offense) instead of the default weapon. */
   offenseOverride?: Offense;
   /** Attacker's crits are suppressed this attack ("nie można zadać krytyka"). */
@@ -174,7 +175,9 @@ export function resolveRangedAttack(
   const rolled = rollOffenseWithModifiers(rolledOffense, random, options.rollMods ?? [], [], undefined, physical ? warriorDice : undefined);
   const raw = physical && options.damageDelta ? Math.max(0, rolled.total + options.damageDelta) : rolled.total;
   const afterCritical = applyCriticalDamageReduction(raw, rolled.criticalBonus, defender.criticalReduction ?? 0);
-  const { dealt, resistance, reduction } = resolveDamageReduction(afterCritical, defense, options.category, options.defenseSpent);
+  const { dealt, resistance, reduction, temporaryReduction } = resolveDamageReduction(
+    afterCritical, defense, options.category, options.defenseSpent, options.temporaryReductionCapacity,
+  );
 
   return {
     hit: true,
@@ -185,7 +188,8 @@ export function resolveRangedAttack(
     dealt,
     critical: rolled.critical,
     breakdown: { resistance, reduction, immunityDice: removedDice,
-      ...(afterCritical < raw && { criticalReduction: raw - afterCritical }) },
+      ...(afterCritical < raw && { criticalReduction: raw - afterCritical }),
+      ...(temporaryReduction && { temporaryReduction }) },
     weaponFocus: options.offenseOverride ? undefined : focusContribution(attacker, baseOffense.id, rolled.weaponDice),
   };
 }
