@@ -22,6 +22,7 @@
     "postinstall": "prisma generate",
     "typecheck": "tsc --noEmit",
     "typecheck:scoped": "tsc --noEmit -p tsconfig.scoped.json",
+    "study-warrior-prices": "node --import ./scripts/ts-alias-hooks.mjs scripts/warrior-balance/runPrices.ts",
     "qualify-warriors": "node --import ./scripts/ts-alias-hooks.mjs scripts/qualify-warriors.ts",
     "review-warriors": "node --import ./scripts/ts-alias-hooks.mjs scripts/review-warriors.ts",
     "prepare-data-review": "node --import ./scripts/ts-alias-hooks.mjs scripts/prepare-data-review.ts",

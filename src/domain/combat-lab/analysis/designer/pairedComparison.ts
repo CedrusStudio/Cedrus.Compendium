@@ -102,7 +102,7 @@ function pairedOutcome(end: CombatEnd, focalId: string): PairedOutcome
   return end.winnerId === focalId ? "eliminationWin" : "eliminationLoss";
 }
 
-function summarizeFight(log: CombatLog, a: CombatantSnapshot, b: CombatantSnapshot): PairedFightMetrics
+export function summarizeFight(log: CombatLog, a: CombatantSnapshot, b: CombatantSnapshot): PairedFightMetrics
 {
   const sides = new Map<string, Side>([[a.id, "A"], [b.id, "B"]]);
   const currentHp = { A: a.maxHp, B: b.maxHp };

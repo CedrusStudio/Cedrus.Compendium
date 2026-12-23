@@ -42,7 +42,11 @@ test("W15 compares copies, follows a chart to a seed and verifies local decision
     await expectPageFits(page);
     if (kind === "maneuvers")
     {
-      await expect(result).toContainText("13 z 128");
+      const price = result.getByRole("region", { name: "Wrażliwość na cenę" });
+      await expect(price).toContainText("miejsce A 13 z 128 · miejsce B 12 z 128");
+      await expect(price).toContainText("Miejsce B · 59 z 128 wygranych");
+      await expect(price).toContainText("Miejsce B · 61 z 128 wygranych");
+      await expect(price).toContainText("Ślady użycia i efektu poniżej pochodzą z walk badanej postaci na miejscu A.");
       await result.getByLabel("Próbna cena drugiego manewru").fill("0");
       await expect(result).toContainText("brak ilorazu przy cenie 0");
       await result.getByLabel("Próbna cena drugiego manewru").fill("3");

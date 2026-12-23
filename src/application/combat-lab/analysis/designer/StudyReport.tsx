@@ -3,12 +3,12 @@
 import { useState } from "react";
 import { Download } from "lucide-react";
 import { Button } from "@/ui/button";
-import { Input } from "@/ui/input";
-import { priceEffect, studyQuestions, type Study } from "@/domain/combat-lab/analysis/designer/study";
+import { studyQuestions } from "@/domain/combat-lab/analysis/designer/study";
 import { assumptions, checkProfiles, exportStudy, maxReceiptBytes, type CompletedStudy } from "@/domain/combat-lab/analysis/designer/receipt";
 import { formatPolicy } from "../../builder/policyPresentation";
 import { RuleCoverage } from "../../report/RuleCoverage";
 import { ComparisonResults } from "./ComparisonResults";
+import { PriceReview } from "./PriceReview";
 
 const signed = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 2, signDisplay: "exceptZero" });
 
@@ -101,49 +101,6 @@ export function StudyReport({ completed, stale, verified }: { completed: Complet
         <Button className="h-auto min-h-9 whitespace-normal" disabled={priceInvalid} variant="outline" onClick={download}><Download /> Pobierz porównanie JSON</Button>
         {error && <p role="alert">{error}</p>}
       </div>
-    </section>
-  );
-}
-
-function PriceReview({ study, price, setPrice, invalid }: {
-  study: Study;
-  price: string;
-  setPrice: (price: string) => void;
-  invalid: boolean;
-})
-{
-  if (!study.control || study.controlWins === undefined) return null;
-  const { controlWins, control, comparison, labels, input } = study;
-  if (input.change.kind !== "maneuvers") return null;
-  const ids = [input.change.firstId, input.change.secondId];
-  const rate = (wins: number, amount: number) => priceEffect(wins, controlWins, input.count, amount);
-  const format = (value: number | null) => value === null ? "brak ilorazu przy cenie 0" : signed.format(value) + " p.p. na jednostkę ceny";
-  return (
-    <section aria-label="Wrażliwość na cenę" className="space-y-3 rounded-xl border p-4 text-sm">
-      <h3 className="font-semibold">Ile daje zakup manewru?</h3>
-      <p>Bez obu manewrów A wygrywa przez eliminację {controlWins} z {input.count} walk. Cena każdego manewru wynosi {control.price}.</p>
-      <div className="grid gap-3 md:grid-cols-2">
-        {[comparison.baseline, comparison.variant].map(({ outcomes }, i) => {
-          const effect = rate(outcomes.eliminationWin, control.price);
-          const rows = i === 0 ? study.evidence.baseline : study.evidence.variant;
-          const row = rows.find(entry => entry.kind === "maneuver" && entry.id === ids[i] && entry.combatantId === input.subject.id);
-          const uses = row?.declarations ?? 0;
-          return (
-            <div className="rounded-lg bg-muted/60 p-3" key={i}>
-              <strong>{labels[i]}</strong>
-              <p>{signed.format(effect.gain)} p.p. względem walk bez obu · {format(effect.perUnit)}</p>
-              <p>{uses ? "Liczba użyć · " + uses : "Brak użyć. Sprawdź warunki i strategię przed oceną ceny."}</p>
-              {uses > 0 && <p>{row?.effectFights ? "Walki z potwierdzonym efektem · " + row.effectFights
-                : "Są deklaracje, ale dziennik nie potwierdza efektu. Sprawdź przebieg przed oceną ceny."}</p>}
-            </div>
-          );
-        })}
-      </div>
-      <label className="block font-medium">Próbna cena drugiego manewru
-        <Input type="number" step="any" min={0} max={100000} className="mt-1 max-w-36" value={price} onChange={event => setPrice(event.target.value)} />
-      </label>
-      <p role="status">{invalid ? "Wybierz cenę od 0 do 100 000." : labels[1] + " · " + format(rate(comparison.variant.outcomes.eliminationWin, +price).perUnit)}</p>
-      <p className="text-xs text-muted-foreground">Dzielimy zmianę odsetka eliminacji przez cenę nauki. Cena nie zmienia akcji w rundzie, odnowienia ani wyników walk.</p>
     </section>
   );
 }
