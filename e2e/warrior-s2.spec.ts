@@ -39,13 +39,9 @@ test("S2 reviews shooting and equipment before adding and carries declared profi
   });
 
   await page.goto("/combat-lab");
-  const mobile = page.getByRole("combobox", { name: "Widok laboratorium" });
-  if (await mobile.isVisible()) {
-    await mobile.click();
-    await page.getByRole("option", { name: "Matchupy", exact: true }).click();
-  } else {
-    await page.getByRole("tab", { name: "Matchupy", exact: true }).click();
-  }
+  const mobile = (page.viewportSize()?.width ?? 1440) < 640;
+  if (mobile) await page.getByRole("combobox", { name: "Widok laboratorium", exact: true }).click();
+  await page.getByRole(mobile ? "option" : "tab", { name: "Matchupy", exact: true }).click();
   await page.getByRole("button", { name: characterName, exact: true }).click();
   const archerPreview = page.getByRole("region", { name: `Sprawdź profil · ${characterName}` });
   await expect(archerPreview).toContainText("Zwarcie");
