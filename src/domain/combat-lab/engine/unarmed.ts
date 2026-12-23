@@ -1,3 +1,4 @@
+import { acceptsPerkWording } from "@/domain/characters/combat/perkWording";
 import type { Offense } from "@/domain/characters/combat/Offense";
 import type { Perk } from "@/domain/characters/Perk";
 import type { Statistic } from "@/domain/characters/statistics/Statistic";
@@ -33,8 +34,7 @@ export function defensiveMartialRank(perks: readonly Pick<Perk, "name" | "grade"
   let rank = 0;
   for (const { name, grade, description } of perks)
   {
-    if (name === "Defensywna walka wręcz" && Number.isInteger(grade) && grade >= 1 && grade <= 4 &&
-      description === `Dodaje ${grade} redukcji z parowania walcząc wręcz przeciwko przeciwnikowi używającemu walki wręcz.`)
+    if (name === "Defensywna walka wręcz" && acceptsPerkWording(name, grade, description))
       rank = Math.max(rank, grade);
   }
   return rank;

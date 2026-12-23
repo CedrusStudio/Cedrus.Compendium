@@ -15,7 +15,7 @@ function isPassive(effect: Effect): boolean
 {
   switch (effect.type)
   {
-    case "stat": return effect.mode === "self" && !effect.roundEnd && effect.duration <= 1;
+    case "stat": return effect.mode === "self" && !effect.roundEnd && !effect.roundsIncludingCurrent && effect.duration <= 1;
     case "buff": return effect.duration <= 1;
     case "forbidTag":
     case "forbidAction": return effect.duration === 0;
@@ -41,6 +41,7 @@ function openRound(actor: CombatantRuntime, log: EffectContext["log"]): void
   actor.activeBuffs = actor.activeBuffs.filter(buff => {
     if (buff.modeSlot) return false;
     if (!buff.roundEnd) return true;
+    if (buff.roundsIncludingCurrent && --buff.remaining > 0) return true;
     if (buff.modeSource) log.push({ kind: "modeLifecycle", actorId: actor.snapshot.id, modeSource: buff.modeSource,
       change: "effectExpired", effect: buff.profile.id, reason: "koniec rundy" });
     return false;

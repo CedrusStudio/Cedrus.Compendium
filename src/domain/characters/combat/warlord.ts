@@ -12,13 +12,32 @@ export function warlordBonuses(grade: number, choice?: WarlordChoice)
     : { damage: higher - 1, reduction: higher };
 }
 
+function warlordDescriptions(grade: number)
+{
+  const pair = warlordBonuses(grade, "attack");
+  if (!pair) return;
+  const original = grade === 1 ? "Dodaje 1 obrażenie i 1 redukcji."
+    : `Dodaje ${pair.damage} obrażeń i ${pair.reduction} redukcji lub ${pair.damage} redukcji i ${pair.reduction} obrażeń. Ustalane przed wejściem w postawę.`;
+  const revised = grade === 1
+    ? "Obrażenia +1 raz na trafiony atak fizyczny. Ogólna pula redukcji +1 na rundę."
+    : "Przed wejściem w postawę wybierz jeden wariant. " +
+      `Wariant obrażeń daje +${pair.damage} do obrażeń i +${pair.reduction} do redukcji. ` +
+      `Wariant redukcji daje +${pair.reduction} do obrażeń i +${pair.damage} do redukcji. ` +
+      "Premia do obrażeń działa raz na trafiony atak fizyczny. Premia do redukcji zwiększa ogólną pulę na rundę.";
+  return { original, revised };
+}
+
+export function revisedWarlordDescription(grade: number): string | undefined
+{
+  return warlordDescriptions(grade)?.revised;
+}
+
 /** A name alone is not sufficient to install an effect on a custom mode. */
 export function reviewedWarlord(rank: Pick<Perk, "name" | "grade" | "description">): boolean
 {
   if (rank.name !== "Postawa Wojmistrza") return false;
-  const pair = warlordBonuses(rank.grade, "attack");
-  if (!pair) return false;
-  const text = rank.grade === 1 ? "Dodaje 1 obrażenie i 1 redukcji."
-    : `Dodaje ${pair.damage} obrażeń i ${pair.reduction} redukcji lub ${pair.damage} redukcji i ${pair.reduction} obrażeń. Ustalane przed wejściem w postawę.`;
-  return rank.description?.trim().replace(/\s+/g, " ") === text;
+  const expected = warlordDescriptions(rank.grade);
+  if (!expected) return false;
+  const text = rank.description?.trim().replace(/\s+/g, " ");
+  return text === expected.original || text === expected.revised;
 }

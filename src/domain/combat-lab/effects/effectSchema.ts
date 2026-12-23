@@ -128,6 +128,7 @@ export const effectSchema: z.ZodType<Effect> = z.lazy(() =>
       duration: z.number().int().min(0),
       block: z.number().int().optional(),
       roundEnd: z.boolean().optional(),
+      roundsIncludingCurrent: z.boolean().optional(),
       requiresNoShield: z.boolean().optional(),
       refreshGroup: z.string().regex(/^[a-z][a-z0-9-]{0,63}$/).optional(),
       parry: z.number().int().optional(),
@@ -161,8 +162,10 @@ export const effectSchema: z.ZodType<Effect> = z.lazy(() =>
       charisma: z.number().int().optional(),
       spellborn: z.number().int().optional(),
       barrier: z.number().int().optional(),
-    }).refine(effect => !effect.refreshGroup || (effect.roundEnd && effect.mode === "self"),
-      "Only a round-long self bonus can share a refresh group."),
+    }).refine(effect => !effect.roundsIncludingCurrent || (effect.duration > 0 && !effect.roundEnd && effect.mode === "self"),
+      "Inclusive rounds require a positive self duration and only one clock.")
+      .refine(effect => !effect.refreshGroup || ((effect.roundEnd || effect.roundsIncludingCurrent) && effect.mode === "self"),
+        "Only a round-long self bonus can share a refresh group."),
     z.object({
       type: z.literal("multiplier"),
       mode: z.enum(["self", "target"]),
@@ -191,11 +194,16 @@ export const effectSchema: z.ZodType<Effect> = z.lazy(() =>
     z.object({
       type: z.literal("roll"),
       modifier: z.enum(["advantage", "disadvantage", "extraDie", "meleeDamage"]),
+      profileDice: z.literal("claws").optional(),
       grade: z.number().int().min(1).optional(),
       bonus: z.number().int().positive().optional(),
-    }).refine(effect => effect.modifier === "meleeDamage"
-      ? (effect.grade === undefined) !== (effect.bonus === undefined) && (effect.grade ?? 1) <= 15
-      : effect.bonus === undefined, "A melee damage modifier requires exactly one die rank or flat bonus."),
+    }).refine(effect => {
+      if (effect.profileDice === "claws")
+        return effect.modifier === "meleeDamage" && effect.grade === undefined && effect.bonus === undefined;
+      if (effect.modifier === "meleeDamage")
+        return (effect.grade === undefined) !== (effect.bonus === undefined) && (effect.grade ?? 1) <= 15;
+      return effect.bonus === undefined;
+    }, "A melee damage modifier requires a die rank, a flat bonus or a reviewed profile rule."),
     z.object({
       type: z.literal("push"),
       distance: z.number().int().min(0),

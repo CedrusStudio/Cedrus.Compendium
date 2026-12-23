@@ -4,11 +4,12 @@
  * can reconstruct a log only when the matching rules are available.
  */
 
-import { COMBAT_RULES_VERSION, DUEL_14_RULES_VERSION, DUEL_13_RULES_VERSION, supportsDecisionReplay, DUEL_6_RULES_VERSION, DUEL_7_RULES_VERSION, DUEL_8_RULES_VERSION, DUEL_9_RULES_VERSION, DUEL_10_RULES_VERSION, DUEL_11_RULES_VERSION, DUEL_12_RULES_VERSION, type SavedPolicy, type SavedSimulationConfiguration } from "@/domain/combat-lab/persistence/SavedSimulation";
+import { COMBAT_RULES_VERSION, DUEL_15_RULES_VERSION, DUEL_14_RULES_VERSION, DUEL_13_RULES_VERSION, supportsDecisionReplay, DUEL_6_RULES_VERSION, DUEL_7_RULES_VERSION, DUEL_8_RULES_VERSION, DUEL_9_RULES_VERSION, DUEL_10_RULES_VERSION, DUEL_11_RULES_VERSION, DUEL_12_RULES_VERSION, type SavedPolicy, type SavedSimulationConfiguration } from "@/domain/combat-lab/persistence/SavedSimulation";
 import type { CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { CombatLog } from "@/domain/combat-lab/engine/CombatLog";
 import { isTacticalPolicyName } from "../engine/ai/policyNames";
 import { legacyValuePolicy } from "../engine/ai/policy";
+import { isLegacyClawProjection } from "../engine/graspingClaws";
 import { resolvePolicy } from "@/domain/combat-lab/engine/ai/resolvePolicy";
 import { runCombat } from "@/domain/combat-lab/engine/runCombat";
 
@@ -50,10 +51,32 @@ function compatibleMarkers(snapshot: CombatantSnapshot, markers: ReadonlySet<str
     (!("warrior" in m) || (m.warrior !== undefined && markers.has(m.warrior))));
 }
 
+/** Archived snapshots cannot use the catalog effects added after duel-15.
+ * A reviewed W7 projection already carried a claws marker in old saves. */
+function hasCatalogEffects(snapshot: CombatantSnapshot | undefined): boolean
+{
+  const pending: unknown[] = [snapshot?.state, snapshot?.stance, snapshot?.stanceOptions];
+  if (Array.isArray(snapshot?.maneuvers))
+    for (const maneuver of snapshot.maneuvers)
+      pending.push(isLegacyClawProjection(maneuver) ? { ...maneuver, effects: [] } : maneuver);
+  const visited = new Set<object>();
+  while (pending.length)
+  {
+    const value = pending.pop();
+    if (value === null || typeof value !== "object" || visited.has(value)) continue;
+    visited.add(value);
+    if (("roundsIncludingCurrent" in value && value.roundsIncludingCurrent === true) ||
+      ("profileDice" in value && value.profileDice === "claws")) return true;
+    for (const child of Object.values(value)) if (child && typeof child === "object") pending.push(child);
+  }
+  return false;
+}
+
 export function canReplay(configuration: SavedSimulationConfiguration): boolean
 {
   const { a, b, rulesVersion } = configuration;
   if (a?.id === b?.id) return false;
+  if (rulesVersion !== COMBAT_RULES_VERSION && (hasCatalogEffects(a) || hasCatalogEffects(b))) return false;
 
   const supportsDecisions = supportsDecisionReplay(rulesVersion);
   if (!supportsDecisions &&
@@ -80,7 +103,7 @@ export function canReplay(configuration: SavedSimulationConfiguration): boolean
 export function reproduceFight(configuration: SavedSimulationConfiguration, seed: number): CombatLog
 {
   if (!canReplay(configuration)) throw new Error("Simulation requires a matching rules version and distinct participants.");
-  const legacyS1 = configuration.rulesVersion !== COMBAT_RULES_VERSION;
+  const legacyS1 = configuration.rulesVersion !== COMBAT_RULES_VERSION && configuration.rulesVersion !== DUEL_15_RULES_VERSION;
   const legacyW16 = legacyS1 && configuration.rulesVersion !== DUEL_14_RULES_VERSION;
   const legacyW14 = legacyW16 && configuration.rulesVersion !== DUEL_13_RULES_VERSION;
   const legacyW13 = legacyW14 && configuration.rulesVersion !== DUEL_12_RULES_VERSION;

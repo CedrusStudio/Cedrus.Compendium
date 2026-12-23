@@ -34,7 +34,7 @@ import { resolveShieldAttackKnockdown } from "./shieldAttack";
 import { isUnarmedAttack } from "./unarmed";
 import { knightWeapon } from "./warriorTactics";
 import { activeShotReflex, declareDefense, declareTailTuck, finishStrike, prepareStrike } from "./warriorRuntime";
-import { clawsDice, usesClaws } from "./graspingClaws";
+import { canApplyClawRoll, clawsDice, usesClaws } from "./graspingClaws";
 import { applyModeEffects, beginRoundModes, turnModeEffects } from "./roundModes";
 import { syncStanceSuspension } from "./modeLifecycle";
 import { beginOpponentPerkTurn, consumeSteelResistance, endOpponentPerkTurn, riposteAgainst } from "./opponentMemory";
@@ -227,6 +227,7 @@ function takeTurn(
       });
       applyEffects(maneuver.effects, actor, opponent, {
         random, log, maneuverAttack: true,
+        reviewedClawRoll: canApplyClawRoll(maneuver, actor),
         beforeDamage(source, target, category, damage)
         {
           if (!canAct(source) || isStaggered(source)) return false;

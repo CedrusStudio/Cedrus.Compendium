@@ -102,6 +102,7 @@ export const EFFECT_TYPE_META: Record<string, EffectTypeMeta> = {
     { path: "refreshGroup", label: "grupa odświeżania premii do końca rundy (np. koci-instynkt)", kind: "text" },
     { path: "requiresNoShield", label: "wykonawca musi walczyć bez tarczy", kind: "check" },
     { path: "roundEnd", label: "do końca bieżącej rundy (zamiast czasu)", kind: "check" },
+    { path: "roundsIncludingCurrent", label: "licz rundy łącznie z bieżącą (tylko na siebie)", kind: "check" },
     { path: "block", label: "blok", kind: "number" }, { path: "parry", label: "parowanie", kind: "number" },
     { path: "dodge", label: "unik", kind: "number" }, { path: "protection", label: "pancerz", kind: "number" },
     ...STAT_BUFF_DEFENSE_DICE.map(({ field, label }) => ({ path: field, label: `${label} (ranga kości, k = ranga×2)`, kind: "number" as const })),

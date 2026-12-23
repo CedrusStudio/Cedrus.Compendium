@@ -26,9 +26,9 @@ zwycięstwa przed dalszą oceną cen.
    weryfikację wyników. Obie powtórki dały zgodne wyniki. Kod jest gotowy
    do wspólnego przeglądu. Przed oceną balansu potwierdź używaną broń,
    rodzaj ataku i premie na kartach z porównania.
-2. Rozpatrz osobno [propozycje opisów](docs/warrior-qualification.md)
-   oraz [powiązania kart](docs/warrior-ability-review.md). Zmiana tekstu
-   wymaga weryfikacji rozpoznania rangi. Decyzje o zapisie danych
+2. Przejrzyj [lokalną kopię katalogu](docs/catalog-rehearsal.md), w tym
+   [efekty manewrów](docs/catalog-maneuvers.md) i [powiązania kart](docs/catalog-links.md).
+   Porównaj propozycje ze [wcześniejszą kwalifikacją](docs/warrior-qualification.md). Decyzje o zapisie danych
    i wdrożeniu pozostają po stronie właściciela.
 3. Pozostajemy przy pojedynkach. Odkładamy walki grupowe, ruch, zasięg,
    kalibrację spotkań i dalsze rozszerzenia systemu.

@@ -4,6 +4,7 @@
  * (combatant id → display name) so the domain stays free of UI concerns.
  */
 
+import { roundWindowLabel } from "../effects/roundWindow";
 import { warriorDetails } from "./warriorDetails";
 import { actionCostLabel } from "@/domain/characters/combat/CombatActions";
 import { describeDefense } from "@/domain/combat-lab/engine/defenseTrace";
@@ -193,7 +194,7 @@ function describeBaseEvent(event: CombatEvent, nameOf: NameLookup): string
         return value === undefined ? [] : [`${label} +${value}`];
       });
       const bonus = rolls.length > 0 ? `, rzut: ${rolls.join(", ")}` : "";
-      const window = event.roundEnd ? "do końca rundy" : `${event.duration} rund`;
+      const window = roundWindowLabel(event) ?? `${event.duration} rund`;
       return `${nameOf(event.targetId)}: ${event.mode === "buff" ? "wzmocnienie" : "osłabienie"} (${window}${bonus})`;
     }
     case "contestedTest":

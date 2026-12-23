@@ -97,6 +97,7 @@ describe("S1 declared threat and damage", () =>
     };
     const replay = (rulesVersion: string) => reproduceFight({ ...saved, rulesVersion }, saved.seedStart).events;
     expect(replay(DUEL_14_RULES_VERSION)).toEqual(run(buffed, { legacyS1: true }));
+    expect(replay("duel-15")).toEqual(run(buffed));
     expect(replay(COMBAT_RULES_VERSION)).toEqual(run());
 
     for (const source of [

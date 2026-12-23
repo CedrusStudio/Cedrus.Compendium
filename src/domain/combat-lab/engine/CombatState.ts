@@ -46,6 +46,7 @@ export type ActiveBuff =
   modeSource?: ModeSource;
   suppressCrit?: boolean;
   roundEnd?: boolean;
+  roundsIncludingCurrent?: boolean;
   refreshGroup?: string;
   physicalDamage?: number;
   /** Nagła Zasłona changes only the threshold for physical shots. */

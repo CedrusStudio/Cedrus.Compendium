@@ -61,7 +61,7 @@ export type CombatEvent = ModeReceipt & (
   | { kind: "control"; sourceId: string; targetId: string; control: string; duration: number }
   | { kind: "move"; sourceId: string; targetId: string; direction: "push" | "pull"; distance: number }
   | { kind: "resource"; targetId: string; resource: string; delta: number }
-  | { kind: "buff"; sourceId: string; targetId: string; profileId: string; duration: number; mode: "buff" | "debuff"; roundEnd?: boolean; rolledDefense?: StatBuffDefenseRolls }
+  | { kind: "buff"; sourceId: string; targetId: string; profileId: string; duration: number; mode: "buff" | "debuff"; roundEnd?: boolean; roundsIncludingCurrent?: boolean; rolledDefense?: StatBuffDefenseRolls }
   | { kind: "multiplier"; sourceId: string; targetId: string; multiplierTarget: "damageDealt" | "damageTaken"; factor: number; duration: number }
   | { kind: "stanceRank"; actorId: string; delta: number; duration: number; target: "stance" | "state"; starts?: "nextRound" }
   | { kind: "stanceChange"; actorId: string; from: string | null; to: string; grade: number; timing: "roundStart" | "beforeAttack" | "afterAttack" }

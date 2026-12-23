@@ -1,5 +1,5 @@
 import type { Perk } from "../Perk";
-import { followUpStrikeDamageGrade } from "./followUpStrike";
+import { acceptsPerkWording } from "./perkWording";
 
 type Source = Pick<Perk, "name" | "description" | "grade">;
 type Kind = "Maneuver" | "Stance" | "State" | "Perk";
@@ -12,22 +12,9 @@ export type ComplexRule = {
 export type RuleNote = Omit<ComplexRule, "area"> & { name: string; grade: number; area: ComplexRule["area"] | "unmapped" };
 export type EventPerks = { riposte?: number; steelResistance?: number; followUpStrike?: number };
 
-function originalPerkText(name: string, rank: number): string | undefined
-{
-  if (!Number.isInteger(rank) || rank < 1 || rank > 3) return;
-  switch (name)
-  {
-    case "Riposta": return `Po przegranym teście fechtunku wymuszonym przez przeciwnika dodaje ${rank}dmg na następną turę przeciw temu przeciwnikowi.`;
-    case "Stalowy Opór": return `Po wygranym teście siłowym wymuszonym przez przeciwnika dodaje ${rank} redukcji na najbliższy atak względem tego przeciwnika.`;
-    case "Cios za ciosem": return `Wyrzucając dublet na kościach broni walki wręcz dodatkowo otrzymujesz kość obrażeń k${2 * followUpStrikeDamageGrade(rank)!}.`;
-  }
-}
-
 function eventPerk(perk: Source, area: "doubles" | "opponent", reason: string): ComplexRule
 {
-  const original = originalPerkText(perk.name, perk.grade);
-  const text = perk.description?.trim().replace(/\s+/g, " ");
-  if (!original || text !== original)
+  if (!acceptsPerkWording(perk.name, perk.grade, perk.description))
     return { area, support: "manual", reason: "Inna ranga lub treść niż w sprawdzonym wpisie. Do czasu weryfikacji pominięto premię." };
   return { area, support: area === "opponent" ? "modeled" : "partial", reason };
 }

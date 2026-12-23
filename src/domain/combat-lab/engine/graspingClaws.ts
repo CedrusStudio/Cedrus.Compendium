@@ -1,36 +1,89 @@
 import { applyStaggerToOffense } from "@/domain/characters/combat/Offense";
 import type { Maneuver } from "@/domain/characters/combat/Maneuver";
 import { toManeuverDefinition, type ManeuverDefinition } from "../effects/ManeuverDefinition";
-import type { Effect, RollModifierEffect } from "../effects/Effect";
+import { flattenEffects, type Effect, type RollModifierEffect } from "../effects/Effect";
 import { selectDefaultOffense } from "./CombatantSnapshot";
 import { activeBuffProfiles, isStaggered, type CombatantRuntime } from "./CombatState";
 import { defenseForHit, effectiveOffense } from "./buffs";
 import { applyImmunity } from "./rollOffense";
+
+const originalClawsDescription = "Zadaje 1 obrażeń za każdą kość broni i obrażeń twoją i atakowanego przeciwnika.";
+export const graspingClawsDescription =
+  "Do ciosu szponami dodaj po 1 obrażeniu za każdą kość broni i obrażeń w aktualnych profilach obu stron. " +
+  "Policz kości pozostałe po oszołomieniu i niewrażliwości. Uwzględnij kości widmowe. Pomiń kości dodane chwilowo.";
 
 export function isGraspingClaws(maneuver: Maneuver): boolean
 {
   return maneuver.name === "Chwytne Szpony" && prepareClaws(toManeuverDefinition(maneuver), true).effects.some(usesClaws);
 }
 
-/** Only replace the reviewed W1 projection, never a custom action or an explicit exclusion. */
+const profileClawsRoll = { type: "roll", modifier: "meleeDamage", profileDice: "claws" } as const;
+
+function clawWording(maneuver: ManeuverDefinition): string
+{
+  return maneuver.description.normalize("NFC").trim().replace(/\s+/g, " ");
+}
+
+function authoredClawWording(maneuver: ManeuverDefinition): boolean
+{
+  const requirements = maneuver.structuredRequirements ?? [];
+  const [weapon] = requirements;
+  return clawWording(maneuver) === graspingClawsDescription &&
+    requirements.length === 1 && weapon?.kind === "ranked" &&
+    weapon.group === "equipment" && weapon.targetKey === "weapon.szpony" && weapon.value === 1;
+}
+
+function reviewedClawsRank(maneuver: ManeuverDefinition): boolean
+{
+  return maneuver.name === "Chwytne Szpony" && maneuver.grade === 1 && maneuver.castTime === "Standardowa" &&
+    maneuver.cooldown === 3 && maneuver.cost.castTime === "Standardowa" && maneuver.cost.essence == null &&
+    !maneuver.hardRequirements.length &&
+    (clawWording(maneuver) === originalClawsDescription || authoredClawWording(maneuver));
+}
+
+function hasClawRoll(maneuver: ManeuverDefinition): boolean
+{
+  const [effect] = maneuver.effects;
+  return maneuver.effects.length === 1 && !!effect &&
+    usesClaws(effect) && effect.grade === undefined && effect.bonus === undefined;
+}
+
+/** A historically projected effect is distinct from an authored catalog marker. */
+export function isLegacyClawProjection(maneuver: ManeuverDefinition): boolean
+{
+  return typeof maneuver?.description === "string" && Array.isArray(maneuver.effects) &&
+    !!maneuver.cost && Array.isArray(maneuver.hardRequirements) &&
+    reviewedClawsRank(maneuver) && clawWording(maneuver) === originalClawsDescription && hasClawRoll(maneuver);
+}
+
+/** Activate the reviewed legacy or authored effect only on a declared claws profile. */
 export function prepareClaws(maneuver: ManeuverDefinition, declared: boolean): ManeuverDefinition
 {
-  if (maneuver.name !== "Chwytne Szpony" || maneuver.simulatable === false) return maneuver;
+  if (maneuver.simulatable === false) return maneuver;
   const [effect] = maneuver.effects;
-  if (maneuver.effects.length !== 1 || effect?.type !== "damage" || effect.damageType !== "zwyczajne" ||
-    effect.damage.amount !== 0 || effect.damage.grade !== 0 || effect.damage.bonus !== 1 ||
-    effect.damage.isPhantom || effect.damage.gradeFromStat) return maneuver;
+  const legacy = maneuver.name === "Chwytne Szpony" && maneuver.effects.length === 1 &&
+    effect?.type === "damage" && effect.damageType === "zwyczajne" && effect.damage.amount === 0 &&
+    effect.damage.grade === 0 && effect.damage.bonus === 1 && !effect.damage.isPhantom && !effect.damage.gradeFromStat;
+  if (!legacy && !flattenEffects(maneuver.effects).some(usesClaws)) return maneuver;
 
-  const original = maneuver.grade === 1 && maneuver.castTime === "Standardowa" && maneuver.cooldown === 3 &&
-    maneuver.description.trim().replace(/\s+/g, " ") === "Zadaje 1 obrażeń za każdą kość broni i obrażeń twoją i atakowanego przeciwnika.";
-  if (!original || !declared)
+  const reviewed = reviewedClawsRank(maneuver) && (legacy || (hasClawRoll(maneuver) && authoredClawWording(maneuver)));
+  if (!reviewed || !declared)
     return {
       ...maneuver, effects: [], simulatable: false,
-      unsupportedReason: original
-        ? "Wybierz profil walki wręcz i potwierdź użycie szponów. Pominięto stare osobne trafienie za 1."
-        : "Treść, czas lub odnowienie Chwytnych Szponów wymagają ponownego sprawdzenia.",
+      unsupportedReason: reviewed
+        ? "Wybierz profil walki wręcz i potwierdź użycie szponów."
+        : "Tożsamość rangi, opis lub mapowanie Chwytnych Szponów wymagają ponownego sprawdzenia.",
     };
-  return { ...maneuver, effects: [{ type: "roll", modifier: "meleeDamage", profileDice: "claws" }] };
+  return legacy ? { ...maneuver, effects: [profileClawsRoll] } : maneuver;
+}
+
+/** Keep a saved marker tied to the same reviewed maneuver and selected physical profile. */
+export function canApplyClawRoll(maneuver: ManeuverDefinition, actor: CombatantRuntime): boolean
+{
+  const { snapshot } = actor;
+  return snapshot.attackKind === "melee" && !!snapshot.clawsOffenseId &&
+    snapshot.clawsOffenseId === selectDefaultOffense(snapshot)?.id &&
+    reviewedClawsRank(maneuver) && hasClawRoll(maneuver);
 }
 
 /** Count the selected pools only. Transient offense dice and queued roll modifiers are excluded. */

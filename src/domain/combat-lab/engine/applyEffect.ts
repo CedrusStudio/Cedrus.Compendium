@@ -41,6 +41,8 @@ export type EffectContext =
   modeSource?: ModeSource;
   /** Direct damage from a declared maneuver counts as its own attack. */
   maneuverAttack?: boolean;
+  /** Only the reviewed declaration with the selected claws profile can queue this roll. */
+  reviewedClawRoll?: boolean;
   /** Only a maneuver can open an interrupt window. Propagated through nested effects. */
   beforeDamage?: (source: CombatantRuntime, target: CombatantRuntime, category: DamageType, damage: DamageSpec) => boolean;
   /** An interrupted hit cancels the rest of that maneuver, including nested branches. */
@@ -262,28 +264,35 @@ function applyEffect(
       if (!canApplyStatEffect(effect, source.snapshot.usesShield)) break;
       const rolledDefense = statEffectDefenseRolls(effect, grade => roll(grade, ctx.random));
       const profile = statEffectToProfile(effect, rolledDefense);
+      const roundEnd = effect.roundsIncludingCurrent || effect.roundEnd;
       const existing = recipient.activeBuffs.findIndex(buff =>
-        buff.modeSlot === ctx.modeSlot && !!buff.roundEnd === !!effect.roundEnd &&
+        buff.modeSlot === ctx.modeSlot && !!buff.roundEnd === !!roundEnd &&
         sharesModeSource(buff.modeSource, ctx.modeSource) &&
         buff.refreshGroup === effect.refreshGroup && (effect.refreshGroup !== undefined || buff.profile.id === profile.id));
+      // An old roundEnd override lasts one round even if its raw duration is larger.
+      // Compare effective windows when two clocks refresh the same family.
+      const previous = recipient.activeBuffs[existing];
+      const inclusive = !!(previous?.roundsIncludingCurrent || effect.roundsIncludingCurrent);
+      const previousTime = inclusive && previous?.roundEnd && !previous.roundsIncludingCurrent ? 1 : previous?.remaining ?? 0;
+      const requestedTime = inclusive && effect.roundEnd ? 1 : effect.duration;
+      const remaining = Math.max(previousTime, requestedTime);
       const buff = {
         profile, modeSlot: ctx.modeSlot, suppressCrit: effect.critDisabled, refreshGroup: effect.refreshGroup,
         ...(ctx.modeSource && { modeSource: ctx.modeSource }),
-        roundEnd: effect.roundEnd, physicalDamage: effect.physicalDamage,
-        remaining: Math.max(recipient.activeBuffs[existing]?.remaining ?? 0, effect.duration),
+        roundEnd, ...(inclusive && { roundsIncludingCurrent: true }), physicalDamage: effect.physicalDamage, remaining,
       };
       if (existing < 0) recipient.activeBuffs.push(buff);
       else recipient.activeBuffs[existing] = buff;
-      if (effect.critDisabled && !ctx.modeSlot && !effect.roundEnd)
+      if (effect.critDisabled && !ctx.modeSlot && !roundEnd)
         recipient.critSuppressedRemaining = Math.max(recipient.critSuppressedRemaining, effect.duration);
       ctx.log.push({
         kind: "buff",
         sourceId: source.snapshot.id,
         targetId: recipient.snapshot.id,
         profileId: profile.id,
-        duration: effect.duration,
+        duration: inclusive ? remaining : effect.duration,
         mode: effect.mode === "self" ? "buff" : "debuff",
-        ...(ctx.modeSlot || effect.roundEnd ? { roundEnd: true } : {}),
+        ...(inclusive ? { roundsIncludingCurrent: true } : ctx.modeSlot || effect.roundEnd ? { roundEnd: true } : {}),
         ...(Object.keys(rolledDefense).length > 0 ? { rolledDefense } : {}),
       });
       break;
@@ -370,6 +379,7 @@ function applyEffect(
 
     case "roll":
     {
+      if (effect.profileDice === "claws" && !ctx.reviewedClawRoll) break;
       // Queue a roll modifier on the caster for an eligible attack this turn.
       source.rollMods.push(effect);
       ctx.log.push({

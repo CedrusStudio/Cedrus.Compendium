@@ -168,6 +168,8 @@ export type StatBuffEffect =
   duration: number;
   /** Ends with the current round, even if the recipient still has a turn. */
   roundEnd?: boolean;
+  /** Count duration at shared round boundaries, including the round of activation. */
+  roundsIncludingCurrent?: boolean;
   /** Requires explicit confirmation that the source fights without a shield. */
   requiresNoShield?: boolean;
   /** Reuse one round-long self buff across ranks instead of adding multiple profiles. */

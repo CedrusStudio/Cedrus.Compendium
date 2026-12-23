@@ -131,6 +131,24 @@ npm run extract-contested-pools -- $backup (Join-Path $out.FullName contested-po
 
 Run the offline CSV regression checks with `node --test scripts/tests/data-review.test.mjs`.
 
+## Local catalog rehearsal
+
+Use the [local rehearsal guide](../docs/catalog-rehearsal.md) for the scope
+and rulings. Start from a clean code revision. Verify the complete export,
+provide older export directories as history and choose a new private path
+with an existing parent outside all source directories.
+
+```powershell
+node --import tsx scripts/verify-mongodb-backup.ts "$inputFolder"
+if ($LASTEXITCODE) { throw 'Incomplete source export' }
+node --import ./scripts/ts-alias-hooks.mjs scripts/catalog-local/run.ts --input "$inputFolder" --history "$w1" --history "$w16" --source "$exportRevision" --out "$output"
+if ($LASTEXITCODE) { throw 'Incomplete rehearsal' }
+node --import tsx scripts/verify-mongodb-backup.ts (Join-Path $output 'rehearsal')
+```
+
+These commands read files only from the selected inputs and never apply a
+change to a database. Keep the original and derived collections separate.
+
 ## Offline warrior catalog review (W1)
 
 Start with a completed `backup-mongodb` export. Keep the export and review output

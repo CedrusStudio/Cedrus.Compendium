@@ -32,7 +32,7 @@ effective combat profile.
 
 [S1](warrior-stabilization.md) applies the import limits before running a
 study, including the replacement profile. Designer imports frozen comparisons
-from `duel-13`, `duel-14` and `duel-15`. Both arms
+from `duel-13`, `duel-14`, `duel-15` and `duel-16`. Both arms
 must use the same rules. The reader validates the combatants, including
 nested dice, defenses, skills, buffs and effects, before simulating.
 It compares the recalculated results with the receipt before JSON can

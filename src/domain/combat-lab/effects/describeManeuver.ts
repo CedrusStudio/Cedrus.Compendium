@@ -7,6 +7,7 @@
  * Pure domain, deterministic — same definition always yields the same text.
  */
 
+import { roundWindowLabel } from "./roundWindow";
 import type { DamageSpec, Effect } from "@/domain/combat-lab/effects/Effect";
 import type {
   ManeuverDefinition,
@@ -137,7 +138,7 @@ function describeEffect(effect: Effect): string
       const deltas = modifiers.join(", ");
       const verb = effect.mode === "self" ? "sobie" : "celowi";
       const body = deltas.length > 0 ? `: ${deltas}` : "";
-      return `zmienia ${verb}${body} ${effect.roundEnd ? "do końca rundy" : roundsLabel(effect.duration)}`.trim();
+      return `zmienia ${verb}${body} ${roundWindowLabel(effect) ?? roundsLabel(effect.duration)}`.trim();
     }
     case "multiplier":
     {
