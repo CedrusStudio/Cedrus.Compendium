@@ -11,6 +11,7 @@ import { useQuery } from "@tanstack/react-query";
 import combatLabClient, { type SavedSimulationDto } from "@/infrastructure/clients/combatLabClient";
 import { useApiKey } from "@/common/hooks/useApiKey";
 import { canReplay, reproduceFight } from "@/domain/combat-lab/persistence/reproduceFight";
+import { StrategySummary } from "../report/StrategySummary";
 import { RuleCoverage } from "../report/RuleCoverage";
 import { SimulationSummaryView } from "@/application/combat-lab/runner/SimulationSummaryView";
 import { CombatReplay } from "@/application/combat-lab/replay/CombatReplay";
@@ -61,6 +62,8 @@ export function SavedRunView({ id }: { id: string })
           <a href={`/combat-lab/report/${id}`} target="_blank" rel="noopener noreferrer">Raport / PDF</a>
         </Button>
       </div>
+
+      <StrategySummary configuration={configuration} />
 
       <RuleCoverage snapshot={configuration.a} opponent={configuration.b} />
       <RuleCoverage snapshot={configuration.b} opponent={configuration.a} />

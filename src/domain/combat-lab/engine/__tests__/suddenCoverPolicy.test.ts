@@ -110,6 +110,8 @@ describe("Nagła Zasłona in the value policy", () =>
     expect(value.events.some(event => event.kind === "reaction")).toBe(false);
     expect(legacy.events.find(event => event.kind === "reaction")).toMatchObject({ maneuverId: cover.maneuver.id });
     expect(legacy.events.find(event => event.kind === "rangedAttack")).toMatchObject({ attackRoll: 22, hit: true, st: 12, stWithoutCover: 12 });
-    expect(scripted).toEqual(legacy);
+    expect(scripted.events.find(e => e.kind === "decision")).toMatchObject({ policy: "scripted", declined: false });
+    expect(scripted.events.filter(e => e.kind !== "decision")).toEqual(legacy.events);
+    expect(runCombat(attacker, defenderSnapshot, { ...options, legacyW14: true, policyB: scriptedPolicy([cover.maneuver.name]) })).toEqual(legacy);
   });
 });

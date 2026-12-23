@@ -38,9 +38,12 @@ import { clawsDice, usesClaws } from "./graspingClaws";
 import { applyModeEffects, beginRoundModes, turnModeEffects } from "./roundModes";
 import { syncStanceSuspension } from "./modeLifecycle";
 import { beginOpponentPerkTurn, consumeSteelResistance, endOpponentPerkTurn, riposteAgainst } from "./opponentMemory";
-import { availableProactiveManeuvers, availableReactiveManeuvers, availableSpells, isActionForbidden, isTagForbidden, availableAttack, recordAction, endRoundLedger, type Action, type ReactionWindow } from "@/domain/combat-lab/engine/actionEconomy";
+import { availableProactiveManeuvers, availableReactiveManeuvers, isReactiveManeuver, availableSpells, isActionForbidden, isTagForbidden, availableAttack, recordAction, endRoundLedger, type Action, type ReactionWindow } from "@/domain/combat-lab/engine/actionEconomy";
 import { basicAttackPolicy, greedyDamagePolicy, type ActionPolicy } from "@/domain/combat-lab/engine/ai/policy";
 import { rollDamageSpec } from "@/domain/combat-lab/engine/rollOffense";
+
+import { declaredThreat, type Declaration } from "./ai/declaredThreat";
+import { explainBlockedReaction, policyForFight, skipUnavailableManeuver } from "./ai/decisionTrace";
 
 export type CombatOptions =
 {
@@ -59,6 +62,8 @@ export type CombatOptions =
   legacyManeuverInterruptions?: boolean;
   /** Frozen duel-6 through duel-11 fights use the original mode and opponent-perk behavior. */
   legacyW13?: boolean;
+  /** Freeze pre-duel-13 sequence semantics and omit decision events. */
+  legacyW14?: boolean;
 };
 
 type TurnRules = { distanceST: number; legacyDuel: boolean; legacyManeuverInterruptions: boolean };
@@ -85,9 +90,10 @@ export function runCombat(
   const legacyModes = rules.legacyManeuverInterruptions || !!options.legacyW13;
   const runtimeA = createRuntime(a, legacyModes);
   const runtimeB = createRuntime(b, legacyModes);
+  const legacyStrategy = legacyModes || !!options.legacyW14;
   const policies = new Map<string, ActionPolicy>([
-    [runtimeA.snapshot.id, options.policyA ?? greedyDamagePolicy],
-    [runtimeB.snapshot.id, options.policyB ?? basicAttackPolicy],
+    [runtimeA.snapshot.id, policyForFight(options.policyA ?? greedyDamagePolicy, log, legacyStrategy)],
+    [runtimeB.snapshot.id, policyForFight(options.policyB ?? basicAttackPolicy, log, legacyStrategy)],
   ]);
 
   const state: CombatState = { combatants: [runtimeA, runtimeB], round: 0 };
@@ -196,6 +202,7 @@ function takeTurn(
   const proactive = availableProactiveManeuvers(actor, opponent);
   const kick = proactive.find(a => a.kind === "maneuver" && a.maneuver.warrior === "trickKick");
   const maneuvers = kick ? proactive.filter(a => a.kind !== "maneuver" || a.maneuver.warrior !== "trickKick") : proactive;
+  if (!maneuvers.length && maxActionsPerTurn > 0) skipUnavailableManeuver(actor, opponent, policy, log);
   if (maneuvers.length && maxActionsPerTurn > 0)
   {
     const pick = policy.chooseAction(actor, opponent, [{ kind: "pass" }, ...maneuvers], {
@@ -215,10 +222,10 @@ function takeTurn(
       });
       applyEffects(maneuver.effects, actor, opponent, {
         random, log, maneuverAttack: true,
-        beforeDamage(source, target, category)
+        beforeDamage(source, target, category, damage)
         {
           if (!canAct(source) || isStaggered(source)) return false;
-          reactToAttack(target, source, policies, random, log, category);
+          reactToAttack(target, source, policies, random, log, category, { kind: "maneuver", maneuver, damage }, rules.distanceST);
           return canAct(source) && !isStaggered(source) && target.alive && !isActionForbidden(source, "maneuvers");
         },
         onDamage: target => checkLethalHealth(target, log),
@@ -251,7 +258,8 @@ function takeTurn(
     const immediate = kick && chosen.kind === "attack" ? declareKick(actor, opponent, policy, log) : undefined;
     const shot = chosen.kind === "ranged" && (supplement?.warrior === "sureShot" || supplement?.warrior === "steadyShot")
       ? supplement.warrior : undefined;
-    reactToAttack(opponent, actor, policies, random, log, window, rules.distanceST,
+    reactToAttack(opponent, actor, policies, random, log, window,
+      { kind: "attack", action: chosen, supplement, last: i + 1 >= maxActionsPerTurn }, rules.distanceST,
       chosen.kind === "attack" && isUnarmedAttack(actor.snapshot), shot);
     if (!canAct(actor) || !opponent.alive) return;
     const legal = chosen.kind === "spell"
@@ -484,7 +492,8 @@ function reactToAttack(
   random: () => number,
   log: CombatLogBuilder,
   window: ReactionWindow,
-  distanceST: number = DISTANCE_ST.normalny,
+  declaration: Declaration,
+  distanceST: number,
   unarmed = false,
   shotManeuver?: ShotManeuver,
 ): void
@@ -495,9 +504,16 @@ function reactToAttack(
   for (let i = 0; i < 2; i++)
   {
     const reactive = availableReactiveManeuvers(defender, window, unarmed);
-    if (!reactive.length) return;
+    if (!reactive.length)
+    {
+      if (i === 0 && policy.decide && defender.snapshot.maneuvers.some(isReactiveManeuver))
+        explainBlockedReaction(defender, attacker, policy, declaredThreat(attacker, defender, window, declaration, distanceST), log);
+      return;
+    }
+    const threat = policy.decide ? declaredThreat(attacker, defender, window, declaration, distanceST) : undefined;
     const choice = policy.chooseAction(defender, attacker, [{ kind: "pass" }, ...reactive],
-      window === "shot" ? { kind: "shotReaction", distanceST, shotManeuver } : undefined);
+      window === "shot" ? { kind: "shotReaction", distanceST, shotManeuver, ...(threat && { threat }) }
+        : threat ? { kind: "reaction", threat } : undefined);
     if (choice.kind !== "maneuver" || !reactive.some(a => a.kind === "maneuver" && a.maneuver === choice.maneuver)) return;
     const { maneuver } = choice;
     recordAction(defender, choice);

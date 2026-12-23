@@ -21,18 +21,15 @@ import { Input } from "@/common/components/ui/input";
 import { Label } from "@/common/components/ui/label";
 import { Checkbox } from "@/common/components/ui/checkbox";
 import { Card, CardContent, CardHeader, CardTitle } from "@/common/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/common/components/ui/select";
-
-type PolicyName = "value" | "greedyDamage" | "basicAttack";
-const POLICY_LABELS: Record<PolicyName, string> = { value: "Wartościująca", greedyDamage: "Zachłanna", basicAttack: "Podstawowy atak" };
+import { PolicySelect } from "@/application/combat-lab/builder/PolicySelect";
 
 export function ScenarioBuilder()
 {
   const [selA, setSelA] = useState<CombatantSelection | null>(null);
   const [selB, setSelB] = useState<CombatantSelection | null>(null);
   const [count, setCount] = useState(400);
-  const [policyA, setPolicyA] = useState<PolicyName>("value");
-  const [policyB, setPolicyB] = useState<PolicyName>("value");
+  const [policyA, setPolicyA] = useState("value");
+  const [policyB, setPolicyB] = useState("value");
   const allScenarios = useMemo(() => [...SCENARIO_PRESETS, ...pluginScenarios()], []);
   const [enabled, setEnabled] = useState<Set<string>>(() => new Set(allScenarios.map(s => s.id)));
 
@@ -141,21 +138,6 @@ export function ScenarioBuilder()
           </CardContent>
         </Card>
       )}
-    </div>
-  );
-}
-
-function PolicySelect({ label, value, onChange }: { label: string; value: PolicyName; onChange: (v: PolicyName) => void })
-{
-  return (
-    <div className="flex flex-col gap-1">
-      <Label className="text-xs text-muted-foreground">{label}</Label>
-      <Select value={value} onValueChange={v => onChange(v as PolicyName)}>
-        <SelectTrigger className="w-48"><SelectValue /></SelectTrigger>
-        <SelectContent>
-          {(Object.keys(POLICY_LABELS) as PolicyName[]).map(p => <SelectItem key={p} value={p}>{POLICY_LABELS[p]}</SelectItem>)}
-        </SelectContent>
-      </Select>
     </div>
   );
 }

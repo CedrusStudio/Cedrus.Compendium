@@ -26,6 +26,29 @@ const b = makeSnapshot("b");
 afterEach(cleanup);
 
 describe("Combat Lab result presentation", () => {
+  it("distinguishes per-side knockout wins, point wins and draws", () => {
+    const base: RawResult = { seed: 1, rounds: 2, winnerId: "a", reason: "knockout", winnerRemainingHp: 1,
+      deathCause: "weapon", maneuverUsage: {}, schemaVersion: 1 };
+    const counted = aggregateResults([base, { ...base, reason: "timeout" }, { ...base, reason: "lethal", winnerId: "b" },
+      { ...base, reason: "timeout", winnerId: null, winnerRemainingHp: null }]);
+    expect(counted.winsByMethod).toEqual({ a: { elimination: 1, points: 1 }, b: { elimination: 1, points: 0 } });
+    expect(counted.winRates).toEqual({ a: 0.5, b: 0.25 });
+    render(<SimulationSummaryView summary={counted} nameA="A" nameB="B" idA="a" idB="b" />);
+    expect(screen.getByText("Przez eliminację 1 · na punkty 1")).toBeVisible();
+    expect(screen.getByText("Przez eliminację 1 · na punkty 0")).toBeVisible();
+  });
+
+  it("warns about the missing cursor without inventing method totals for an old batch", () => {
+    response.data = {
+      name: "Dawne reguły", configuration: { a, b, count: 5, seedStart: 1, rulesVersion: "duel-12",
+        policyA: { name: "scripted", sequence: ["Pierwszy", "Drugi"] } },
+      result: summary,
+    };
+    render(<SimulationReport id="old-sequence" />);
+    expect(screen.getByText("Historyczna sekwencja manewrów")).toBeVisible();
+    expect(screen.queryByLabelText("Wygrane według strony")).not.toBeInTheDocument();
+  });
+
   it("uses fights for the outcome rows and eliminated combatants for elimination causes", () => {
     render(<SimulationSummaryView summary={summary} nameA="A" nameB="B" idA="a" idB="b" />);
 

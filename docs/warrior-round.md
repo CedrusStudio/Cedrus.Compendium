@@ -9,8 +9,9 @@ W4 implements the owner's rulings on [combat](../public/data/rulebook/system-wal
 [W10](warrior-equipment.md) adds the equipment declarations and knockdown rules.
 [W11](warrior-rulings.md) introduced `duel-10`.
 [W12](warrior-combinations.md) introduced `duel-11`.
-[W13](warrior-modes.md) uses `duel-12` for new runs. Replay supports
-compatible frozen `duel-6` through `duel-11` selections with distinct participants.
+[W13](warrior-modes.md) introduced `duel-12`.
+[W14](warrior-decisions.md#replay-boundary) uses `duel-13` for new runs. Replay supports
+compatible frozen `duel-6` through `duel-12` selections with distinct participants.
 Older summaries remain readable. Start a new selection for current rules.
 
 ## Running a fight

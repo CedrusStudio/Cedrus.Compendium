@@ -29,6 +29,9 @@ export function CombatReplay({ log, intervalMs = 700 }: CombatReplayProps)
   const frames = useMemo(() => buildReplayFrames(log), [log]);
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [showDecisions, setShowDecisions] = useState(false);
+  const decisionFrames = useMemo(() => frames.filter(entry => entry.event.kind === "decision"), [frames]);
+  const journal = showDecisions && decisionFrames.length > 0 ? decisionFrames : frames;
 
   const lastIndex = frames.length - 1;
   const frame = frames[Math.min(index, lastIndex)];
@@ -106,23 +109,42 @@ export function CombatReplay({ log, intervalMs = 700 }: CombatReplayProps)
         </span>
       </div>
 
-      <Card className="max-h-64 overflow-y-auto p-0">
-        <ul className="divide-y text-sm">
-          {frames.map(f => (
-            <li
-              key={f.index}
-              className={cn(
-                "cursor-pointer px-3 py-1.5",
-                f.index === frame.index ? "bg-accent font-medium" : "hover:bg-muted/50",
-                f.event.kind === "roundStart" && "text-muted-foreground",
-              )}
-              onClick={() => { setPlaying(false); setIndex(f.index); }}
-            >
-              {f.label}
-            </li>
-          ))}
-        </ul>
-      </Card>
+      <section aria-label="Dziennik walki" className="space-y-2">
+        {decisionFrames.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <h4 className="mr-auto text-sm font-medium">Dziennik walki</h4>
+            <div className="flex flex-wrap gap-1" role="group" aria-label="Filtr dziennika">
+              <Button variant={showDecisions ? "outline" : "secondary"} size="sm" aria-pressed={!showDecisions} onClick={() => setShowDecisions(false)}>
+                Wszystkie zdarzenia
+              </Button>
+              <Button variant={showDecisions ? "secondary" : "outline"} size="sm" aria-pressed={showDecisions} onClick={() => setShowDecisions(true)}>
+                Tylko decyzje ({decisionFrames.length})
+              </Button>
+            </div>
+          </div>
+        )}
+        <Card className="max-h-64 overflow-y-auto p-0">
+          <ul className="divide-y text-sm">
+            {journal.map(entry => (
+              <li key={entry.index}>
+                <button
+                  type="button"
+                  aria-current={entry.index === frame.index ? "step" : undefined}
+                  className={cn(
+                    "w-full px-3 py-1.5 text-left [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                    entry.index === frame.index ? "bg-accent font-medium" : "hover:bg-muted/50",
+                    entry.event.kind === "roundStart" && "text-muted-foreground",
+                  )}
+                  onClick={() => { setPlaying(false); setIndex(entry.index); }}
+                >
+                  {showDecisions && <span className="mr-2 text-xs text-muted-foreground">Runda {entry.round}</span>}
+                  {entry.label}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      </section>
     </div>
   );
 }

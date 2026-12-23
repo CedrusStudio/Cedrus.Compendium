@@ -28,37 +28,22 @@ import { reproduceFight } from "@/domain/combat-lab/persistence/reproduceFight";
 import { duelParticipants } from "@/domain/combat-lab/engine/participants";
 import { COMBAT_RULES_VERSION, type SavedSimulationConfiguration } from "@/domain/combat-lab/persistence/SavedSimulation";
 import type { PolicySpec } from "@/application/combat-lab/worker/simulationMessages";
-import { pluginPolicies } from "@/domain/combat-lab/plugins/registry";
 import combatLabClient from "@/infrastructure/clients/combatLabClient";
 import { Button } from "@/common/components/ui/button";
 import { Input } from "@/common/components/ui/input";
 import { Label } from "@/common/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/common/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/common/components/ui/select";
+import { PolicySelect } from "@/application/combat-lab/builder/PolicySelect";
+import { ScriptedSequenceField } from "@/application/combat-lab/builder/ScriptedSequenceField";
+import { StrategySummary } from "@/application/combat-lab/report/StrategySummary";
 import { Checkbox } from "@/common/components/ui/checkbox";
-
-// Built-in policies plus any registered by plugins (resolved by name).
-type PolicyName = string;
-const BUILTIN_POLICY_LABELS: Record<string, string> = {
-  value: "Wartościująca (buffy/kontrola/leczenie)",
-  greedyDamage: "Zachłanna (max obrażenia)",
-  basicAttack: "Podstawowy atak",
-  scripted: "Skryptowana (sekwencja manewrów)",
-};
-
-function policyOptions(): { name: string; label: string }[]
-{
-  const builtin = Object.entries(BUILTIN_POLICY_LABELS).map(([name, label]) => ({ name, label }));
-  const plugins = pluginPolicies().map(p => ({ name: p.name, label: p.label }));
-  return [...builtin, ...plugins];
-}
 
 function parseSequence(text: string): string[]
 {
   return text.split(",").map(s => s.trim()).filter(Boolean);
 }
 
-function buildPolicySpec(name: PolicyName, script: string): PolicySpec
+function buildPolicySpec(name: string, script: string): PolicySpec
 {
   return name === "scripted" ? { name: "scripted", sequence: parseSequence(script) } : { name };
 }
@@ -76,8 +61,8 @@ export function SimulationRunner()
   const [selA, setSelA] = useState<CombatantSelection | null>(null);
   const [selB, setSelB] = useState<CombatantSelection | null>(null);
   const [count, setCount] = useState(1000);
-  const [policyA, setPolicyA] = useState<PolicyName>("value");
-  const [policyB, setPolicyB] = useState<PolicyName>("value");
+  const [policyA, setPolicyA] = useState("value");
+  const [policyB, setPolicyB] = useState("value");
   const [scriptA, setScriptA] = useState("");
   const [scriptB, setScriptB] = useState("");
 
@@ -196,12 +181,27 @@ export function SimulationRunner()
       <Card>
         <CardHeader><CardTitle className="text-base">Parametry symulacji</CardTitle></CardHeader>
         <CardContent className="flex flex-wrap items-end gap-4">
+          <p className="basis-full text-sm text-muted-foreground">
+            Strategia wybiera spośród akcji i reakcji dostępnych w danej chwili. Warunki użycia i skutki określają reguły pojedynku.
+          </p>
+          <div className="grid min-w-0 basis-full items-start gap-4 sm:grid-cols-2">
+            <div className="min-w-0 space-y-3">
+              <PolicySelect label="Strategia A" value={policyA} onChange={setPolicyA} allowScriptedAndPlugins />
+              {policyA === "scripted" && (
+                <ScriptedSequenceField label="Strategia A" maneuvers={previewA?.maneuvers} value={scriptA} onChange={setScriptA} />
+              )}
+            </div>
+            <div className="min-w-0 space-y-3">
+              <PolicySelect label="Strategia B" value={policyB} onChange={setPolicyB} allowScriptedAndPlugins />
+              {policyB === "scripted" && (
+                <ScriptedSequenceField label="Strategia B" maneuvers={previewB?.maneuvers} value={scriptB} onChange={setScriptB} />
+              )}
+            </div>
+          </div>
           <div className="flex flex-col gap-1">
             <Label htmlFor={`${fieldId}-count`} className="text-xs text-muted-foreground">{displayedText.simulationCount}</Label>
             <Input id={`${fieldId}-count`} type="number" min={1} step={1} aria-invalid={!validCount} className="w-32" value={count} onChange={e => setCount(Number(e.target.value))} />
           </div>
-          <PolicyPicker label="Strategia A" name={policyA} onNameChange={setPolicyA} script={scriptA} onScriptChange={setScriptA} />
-          <PolicyPicker label="Strategia B" name={policyB} onNameChange={setPolicyB} script={scriptB} onScriptChange={setScriptB} />
           <label className="mb-1 flex items-center gap-2 text-sm">
             <Checkbox checked={collectStats} onCheckedChange={(c) => setCollectStats(c === true)} />
             Zbieraj statystyki
@@ -229,6 +229,7 @@ export function SimulationRunner()
       {summary && config && completed && (
         <section aria-label={displayedText.simulationCompleted} className="flex flex-col gap-6">
           {changedSettings && <p role="status" className="text-sm text-muted-foreground">{displayedText.simulationSettingsChanged}</p>}
+          <StrategySummary configuration={config} />
           <RuleCoverage snapshot={config.a} opponent={config.b} />
           <RuleCoverage snapshot={config.b} opponent={config.a} />
           <SimulationSummaryView summary={summary} nameA={completed.input.nameA} nameB={completed.input.nameB} idA={config.a.id} idB={config.b.id} />
@@ -279,35 +280,3 @@ export function SimulationRunner()
     </div>
   );
 }
-
-function PolicyPicker({ label, name, onNameChange, script, onScriptChange }: {
-  label: string;
-  name: PolicyName;
-  onNameChange: (v: PolicyName) => void;
-  script: string;
-  onScriptChange: (v: string) => void;
-})
-{
-  const id = useId();
-  return (
-    <div className="flex flex-col gap-1">
-      <Label htmlFor={id} className="text-xs text-muted-foreground">{label}</Label>
-      <Select value={name} onValueChange={(v) => onNameChange(v as PolicyName)}>
-        <SelectTrigger id={id} className="w-56"><SelectValue /></SelectTrigger>
-        <SelectContent>
-          {policyOptions().map(o => <SelectItem key={o.name} value={o.name}>{o.label}</SelectItem>)}
-        </SelectContent>
-      </Select>
-      {name === "scripted" && (
-        <Input
-          className="mt-1 w-56"
-          aria-label={`${label}: ${displayedText.simulationSequence}`}
-          placeholder="Manewry po przecinku…"
-          value={script}
-          onChange={e => onScriptChange(e.target.value)}
-        />
-      )}
-    </div>
-  );
-}
-

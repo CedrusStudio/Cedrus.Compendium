@@ -104,7 +104,8 @@ the log of flat bonuses. The interactive sheet does not rewrite printed totals.
 
 ## Reproduction
 
-New runs use `duel-12`. Compatible frozen selections from `duel-6` through
+W13 introduced `duel-12`. [W14](warrior-decisions.md#replay-boundary) adds the current decision trace.
+Compatible frozen selections from `duel-6` through
 `duel-11` keep their previous mode behavior and trigger-only perk records.
 The [replay boundary](../src/domain/combat-lab/persistence/reproduceFight.ts)
 does not load the current library. Check the [rank projections and exclusions](../src/domain/combat-lab/engine/__tests__/warriorW13.test.ts),

@@ -45,6 +45,8 @@ export type SimulationSummary =
   count: number;
   /** Combatant id → fraction of fights won (0..1). */
   winRates: Record<string, number>;
+  /** One entry per winner. Older summaries contain combined win rates only. */
+  winsByMethod?: Record<string, { elimination: number; points: number }>;
   draws: number;
   averageRounds: number;
   /** Mean winner remaining hp across decisive fights. */

@@ -17,7 +17,7 @@ import type { SimulationSummary } from "@/domain/combat-lab/simulation/RawResult
 /** Serializable reference to an action policy (functions can't be persisted). */
 export type SavedPolicy =
 {
-  /** Built-in name ("greedyDamage" | "value" | "basicAttack" | "scripted") or a plugin policy name. */
+  /** A tactical profile, built-in strategy or registered plugin name. */
   name: string;
   /** Maneuver-name sequence for the "scripted" policy. */
   sequence?: string[];
@@ -26,7 +26,8 @@ export type SavedPolicy =
 };
 
 /** Bump on simulation rule changes, independently of the result's JSON schema. */
-export const COMBAT_RULES_VERSION = "duel-12";
+export const COMBAT_RULES_VERSION = "duel-13";
+export const DUEL_12_RULES_VERSION = "duel-12";
 export const DUEL_11_RULES_VERSION = "duel-11";
 export const DUEL_10_RULES_VERSION = "duel-10";
 export const DUEL_9_RULES_VERSION = "duel-9";

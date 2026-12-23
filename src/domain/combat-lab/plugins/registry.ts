@@ -11,6 +11,8 @@
 import type { CombatLabPlugin, EffectPlugin, PolicyPlugin } from "@/domain/combat-lab/plugins/types";
 import type { Scenario } from "@/domain/combat-lab/scenario/scenario";
 
+import { isTacticalPolicyName } from "../engine/ai/policyNames";
+
 const effects = new Map<string, EffectPlugin>();
 const policies = new Map<string, PolicyPlugin>();
 const scenarios: Scenario[] = [];
@@ -30,7 +32,7 @@ export function registerPlugin(plugin: CombatLabPlugin): void
   }
   for (const policy of plugin.policies ?? [])
   {
-    if (policies.has(policy.name)) throw new Error(`Duplicate policy name from plugin ${plugin.id}: ${policy.name}`);
+    if (isTacticalPolicyName(policy.name) || policies.has(policy.name)) throw new Error(`Duplicate policy name from plugin ${plugin.id}: ${policy.name}`);
     policies.set(policy.name, policy);
   }
   for (const scenario of plugin.scenarios ?? [])

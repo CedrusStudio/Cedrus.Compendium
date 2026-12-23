@@ -84,6 +84,14 @@ benefit against that opponent without accumulating it.
 | Offensive and full defensive stances | Ofensywna lowers total available reduction with a floor of zero, leaving resistance intact. Pełna Defensywna prevents offensive actions and permits defensive reactions. |
 | Manual values | In Lab apply only explicit mode selections. Ignore active sheet stance and state modifier profiles, preserve other active bonuses and entered sums. |
 
+## W14 strategy boundary
+
+[W14 decisions](warrior-decisions.md) are automated preferences or an explicit
+sequence for the simulator. No action cost, duration or reaction trigger was
+changed. The test opener is an explicitly independent attack in a synthetic
+fixture. The usual one-hit rule for warrior supplements still applies.
+A planned hold uses no action and confers no protection against incapacitation.
+
 ## Evidence limits
 
 The W1 export contains 218 characters. Of 1,500 direct maneuver references,

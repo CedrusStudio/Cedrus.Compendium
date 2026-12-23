@@ -19,18 +19,15 @@ import { Button } from "@/common/components/ui/button";
 import { Input } from "@/common/components/ui/input";
 import { Label } from "@/common/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/common/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/common/components/ui/select";
-
-type PolicyName = "value" | "greedyDamage" | "basicAttack";
-const POLICY_LABELS: Record<PolicyName, string> = { value: "Wartościująca", greedyDamage: "Zachłanna", basicAttack: "Podstawowy atak" };
+import { PolicySelect } from "@/application/combat-lab/builder/PolicySelect";
 
 export function SynergyAnalyzer()
 {
   const [subjectSel, setSubjectSel] = useState<CombatantSelection | null>(null);
   const [opponentSel, setOpponentSel] = useState<CombatantSelection | null>(null);
   const [count, setCount] = useState(500);
-  const [subjectPolicy, setSubjectPolicy] = useState<PolicyName>("value");
-  const [opponentPolicy, setOpponentPolicy] = useState<PolicyName>("value");
+  const [subjectPolicy, setSubjectPolicy] = useState("value");
+  const [opponentPolicy, setOpponentPolicy] = useState("value");
 
   const { character: subjectChar } = useCharacterById(subjectSel?.characterId);
   const { character: opponentChar } = useCharacterById(opponentSel?.characterId);
@@ -137,21 +134,6 @@ export function SynergyAnalyzer()
           )}
         </>
       )}
-    </div>
-  );
-}
-
-function PolicySelect({ label, value, onChange }: { label: string; value: PolicyName; onChange: (v: PolicyName) => void })
-{
-  return (
-    <div className="flex flex-col gap-1">
-      <Label className="text-xs text-muted-foreground">{label}</Label>
-      <Select value={value} onValueChange={v => onChange(v as PolicyName)}>
-        <SelectTrigger className="w-48"><SelectValue /></SelectTrigger>
-        <SelectContent>
-          {(Object.keys(POLICY_LABELS) as PolicyName[]).map(p => <SelectItem key={p} value={p}>{POLICY_LABELS[p]}</SelectItem>)}
-        </SelectContent>
-      </Select>
     </div>
   );
 }

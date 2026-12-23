@@ -5,7 +5,7 @@ Aktualne prace i brakujące potwierdzenia odbioru są na
 analizatorów i zapisanych biegów prowadzi `/combat-lab`.
 
 - [Plan W11–W16](warriors-w11-w16.md) określa kolejne prace.
-  [Rejestr rozstrzygnięć W1–W12](../docs/warrior-rulings.md) prowadzi od reguły
+  [Rejestr rozstrzygnięć W1–W13](../docs/warrior-rulings.md) prowadzi od reguły
   do jej źródła, ograniczeń i testów. W razie zmiany zasad zacznij od rejestru.
 - [Domena Combat Lab](../src/domain/combat-lab/) zawiera deterministyczny silnik,
   model efektów, replay i analizy. Korzysta z domeny postaci.
@@ -53,7 +53,14 @@ analizatorów i zapisanych biegów prowadzi `/combat-lab`.
   w symulacji. Sprawdź zmianę postawy, niezależny stan i wygaśnięcie premii
   w powtórce. Riposta i Stalowy Opór wymagają wyniku właściwego testu przeciw
   konkretnemu przeciwnikowi. Na karcie gracz rozlicza atuty warunkowe ręcznie.
-  Nowe symulacje używają `duel-12`. Lab odtwarza zgodne zapisy od `duel-6` do `duel-11`.
+- [W14](../docs/warrior-decisions.md) dodaje pięć strategii taktycznych i krok
+  „Wstrzymaj reakcję” w sekwencji prowadzącego. W dzienniku wybierz „Tylko
+  decyzje”, aby odróżnić rezygnację od braku legalnej reakcji. Raport pokazuje
+  strategie i przykładowe decyzje. Profil „Defensywna (plugin)” zachowuje
+  dotychczasowe działanie.
+  Nowe symulacje używają `duel-13`. Lab odtwarza zgodne zapisy od `duel-6` do
+  `duel-12`. W starych seriach skryptowanych nie zapisano pozycji sekwencji
+  dla poszczególnych walk. Ograniczenia opisuje [zgodność zapisów](../docs/warrior-decisions.md#replay-boundary).
 - [Kontrole deweloperskie](../docs/development.md#verification) opisują dobór
   testów. [Testy przeglądarkowe](../e2e/README.md) obejmują analizatory po
   nawigacji i rzeczywisty worker z kontrolowanym API.

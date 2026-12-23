@@ -47,8 +47,10 @@ wyposażenia i przeciwniku bez broni.
 
 [W13](docs/warrior-modes.md) rozdziela wpisane wartości i efekty postaw,
 stanów oraz atutów warunkowych. Na kopii W1 odwzorowuje 71 z 83 przypisań
-postaw wojowników. [W14](features-to-implement/warriors-w11-w16.md#w14)
-porówna strategie i koszt zużycia reakcji przed kolejnym atakiem.
+postaw wojowników. [W14](docs/warrior-decisions.md) pozwala prześledzić wybór
+i koszt reakcji w powtórce. Porównanie sześciu strategii uwzględnia zamianę
+stron i obie kolejności inicjatywy. [W15](features-to-implement/warriors-w11-w16.md#w15)
+ma ułatwić porównywanie wariantów przez projektanta.
 
 ### Pozostałe prace produktowe
 

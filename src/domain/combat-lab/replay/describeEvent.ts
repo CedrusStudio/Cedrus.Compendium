@@ -91,6 +91,24 @@ function describeBaseEvent(event: CombatEvent, nameOf: NameLookup): string
 {
   switch (event.kind)
   {
+    case "decision":
+    {
+      const phases = { stance: "postawa", maneuver: "manewr", reaction: "reakcja", attack: "atak",
+        beforeMelee: "przed ciosem", reroll: "przerzut" };
+      const parts = ["Decyzja", nameOf(event.actorId), phases[event.phase], event.choice, event.reason];
+      if (event.alternative) parts.push(`Alternatywa: ${event.alternative}`);
+      if (event.threat)
+      {
+        const { expectedDamage, possibleFollowUp, controlRisk } = event.threat;
+        const estimate = (n: number) => String(Math.round(10 * n) / 10).replace(".", ",");
+        parts.push(`Szacunek przed obroną: ${estimate(expectedDamage)} obr.`);
+        if (possibleFollowUp > 0) parts.push(`Możliwy kolejny atak: ${estimate(possibleFollowUp)} obr.`);
+        if (controlRisk) parts.push("Ryzyko utraty możliwości działania");
+      }
+      parts.push(`${event.hp} PŻ`, `Natychmiastowa fizyczna ${event.immediate ? "wolna" : "zajęta"}`,
+        `Nadnatychmiastowa ${event.instant ? "wolna" : "zajęta"}`);
+      return parts.join(" · ");
+    }
     case "combatStart":
       return `Początek walki: ${event.combatants.map(c => nameOf(c.id)).join(" vs ")}`;
     case "standUp":

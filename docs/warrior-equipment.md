@@ -121,9 +121,10 @@ order within the tied group. It leaves the established totals intact.
 
 W10 introduced `duel-9`. [W11](warrior-rulings.md) introduced `duel-10`.
 [W12](warrior-combinations.md) introduced `duel-11`.
-[W13](warrior-modes.md) uses `duel-12` for new runs.
+[W13](warrior-modes.md) introduced `duel-12`.
+[W14](warrior-decisions.md#replay-boundary) uses `duel-13` for new runs.
 [Replay](../src/domain/combat-lab/persistence/reproduceFight.ts) accepts
-compatible frozen `duel-6` through `duel-11` snapshots. It preserves their
+compatible frozen `duel-6` through `duel-12` snapshots. It preserves their
 previous interruption behavior and the pre-W10 shot strategy and incapacity
 rules where applicable. W11 comparison and omission markers require at least
 `duel-10`. Rebuild from the card to apply the new rules. Check the

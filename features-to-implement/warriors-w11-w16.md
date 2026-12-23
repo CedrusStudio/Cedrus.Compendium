@@ -10,7 +10,7 @@ i ograniczeń symulacji. [Status Combat Lab](combat-lab-STATUS.md) opisuje dost�
 | [W11](#w11) | Zrealizowany lokalnie | Czy podręcznik, karta i Lab tak samo rozliczają uzgodnione sytuacje? |
 | [W12](#w12) | Zrealizowany lokalnie | Które kolejne manewry poszerzą zbiór porównywalnych postaci? |
 | [W13](#w13) | Zrealizowany lokalnie | Z czego pochodzi każdy punkt i kiedy wygasa? |
-| [W14](#w14) | Plan | Czy wynik zależy od postaci czy od wyboru strategii? |
+| [W14](#w14) | Zrealizowany lokalnie | Czy wynik zależy od postaci czy od wyboru strategii? |
 | [W15](#w15) | Plan | Czy projektant potrafi samodzielnie porównać zmiany i uzasadnić decyzję? |
 | [W16](#w16) | Plan | Co można bezpiecznie przyjąć i przygotować do wdrożenia? |
 
@@ -107,6 +107,16 @@ w tym mało skuteczny pierwszy atak oraz możliwość utraty reakcji przed drugi
 **Warunek zakończenia** — dziennik uzasadnia wybór i rezygnację, strategia zna
 tylko informacje dostępne przed decyzją, a ten sam zapis i ziarno odtwarzają walkę.
 Dla każdej strategii porównać wyniki po zamianie stron i przy obu kolejnościach tur.
+
+**Wynik lokalny** — [przewodnik W14](../docs/warrior-decisions.md)
+opisuje pięć strategii taktycznych i sekwencję prowadzącego. Dziennik
+rozróżnia rezygnację i niedostępną reakcję. W [badaniu](../scripts/warrior-decisions/protocol.md)
+każdy z 72 wariantów obejmuje 64 ziarna. Porównano powtórki, zamianę stron
+i obie kolejności inicjatywy. Dodatkowa próba izoluje moment użycia Osłony.
+Przy słabym otwarciu z szansą ogłuszenia 35% przeżyły 114 ze 128 postaci
+chronionych od razu i 95 ze 128 przy opóźnieniu. To scenariusz syntetyczny.
+W W15 rozdzielać wyeliminowanie przeciwnika, przewagę PŻ przy limicie rund
+i wynik nierozstrzygnięty. Utrzymać porównania po zamianie stron.
 
 <a id="w15"></a>
 ## W15 · Narzędzie dla projektanta

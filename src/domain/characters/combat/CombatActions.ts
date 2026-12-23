@@ -47,10 +47,14 @@ function canCombineWithAttack(castable: CastableCost, attack: CombatActionCost["
     || (attack === "attack" ? castable.kind === "maneuver" : castable.kind === "spell");
 }
 
+export function currentRoundActions(history: CombatActionHistory): CombatAction[]
+{
+  return history.slice(history.lastIndexOf("end") + 1).filter(action => action !== "end");
+}
+
 export function canUseCombatAction(next: CombatAction, history: CombatActionHistory): boolean
 {
-  const currentRound = history.slice(history.lastIndexOf("end") + 1).filter(action => action !== "end");
-  if (!canSpendCombatAction(next, currentRound)) return false;
+  if (!canSpendCombatAction(next, currentRoundActions(history))) return false;
   if (!("id" in next)) return true;
 
   const lastUse = history.findLastIndex(action =>

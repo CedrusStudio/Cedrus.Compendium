@@ -20,7 +20,7 @@ const emptyReasons = (): Record<CombatEndReason, number> => ({
 export function aggregateResults(results: RawResult[]): SimulationSummary
 {
   const count = results.length;
-  const winCounts: Record<string, number> = {};
+  const wins = new Map<string, { elimination: number; points: number }>();
   const reasons = emptyReasons();
   const deathCauses: Record<string, number> = {};
   const maneuverUsage = new Map<string, number>();
@@ -66,7 +66,10 @@ export function aggregateResults(results: RawResult[]): SimulationSummary
 
     if (result.winnerId)
     {
-      winCounts[result.winnerId] = (winCounts[result.winnerId] ?? 0) + 1;
+      const counts = wins.get(result.winnerId) ?? { elimination: 0, points: 0 };
+      if (result.reason === "timeout") counts.points++;
+      else counts.elimination++;
+      wins.set(result.winnerId, counts);
       if (result.winnerRemainingHp !== null)
       {
         winnerHpTotal += result.winnerRemainingHp;
@@ -79,16 +82,13 @@ export function aggregateResults(results: RawResult[]): SimulationSummary
     }
   }
 
-  const winRates: Record<string, number> = {};
-  for (const [id, wins] of Object.entries(winCounts))
-  {
-    winRates[id] = count > 0 ? wins / count : 0;
-  }
+  const winRates = Object.fromEntries([...wins].map(([id, value]) => [id, (value.elimination + value.points) / count]));
 
   const usageByName = Object.fromEntries(maneuverUsage);
   return {
     count,
     winRates,
+    winsByMethod: Object.fromEntries(wins),
     draws,
     averageRounds: count > 0 ? roundsTotal / count : 0,
     averageWinnerHp: decisiveCount > 0 ? winnerHpTotal / decisiveCount : 0,

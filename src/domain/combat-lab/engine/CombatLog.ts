@@ -7,6 +7,7 @@
  * `kind`) so logs can be persisted (`Json`) and streamed to the replay UI.
  */
 
+import type { DecisionEvent } from "./ai/decisionTrace";
 import type { AdvantagePool } from "./warriorTactics";
 import type { WeaponSlot } from "@/domain/characters/combat/Offense";
 import type { WarriorDiceDetails } from "./warriorDice";
@@ -41,6 +42,7 @@ type ModeReceipt = { modeSource?: ModeSource };
 type ModeAttackReceipt = { attackModifiers?: ModeContribution[] };
 
 export type CombatEvent = ModeReceipt & (
+  | DecisionEvent
   | { kind: "combatStart"; seed: number; combatants: { id: string; name: string; maxHp: number }[] }
   | { kind: "standUp"; actorId: string; initiative: number }
   | { kind: "initiative"; order: { id: string; roll: number; tieBreaks?: number[] }[] }

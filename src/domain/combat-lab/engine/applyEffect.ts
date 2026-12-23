@@ -15,7 +15,7 @@
  */
 
 import { opposedSkills } from "./opposedSkills";
-import type { DamageType, Effect, EffectCondition } from "@/domain/combat-lab/effects/Effect";
+import type { DamageSpec, DamageType, Effect, EffectCondition } from "@/domain/combat-lab/effects/Effect";
 import type { CombatantRuntime } from "@/domain/combat-lab/engine/CombatState";
 import type { CombatLogBuilder } from "@/domain/combat-lab/engine/CombatLog";
 import type { RandomSource } from "@/domain/combat-lab/rng/Rng";
@@ -42,7 +42,7 @@ export type EffectContext =
   /** Direct damage from a declared maneuver counts as its own attack. */
   maneuverAttack?: boolean;
   /** Only a maneuver can open an interrupt window. Propagated through nested effects. */
-  beforeDamage?: (source: CombatantRuntime, target: CombatantRuntime, category: DamageType) => boolean;
+  beforeDamage?: (source: CombatantRuntime, target: CombatantRuntime, category: DamageType, damage: DamageSpec) => boolean;
   /** An interrupted hit cancels the rest of that maneuver, including nested branches. */
   interrupted?: boolean;
   onDamage?: (target: CombatantRuntime) => void;
@@ -103,7 +103,7 @@ function applyEffect(
     case "damage":
     {
       if (!target.alive) return;
-      if (source !== target && ctx.beforeDamage && !ctx.beforeDamage(source, target, effect.damageType))
+      if (source !== target && ctx.beforeDamage && !ctx.beforeDamage(source, target, effect.damageType, resolveDamageSpecGrade(effect.damage, source, target)))
       {
         ctx.interrupted = true;
         return;

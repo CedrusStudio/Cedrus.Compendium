@@ -9,7 +9,8 @@ import { warriorScore } from "../warriorRuntime";
 import { estimatedEffects } from "../graspingClaws";
 import { modeApplies, toActiveMode, type CombatantRuntime } from "@/domain/combat-lab/engine/CombatState";
 import { activeModeEffects, refreshModeRank } from "../modeLifecycle";
-import type { Action } from "@/domain/combat-lab/engine/actionEconomy";
+import { createSequencePolicy } from "./sequencePolicy";
+import type { Action, ReactionWindow } from "@/domain/combat-lab/engine/actionEconomy";
 import { selectDefaultOffense, type SnapshotMode } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import { expectedOffenseDamage, expectedEffectDamage } from "@/domain/combat-lab/engine/ai/expectedDamage";
 import { expectedManeuverValue, expectedStatProfile } from "@/domain/combat-lab/engine/ai/policyValue";
@@ -19,14 +20,30 @@ import { canApplyStatEffect } from "@/domain/combat-lab/effects/statBuff";
 import type { Effect } from "@/domain/combat-lab/effects/Effect";
 import type { ShotManeuver } from "../resolveRangedAttack";
 
+/** Public declaration and remaining legal opportunities. No rolls or future policy decisions. */
+export type AttackThreat = Readonly<{
+  window: ReactionWindow;
+  source: "maneuver" | "attack" | "spell";
+  expectedDamage: number;
+  possibleFollowUp: number;
+  controlRisk: boolean;
+}>;
+
+export type PolicyDecision = { action: Action; reason: string; alternative?: string };
+
 export type ActionContext =
-  | { readonly kind: "shotReaction"; readonly distanceST: number; readonly shotManeuver?: ShotManeuver }
+  | { readonly kind: "reaction"; readonly threat: AttackThreat }
+  | { readonly kind: "shotReaction"; readonly threat?: AttackThreat; readonly distanceST: number; readonly shotManeuver?: ShotManeuver }
   | { readonly kind: "maneuverChoice"; readonly distanceST: number; readonly deferred?: string }
   | { readonly kind: "beforeMelee" };
 
 export interface ActionPolicy
 {
   readonly name: string;
+  /** Allocate the sequence cursor per side and fight, including in a worker batch. */
+  forFight?(legacy: boolean): ActionPolicy;
+  skipUnavailable?(actor: CombatantRuntime, phase: "reaction" | "maneuver"): string | undefined;
+  decide?(self: CombatantRuntime, opponent: CombatantRuntime, available: Action[], context?: ActionContext): PolicyDecision;
   /**
    * Choose one action from `available` (never empty — callers pass at least a
    * "pass" fallback). Must be deterministic given identical inputs.
@@ -82,7 +99,7 @@ function selfOffenseGain(self: CombatantRuntime, effects: Effect[]): number
  * chosen when it beats staying put, because "pass" scores 0 — so a fighter
  * never fidgets between equivalent stances at round start.
  */
-function stanceChangeScore(self: CombatantRuntime, stance: SnapshotMode, value: (effects: Effect[]) => number): number
+export function stanceChangeScore(self: CombatantRuntime, stance: SnapshotMode, value: (effects: Effect[]) => number): number
 {
   if (!self.legacyW13)
   {
@@ -112,7 +129,7 @@ function basicAttackDamage(self: CombatantRuntime): number
   return expectedOffenseDamage(offense) + physicalDamage;
 }
 
-function damageScore(self: CombatantRuntime, opponent: CombatantRuntime, action: Action, distanceST?: number): number
+export function damageScore(self: CombatantRuntime, opponent: CombatantRuntime, action: Action, distanceST?: number): number
 {
   if (action.kind === "attack" || action.kind === "ranged") return basicAttackDamage(self);
   if (action.kind === "maneuver")
@@ -135,7 +152,7 @@ function damageScore(self: CombatantRuntime, opponent: CombatantRuntime, action:
   return 0;
 }
 
-function valueScore(self: CombatantRuntime, opponent: CombatantRuntime, action: Action, distanceST?: number): number
+export function valueScore(self: CombatantRuntime, opponent: CombatantRuntime, action: Action, distanceST?: number): number
 {
   if (action.kind === "attack" || action.kind === "ranged") return basicAttackDamage(self);
   if (action.kind === "maneuver")
@@ -203,6 +220,16 @@ export const valuePolicy: ActionPolicy =
  * attack when the next scripted maneuver is unavailable. Cycles on repeat.
  */
 export function scriptedPolicy(sequence: string[]): ActionPolicy
+{
+  const steps = [...sequence];
+  return {
+    ...createSequencePolicy(steps),
+    forFight: legacy => legacy ? historicalSequence(steps) : createSequencePolicy(steps),
+  };
+}
+
+/** Through duel-12 the cursor advanced even when another kind of action was offered. */
+function historicalSequence(sequence: string[]): ActionPolicy
 {
   let step = 0;
   return {

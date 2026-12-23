@@ -315,6 +315,26 @@ Check the export hash, source revision, original fields and `databaseWrites`
 of zero. Review the proposals against the [W12 plan](../features-to-implement/warriors-w11-w16.md#w12).
 Keep the draft local.
 
+## Warrior decisions
+
+Run the [W14 protocol](warrior-decisions/protocol.md) from the Compendium
+worktree with installed dependencies. Use a new directory under ignored
+`backup/` each time. This command uses synthetic profiles and the local
+combat engine. It does not open a database or call an external service.
+
+```powershell
+node --import ./scripts/ts-alias-hooks.mjs --test scripts/warrior-decisions/design.test.ts
+if ($LASTEXITCODE) { throw 'Unexpected damage ranges' }
+node --import ./scripts/ts-alias-hooks.mjs scripts/study-warrior-decisions.ts --out=backup/w14-study-01
+if ($LASTEXITCODE) { throw 'Incomplete W14 comparison' }
+```
+
+Open `summary.json` for policy and seat comparisons. `runs.json` keeps the
+configurations and per-seed observations. `traces.json` contains sample logs.
+`timing.json` isolates the timing of the same round-long protection. Compare
+all four files on a second run with the same Node and engine versions.
+See the [interpretation and limits](../docs/warrior-decisions.md).
+
 ## Effect authoring validation
 
 New effect writes from the compendium editor, its maneuver/stance/state APIs and the
