@@ -22,7 +22,7 @@ import {
 } from "@/domain/characters/combat/Offense";
 import { followUpStrikeDamageGrade, followUpStrikeTrigger, type FollowUpStrikeRoll } from "@/domain/characters/combat/followUpStrike";
 import type { DamageSpec, RollModifierEffect } from "@/domain/combat-lab/effects/Effect";
-import { expectedSureBlowGain, rollWarriorAttack, type WarriorDiceDetails, type WarriorDiceModifiers } from "@/domain/combat-lab/engine/warriorDice";
+import { rollWarriorAttack, type WarriorDiceDetails, type WarriorDiceModifiers } from "@/domain/combat-lab/engine/warriorDice";
 import type { RandomSource } from "@/domain/combat-lab/rng/Rng";
 
 export { applyStaggerToOffense, stripCritical } from "@/domain/characters/combat/Offense";
@@ -155,14 +155,6 @@ export function prepareDamageDice(
   return { ...result, additions, survivors };
 }
 
-export function expectedMeleeSureBlowGain(
-  offense: Offense, immunity: number, mods: readonly RollModifierEffect[], legacyW16 = false,
-): number | undefined
-{
-  const effective = prepareDamageDice(offense, immunity, mods, true, legacyW16);
-  return expectedSureBlowGain(effective.offense, effective.additions, effective.survivors);
-}
-
 export function rollMeleeDamage(
   offense: Offense, immunity: number, random: RandomSource, mods: RollModifierEffect[], followUpStrikeRank?: number,
   warriorDice?: WarriorDiceModifiers, legacyW16 = false, discardLowestWeapon?: WeaponSlot,
@@ -195,7 +187,7 @@ export function rollOffenseWithModifiers(
   discardLowestWeapon?: WeaponSlot,
 ): ModifiedOffenseRoll
 {
-  if (discardLowestWeapon || warriorDice?.echo || warriorDice?.preciseStrike || warriorDice?.zeal || warriorDice?.sureBlow)
+  if (discardLowestWeapon || warriorDice?.echo || warriorDice?.preciseStrike || warriorDice?.zeal || warriorDice?.sureBlow || warriorDice?.instinctiveAttack)
     return rollWarriorAttack(offense, random, rollMods, additions, followUpStrikeRank, warriorDice ?? {}, discardLowestWeapon);
   const hasAdvantage = rollMods.some(m => m.modifier === "advantage");
   const hasDisadvantage = rollMods.some(m => m.modifier === "disadvantage");

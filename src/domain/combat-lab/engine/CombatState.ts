@@ -49,6 +49,8 @@ export type ActiveBuff =
   roundsIncludingCurrent?: boolean;
   refreshGroup?: string;
   physicalDamage?: number;
+  /** Nieuchwytność expires at the end of one of the wearer's own turns. */
+  elusiveness?: true;
   /** Nagła Zasłona changes only the threshold for physical shots. */
   shotReflex?: number;
   unarmedOnly?: boolean;

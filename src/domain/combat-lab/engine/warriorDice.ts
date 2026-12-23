@@ -1,5 +1,5 @@
 import { followUpStrikeDamageGrade, followUpStrikeTrigger, type FollowUpStrikeRoll } from "@/domain/characters/combat/followUpStrike";
-import { calculateCriticalDamage, roll, type Offense, type WeaponOffense, type WeaponSlot } from "@/domain/characters/combat/Offense";
+import { calculateCriticalDamage, expectedDie, expectedWeaponDie, roll, type Offense, type WeaponOffense, type WeaponSlot } from "@/domain/characters/combat/Offense";
 import type { DamageSpec, RollModifierEffect } from "@/domain/combat-lab/effects/Effect";
 import type { RandomSource } from "@/domain/combat-lab/rng/Rng";
 
@@ -13,6 +13,7 @@ export type WarriorDiceModifiers =
   preciseStrike?: PreciseStrikeChoice;
   zeal?: true;
   sureBlow?: true;
+  instinctiveAttack?: number;
 };
 
 export type WarriorDicePool =
@@ -36,10 +37,11 @@ export type WarriorDiceDetails =
   zeal?: { dice: number; bonus: number };
   sureBlow?: DieLocation & { face: number; kept: number; criticalSuppressed: boolean };
   discardedWeapon?: { pool: WeaponSlot; index: number; grade: number; face: number };
+  instinctiveAttack?: DieLocation & { rank: number; face: number };
 };
 
-type OffenseDie = DieLocation & { weapon?: WeaponOffense; sureBlow?: true };
-type DieFaceRule = Pick<OffenseDie, "weapon" | "grade" | "sureBlow">;
+type OffenseDie = DieLocation & { weapon?: WeaponOffense; sureBlow?: true; fixedFace?: number };
+type DieFaceRule = Pick<OffenseDie, "weapon" | "grade" | "sureBlow" | "fixedFace">;
 type RolledOffenseDie = OffenseDie & { face: number };
 
 function dieLocation({ pool, index, grade }: OffenseDie): DieLocation
@@ -49,7 +51,7 @@ function dieLocation({ pool, index, grade }: OffenseDie): DieLocation
 
 function criticalSuppressed(die: DieFaceRule, face: number): boolean
 {
-  return !!die.sureBlow && !!die.weapon && face <= die.grade;
+  return !!die.weapon && (die.fixedFace !== undefined || (!!die.sureBlow && face <= die.grade));
 }
 
 function criticalDamage(die: DieFaceRule, face: number): number
@@ -108,15 +110,21 @@ export function summarizeWarriorBlow(dice: readonly RolledOffenseDie[], flatBonu
   let criticalBonus = 0;
   const leadingRolls: [number, boolean][] = [];
   const secondaryRolls: [number, boolean][] = [];
+  let weaponDice = 0;
   for (const die of dice)
   {
     const critical = criticalDamage(die, die.face);
     total += damageFace(die, die.face) + (die.weapon?.bonus ?? 0) + critical;
     criticalBonus += Math.max(0, critical);
-    if (die.pool === "leadingWeapon") leadingRolls.push([die.face, critical > 0]);
-    if (die.pool === "secondaryWeapon") secondaryRolls.push([die.face, critical > 0]);
+    if (die.weapon) weaponDice++;
+    // A placed die contributes damage and per-die bonuses without a natural face.
+    if (die.fixedFace === undefined)
+    {
+      if (die.pool === "leadingWeapon") leadingRolls.push([die.face, critical > 0]);
+      if (die.pool === "secondaryWeapon") secondaryRolls.push([die.face, critical > 0]);
+    }
   }
-  return { total, criticalBonus, leadingRolls, secondaryRolls };
+  return { total, criticalBonus, leadingRolls, secondaryRolls, weaponDice };
 }
 
 export function expectedEchoGain(grade: number, weapon?: WeaponOffense): number
@@ -171,6 +179,27 @@ export function expectedSureBlowGain(
   return bestSureBlow([...offenseDice(offense, additions).dice, ...extraDice(mods)])?.gain;
 }
 
+function bestInstinctiveDie(dice: readonly OffenseDie[], rank: number)
+{
+  let best: { die: OffenseDie; face: number; gain: number } | undefined;
+  for (const die of dice)
+  {
+    if (die.grade <= 0) continue;
+    const face = Math.min(die.grade + rank - 1, 2 * die.grade);
+    const expected = die.weapon ? expectedWeaponDie(die.weapon) - die.weapon.bonus : expectedDie(die.grade);
+    const gain = face - expected;
+    if (!best || gain > best.gain) best = { die, face, gain };
+  }
+  return best;
+}
+
+export function expectedInstinctiveAttackGain(
+  offense: Offense, additions: readonly DamageSpec[], mods: readonly RollModifierEffect[], rank: number,
+): number | undefined
+{
+  return bestInstinctiveDie([...offenseDice(offense, additions).dice, ...extraDice(mods)], rank)?.gain;
+}
+
 export function rollWarriorBlow(
   dice: readonly OffenseDie[], echoDie: OffenseDie | undefined, random: RandomSource, discardLowestWeapon?: WeaponSlot,
 )
@@ -178,6 +207,7 @@ export function rollWarriorBlow(
   let echo: WarriorDiceDetails["echo"];
   const rolledDice = dice.map(die =>
   {
+    if (die.fixedFace !== undefined) return { ...die, face: die.fixedFace };
     const first = roll(die.grade, random);
     if (die !== echoDie) return { ...die, face: first };
     const second = roll(die.grade, random);
@@ -204,7 +234,7 @@ export function preciseStrike(
 ): WarriorDiceDetails["preciseStrike"]
 {
   const profitable = dice
-    .filter(die => die.grade > 0)
+    .filter(die => die.grade > 0 && die.fixedFace === undefined)
     .map(die => ({ die, gain: rerollGain(die) }))
     .filter(({ gain }) => gain > 0);
   if (!profitable.length) return undefined;
@@ -259,6 +289,9 @@ export function rollWarriorAttack(
   const { dice, flatBonus } = offenseDice(offense, additions);
   const extra = extraDice(mods);
   const allDice = [...dice, ...extra];
+  const instinctiveRank = rules.instinctiveAttack;
+  const fixed = instinctiveRank && bestInstinctiveDie(allDice, instinctiveRank);
+  if (fixed) fixed.die.fixedFace = fixed.face;
   const sureDie = rules.sureBlow ? bestSureBlow(allDice)?.die : undefined;
   if (sureDie) sureDie.sureBlow = true;
   const echoDie = rules.echo ? selectEchoDie(allDice) : undefined;
@@ -296,7 +329,11 @@ export function rollWarriorAttack(
     kept: damageFace(guaranteed, guaranteed.face),
     criticalSuppressed: criticalSuppressed(guaranteed, guaranteed.face),
   };
+  const instinctiveAttack = instinctiveRank && fixed && {
+    ...dieLocation(fixed.die), rank: instinctiveRank, face: fixed.face,
+  };
   const details: WarriorDiceDetails = {
+    ...(instinctiveAttack && { instinctiveAttack }),
     ...(sureBlow && { sureBlow }),
     ...(echo && { echo }),
     ...(reroll && { preciseStrike: reroll }),
@@ -307,9 +344,9 @@ export function rollWarriorAttack(
     total: result.total + (followUpStrike?.roll ?? 0) + (zeal?.bonus ?? 0),
     critical: result.criticalBonus > 0,
     criticalBonus: result.criticalBonus,
-    weaponDice: result.leadingRolls.length + result.secondaryRolls.length,
+    weaponDice: result.weaponDice,
     ...(followUpStrike && { followUpStrike }),
     ...(trigger === "manual" && { followUpStrikePending: true as const }),
-    ...((echo || reroll || zeal || sureBlow || blow.discardedWeapon) && { warriorDice: details }),
+    ...((echo || reroll || zeal || sureBlow || blow.discardedWeapon || instinctiveAttack) && { warriorDice: details }),
   };
 }

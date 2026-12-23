@@ -15,7 +15,7 @@ function family(
     const [original, editorial, proposal] = text(grade);
     return {
       name: profileRuleNames[rule], rule, grade, cooldown, tags, original, editorial, proposal,
-      castTime: rule === "powerParry" || rule === "awareness" ? "Natychmiastowa" : "Standardowa",
+      castTime: rule === "powerParry" || rule === "awareness" || rule === "elusiveness" ? "Natychmiastowa" : "Standardowa",
       structuredRequirements: requirements(grade),
     };
   });
@@ -37,6 +37,30 @@ const weapons = "Dotyczy kości obu broni, także widmowych, bez kości obraże�
 const shot = "W tym jednym fizycznym strzale";
 const ranks = (grade: number) => grade === 1 ? "rangę" : "rangi";
 const signed = (n: number) => n > 0 ? "+" + n : n < 0 ? String(n) : "";
+
+const instinctiveAttackText = (grade: number) => "Wybierz kość broni lub obrażeń. Stawiasz daną kość na wartości równej randze kości"
+  + (grade > 1 ? "+" + (grade - 1) : "") + ". Tą kością nie można zadać obrażeń krytycznych.";
+
+export const priorityRanks: readonly WarriorManeuverReview[] = [
+  ...family("elusiveness", ["defensywa", "zręczność"], [0], () => [
+    "Dodaje modyfikator ze zręczności do uników na 3 tury.",
+    "Dodaj modyfikator ze zręczności do uników na 3 tury.",
+    "Raz na walkę zareaguj na atak objęty unikiem. Dodaj aktualną Zręczność z premią, bez modyfikatora testowego, do puli uników. Premia działa od tego ataku do końca trzeciej własnej tury, licząc trwającą własną turę.",
+  ], () => [
+    { kind: "ranked", group: "perks", targetKey: "Większy Refleks", value: 5 },
+    { kind: "ranked", group: "equipment", targetKey: "armor.lekka", value: 1 },
+  ]),
+  ...family("instinctiveAttack", ["ofensywa", "fechtunek"], [4, 4, 4], grade => [
+    instinctiveAttackText(grade),
+    instinctiveAttackText(grade),
+    "W jednym ataku fizycznym po Niewrażliwości i przed rzutem wybierz jedną kość broni lub obrażeń, także dodatkową lub widmową."
+      + " Zamiast rzutu ustaw wynik równy randze kości" + (grade > 1 ? " + " + (grade - 1) : "")
+      + ", najwyżej do maksymalnej liczby oczek. Wynik tej kości nie daje krytyka ani dubletu i nie podlega przerzutowi.",
+  ], grade => [
+    ...(grade > 1 ? [{ kind: "ranked", group: "maneuvers", targetKey: "Pewny Cios", value: 1 } as const] : []),
+    { kind: "ranked", group: "perks", targetKey: "Większy Fechtunek", value: grade + 1 },
+  ]),
+];
 
 export const profileRanks: readonly WarriorManeuverReview[] = [
   ...family("aimedShot", ["kusze", "łuki", "dystans", "ofensywa", "krytyk"], [4, 4], g => [

@@ -54,7 +54,7 @@ export function maneuverOmission(maneuver: ManeuverDefinition, snapshot?: Combat
     if (snapshot.attackKind !== "melee" || isUnarmedAttack(snapshot) || !offense || !chooseWeapon(offense))
       return "Rycerski Ruch wymaga ciosu wręcz z kością broni.";
   }
-  if (maneuver.warrior === "cunningMove" || maneuver.warrior === "powerParry" || maneuver.warrior === "awareness") return;
+  if (maneuver.warrior === "cunningMove" || maneuver.warrior === "powerParry" || maneuver.warrior === "awareness" || maneuver.warrior === "elusiveness") return;
   if (snapshot && isAttributeBlow(maneuver.warrior) && snapshot.attackKind !== "melee")
     return "Ten manewr wymaga ciosu wręcz.";
   if (snapshot && maneuver.warrior === "professionalStrike" && !isUnarmedAttack(snapshot))

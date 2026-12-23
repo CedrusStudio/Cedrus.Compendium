@@ -25,7 +25,8 @@ export type SavedPolicy =
 };
 
 /** Bump on simulation rule changes, independently of the result's JSON schema. */
-export const COMBAT_RULES_VERSION = "duel-18";
+export const COMBAT_RULES_VERSION = "duel-19";
+export const DUEL_18_RULES_VERSION = "duel-18";
 export const DUEL_17_RULES_VERSION = "duel-17";
 export const DUEL_16_RULES_VERSION = "duel-16";
 export const DUEL_15_RULES_VERSION = "duel-15";
@@ -42,7 +43,7 @@ export const DUEL_6_RULES_VERSION = "duel-6";
 /** Decision events, per-fight script cursors and paired studies started together in duel-13. */
 export function supportsDecisionReplay(version: unknown): boolean
 {
-  return version === COMBAT_RULES_VERSION || version === DUEL_17_RULES_VERSION || version === DUEL_16_RULES_VERSION || version === DUEL_15_RULES_VERSION || version === DUEL_14_RULES_VERSION || version === DUEL_13_RULES_VERSION;
+  return version === COMBAT_RULES_VERSION || version === DUEL_18_RULES_VERSION || version === DUEL_17_RULES_VERSION || version === DUEL_16_RULES_VERSION || version === DUEL_15_RULES_VERSION || version === DUEL_14_RULES_VERSION || version === DUEL_13_RULES_VERSION;
 }
 
 export type SavedSimulationConfiguration =

@@ -1,9 +1,35 @@
 # Controlled catalog migration and recovery
 
-**Status on December 23, 2026** — local rehearsal only. The [candidate](catalog-qualification.md)
-contains 76 pending content batches and one pending link plan. No production
+**Status on December 23, 2026** — local rehearsal only. The [qualification](catalog-qualification.md)
+had 76 pending content batches. The [consolidated review](catalog-review.md)
+has 77 pending batches for 1,494 content changes and retains the 486 link
+changes. Its three delta batches apply only to the qualified copy. Never
+append them to the consolidated batches. The [Dualista patch](warrior-data.md)
+is a separate offline proposal, outside both plans. No production
 write, review sign-off or deployment is authorized by this document.
 The sidecar perk file is private review evidence. Do not import it into Prisma.
+
+## Code and data checkpoints
+
+1. Review the branch against current main, run the app with the original
+   data and replay archived fights. Deploying application code must leave
+   the catalog and character records intact. A code rollback cannot undo a
+   later database change.
+2. On disposable copies compare the original and proposed views with the
+   same code. Check character access, the bestiary, Dualista's two pools,
+   the unchanged extra damage die, empty talents, maneuver descriptions,
+   replay and Designer import. Keep the two restricted cards out of any
+   preview without credentials. Block release on unexpected writes, lost
+   identifiers, access differences or unexplained replay drift.
+3. Before a separate data window, close stale Combat and Talents editors.
+   They submit whole arrays. Verify native restore in isolation, record
+   recovery time and require fresh preflight even after a successful local
+   rehearsal. Reopen editors with fresh data after verification.
+4. Any future Dualista change requires its own approved conditional update
+   and inverse, checking the card, offense and both weapon pools. Apply it
+   after the reviewed catalog and undo it before reversing the catalog.
+   Stop if any intervening edit is found. The offline JSON patch provides
+   evidence only. Keep the live card unchanged until that path is reviewed.
 
 ## Preflight
 
@@ -114,7 +140,14 @@ blindly or reset a journal to force a write.
 
 ## Local evidence
 
-An isolated loopback MongoDB test used 2,751 documents across 13 models
+The consolidated rehearsal used disposable MongoDB data, applied the 486
+link changes and 1,494 content changes, then tested the separate card
+change. An injected error after the card write left the catalog intact and
+the original pools in place. Reversing the card and the catalog restored
+the original application values. This used technical fixtures without
+owner sign-off. The JSON checks cannot establish BSON fidelity.
+
+For the earlier qualification, an isolated loopback MongoDB test used 2,751 documents across 13 models
 with character access keys removed. It rejected pending changes, forced a
 failure during link updates and checked that the transaction left no partial
 writes. Technical fixtures exercised the link and content paths, repeat

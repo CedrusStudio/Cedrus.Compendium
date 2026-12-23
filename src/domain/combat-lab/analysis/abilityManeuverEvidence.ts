@@ -276,6 +276,7 @@ export function maneuverEvidenceReader(
           reaction = frame;
           observe(frame, index, "reactive", event.kind);
           const receipts = {
+            "elusiveness-dodge-capacity": event.elusiveness?.dodge,
             "power-reduction-capacity": event.powerReduction,
             "awareness-immunity": event.awareness ? 1 : undefined,
             "cunning-reduction-capacity": event.cunningReduction,
@@ -310,6 +311,7 @@ export function maneuverEvidenceReader(
         if (dice?.zeal) report("zeal", dice.zeal.bonus > 0 ? "effect" : "limited");
         if (dice?.preciseStrike)
           report("preciseStrike", dice.preciseStrike.rerolls.some(roll => roll.kept !== roll.before) ? "effect" : "limited");
+        if (dice?.instinctiveAttack) report("instinctiveAttack");
         if (dice?.sureBlow)
           report("sureBlow", dice.sureBlow.kept !== dice.sureBlow.face || dice.sureBlow.criticalSuppressed ? "effect" : "limited");
         if (event.revenge !== undefined) report("revenge", event.revenge > 0 ? "effect" : "limited");

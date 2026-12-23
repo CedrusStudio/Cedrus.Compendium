@@ -31,6 +31,7 @@ import { declareKick, resolveBlowAdditions } from "./warriorBlow";
 import { tickRelentlessBlows } from "./warriorContests";
 import { declareAttributeBlow, type AttributeAddition } from "./attributeBlows";
 import { isProfileRule } from "./profileRules";
+import { advanceElusiveness } from "./elusiveness";
 import { isWarriorShot } from "./warriorShots";
 import type { ShotManeuver } from "./resolveRangedAttack";
 import { resolveShieldAttackKnockdown } from "./shieldAttack";
@@ -622,7 +623,7 @@ function tickControls(runtime: CombatantRuntime): void
 function tickBuffs(runtime: CombatantRuntime, log: CombatLogBuilder): void
 {
   runtime.activeBuffs = runtime.activeBuffs.filter(buff => {
-    if (buff.modeSlot || buff.roundEnd || --buff.remaining > 0) return true;
+    if (buff.modeSlot || buff.roundEnd || buff.elusiveness || --buff.remaining > 0) return true;
     if (buff.modeSource) log.push({ kind: "modeLifecycle", actorId: runtime.snapshot.id, modeSource: buff.modeSource,
       change: "effectExpired", effect: buff.profile.id, reason: "początek tury" });
     return false;
@@ -681,10 +682,12 @@ function finishTurn(actor: CombatantRuntime, round: number, log: CombatLogBuilde
   const determinationLeft = actor.snapshot.lethalRounds - actor.roundsDowned;
   syncStanceSuspension(actor, log);
   const expiredRiposte = endOpponentPerkTurn(actor);
+  const elusivenessExpired = advanceElusiveness(actor);
   log.push({
     kind: "turnEnd", round, actorId: actor.snapshot.id,
     ...(usingReserve && { determinationLeft }),
     ...(expiredRiposte && { expiredRiposte }),
+    ...(elusivenessExpired && { elusivenessExpired }),
   });
   if (usingReserve && determinationLeft <= 0)
   {

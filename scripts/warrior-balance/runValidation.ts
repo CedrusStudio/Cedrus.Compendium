@@ -80,7 +80,7 @@ function main()
     throw new Error("Choose a destination outside the W18 input directory.");
   const commit = revision();
   const inputs = pinned<{ profiles: WarriorProfile[]; rules: string }>(source, "inputs");
-  if (inputs.rules !== DUEL_14_RULES_VERSION || COMBAT_RULES_VERSION !== "duel-18") throw new Error("Unexpected rules.");
+  if (inputs.rules !== DUEL_14_RULES_VERSION || COMBAT_RULES_VERSION !== "duel-19") throw new Error("Unexpected rules.");
   type Cases = ReturnType<typeof measureCase>[];
   loadPlugins();
   const cases = comparisons(inputs.profiles, [...pinned<Cases>(source, "shortlist"), ...pinned<Cases>(source, "remaining")]);

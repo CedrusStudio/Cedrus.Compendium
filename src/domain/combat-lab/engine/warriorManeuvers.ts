@@ -3,7 +3,7 @@ import type { RankedRequirement, Requirement } from "@/domain/requirements/Requi
 import { requirementsEqual } from "@/domain/requirements/applyStructuredRequirement";
 import type { ManeuverDefinition } from "../effects/ManeuverDefinition";
 import { revisedWarriorManeuverDescription } from "./warriorManeuverDescriptions";
-import { profileRanks } from "./profileRanks";
+import { priorityRanks, profileRanks } from "./profileRanks";
 
 export type WarriorManeuverReview = Readonly<{
   name: string;
@@ -249,7 +249,7 @@ const catalogRanks = [
   ...warriorManeuverReviews, ...w9WarriorManeuverReviews, ...w10WarriorManeuverReviews, ...w12WarriorManeuverReviews,
 ];
 
-const currentRanks = [...catalogRanks, ...profileRanks];
+const currentRanks = [...catalogRanks, ...profileRanks, ...priorityRanks];
 
 function hasReviewedRequirements(maneuver: ManeuverDefinition, expected: readonly Requirement[] | undefined): boolean
 {

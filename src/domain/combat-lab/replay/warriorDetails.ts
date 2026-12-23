@@ -32,6 +32,12 @@ export function warriorDetails(event: CombatEvent): string
     const adjust = (n = 0) => n ? " " + (n > 0 ? "+" : "−") + Math.abs(n) : "";
     return ` · ${label} · ${skill}${adjust(modifier)} przeciw ${against}${adjust(event.warriorContest.defenderModifier)} · ${result}`;
   }
+  if (event.kind === "reaction" && event.elusiveness)
+  {
+    const { dodge, ownTurns } = event.elusiveness;
+    return ` · Zręczność ${dodge >= 0 ? "+" : ""}${dodge} do uników do końca ${ownTurns}. własnej tury`;
+  }
+  if (event.kind === "turnEnd" && event.elusivenessExpired) return " · Nieuchwytność wygasa";
   if (event.kind === "reaction" && event.awareness) return " · +1 Niewrażliwości do końca rundy";
   if (event.kind === "reaction" && event.powerReduction !== undefined)
     return ` · Siła +${event.powerReduction} do puli redukcji ogólnej do końca rundy`;
@@ -114,7 +120,9 @@ export function warriorDetails(event: CombatEvent): string
     parts.push(`${profileRuleNames[event.meleeManeuver.kind]} · ranga kości broni +${event.meleeManeuver.grade}`);
   const discarded = event.warriorDice?.discardedWeapon;
   if (discarded) parts.push(`Gniewne Natarcie · ${dieLabel(discarded)} · odrzucono ${discarded.face} z premią i krytykiem`);
-  const { echo, preciseStrike, zeal, sureBlow } = event.warriorDice ?? {};
+  const { echo, preciseStrike, zeal, sureBlow, instinctiveAttack } = event.warriorDice ?? {};
+  if (instinctiveAttack)
+    parts.push(`Instynktowny Atak · ${dieLabel(instinctiveAttack)} · ustawiono ${instinctiveAttack.face}, bez krytyka i przerzutu`);
   if (echo) parts.push(`Echo Ciosu · ${dieLabel(echo)} · ${echo.faces.join(" i ")} → ${echo.kept}`);
   if (preciseStrike)
   {

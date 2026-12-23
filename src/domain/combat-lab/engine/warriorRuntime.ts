@@ -19,7 +19,8 @@ import { expectedPiercingBonus } from "./piercingStrike";
 import { statEffectToProfile } from "../effects/statBuff";
 import { DISTANCE_ST, prepareRangedHitTest, rangedHitChance } from "./resolveRangedAttack";
 import { expectedOffenseDamage } from "./ai/expectedDamage";
-import { estimatedSureBlowGain } from "./sureBlow";
+import { estimatedInstinctiveAttackGain, estimatedSureBlowGain } from "./sureBlow";
+import { declareElusiveness, elusivenessValue } from "./elusiveness";
 
 type ManeuverAction = Extract<Action, { kind: "maneuver" }>;
 
@@ -53,8 +54,9 @@ export function prepareStrike(
   if (supplement?.warrior === "echo") dice.echo = true;
   if (supplement?.warrior === "zeal") dice.zeal = true;
   if (supplement?.warrior === "sureBlow" && actor.snapshot.attackKind === "melee") dice.sureBlow = true;
+  if (supplement?.warrior === "instinctiveAttack" && actor.snapshot.attackKind !== "rangedMagic") dice.instinctiveAttack = supplement.grade;
   if (rerolls.length) dice.preciseStrike = chooseReroll;
-  const warriorDice = dice.zeal || dice.echo || dice.preciseStrike || dice.sureBlow ? dice : undefined;
+  const warriorDice = dice.zeal || dice.echo || dice.preciseStrike || dice.sureBlow || dice.instinctiveAttack ? dice : undefined;
   const boxerPenalty = actor.boxerPenalty ?? 0;
   if (!guardPenalty && !boxerPenalty && !revenge && !contestBonus && !warriorDice) return;
   return { selectedReroll: () => reroll, revenge, guardPenalty, boxerPenalty,
@@ -101,6 +103,7 @@ export function warriorScore(
   }
   if (maneuver.warrior === "powerParry") return includeDefense ? powerParryValue(self) : 0;
   if (maneuver.warrior === "awareness") return includeDefense ? expectedTacticGain(self, opponent, "awareness") : 0;
+  if (maneuver.warrior === "elusiveness") return includeDefense ? elusivenessValue(self) : 0;
   if (isWarriorMelee(maneuver.warrior)) return expectedWarriorMeleeValue(self, opponent, maneuver.warrior, maneuver.grade);
   if (maneuver.warrior === "cunningMove") return includeDefense ? cunningValue(self) : 0;
   if (maneuver.warrior === "relentlessBlows" || maneuver.warrior === "feint" || maneuver.warrior === "trickKick")
@@ -118,6 +121,16 @@ export function warriorScore(
   if (maneuver.warrior === "revenge") return maneuver.grade;
   if (maneuver.warrior === "preciseStrike") return maneuver.grade;
   if (maneuver.warrior === "sureBlow") return estimatedSureBlowGain(self, opponent) ?? 0;
+  if (maneuver.warrior === "instinctiveAttack")
+  {
+    const gain = estimatedInstinctiveAttackGain(self, opponent, maneuver.grade) ?? 0;
+    if (self.snapshot.attackKind !== "rangedPhysical") return gain;
+    const test = prepareRangedHitTest(self.snapshot, opponent.snapshot, {
+      distanceST, shotReflex: activeShotReflex(opponent),
+      attackerBuffs: activeBuffProfiles(self, "rangedPhysical"), defenderBuffs: activeBuffProfiles(opponent),
+    });
+    return gain * rangedHitChance(test);
+  }
   const base = selectDefaultOffense(self.snapshot);
   if (!base) return 0;
   const attackerBuffs = activeBuffProfiles(self, self.snapshot.attackKind);
@@ -174,6 +187,7 @@ export function declareTailTuck(actor: CombatantRuntime, grade: number)
 /** Grow capacity without resetting the amounts already spent in the round. */
 export function declareDefense(actor: CombatantRuntime, maneuver: ManeuverDefinition, incomingUnarmed = false)
 {
+  if (maneuver.warrior === "elusiveness") return { elusiveness: declareElusiveness(actor) };
   if (maneuver.warrior === "powerParry")
   {
     const powerReduction = powerParryValue(actor);

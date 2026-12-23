@@ -1,0 +1,66 @@
+# Guarded warrior catalog review
+
+The offline review carries the verified December 23 qualification forward. It
+adds the 42 [profile study](warrior-profile-study.md) descriptions and four
+priority descriptions for Nieuchwytność I and Instynktowny Atak I–III. In
+each case the original export, qualified rehearsal and proposed text resolve
+to the same current engine rule. The description patches preserve prices,
+timing, requirements, existing effect lists and relationships.
+
+## Rehearse from the verified exports
+
+Run from the feature checkout using the installed dependencies and the
+[qualification inputs](catalog-qualification.md#reproduce-the-private-candidate).
+Set `$source` to the verified original export and `$qualified` to the
+qualification root that contains `complete.json`, `maneuvers.json` and
+`catalog/`. Set `$output` to an unused directory under a private, ignored
+backup folder outside both inputs.
+
+```powershell
+node --import ./scripts/ts-alias-hooks.mjs scripts/catalog-review/run.ts --source "$source" --qualified "$qualified" --out "$output"
+if ($LASTEXITCODE) { throw 'Incomplete catalog review' }
+```
+
+Require `complete.json` at the output root. The command verifies collection and
+evidence hashes, the earlier guarded batches and the link graph before and after
+the previous link plan. It applies the new descriptions in memory, compares
+all rows and verifies that the complete and delta journals restore their
+respective inputs, including the original graph and relationship order.
+The receipt records the commit, working-source checksum and Node version.
+On input or source drift, use a fresh destination after resolving the difference.
+
+- `diff.json` records each original, qualified and proposed description with
+  the corresponding guarded content hashes and the recognized rule.
+- `triage.json` retains the 66 ranks from the previous review, ordered by
+  distinct direct assignments on the 54-card warrior cohort. Each manual entry
+  records the rule, model or scope question that still blocks it. The two
+  priority ranks in the queue account for nine assignments and now resolve
+  through the engine. The other Instynktowny Atak grades are included in the
+  guarded candidate for consistency within that family. The 66 ranks account
+  for 103 assignments on 30 cards, with 64 ranks still manual.
+- `catalog/rehearsal/` holds the prospective read view. All collections except
+  Maneuver retain the qualified file bytes. `catalog/pending/` holds batches
+  based on the verified original export. A description already changed by an
+  earlier batch is replaced within its existing rank patch after verifying the
+  intermediate value. `migration.json` retains the earlier link plan and gives
+  the consolidated content order and reverse rollback order.
+- `delta/pending/` holds description-only batches for the exact qualified
+  rehearsal. Its plan binds those batches to the qualified input hashes. Use
+  one base for a rehearsal and honor its corresponding apply and rollback
+  order. The consolidated and delta paths produce the same prospective view.
+
+The verified rehearsal yields 77 consolidated batches with 1,494 content
+rows and 486 existing link rows. The delta contains 46 descriptions in three
+batches. Both content and application decisions remain pending. The
+[controlled migration and recovery procedure](catalog-migration.md) governs
+any later database operation and its authorization. Keep evidence, exports
+and journals in private ignored storage.
+
+## Checks
+
+```powershell
+node node_modules/vitest/vitest.mjs run src/__tests__/scripts/catalogReview.test.ts
+```
+
+The focused checks cover overlapping patch fields, exact source guards,
+projection compatibility, both rollback bases and direct-assignment counting.

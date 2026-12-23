@@ -1052,6 +1052,11 @@
               "type": "paragraph",
               "id": "paragraph-profile-1",
               "content": "**Siłowa Parada** raz na walkę zwiększa pozostałą pulę redukcji ogólnej o dodatnią Siłę wraz z premią, bez modyfikatora testowego. Możesz zareagować na atak objęty tą redukcją. **Świadomość Otoczenia I–III** daje 1 Niewrażliwości. Obie reakcje działają od właśnie rozliczanego ataku do końca bieżącej rundy. Wymagania sprzętowe dotyczą nauki."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-elusiveness",
+              "content": "**Nieuchwytność I** raz na walkę dodaje do puli uników aktualną Zręczność z premią, bez modyfikatora testowego. Ustal wartość w chwili reakcji. Działa od bieżącego ataku do końca trzeciej własnej tury. Jeżeli reagujesz we własnej turze, wlicz ją jako pierwszą. Jeżeli reagujesz po swojej turze, liczenie zaczniesz od następnej. Lekki pancerz jest wymagany przy nauce."
             }
           ]
         },
@@ -1066,6 +1071,11 @@
               "type": "paragraph",
               "id": "paragraph-1",
               "content": "**Pewny Cios** raz na walkę dołączasz do ataku wręcz, także pięścią. Po odjęciu kości, przed rzutem, wybierz jedną kość broni lub obrażeń. Może być widmowa albo dodatkowa. Po przerzutach porównaj jej wynik z rangą kości. Gdy wynik jest równy randze lub niższy, przyjmij rangę i pomiń krytyk tylko tej kości. Na k8 wyniki 1–4 dają 4. Inne kości zachowują swoje krytyki."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-instinctive-attack",
+              "content": "**Instynktowny Atak I–III** dołączasz do jednego ataku fizycznego, również strzału lub uderzenia pięścią. Po rozliczeniu Niewrażliwości, przed rzutem, wybierz jedną pozostałą kość broni lub obrażeń, także widmową albo dodatkową. Zamiast rzucać, ustaw ją na rangę kości powiększoną odpowiednio o 0, 1 albo 2, najwyżej do największej ścianki. Na k8 w II randze ustawiasz 5, na k2 w III randze ustawiasz 2. Ta kość nie może zadać krytyka, utworzyć dubletu dla Ciosu za ciosem ani zostać przerzucona."
             },
             {
               "type": "paragraph",

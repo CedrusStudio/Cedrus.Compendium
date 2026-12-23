@@ -3,7 +3,7 @@ import type { ManeuverDefinition } from "@/domain/combat-lab/effects/ManeuverDef
 import type { DamageType, ForbiddenActionKind } from "@/domain/combat-lab/effects/Effect";
 import { canTradeArmor, knightWeapon } from "./warriorTactics";
 import { bypassesDefense } from "@/domain/characters/combat/DefenseResolution";
-import { canChooseSureBlow } from "./sureBlow";
+import { canChooseSureBlow, estimatedInstinctiveAttackGain } from "./sureBlow";
 import { isAttributeBlow, powerParryValue } from "./attributeBlows";
 import { canUseWarriorMelee, isWarriorMelee } from "./warriorMelee";
 import { isWarriorShot } from "./warriorShots";
@@ -77,6 +77,7 @@ export function availableProactiveManeuvers(runtime: CombatantRuntime, opponent?
         && runtime.snapshot.attackKind !== "melee") continue;
       if (marker === "relentlessBlows" && (!opponent || !canUseRelentlessBlows(runtime, opponent))) continue;
       if (marker === "sureBlow" && !canChooseSureBlow(runtime, opponent)) continue;
+      if (marker === "instinctiveAttack" && estimatedInstinctiveAttackGain(runtime, opponent, maneuver.grade) === undefined) continue;
       if ((marker === "echo" || marker === "zeal") && !hasDamageDie(runtime)) continue;
       if (maneuver.warrior === "revenge" && (!opponent || !runtime.hurtBy?.has(opponent.snapshot.id))) continue;
     }
@@ -151,6 +152,7 @@ export function availableReactiveManeuvers(runtime: CombatantRuntime, window?: R
   {
     if (maneuver.warrior === "boxerGuard" && (!unarmed || window !== "zwyczajne" ||
       martialValue(effectiveSkills(runtime.snapshot.skills, activeBuffProfiles(runtime)).attributes.martialArt) <= 0)) continue;
+    if (maneuver.warrior === "elusiveness" && window && window !== "zwyczajne") continue;
     if (maneuver.warrior === "powerParry" &&
       (powerParryValue(runtime) <= 0 || (window && window !== "shot" && bypassesDefense(window)))) continue;
     if (maneuver.warrior === "cunningMove" &&

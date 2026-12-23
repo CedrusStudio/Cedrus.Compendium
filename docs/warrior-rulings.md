@@ -7,6 +7,19 @@ changes, update its chapter, the relevant row here, its example and its test
 in the same change. A different simulation result also needs a replay decision.
 Keep the original catalog description and any proposal separately reviewable.
 
+## Priority review
+
+- [Dualista and Balance](warrior-data.md). The proposed split preserves
+  the three weapon dice and their modifiers. No new talent is inferred.
+- [Nieuchwytność and Instynktowny Atak](warrior-priority.md). Count three
+  own turns for the dodge capacity. A placed face contributes to damage
+  but cannot trigger a critical, a natural double or a reroll. The report
+  distinguishes capacity from a resolved die placement. Neither observation
+  measures a counterfactual change in HP.
+- [Remaining rank decisions](catalog-review.md). Keep the 64 unresolved
+  warrior ranks manual. See the [recovery procedure](catalog-migration.md)
+  before any data operation.
+
 ## Profile decisions
 
 Use the [profile review](warrior-profiles.md) to choose an attack and equipment.

@@ -1,5 +1,5 @@
 /** Additional snapshot-only projections introduced with duel-18. */
-export const profileRuleNames = {
+export const duel18ProfileRuleNames = {
   heavyBlow: "Ciężki Cios",
   shatter: "Roztrzaskanie",
   barrage: "Grad Ciosów",
@@ -22,7 +22,19 @@ export const profileRuleNames = {
   awareness: "Świadomość Otoczenia",
 } as const;
 
+export const priorityRuleNames = {
+  elusiveness: "Nieuchwytność",
+  instinctiveAttack: "Instynktowny Atak",
+} as const;
+
+export const profileRuleNames = { ...duel18ProfileRuleNames, ...priorityRuleNames };
+
 export type ProfileRule = keyof typeof profileRuleNames;
+
+export function isPriorityRule(rule: string | undefined): rule is keyof typeof priorityRuleNames
+{
+  return rule !== undefined && Object.hasOwn(priorityRuleNames, rule);
+}
 
 export function isProfileRule(rule: string | undefined): rule is ProfileRule
 {

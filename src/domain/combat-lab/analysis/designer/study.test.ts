@@ -69,7 +69,7 @@ describe("paired design studies", () =>
     expect(study.variant.a.maneuvers[0].cost).toEqual(second.cost);
   });
 
-  it.each(["duel-13", "duel-14", "duel-15", "duel-16", "duel-17", "duel-18"])("keeps %s receipts frozen and accepts the nested amount of a healing effect", version =>
+  it.each(["duel-13", "duel-14", "duel-15", "duel-16", "duel-17", "duel-18", "duel-19"])("keeps %s receipts frozen and accepts the nested amount of a healing effect", version =>
   {
     const healer = structuredClone(subject);
     healer.maneuvers[0].effects = [{ type: "heal", amount: { amount: 1, grade: 3, bonus: 2 } }];
