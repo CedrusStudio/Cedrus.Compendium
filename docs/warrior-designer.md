@@ -13,6 +13,16 @@ inspect individual ranks or jump to their events. The price panel counts
 declarations by fighter and maneuver ID. A strategy may avoid one move
 entirely or spend its action without a confirmed effect.
 
+## Reading prices in W18
+
+In **Cena manewrów**, check each move against the control without either
+move. Read the gain and gain per listed price separately in A and B.
+The control also changes seats. A warning marks a reversal, a tie,
+a disappearing benefit or insufficient use evidence. The trace in this
+view covers seat A. A missing warning cannot establish a fair price.
+The [offline price study](warrior-prices.md) checks both seats across
+several strategies and rivals.
+
 ## Replay checks in W16
 
 Designer imports frozen `duel-13` and `duel-14` comparisons. Both arms

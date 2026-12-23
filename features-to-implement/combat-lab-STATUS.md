@@ -78,6 +78,10 @@ analizatorów i zapisanych biegów prowadzi `/combat-lab`.
   pominięte reguły i przejście ze zdolności do zdarzenia w walce.
   Projektant osobno liczy deklaracje, zmianę puli obrony, koszt i efekt.
   Podgląd korekt powiązań działa na lokalnym eksporcie.
+- [W18](../docs/warrior-prices.md) porównuje dostępność dwóch manewrów
+  z walką bez obu. Projektant pokazuje zysk i wynik po zamianie miejsc.
+  [Mapa weryfikacji W1–W18](../docs/warrior-verification.md) oddziela
+  kontrolę pojedynków od decyzji o danych, cenach i wdrożeniu.
 - [Kontrole deweloperskie](../docs/development.md#verification) opisują dobór
   testów. [Testy przeglądarkowe](../e2e/README.md) obejmują analizatory po
   nawigacji i rzeczywisty worker z kontrolowanym API.

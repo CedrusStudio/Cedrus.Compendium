@@ -136,7 +136,9 @@ timings do not measure physical device performance.
 
 [W17](warrior-ability-review.md) checks broken and duplicate references
 and connects the picker to combat evidence. Its correction preview
-remains unapplied. Use reviewed warrior pairs for W18 balance work.
+remains unapplied. [W18](warrior-prices.md) checks price comparisons on the same export.
+The two large gaps narrowed under longer limits. Review the timing of
+Guard and define the encounter objective before changing prices.
 Next test a two-on-two scenario with one shared attack,
 independent defense ledgers and a shared round clock. Add distance and
 movement when a decision changes with the target's position. Choose

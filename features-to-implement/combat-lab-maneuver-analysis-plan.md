@@ -87,11 +87,12 @@ Z próbek widać cztery poziomy specyficzności — i granicę, za którą odpus
    [walidacją efektów](../scripts/README.md#effect-authoring-validation). Do
    zmiany partii przygotuj i zatwierdź pakiet zmian z ID, rangą i skrótami
    wartości zgodnie z [procedurą zapisu partii](../scripts/README.md#guarded-content-change-sets).
-4. Po zatwierdzonej partii sprawdź liczbę rekordów zmapowanych, w kolejce i
+4. Zapisany efekt może wymagać pominięcia w pojedynku. Sprawdź również
+   [zakres działania](../docs/warrior-ability-review.md#inspect-a-character) w wybranym profilu.
+   Po zatwierdzonej partii sprawdź liczbę rekordów zmapowanych, w kolejce i
    niesymulowalnych. Raportuj pokrycie według rekordów i unikalnych nazw
    poleceniem `npm run maneuver-coverage` opisanym w
-   [diagnostyce](../scripts/README.md#diagnostyka). Te liczby opisują dane
-   w katalogu. Pozycja z zapisanym efektem może wymagać pominięcia w pojedynku.
+   [diagnostyce](../scripts/README.md#diagnostyka).
 
 ---
 

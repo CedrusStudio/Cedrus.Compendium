@@ -9,57 +9,30 @@ Kolejność realizacji ustala właściciel produktu.
 
 ### Wojownicy i Combat Lab
 
-[Plan W11–W16](features-to-implement/warriors-w11-w16.md) ustala kolejność prac,
-pytania projektowe i warunki zakończenia. [Rejestr rozstrzygnięć](docs/warrior-rulings.md)
-łączy podręcznik z kartą, symulacją i kontrolami. [Status Combat Lab](features-to-implement/combat-lab-STATUS.md)
-prowadzi do funkcji i procedur ich sprawdzania.
+[Mapa weryfikacji W1–W18](docs/warrior-verification.md) prowadzi od zasad
+i normalizacji opisów przez silnik po narzędzia projektanta. Szczegóły
+zawierają [rejestr rozstrzygnięć](docs/warrior-rulings.md), [plan W11–W16](features-to-implement/warriors-w11-w16.md)
+i [status Combat Lab](features-to-implement/combat-lab-STATUS.md).
 
-Po manewrach i postawach W2
-[etap W3](docs/warrior-description-standard.md#w3-perk-review) obejmuje rozliczanie
-Większego Fechtunku i Skupienia na Broni. Propozycje zmian opisów atutów czekają
-na osobne zatwierdzenie. [Etap W4](docs/warrior-round.md) ujednolica rozliczanie
-rundy i obrony na karcie oraz w Combat Lab. [Etap W5](docs/warrior-round.md#complex-rules-and-coverage)
-pokazuje zakres symulacji złożonych zasad. Ręcznego rozliczenia nadal wymagają
-m.in. premie po testach wymuszonych przez przeciwnika, osłony i efekty grupowe.
-[W6](docs/warrior-balance.md) porównuje postawy III rangi przy ochronie 2 i 6.
-Przewaga zmienia stronę wraz z ochroną. Rekomendacja dla tej próby to utrzymanie
-obu cen. [W7](docs/warrior-sources.md) pokazuje, jak błędne podzielenie ciosu
-zawyża skuteczność obrony. Dla nowych pojedynków Lab poprawia lub pomija
-sprawdzone stare efekty. [W8](docs/warrior-maneuvers.md) dodaje 12 rang
-pięciu manewrów. [W9](docs/warrior-tactics.md) dodaje siedem rang do pojedynków
-oraz osobny kalkulator Zamaszystego Ciosu dla 2–4 celów. [W10](docs/warrior-equipment.md)
-dodaje 11 rang związanych z wyposażeniem i walką bez broni oraz obsługę
-obalenia. Na wspólnym profilu wręcz bez szponów Lab obsługuje 210 z 598
-przypisań z kopii W1, z tarczą 252. Przy ciężkiej zbroi z 10 punktami
-ochrony, tarczy i przeciwniku bez broni kwalifikuje się 277 przypisań.
-Dwa arkusze mają łącznie trzy odwołania do brakujących manewrów.
-W11 porządkuje rozliczanie walki bez broni, puli akcji i obalenia.
-Kontrola kopii W1 wykazała, że wszystkie 54 karty wojowników mają puste listy
-talentów. Przed oceną siły Ataku Tarczą sprawdź wariant z talentem i bez niego.
-Brakujące odwołania wymagają ustalenia źródeł. Zmiany w katalogu, odbiór
-na sesji z graczami i wdrożenie pozostają otwarte.
+**Bieżąca decyzja.** [W18](docs/warrior-prices.md) nie daje podstaw do
+zbiorczej zmiany cen. W dwóch wyrównanych zestawieniach przewaga ataku
+nad Gardą przekraczała 10 p.p. po ośmiu rundach i spadła poniżej 0,3 p.p.
+po szesnastu. Sprawdź moment użycia Gardy i rozdziel ocenę tempa walki,
+eliminacji oraz prowadzenia na PŻ.
+[Projektant](docs/warrior-designer.md) pozwala odtworzyć wynik i sprawdzić
+korzyść z zakupu po zamianie miejsc.
 
-[W12](docs/warrior-combinations.md) dodaje 14 rang w ośmiu rodzinach,
-w tym łączenie Finty z Podstępnym Kopnięciem oraz dwa sposoby celowania.
-Na tym samym profilu co w W10 liczba kwalifikujących się przypisań
-wzrosła z 210 do 240 bez tarczy, a z 277 do 307 przy obu deklaracjach
-wyposażenia i przeciwniku bez broni.
-
-[W13](docs/warrior-modes.md) rozdziela wpisane wartości i efekty postaw,
-stanów oraz atutów warunkowych. Na kopii W1 odwzorowuje 71 z 83 przypisań
-postaw wojowników. [W14](docs/warrior-decisions.md) pozwala prześledzić wybór
-i koszt reakcji w powtórce. Porównanie sześciu strategii uwzględnia zamianę
-stron i obie kolejności inicjatywy. [Projektant W15](docs/warrior-designer.md)
-pozwala porównać kopie postaci, dojść od wykresu do różnicy w dziennikach
-i odtworzyć wynik z pliku. Zakończono lokalną próbę techniczną.
-[Kwalifikacja W16](features-to-implement/warriors-w11-w16.md#w16)
-obejmuje audyt aktualnej kopii, testy reguł `duel-14` i próbę wycofania 47 opisów.
-[Osobne decyzje o zasadach, danych i wdrożeniu](docs/warrior-qualification.md)
-pozostają po stronie właściciela.
-
-[W17](docs/warrior-ability-review.md) pokazuje braki na kartach oraz ślady
-użycia zdolności w powtórce i Projektancie. Podgląd korekt pozostaje lokalny.
-W18 ma sprawdzić balans na zweryfikowanych parach wojowników.
+1. Zamknij lokalną kontrolę obsługiwanego zakresu pojedynków. Przy
+   przeglądzie wspólnej gałęzi sprawdź różnice względem bieżącego main,
+   testy historycznych powtórek i przypadki z mapy weryfikacji.
+2. Oddzielnie oceń [47 propozycji opisów](docs/warrior-qualification.md)
+   oraz [powiązania kart](docs/warrior-ability-review.md). Historyczne
+   identyfikatory wszystkich 20 brakujących rang wojowników rozpoznano.
+   Zamierzone przypisania i premie wpisane w profile wymagają oceny.
+   Żadna próba nie zatwierdza zapisu w katalogu ani wdrożenia.
+3. Po przeglądzie pojedynków sprawdź 2 na 2, następnie ruch i zasięg,
+   potem potwory w konkretnym spotkaniu. Kalibracja trudności wymaga
+   rozegranych spotkań. Rozszerzenie magii pozostaje dalszym zadaniem.
 
 ### Pozostałe prace produktowe
 

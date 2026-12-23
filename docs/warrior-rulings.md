@@ -1,7 +1,7 @@
 # Warrior rulings and simulation boundaries
 
 Use the [combat chapter](../public/data/rulebook/system-walki.json) for play and
-the [W11–W16 plan](../features-to-implement/warriors-w11-w16.md) for open work.
+the [verification map](warrior-verification.md) for review and open work.
 This register records decisions that affect more than one surface. When a rule
 changes, update its chapter, the relevant row here, its example and its test
 in the same change. A different simulation result also needs a replay decision.

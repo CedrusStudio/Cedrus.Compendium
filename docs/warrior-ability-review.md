@@ -115,8 +115,9 @@ Removing trials with a broken direct link on either card leaves 15
 of those 26 for initial inspection. This selection favors observable
 effects and cannot estimate the average value of a move.
 
-## Before W18
+## Inputs to W18
 
+See [the W18 findings](warrior-prices.md#findings-and-recommendation).
 Select fighter pairs with a documented equipment profile and reviewed
 assignments. Separate uncertain builds. For price comparisons, verify
 both maneuvers were declared, identify what the trace can establish,

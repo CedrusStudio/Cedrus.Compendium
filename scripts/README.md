@@ -385,6 +385,41 @@ private. Use a new directory after an interrupted run.
 * Both reviews remain pending. See the [W16 decision record](../docs/warrior-qualification.md)
   before starting the [guarded change procedure](#guarded-content-change-sets).
 
+## Offline warrior price study (W18)
+
+Use the [fixed protocol and findings](../docs/warrior-prices.md). This
+runner requires the verified W16 reference export, the original Node
+toolchain and a clean, committed checkout of the study code. Run from
+the Compendium worktree with a new private destination outside the
+export. Use a second fresh directory to check reproduction.
+
+```powershell
+$revision = git rev-parse HEAD
+npm run study-warrior-prices -- --current "$current" --out "$output"
+if ($LASTEXITCODE) { throw 'Incomplete W18 study' }
+$run = Get-Content -Raw (Join-Path $output 'inputs.json') | ConvertFrom-Json -Depth 100
+if ($run.commit -ne $revision) { throw 'Study revision differs' }
+Get-Content (Join-Path $output 'completed.json')
+```
+
+The [runner](warrior-balance/runPrices.ts) checks fingerprints for all
+23 input files, reconstructs the W17 selection, and schedules up to
+four local workers. It opens no database connection. Preserve partial
+runs as failed attempts. Only a run with `completed.json` is complete.
+The command covers the main panel and both unarmed checks. The separate
+competitive follow-up and [round limit check](../docs/warrior-prices.md#does-the-round-limit-change-the-comparison)
+use the selection and seeds in the protocol.
+
+Keep `inputs.json` and every result private. They contain frozen combat
+profiles, names or local identifiers. `shortlist.json` contains both
+passes for the 15 selected cases. `remaining.json` contains the other
+74 screens. `guards.json` covers the separate guard check. File order
+is deterministic. Compare SHA-256 values across runs of the same
+revision and runtime. In each context the first bit of `winsBySeed`
+corresponds to the first seed. Only a subject elimination win is 1.
+The numerical gates omit data-quality and trigger review. Check
+`affected`, profile flags, costs and use counts separately.
+
 ## Offline relationship review (W17)
 
 Use a checkout containing the [pinned catalog revisions](warrior-review/relationship-history.ts)
