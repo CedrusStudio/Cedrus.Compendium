@@ -60,6 +60,27 @@ export type CombatantSelection =
   state?: SnapshotMode;
 };
 
+function uniqueDirectAbilities<T extends { id: string }>(abilities: T[], linkedIds: readonly string[] | undefined): T[]
+{
+  if (!linkedIds) return abilities;
+  const available = new Set(linkedIds);
+  return abilities.filter(ability => available.delete(ability.id));
+}
+
+/** The duel can use each resolved direct rank once. Keep the editor's projection intact. */
+export function duelCardAbilities(character: Character): Character
+{
+  const { duelMembership, membershipSnapshot } = character;
+  if (!duelMembership || !membershipSnapshot) return character;
+  return {
+    ...character,
+    maneuvers: uniqueDirectAbilities(character.maneuvers, duelMembership.maneuvers && membershipSnapshot.maneuversIds),
+    perks: uniqueDirectAbilities(character.perks, duelMembership.perks && membershipSnapshot.perksIds),
+    stances: uniqueDirectAbilities(character.stances, duelMembership.stances && membershipSnapshot.stancesIds),
+    states: uniqueDirectAbilities(character.states, duelMembership.states && membershipSnapshot.statesIds),
+  };
+}
+
 export function createSelection(characterId: string, characterName: string): CombatantSelection
 {
   return { characterId, characterName, attackKind: "melee", activeBuffProfileIds: [], extraBuffProfiles: [] };
@@ -75,7 +96,7 @@ export function buildSnapshotFromSelection(character: Character, selection: Comb
 {
   const sameCharacter = selection.characterId === character.id;
   const knightWeapon = selection.knightWeapon?.offenseId === selection.offenseId ? selection.knightWeapon?.weapon : undefined;
-  const snapshot = toCombatantSnapshot(character, {
+  const snapshot = toCombatantSnapshot(duelCardAbilities(character), {
     attackKind: selection.attackKind,
     offenseId: selection.offenseId,
     focusOffenseId: sameCharacter ? selection.focusOffenseId : undefined,

@@ -385,6 +385,38 @@ private. Use a new directory after an interrupted run.
 * Both reviews remain pending. See the [W16 decision record](../docs/warrior-qualification.md)
   before starting the [guarded change procedure](#guarded-content-change-sets).
 
+## Offline relationship review (W17)
+
+Use a checkout containing the [pinned catalog revisions](warrior-review/relationship-history.ts)
+and a complete local export as in W16. Set `$output` to a new private
+directory outside the export. Verify that the checkout matches the
+recorded source revision. Both commands work offline.
+
+```powershell
+$revision = git rev-parse HEAD
+npm run qualify-warriors -- --relationships --current "$current" --source-revision "$revision" --out "$output"
+if ($LASTEXITCODE) { throw 'Relationship review failed' }
+$preview = Join-Path $output 'relationship-preview.json'
+npm run qualify-warriors -- --check-relationship-preview "$preview" --current "$current" --source-revision "$revision"
+if ($LASTEXITCODE) { throw 'Review a new preview before proceeding' }
+```
+
+- `relationship-summary.json` contains totals and input fingerprints.
+- `relationship-details.json` contains private reference IDs and
+  historical rank evidence. It does not contain whole character records.
+- `relationship-preview.json` groups proposed ordered ID arrays by field
+  and record, including preconditions and counterpart fingerprints.
+  Recompute it after any change. An obsolete ID must still be absent and
+  its current same-name, same-grade counterpart must still be unique and
+  already assigned. Row hashes alone cannot establish those conditions.
+
+The check regenerates the entire preview in memory. An unavailable
+history revision, mismatched input or modified proposal blocks review.
+A successful check covers the supplied export only. See [the findings
+and scope](../docs/warrior-ability-review.md#offline-findings).
+These files cannot be applied through the content change sets below.
+No command here writes character data or opens a database connection.
+
 ## Guarded content change sets
 
 The maintained write path covers `description`, `effects`, `simulatable` and

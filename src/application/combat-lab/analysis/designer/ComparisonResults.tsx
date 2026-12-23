@@ -11,11 +11,14 @@ import type { SavedSimulationConfiguration } from "@/domain/combat-lab/persisten
 import type { ManeuverUse } from "@/domain/combat-lab/simulation/RawResult";
 import { Card } from "@/ui/card";
 import { cn } from "@/lib/utils";
+import type { Study } from "@/domain/combat-lab/analysis/designer/study";
+import { AbilitySeriesPanel, type SampleLink } from "./AbilitySeriesPanel";
 import { ComparisonReplay } from "./ComparisonReplay";
 
 type ComparisonResultsProps = {
   baseline: SavedSimulationConfiguration;
   variant: SavedSimulationConfiguration;
+  evidence?: Study["evidence"];
   result: PairedComparisonResult;
   labels: readonly [string, string];
 };
@@ -41,12 +44,13 @@ const percent = new Intl.NumberFormat("pl-PL", { style: "percent", maximumFracti
 const seriesNames = ["Baza", "Wariant"] as const;
 const seriesColors = ["bg-chart-1", "bg-chart-2"] as const;
 
-export function ComparisonResults({ baseline, variant, result, labels }: ComparisonResultsProps)
+export function ComparisonResults({ baseline, variant, result, labels, evidence }: ComparisonResultsProps)
 {
   const titleId = useId();
   const replayId = useId();
   const replayHeading = useRef<HTMLHeadingElement>(null);
   const [selectedSeed, setSelectedSeed] = useState<number>();
+  const [sample, setSample] = useState<SampleLink>();
   const { pairs } = result;
   const seed = selectedSeed !== undefined && pairs.some(pair => pair.seed === selectedSeed)
     ? selectedSeed : undefined;
@@ -68,6 +72,7 @@ export function ComparisonResults({ baseline, variant, result, labels }: Compari
   }));
   const showReplay = (matchingSeed: number) =>
   {
+    setSample(undefined);
     setSelectedSeed(matchingSeed);
     replayHeading.current?.focus();
   };
@@ -91,6 +96,9 @@ export function ComparisonResults({ baseline, variant, result, labels }: Compari
           <ArrowDown aria-hidden="true" className="size-3.5 shrink-0" />
         </a>
       </div>
+
+      {evidence && <AbilitySeriesPanel baseline={baseline} variant={variant} evidence={evidence} count={pairs.length}
+        onSample={link => { showReplay(link.seed); setSample(link); }} />}
 
       <ul className="grid gap-2 sm:grid-cols-2" aria-label="Próby w porównaniu">
         {[baseline, variant].map((configuration, index) => (
@@ -138,7 +146,8 @@ export function ComparisonResults({ baseline, variant, result, labels }: Compari
         labels={labels}
         pairs={pairs}
         seed={seed}
-        onChooseSeed={setSelectedSeed}
+        sample={sample}
+        onChooseSeed={next => { setSelectedSeed(next); setSample(undefined); }}
       />
     </section>
   );

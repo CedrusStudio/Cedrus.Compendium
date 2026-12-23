@@ -4,6 +4,8 @@ import { useRef, useState } from "react";
 import { ArrowLeft, FileUp, Play } from "lucide-react";
 import { Button } from "@/common/components/ui/button";
 import { Input } from "@/common/components/ui/input";
+import type { DuelMembership } from "@/domain/characters/characterMembership";
+import { CombatantPreflight } from "../../builder/CombatantPreflight";
 import { PolicySelect } from "../../builder/PolicySelect";
 import { designerExamples } from "@/domain/combat-lab/analysis/designer/examples";
 import { comparisonManeuvers, type VariantChange } from "@/domain/combat-lab/analysis/designer/variants";
@@ -17,6 +19,7 @@ import { ParticipantPicker, VariantFields, type Changes } from "./VariantFields"
 export type DesignerRoster = {
   source: DesignerInput["source"];
   entries: CombatantSnapshot[];
+  memberships?: ReadonlyMap<string, DuelMembership | undefined>;
   policy: string;
   count: number;
 };
@@ -53,7 +56,7 @@ export function DesignerPanel({ roster, onBack }: { roster?: DesignerRoster; onB
   const samePrice = eligible.filter(m => m !== first && m.price === first.price);
   const second = samePrice.find(m => m.id === changes.secondId) ?? samePrice[0];
 
-  function readForm(): DesignerInput
+  function readForm()
   {
     if (kind === "archetype" && !replacement)
       throw new Error("Dodaj do zestawienia dwa archetypy i wspólnego przeciwnika.");
@@ -72,14 +75,19 @@ export function DesignerPanel({ roster, onBack }: { roster?: DesignerRoster; onB
       subject, opponent, change, policyA, policyB, source: roster?.source ?? "examples",
       count: +count, seedStart: +seed, maxRounds: +limit,
     } satisfies DesignerInput;
-    prepareStudy(input);
-    return input;
+    return prepareStudy(input);
   }
 
-  let input: DesignerInput | undefined;
+  let plan: ReturnType<typeof prepareStudy> | undefined;
   let issue = "";
-  try { input = readForm(); }
+  try { plan = readForm(); }
   catch (cause) { issue = cause instanceof Error ? cause.message : "Sprawdź dane wariantów."; }
+
+  const input = plan?.input;
+  const inspections = plan && (kind === "archetype" || kind === "maneuvers") ? [
+    { label: "Baza", ...plan.baseline, cardId: subject.id },
+    { label: "Wariant", ...plan.variant, cardId: kind === "archetype" ? replacement.id : subject.id },
+  ] : [{ label: "Karty", a: subject, b: opponent, cardId: subject.id }];
 
   return (
     <section className="min-w-0 space-y-5 [overflow-wrap:anywhere]" aria-label="Projektant pojedynków">
@@ -121,6 +129,25 @@ export function DesignerPanel({ roster, onBack }: { roster?: DesignerRoster; onB
             <PolicySelect label="Strategia obu wariantów" value={policyA} onChange={setPolicyA} />
             <PolicySelect label="Strategia przeciwnika" value={policyB} onChange={setPolicyB} />
           </div>
+          {roster && (
+            <details className="space-y-2 text-sm">
+              <summary className="cursor-pointer font-medium">Sprawdź karty przed porównaniem</summary>
+              <p>Przypisania odzwierciedlają stan kart przy tworzeniu zestawienia.
+                {kind === "maneuvers" && " W próbie ceny każda wersja zachowuje jeden z dwóch porównywanych manewrów."}</p>
+              {inspections.map(({ label, a, b, cardId }) => (
+                <div key={label} className="grid gap-3 md:grid-cols-2">
+                  <div className="min-w-0">
+                    <strong>{label} · A · {a.name}</strong>
+                    <CombatantPreflight snapshot={a} opponent={b} membership={roster.memberships?.get(cardId)} />
+                  </div>
+                  <div className="min-w-0">
+                    <strong>{label} · B · {b.name}</strong>
+                    <CombatantPreflight snapshot={b} opponent={a} membership={roster.memberships?.get(b.id)} />
+                  </div>
+                </div>
+              ))}
+            </details>
+          )}
         </fieldset>
         <div className="mt-4 flex flex-wrap items-center gap-3">
           {running ? <Button onClick={cancel} variant="outline">Przerwij obliczenia</Button>

@@ -74,6 +74,10 @@ analizatorów i zapisanych biegów prowadzi `/combat-lab`.
   automatyczne od częściowych i ręcznych. Projektant sprawdza kompletność
   profili i odtwarza porównania `duel-13` oraz `duel-14` według zapisanej wersji.
   Próba zmiany i wycofania opisów odbyła się wyłącznie w izolacji.
+- [Przegląd W17](../docs/warrior-ability-review.md) obejmuje przypisania,
+  pominięte reguły i przejście ze zdolności do zdarzenia w walce.
+  Projektant osobno liczy deklaracje, zmianę puli obrony, koszt i efekt.
+  Podgląd korekt powiązań działa na lokalnym eksporcie.
 - [Kontrole deweloperskie](../docs/development.md#verification) opisują dobór
   testów. [Testy przeglądarkowe](../e2e/README.md) obejmują analizatory po
   nawigacji i rzeczywisty worker z kontrolowanym API.

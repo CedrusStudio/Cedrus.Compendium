@@ -183,6 +183,7 @@ export function reproducePairedFight(
 export function comparePairedFights(
   baseline: SavedSimulationConfiguration,
   variant: SavedSimulationConfiguration,
+  observe?: (pair: PairedFightReplay) => void,
 ): PairedComparisonResult
 {
   validatePair(baseline, variant);
@@ -191,6 +192,7 @@ export function comparePairedFights(
   {
     const seed = baseline.seedStart + i;
     const replay = runPair(baseline, variant, seed);
+    observe?.(replay);
     pairs.push({
       seed,
       baseline: summarizeFight(replay.baseline, baseline.a, baseline.b),

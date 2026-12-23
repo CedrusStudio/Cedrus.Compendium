@@ -11,7 +11,8 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { X } from "lucide-react";
 import { CombatantPicker } from "@/application/combat-lab/builder/CombatantPicker";
-import { buildSnapshotFromSelection, type CombatantSelection } from "@/application/combat-lab/builder/combatantSelection";
+import { captureRoster } from "./designer/roster";
+import type { CombatantSelection } from "@/application/combat-lab/builder/combatantSelection";
 import { useCharactersByIds } from "@/application/combat-lab/hooks/useCharactersByIds";
 import { useMatchup } from "@/application/combat-lab/hooks/useMatchup";
 import { MatchupHeatmap } from "@/application/combat-lab/analysis/MatchupHeatmap";
@@ -52,7 +53,6 @@ export function MatchupAnalyzer()
   const removeEntry = (characterId: string) => setRoster(prev => prev.filter(r => r.characterId !== characterId));
 
   const [computed, setComputed] = useState<DesignerRoster>();
-  const snapshots = () => roster.map(sel => buildSnapshotFromSelection(byId.get(sel.characterId)!, sel));
 
   if (designer) return <DesignerPanel roster={designer} onBack={() => setDesigner(undefined)} />;
 
@@ -60,13 +60,13 @@ export function MatchupAnalyzer()
   {
     if (!allLoaded) return;
     const spec: PolicySpec = { name: policy };
-    const frozen = snapshots();
-    const entries = frozen.map(snapshot => ({ snapshot, policy: spec }));
+    const frozen = captureRoster(roster, byId);
+    const entries = frozen.entries.map(snapshot => ({ snapshot, policy: spec }));
 
     try
     {
       await run({ entries, count, seedStart: 0 });
-      setComputed({ source: "matrix", entries: frozen, count, policy });
+      setComputed({ source: "matrix", ...frozen, count, policy });
     }
     catch (error)
     {
@@ -110,7 +110,7 @@ export function MatchupAnalyzer()
             {isRunning ? "Liczę…" : "Policz macierz"}
           </Button>
           <Button variant="outline" disabled={!allLoaded || isLoading || isRunning}
-            onClick={() => setDesigner({ source: "roster", entries: snapshots(), policy, count: 128 })}>
+            onClick={() => setDesigner({ source: "roster", ...captureRoster(roster, byId), policy, count: 128 })}>
             Porównaj w Projektancie
           </Button>
           {isRunning && progress && progress.total > 0 && (

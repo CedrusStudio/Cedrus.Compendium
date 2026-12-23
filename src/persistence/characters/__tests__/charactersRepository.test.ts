@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createDraftCatalog, createPendingDraft } from '@/__tests__/fixtures/aiCharacterDraft';
 
 import { membershipSnapshot } from '@/domain/characters/characterMembership';
+import { CreateEmptyCharacter } from '@/domain/characters/Character';
 import type { DetailsDto } from '@/persistence/schemas/characters/headerSchema';
 
 const { characterFindUnique, characterFindMany, characterUpdate, characterCreate, characterDelete, raceFindUnique, perkFindMany, weaponFindMany } = vi.hoisted(() => ({
@@ -196,6 +197,24 @@ describe('getCharactersVisibleToApiKeyByIds', () => {
   beforeEach(() => {
     characterFindMany.mockReset();
     characterFindMany.mockResolvedValue([]);
+  });
+
+  it('includes counts for the roster batch without carrying inverse IDs', async () => {
+    const row = CreateEmptyCharacter({ name: 'Wojownik', shortName: '', tags: [], description: '' });
+    const direct = { ...row.perks[0], id: 'current-perk', characterIds: ['private-card'] };
+    characterFindMany.mockResolvedValue([{
+      ...row, powers: [], perks: [direct],
+      perksIds: [direct.id, direct.id, 'stale-perk'],
+      ...row.equipment, spells: [], powerSpecifications: [],
+    }]);
+
+    const [character] = await getCharactersVisibleToApiKeyByIds([row.id], 'VALID-KEY-1');
+    expect(character.duelMembership).toEqual({
+      perks: { resolved: 1, unresolved: 1, duplicates: 1, reverseChecked: 1, directWithoutReverse: 1, outsideDirect: 0 },
+    });
+    expect(character.perks).toEqual([expect.objectContaining({ id: direct.id })]);
+    expect(character.membershipSnapshot?.perksIds).toEqual([direct.id, direct.id, 'stale-perk']);
+    expect(JSON.stringify(character)).not.toContain('private-card');
   });
 
   it('pushes the API-key visibility predicate into the database query', async () => {

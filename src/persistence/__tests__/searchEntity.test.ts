@@ -24,6 +24,7 @@ vi.mock('@/lib/prisma', () => ({
 vi.mock('@/persistence/tags/tagFacetLayer', () => ({ loadTagFacetIndexForFiltering: loadTagFacetIndex }));
 
 import { searchEntity, searchEntityById } from '@/persistence/searchEntity';
+import { characterQueryById } from '@/infrastructure/searchQueries/characters/characterQueryById';
 
 // Note: pagination is intentionally omitted from these payloads. Cursor-based
 // pagination merges an extra `{ id: { gt: cursor } }` AND member (see
@@ -241,6 +242,35 @@ describe('searchEntityById - character visibility', () => {
     const result = await searchEntityById<{ id: string; name: string; apiKeys?: string[] }>('1', payloadWithApiKeys, 'ABC');
 
     expect(result).toMatchObject({ apiKeys: ['ABC'] });
+  });
+
+  it('summarizes the visible card before scrubbing inverse memberships from the response', async () => {
+    const row = {
+      id: 'card', apiKeys: ['allowed'],
+      maneuversIds: ['rank', 'rank', 'absent', 'absent'],
+      maneuvers: [
+        { id: 'rank', characterIds: ['hidden-card'] },
+        { id: 'reverse-only', characterIds: ['card', 'hidden-card'] },
+      ],
+      perksIds: ['legacy-perk'], perks: [{ id: 'legacy-perk' }],
+      stancesIds: [], stances: [],
+      states: [],
+    };
+    characterFindUnique.mockResolvedValue(row);
+
+    expect(await searchEntityById('card', characterQueryById, 'denied')).toBeNull();
+    const result = await searchEntityById('card', characterQueryById, 'allowed');
+    expect(result).toMatchObject({
+      duelMembership: {
+        maneuvers: { resolved: 1, unresolved: 1, duplicates: 2, reverseChecked: 1, directWithoutReverse: 1, outsideDirect: 1 },
+        perks: { resolved: 1, unresolved: 0, duplicates: 0, reverseChecked: 0, directWithoutReverse: 0, outsideDirect: 0 },
+        stances: { resolved: 0, unresolved: 0, duplicates: 0, reverseChecked: 0, directWithoutReverse: 0, outsideDirect: 0 },
+      },
+      maneuvers: [{ id: 'rank' }, { id: 'reverse-only' }],
+    });
+    expect(result).not.toHaveProperty('duelMembership.states');
+    expect(JSON.stringify(result)).not.toContain('hidden-card');
+    expect(JSON.stringify(result)).not.toContain('characterIds');
   });
 
   it('returns null for a missing character (findUnique returns null) without throwing', async () => {

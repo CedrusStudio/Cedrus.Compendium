@@ -91,7 +91,7 @@ export function StudyReport({ completed, stale, verified }: { completed: Complet
         </details>
       </div>
       {study.control && <PriceReview study={study} price={price} setPrice={setPrice} invalid={priceInvalid} />}
-      <ComparisonResults baseline={baseline} variant={variant} labels={labels} result={comparison} />
+      <ComparisonResults baseline={baseline} variant={variant} labels={labels} result={comparison} evidence={study.evidence} />
       <div className="space-y-3 rounded-lg border p-4">
         <label className="block text-sm font-medium">Decyzja projektowa i uzasadnienie
           <textarea maxLength={2000} className="mt-1 min-h-24 w-full rounded-md border bg-background p-2 font-normal"
@@ -114,6 +114,8 @@ function PriceReview({ study, price, setPrice, invalid }: {
 {
   if (!study.control || study.controlWins === undefined) return null;
   const { controlWins, control, comparison, labels, input } = study;
+  if (input.change.kind !== "maneuvers") return null;
+  const ids = [input.change.firstId, input.change.secondId];
   const rate = (wins: number, amount: number) => priceEffect(wins, controlWins, input.count, amount);
   const format = (value: number | null) => value === null ? "brak ilorazu przy cenie 0" : signed.format(value) + " p.p. na jednostkę ceny";
   return (
@@ -121,14 +123,18 @@ function PriceReview({ study, price, setPrice, invalid }: {
       <h3 className="font-semibold">Ile daje zakup manewru?</h3>
       <p>Bez obu manewrów A wygrywa przez eliminację {controlWins} z {input.count} walk. Cena każdego manewru wynosi {control.price}.</p>
       <div className="grid gap-3 md:grid-cols-2">
-        {[comparison.baseline, comparison.variant].map(({ outcomes, maneuverUses }, i) => {
+        {[comparison.baseline, comparison.variant].map(({ outcomes }, i) => {
           const effect = rate(outcomes.eliminationWin, control.price);
-          const uses = maneuverUses.filter(use => use.side === "A" && use.name === labels[i]).reduce((total, use) => total + use.count, 0);
+          const rows = i === 0 ? study.evidence.baseline : study.evidence.variant;
+          const row = rows.find(entry => entry.kind === "maneuver" && entry.id === ids[i] && entry.combatantId === input.subject.id);
+          const uses = row?.declarations ?? 0;
           return (
             <div className="rounded-lg bg-muted/60 p-3" key={i}>
               <strong>{labels[i]}</strong>
               <p>{signed.format(effect.gain)} p.p. względem walk bez obu · {format(effect.perUnit)}</p>
               <p>{uses ? "Liczba użyć · " + uses : "Brak użyć. Sprawdź warunki i strategię przed oceną ceny."}</p>
+              {uses > 0 && <p>{row?.effectFights ? "Walki z potwierdzonym efektem · " + row.effectFights
+                : "Są deklaracje, ale dziennik nie potwierdza efektu. Sprawdź przebieg przed oceną ceny."}</p>}
             </div>
           );
         })}

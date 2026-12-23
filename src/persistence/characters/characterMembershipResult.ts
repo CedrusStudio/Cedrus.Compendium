@@ -1,5 +1,6 @@
-import type { CompendiumMembershipKind, MembershipResult } from '@/domain/characters/characterMembership';
+import { isEquipmentKind, type CompendiumMembershipKind, type MembershipResult } from '@/domain/characters/characterMembership';
 import type { CharacterWithRelations } from '@/persistence/mappings/characterMapping';
+import { summarizeDuelMembership } from '@/persistence/mappings/duelMembership';
 
 type MembershipRows = {
   [K in CompendiumMembershipKind]: Omit<CharacterWithRelations[K][number], 'characterIds'>[];
@@ -14,5 +15,16 @@ export function applyMembershipResult(character: CharacterWithRelations, result:
   const ids = result.characterPatch?.[`${result.kind}Ids`];
   if (!entries || !ids) return undefined;
   const rows = entries.map(entry => ({ ...entry, characterIds: [result.characterId] }));
-  return { ...character, [result.kind]: rows, [`${result.kind}Ids`]: ids };
+  const updated = { ...character, [result.kind]: rows, [`${result.kind}Ids`]: ids };
+  if (isEquipmentKind(result.kind)) return updated;
+
+  // The patch exposes only direct IDs and public catalog rows. Recheck the
+  // changed category without treating the cache's inverse placeholders as data.
+  return {
+    ...updated,
+    duelMembership: {
+      ...(character.duelMembership ?? summarizeDuelMembership(character)),
+      ...summarizeDuelMembership({ [result.kind]: entries, [`${result.kind}Ids`]: ids }),
+    },
+  };
 }

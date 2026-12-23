@@ -57,6 +57,10 @@ obejmuje audyt aktualnej kopii, testy reguł `duel-14` i próbę wycofania 47 op
 [Osobne decyzje o zasadach, danych i wdrożeniu](docs/warrior-qualification.md)
 pozostają po stronie właściciela.
 
+[W17](docs/warrior-ability-review.md) pokazuje braki na kartach oraz ślady
+użycia zdolności w powtórce i Projektancie. Podgląd korekt pozostaje lokalny.
+W18 ma sprawdzić balans na zweryfikowanych parach wojowników.
+
 ### Pozostałe prace produktowe
 
 | Pozycja | Gdzie | Skala |

@@ -6,7 +6,7 @@
  * RUN (per-simulation buffs, point 6). Controlled via `value` / `onChange`.
  */
 
-import { useId, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { emptyUlid } from "@/common/global/pagination";
 import { useSearchCharactersSummary } from "@/application/characters/hooks/useSearchCharactersSummary";
 import { useCharacterById } from "@/application/combat-lab/hooks/useCharacterById";
@@ -14,6 +14,8 @@ import { usePowerSpecifications } from "@/application/combat-lab/hooks/usePowerS
 import { ModeSelector } from "@/application/combat-lab/builder/ModeSelector";
 import { StanceRepertoireSelector } from "@/application/combat-lab/builder/StanceRepertoireSelector";
 import {
+  buildSnapshotFromSelection,
+  duelCardAbilities,
   createSelection,
   createTempBuff,
   TEMP_BUFF_LABELS,
@@ -27,6 +29,7 @@ import { isGraspingClaws } from "@/domain/combat-lab/engine/graspingClaws";
 import { defensiveMartialRank, unarmedBaseDice } from "@/domain/combat-lab/engine/unarmed";
 import { recordedBalance } from "@/domain/combat-lab/engine/balance";
 import { BalancePicker } from "./BalancePicker";
+import { CombatantPreflight } from "./CombatantPreflight";
 import type { DamageOffense } from "@/domain/characters/combat/Offense";
 import { canFocusOffense, readWarriorPerks } from "@/domain/characters/combat/warriorPerks";
 import { flattenEffects, type Effect } from "@/domain/combat-lab/effects/Effect";
@@ -83,8 +86,12 @@ export function CombatantPicker({ title, value, onChange }: CombatantPickerProps
   const [tempKind, setTempKind] = useState<TempBuffKind>("damage");
   const [tempValue, setTempValue] = useState(1);
   const { characters } = useSearchCharactersSummary(search, emptyUlid);
-  const { character } = useCharacterById(value?.characterId);
+  const { character: loadedCharacter } = useCharacterById(value?.characterId);
+  const character = useMemo(() => loadedCharacter && duelCardAbilities(loadedCharacter), [loadedCharacter]);
   const { specifications } = usePowerSpecifications(character);
+  const preview = value && loadedCharacter?.id === value.characterId
+    ? buildSnapshotFromSelection(loadedCharacter, { ...value, powerSpecifications: specifications })
+    : undefined;
   const requiresNoShield = (effects: Effect[]) =>
     flattenEffects(effects).some(effect => effect.type === "stat" && effect.requiresNoShield);
   const maneuvers = character?.maneuvers.map(m => duelManeuver(toManeuverDefinition(m))) ?? [];
@@ -535,6 +542,7 @@ export function CombatantPicker({ title, value, onChange }: CombatantPickerProps
                 </div>
               </div>
             </div>
+            {preview && <CombatantPreflight snapshot={preview} membership={loadedCharacter?.duelMembership} />}
           </>
         )}
       </CardContent>

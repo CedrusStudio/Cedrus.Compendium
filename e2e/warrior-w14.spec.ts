@@ -35,7 +35,7 @@ test('W14 saves tactical choices and replays their reasons at the same seed', as
   await page.route('**/api/search/' + characterId + '*', route => route.fulfill({ json: {
     ...common,
     attributes: { ...base.attributes, initiative: stat(30) },
-    maneuvers: [probe], maneuversIds: [probe.id],
+    maneuvers: [probe], maneuversIds: [probe.id, probe.id, 'retired'],
   } }));
   await page.route('**/api/search/' + opponentId + '*', route => route.fulfill({ json: {
     ...common,
@@ -47,6 +47,11 @@ test('W14 saves tactical choices and replays their reasons at the same seed', as
   await page.goto('/combat-lab');
   await page.getByRole('button', { name: characterName, exact: true }).first().click();
   await page.getByRole('button', { name: opponentName, exact: true }).last().click();
+
+  const preflight = page.getByRole('region', { name: 'Przed walką · ' + characterName });
+  await expect(preflight).toContainText('nierozpoznane 1');
+  await expect(preflight).toContainText('powtórzone odwołania 1');
+  await expectPageFits(page);
 
   await page.getByRole('combobox', { name: 'Strategia A', exact: true }).click();
   await page.getByRole('option', { name: 'Skryptowana (sekwencja manewrów)', exact: true }).click();
@@ -91,6 +96,19 @@ test('W14 saves tactical choices and replays their reasons at the same seed', as
   expect(trace.every(line => line.includes('Decyzja ·'))).toBe(true);
   await expectPageFits(page);
 
+  async function checkAbilityJump() {
+    await page.getByText('Zdolności w tej walce', { exact: true }).click();
+    await page.locator('summary').filter({ hasText: probe.name }).click();
+    const jump = page.getByRole('button', { name: /^Deklaracja · zdarzenie/ }).first();
+    const event = Number((await jump.innerText()).split(' ').at(-1));
+    await jump.click();
+    await expect(journal.locator('[aria-current="step"]')).toBeFocused();
+    await expect(journal.locator('[aria-current="step"]')).toContainText(probe.name);
+    await expect(page.getByRole('slider', { name: 'Przewijanie' })).toHaveValue(String(event - 1));
+    await expectPageFits(page);
+  }
+  await checkAbilityJump();
+
   const runName = 'W14 oszczędzanie reakcji';
   await page.getByPlaceholder(characterName + ' vs ' + opponentName).fill(runName);
   const saved = page.waitForRequest(request =>
@@ -102,6 +120,8 @@ test('W14 saves tactical choices and replays their reasons at the same seed', as
     policyA: { name: 'scripted', sequence: [probe.name] },
     policyB: { name: 'conserve' },
   });
+  expect(configuration.a.maneuvers).toHaveLength(1);
+  expect(configuration.a).not.toHaveProperty('duelMembership');
   expect(result.winsByMethod).toBeDefined();
   expect(result.maneuverUses).toEqual(expect.arrayContaining([
     expect.objectContaining({ name: probe.name, side: 'A', kind: 'maneuver' }),
@@ -124,6 +144,7 @@ test('W14 saves tactical choices and replays their reasons at the same seed', as
   await expect(page.getByText('Oszczędzanie reakcji', { exact: true })).toBeVisible();
   await decisionFilter.click();
   await expect.poll(() => decisions.allTextContents()).toEqual(trace);
+  await checkAbilityJump();
   await expectPageFits(page);
 
   await expect(page.getByRole('link', { name: 'Raport / PDF' })).toHaveAttribute('href', '/combat-lab/report/mobile-run');

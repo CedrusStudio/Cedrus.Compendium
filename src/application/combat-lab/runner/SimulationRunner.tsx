@@ -271,7 +271,7 @@ export function SimulationRunner()
                   <Input id={`${fieldId}-seed`} type="number" min={0} max={config.count - 1} step={1} aria-invalid={!validReplaySeed} className="w-32" value={replaySeed} onChange={e => setReplaySeed(Number(e.target.value) || 0)} />
                 </div>
               </div>
-              {replayLog && <CombatReplay log={replayLog} />}
+              {replayLog && <CombatReplay log={replayLog} configuration={config} />}
               {!validReplaySeed && <p role="alert">{displayedText.simulationInvalidSeed}</p>}
             </CardContent>
           </Card>

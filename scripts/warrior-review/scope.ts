@@ -1,13 +1,9 @@
 import { POWER_SCALES } from "@/domain/ai-character-generation/powerTiers";
-import type { MembershipKind } from "@/domain/characters/characterMembership";
 import { rankedEntriesOf } from "@/domain/requirements/Requirement";
 import { normalizeRequirementText } from "@/domain/requirements/normalizeRequirementText";
+import { linkGraph, membership } from "./relationship-links";
 import { catalogKinds, type CatalogKind, type Scope } from "./types";
 import type { Entry, Source } from "./source";
-
-const membership: Record<CatalogKind, MembershipKind> = {
-  Maneuver: "maneuvers", Stance: "stances", State: "states", Perk: "perks",
-};
 
 // Suggestions only. A matching tag cannot establish ownership or eligibility.
 const martialTags = new Set([
@@ -37,14 +33,19 @@ export type WarriorAssignmentAnomalies = {
   missingRefs: { id: string; affectedWarriors: number }[];
 };
 
-// Count each card once per rank. Reverse IDs are a consistency check only.
-export function classify(source: Source)
+export function warriorCardIds(source: Source): Set<string>
 {
   const scale = POWER_SCALES.find(s => s.category === "wojownik");
   if (!scale) throw new Error("Missing warrior scale");
   const tagSet = new Set(scale.tags);
-  const warriorIds = new Set(source.characters.filter(c =>
+  return new Set(source.characters.filter(c =>
     c.tags.some(tag => tagSet.has(tag.trim().toLowerCase()))).map(c => c.id));
+}
+
+// Count each card once per rank. Reverse IDs are a consistency check only.
+export function classify(source: Source)
+{
+  const warriorIds = warriorCardIds(source);
   const warnings: string[] = [];
   const usage = new Map<Entry, Usage>();
   const direct = new Set<string>();
@@ -52,52 +53,30 @@ export function classify(source: Source)
 
   for (const kind of catalogKinds)
   {
-    const entries = source.entries.filter(item => item.kind === kind);
-    const cards = new Map(entries.map(entry => [entry.id, new Set<string>()]));
-    let unresolved = 0;
-    let duplicate = 0;
-    let warriorDuplicates = 0;
+    const graph = linkGraph(source, kind);
+    const isWarrior = ({ characterId }: { characterId: string }) => warriorIds.has(characterId);
+    const extraOccurrences = (links: { count: number }[]) => links.reduce((sum, { count }) => sum + count - 1, 0);
+    const duplicate = extraOccurrences(graph.duplicateForward);
+    const warriorDuplicates = extraOccurrences(graph.duplicateForward.filter(isWarrior));
     const warriorMissing = new Map<string, number>();
     const affectedWarriors = new Set<string>();
-    for (const card of source.characters)
+    for (const { characterId, rankId } of graph.broken.filter(isWarrior))
     {
-      const ids = card[`${membership[kind]}Ids`];
-      const unique = new Set(ids);
-      const repeated = ids.length - unique.size;
-      duplicate += repeated;
-      const isWarrior = warriorIds.has(card.id);
-      if (isWarrior) warriorDuplicates += repeated;
-      for (const id of unique)
-      {
-        const owners = cards.get(id);
-        if (owners) owners.add(card.id);
-        else
-        {
-          unresolved++;
-          if (isWarrior)
-          {
-            warriorMissing.set(id, (warriorMissing.get(id) ?? 0) + 1);
-            affectedWarriors.add(card.id);
-          }
-        }
-      }
+      warriorMissing.set(rankId, (warriorMissing.get(rankId) ?? 0) + 1);
+      affectedWarriors.add(characterId);
     }
 
     let missingReverse = 0;
     let reverseOnly = 0;
     let warriorMissingReverse = 0;
     let warriorReverseOnly = 0;
-    for (const entry of entries)
+    for (const { entry, forward: owners, missingReverse: absent, reverseOnly: extra } of graph.ranks.values())
     {
-      const owners = cards.get(entry.id)!;
-      const inverse = new Set(entry.characterIds);
-      const absent = [...owners].filter(id => !inverse.has(id));
-      const extra = [...inverse].filter(id => !owners.has(id));
       missingReverse += absent.length;
       reverseOnly += extra.length;
-      warriorMissingReverse += absent.filter(id => warriorIds.has(id)).length;
-      warriorReverseOnly += extra.filter(id => warriorIds.has(id)).length;
-      const warriors = [...owners].filter(id => warriorIds.has(id)).length;
+      warriorMissingReverse += absent.filter(isWarrior).length;
+      warriorReverseOnly += extra.filter(isWarrior).length;
+      const warriors = [...owners.keys()].filter(id => warriorIds.has(id)).length;
       if (warriors) direct.add(familyKey(entry));
       const scope: Scope = !warriors ? "other" : warriors < owners.size ? "shared" : "warrior";
       const scopeReasons = [`Przypisania na kartach wojowników: ${warriors} z ${owners.size}.`];
@@ -115,6 +94,7 @@ export function classify(source: Source)
       missingReverse: warriorMissingReverse,
       missingRefs,
     });
+    const unresolved = graph.broken.length;
     if (unresolved || missingReverse || reverseOnly || duplicate)
     {
       warnings.push(`${kind} · nieznane odwołania na kartach: ${unresolved}, powtórzone: ${duplicate}, brak wpisu odwrotnego: ${missingReverse}, tylko odwrotne: ${reverseOnly}.`);

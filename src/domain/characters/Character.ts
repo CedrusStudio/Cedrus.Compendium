@@ -15,7 +15,7 @@ import { BuffProfile } from "@/domain/characters/buffs/BuffProfile";
 import { Tag } from "@/domain/Tag";
 import { Entity } from "@/domain/Entity";
 import { Race } from "@/domain/Race";
-import type { CharacterMembershipSnapshot } from './characterMembership';
+import type { CharacterMembershipSnapshot, DuelMembership } from './characterMembership';
 
 export type Character = Entity &
 {
@@ -30,6 +30,7 @@ export type Character = Entity &
    */
   apiKeys?: string[];
   membershipSnapshot?: CharacterMembershipSnapshot;
+  duelMembership?: DuelMembership;
 
   characteristics: Characteristics;
   attributes: Attributes;

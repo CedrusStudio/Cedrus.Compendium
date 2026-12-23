@@ -56,6 +56,7 @@ test("W15 compares copies, follows a chart to a seed and verifies local decision
     await (await download).saveAs(saved);
     const receipt = JSON.parse(await readFile(saved, "utf8"));
     expect(receipt.comparison.pairs).toHaveLength(128);
+    expect(receipt).not.toHaveProperty("evidence");
     expect(receipt.input.change.kind).toBe(kind);
     expect(receipt.note).toContain(label);
     const file = page.getByLabel("Plik porównania");
@@ -63,6 +64,25 @@ test("W15 compares copies, follows a chart to a seed and verifies local decision
     await file.setInputFiles(saved);
     await expect(note).toHaveValue(receipt.note);
     await expect(result).toContainText("Odtworzono z pliku");
+    if (kind === "maneuvers")
+    {
+      await result.getByText("Które zdolności zadziałały?", { exact: true }).click();
+      await result.getByLabel("Ślad w dzienniku").selectOption("effect");
+      for (const arm of ["baseline", "variant"])
+      {
+        await result.getByLabel("Próba dla zdolności").selectOption(arm);
+        await result.getByLabel("Nazwa zdolności").fill(arm === "baseline" ? "Pchnięcie" : "rozmachu");
+        await expectPageFits(page);
+        const sample = result.getByRole("button", { name: /^Potwierdzony efekt · pokaż ziarno/ });
+        const seed = (await sample.innerText()).split(" ").at(-1)!;
+        await sample.click();
+        await expect(result.getByLabel("Ziarno pojedynku")).toHaveValue(seed);
+        const frame = result.getByRole("region", { name: "Wybrane zdarzenie zdolności" });
+        await expect(frame).toContainText(arm === "baseline" ? "Pchnięcie" : "rozmachu");
+        await expect(frame).toContainText("Potwierdzony efekt · zdarzenie");
+        await expectPageFits(page);
+      }
+    }
     if (kind === "damage")
     {
       receipt.comparison.pairs[0].baseline.rounds++;
@@ -102,8 +122,10 @@ test("W15 compares copies, follows a chart to a seed and verifies local decision
 test("W15 opens the frozen ordered matchup and returns to the matrix", async ({ page }) =>
 {
   await mockApplication(page);
-  const a = fixtureCharacter();
-  const b = { ...a, id: opponentId, maneuvers: [], maneuversIds: [], name: "Borowit z Południowej Strażnicy" };
+  const a = { ...fixtureCharacter(), duelMembership: { maneuvers: {
+    resolved: 2, duplicates: 0, unresolved: 3, reverseChecked: 2, directWithoutReverse: 1, outsideDirect: 0,
+  } } };
+  const b = { ...a, duelMembership: undefined, id: opponentId, maneuvers: [], maneuversIds: [], name: "Borowit z Południowej Strażnicy" };
   await page.route("**/characters/by-ids*", route => route.fulfill({ json: [a, b] }));
   await page.goto("/combat-lab");
   await openTab(page, "Matchupy");
@@ -119,6 +141,12 @@ test("W15 opens the frozen ordered matchup and returns to the matrix", async ({ 
   await page.getByRole("spinbutton").fill("10");
   await cell.click();
   await expect(page.getByLabel("Badana postać")).toHaveValue(opponentId);
+  await page.getByText("Sprawdź karty przed porównaniem").click();
+  const preflight = page.getByRole("region", { name: "Przed walką · " + characterName });
+  await expect(preflight).toContainText("nierozpoznane 3");
+  await expect(preflight).toContainText("brak powiązania zwrotnego 1");
+  await expect(page.getByRole("region", { name: "Przed walką · " + b.name })).not.toContainText("nierozpoznane 3");
+  await expectPageFits(page);
   await expect(page.getByLabel("Liczba par")).toHaveValue("5");
   await expect(page.getByLabel("Pierwsze ziarno")).toHaveValue("0");
   await page.getByRole("button", { name: "Porównaj warianty" }).click();

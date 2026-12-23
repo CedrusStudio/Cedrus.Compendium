@@ -44,6 +44,8 @@ export function ModeSelector({ kind, value, onChange, ownModes }: { kind: ModeKi
     <div className="flex flex-col gap-1.5">
       <Label className="text-xs text-muted-foreground">{KIND_LABEL[kind]} (na symulację)</Label>
 
+      {value && ownModes && !ownModes.some(mode => mode.name === value.name && mode.grade === value.baseGrade) &&
+        <p className="text-xs text-muted-foreground">Wariant symulacji. Tej rangi nie ma na liście karty.</p>}
       {value ? (
         <div className="flex items-center gap-2">
           {/* Rank is shown by the "ranga N" select below; only annotate it inline
@@ -69,7 +71,7 @@ export function ModeSelector({ kind, value, onChange, ownModes }: { kind: ModeKi
           {hasOwn && (
             <label className="flex items-center gap-2 text-xs text-muted-foreground">
               <Checkbox checked={onlyOwn} onCheckedChange={(c) => setOnlyOwn(c === true)} />
-              Tylko z karty postaci
+              Tylko rodziny z karty postaci
             </label>
           )}
           <Input placeholder={`Szukaj: ${KIND_LABEL[kind].toLowerCase()}…`} value={search} onChange={e => setSearch(e.target.value)} className="h-8" />

@@ -85,7 +85,7 @@ export function SavedRunView({ id }: { id: string })
               <Label className="text-xs text-muted-foreground">Seed (0 – {configuration.count - 1})</Label>
               <Input type="number" className="w-32" value={seed} onChange={e => setSeed(Number(e.target.value) || 0)} />
             </div>
-            {replayLog ? <CombatReplay log={replayLog} /> : <p role="alert">Nie udało się odtworzyć walki z zapisanych danych.</p>}
+            {replayLog ? <CombatReplay log={replayLog} configuration={configuration} /> : <p role="alert">Nie udało się odtworzyć walki z zapisanych danych.</p>}
           </CardContent>
         </Card>
       )}

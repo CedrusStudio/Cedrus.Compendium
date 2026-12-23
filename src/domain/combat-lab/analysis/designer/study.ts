@@ -1,6 +1,7 @@
 import type { CombatantSnapshot } from "../../engine/CombatantSnapshot";
 import { DISTANCE_ST } from "../../engine/resolveRangedAttack";
 import { COMBAT_RULES_VERSION, type SavedSimulationConfiguration } from "../../persistence/SavedSimulation";
+import { abilitySeries, type AbilityTotal } from "../abilitySeries";
 import { buildVariants, type VariantChange } from "./variants";
 import { comparePairedFights, countEliminations, type PairedComparisonResult } from "./pairedComparison";
 
@@ -26,6 +27,8 @@ export type StudyPlan = {
 
 export type StudyResult = {
   comparison: PairedComparisonResult;
+  /** Derived from the original seat logs. Recomputed on import, never accepted from a file. */
+  evidence: { baseline: AbilityTotal[]; variant: AbilityTotal[] };
   controlWins?: number;
   reversed: { baselineWins: number; variantWins: number; controlWins?: number };
 };
@@ -81,14 +84,20 @@ export function prepareStudy(input: DesignerInput, rulesVersion: string = COMBAT
 export function runStudy(input: DesignerInput, rulesVersion: string = COMBAT_RULES_VERSION): Study
 {
   const plan = prepareStudy(input, rulesVersion);
-  const comparison = comparePairedFights(plan.baseline, plan.variant);
+  const before = abilitySeries(plan.baseline.a, plan.baseline.b);
+  const after = abilitySeries(plan.variant.a, plan.variant.b);
+  const comparison = comparePairedFights(plan.baseline, plan.variant, pair => {
+    before.add(pair.baseline);
+    after.add(pair.variant);
+  });
+  const evidence = { baseline: before.rows(), variant: after.rows() };
   const reversed = {
     baselineWins: countEliminations(plan.baseline, "B"),
     variantWins: countEliminations(plan.variant, "B"),
   };
-  if (!plan.control) return { ...plan, comparison, reversed };
+  if (!plan.control) return { ...plan, comparison, evidence, reversed };
   return {
-    ...plan, comparison, controlWins: countEliminations(plan.control.configuration),
+    ...plan, comparison, evidence, controlWins: countEliminations(plan.control.configuration),
     reversed: { ...reversed, controlWins: countEliminations(plan.control.configuration, "B") },
   };
 }

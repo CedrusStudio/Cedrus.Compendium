@@ -9,7 +9,11 @@ import { buildReplayFrames, type ReplayFrame } from "@/domain/combat-lab/replay/
 import { Card } from "@/ui/card";
 import { cn } from "@/lib/utils";
 
+import type { SampleLink } from "./AbilitySeriesPanel";
+import { observationLabels, traceReason } from "../../report/abilityLabels";
+
 type ReplayProps = {
+  sample?: SampleLink;
   headingRef: RefObject<HTMLHeadingElement | null>;
   titleId: string;
   baseline: SavedSimulationConfiguration;
@@ -20,7 +24,7 @@ type ReplayProps = {
   onChooseSeed: (seed: number) => void;
 };
 
-export function ComparisonReplay({ headingRef, titleId, baseline, variant, labels, pairs, seed, onChooseSeed }: ReplayProps)
+export function ComparisonReplay({ headingRef, titleId, baseline, variant, labels, pairs, seed, sample, onChooseSeed }: ReplayProps)
 {
   const seedId = useId();
   const replay = useMemo(() =>
@@ -29,12 +33,11 @@ export function ComparisonReplay({ headingRef, titleId, baseline, variant, label
     try
     {
       const pair = reproducePairedFight(baseline, variant, seed);
-      if (!pair.difference) return { difference: null };
       return {
         difference: pair.difference,
         baseline: buildReplayFrames(pair.baseline),
         variant: buildReplayFrames(pair.variant),
-        fields: pairedEventFieldChanges(pair.baseline, pair.variant, pair.difference.index),
+        fields: pair.difference ? pairedEventFieldChanges(pair.baseline, pair.variant, pair.difference.index) : [],
       };
     }
     catch
@@ -44,6 +47,7 @@ export function ComparisonReplay({ headingRef, titleId, baseline, variant, label
   }, [baseline, variant, seed]);
 
   const series = [`Baza · ${labels[0]}`, `Wariant · ${labels[1]}`] as const;
+  const frame = sample && sample.seed === seed ? replay?.[sample.arm][sample.eventIndex] : undefined;
   const difference = replay?.difference;
   const status = seed === undefined ? "Wybierz ziarno lub słupek powyżej."
     : replay ? (difference ? `Pierwsza różnica w zdarzeniu ${difference.index + 1}.` : "Przebiegi dla tego ziarna są identyczne.")
@@ -67,6 +71,16 @@ export function ComparisonReplay({ headingRef, titleId, baseline, variant, label
         </select>
       </div>
       <p className="text-sm text-muted-foreground" aria-live="polite">{status}</p>
+      {sample && frame && (
+        <section aria-label="Wybrane zdarzenie zdolności" className="rounded-lg border border-primary/40 bg-muted/50 p-3 text-sm">
+          <h5 className="font-semibold">{sample.arm === "baseline" ? "Baza" : "Wariant"} · {sample.label}</h5>
+          <p>{observationLabels[sample.kind]} · zdarzenie {sample.eventIndex + 1}{frame.round > 0 && " · runda " + frame.round}</p>
+          {sample.grade !== undefined && <p>Ranga w zdarzeniu · {sample.grade}
+            {sample.choice && (sample.choice === "attack" ? " · atak" : " · obrona")}</p>}
+          <p>{frame.label}</p>
+          <p>{traceReason(sample)}</p>
+        </section>
+      )}
       {replay?.baseline && replay.variant && difference && (
         <>
           <div className="grid gap-3 md:grid-cols-2">

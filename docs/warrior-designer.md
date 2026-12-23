@@ -5,6 +5,14 @@ In **Combat Lab → Projektant**, start with **Obrażenia** and select
 are synthetic. Use the same seeds to compare the original build with a
 copy that adds two points to the selected physical attack.
 
+## Ability evidence in W17
+
+Use [the ability review](warrior-ability-review.md) to check assignments
+before starting. After a run, select **Które zdolności zadziałały?** to
+inspect individual ranks or jump to their events. The price panel counts
+declarations by fighter and maneuver ID. A strategy may avoid one move
+entirely or spend its action without a confirmed effect.
+
 ## Replay checks in W16
 
 Designer imports frozen `duel-13` and `duel-14` comparisons. Both arms

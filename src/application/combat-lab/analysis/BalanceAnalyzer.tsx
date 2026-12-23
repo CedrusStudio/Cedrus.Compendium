@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import { X } from "lucide-react";
 import { RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Legend, Tooltip, ResponsiveContainer } from "recharts";
 import { CombatantPicker } from "@/application/combat-lab/builder/CombatantPicker";
+import { captureRoster } from "./designer/roster";
 import { buildSnapshotFromSelection, type CombatantSelection } from "@/application/combat-lab/builder/combatantSelection";
 import { useCharactersByIds } from "@/application/combat-lab/hooks/useCharactersByIds";
 import { computeBalanceReport, BALANCE_DIMENSIONS, type BalanceDimension } from "@/domain/combat-lab/analysis/balance";
@@ -95,7 +96,7 @@ export function BalanceAnalyzer()
           </div>
           {allLoaded && roster.length > 1 && <Button variant="outline" className="w-fit max-w-full" onClick={() =>
             setDesigner({
-              source: "roster", entries: roster.map(sel => buildSnapshotFromSelection(byId.get(sel.characterId)!, sel)),
+              source: "roster", ...captureRoster(roster, byId),
               count: 128, policy: "balanced",
             })}>Porównaj w Projektancie</Button>}
         </CardContent>

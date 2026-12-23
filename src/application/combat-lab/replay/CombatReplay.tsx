@@ -7,7 +7,9 @@
  * and scrubs an index over them.
  */
 
-import { useEffect, useMemo, useState } from "react";
+import type { SavedSimulationConfiguration } from "@/domain/combat-lab/persistence/SavedSimulation";
+import { AbilityTrace } from "./AbilityTrace";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import type { CombatLog } from "@/domain/combat-lab/engine/CombatLog";
 import { buildReplayFrames } from "@/domain/combat-lab/replay/buildReplayFrames";
@@ -20,13 +22,15 @@ import { cn } from "@/lib/utils";
 export type CombatReplayProps =
 {
   log: CombatLog;
+  configuration?: SavedSimulationConfiguration;
   /** Autoplay interval in ms. Default 700. */
   intervalMs?: number;
 };
 
-export function CombatReplay({ log, intervalMs = 700 }: CombatReplayProps)
+export function CombatReplay({ log, configuration, intervalMs = 700 }: CombatReplayProps)
 {
   const frames = useMemo(() => buildReplayFrames(log), [log]);
+  const journalRef = useRef<HTMLElement>(null);
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [showDecisions, setShowDecisions] = useState(false);
@@ -109,7 +113,14 @@ export function CombatReplay({ log, intervalMs = 700 }: CombatReplayProps)
         </span>
       </div>
 
-      <section aria-label="Dziennik walki" className="space-y-2">
+      {configuration && <AbilityTrace log={log} configuration={configuration} onJump={target => {
+        setPlaying(false);
+        setShowDecisions(false);
+        setIndex(target);
+        requestAnimationFrame(() => journalRef.current?.querySelector<HTMLButtonElement>('[aria-current="step"]')?.focus());
+      }} />}
+
+      <section ref={journalRef} aria-label="Dziennik walki" className="space-y-2">
         {decisionFrames.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
             <h4 className="mr-auto text-sm font-medium">Dziennik walki</h4>

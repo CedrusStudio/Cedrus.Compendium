@@ -9,6 +9,7 @@ import { expect, it, vi } from "vitest";
 import { CombatantPicker } from "@/application/combat-lab/builder/CombatantPicker";
 import { buildSnapshotFromSelection, createSelection, type CombatantSelection } from "@/application/combat-lab/builder/combatantSelection";
 import { CreateEmptyCharacter } from "@/domain/characters/Character";
+import { membershipSnapshot } from "@/domain/characters/characterMembership";
 import type { ModeFamily } from "@/domain/combat-lab/effects/ModeDefinition";
 import { makeDefense, makeOffense, makeSnapshot } from "@/domain/combat-lab/engine/__tests__/engineFixtures";
 import { w10WarriorManeuverReviews } from "@/domain/combat-lab/engine/warriorManeuvers";
@@ -82,7 +83,27 @@ const knight = {
 const shieldSpecialists = (["shieldAttack", "tailTuck"] as const).map(w10Maneuver).map(maneuver => ({
   ...character, id: maneuver.id, name: maneuver.name, maneuvers: [maneuver],
 }));
-const characters = [character, clawFighter, otherClawFighter, shieldFighter, knight, ...shieldSpecialists];
+const preflightFighter = {
+  ...shieldFighter,
+  id: "preflight-card",
+  name: "Wojownik do kontroli",
+  apiKeys: ["only-authorized"],
+  membershipSnapshot: membershipSnapshot({
+    maneuversIds: ["cover", "cover", "unresolved-link"],
+    stancesIds: ["assigned-stance"],
+  }),
+  duelMembership: {
+    maneuvers: { resolved: 1, unresolved: 1, duplicates: 1, reverseChecked: 1, directWithoutReverse: 1, outsideDirect: 1 },
+    stances: { resolved: 1, unresolved: 0, duplicates: 0, reverseChecked: 0, directWithoutReverse: 0, outsideDirect: 0 },
+  },
+  maneuvers: [
+    ...shieldFighter.maneuvers,
+    ...shieldFighter.maneuvers,
+    { ...defaultManeuver, id: "reverse-only", name: "Widmowy manewr" },
+  ],
+  stances: [{ ...character.stances[0], id: "assigned-stance", name: "Postawa przypisana" }],
+};
+const characters = [character, clawFighter, otherClawFighter, shieldFighter, knight, preflightFighter, ...shieldSpecialists];
 
 const guarded: ModeFamily = {
   name: "Stan wymagający braku tarczy",
@@ -494,4 +515,57 @@ it.each([
   expect(replay).toEqual(reproduceFight(configuration, configuration.seedStart));
   expect(replay.events.find(event => event.kind === "attack" && event.actorId === b.id))
     .toMatchObject({ raw: 3, dealt: expectedDamage });
+});
+
+it("reports direct card assignments separately from chosen modes and current omissions", async () =>
+{
+  const user = userEvent.setup();
+  const onChange = vi.fn();
+  const selection = {
+    ...createSelection(preflightFighter.id, preflightFighter.name),
+    state: selectMode("state", ordinary, 1),
+  };
+  const { rerender } = render(<CombatantPicker title="Dodaj postać" value={selection} onChange={onChange} />);
+  const preflight = within(screen.getByRole("region", { name: "Przed walką · Wojownik do kontroli" }));
+
+  expect(preflight.getByText("Przypisania na karcie")).toBeInTheDocument();
+  expect(preflight.getAllByText("rozpoznane 1")).toHaveLength(2);
+  expect(preflight.getByText(/nierozpoznane 1/)).toBeInTheDocument();
+  expect(preflight.getByText(/powtórzone odwołania 1/)).toBeInTheDocument();
+  expect(preflight.getByText(/brak powiązania zwrotnego 1/)).toBeInTheDocument();
+  expect(preflight.getByText(/poza przypisaniami karty 1/)).toBeInTheDocument();
+  expect(preflight.getByText(/sprawdzone powiązania zwrotne 0\/1/)).toBeInTheDocument();
+  expect(preflight.getByText("Zwykły stan · ranga 1")).toBeInTheDocument();
+  expect(preflight.queryByText("Postawa przypisana")).not.toBeInTheDocument();
+
+  const list = preflight.getByRole("button", { name: /Manewry i atuty widoczne w profilu/ });
+  await user.click(list);
+  expect(preflight.getByText(/Manewr · Nagła Zasłona/)).toBeVisible();
+  expect(preflight.queryByText(/Widmowy manewr/)).not.toBeInTheDocument();
+  await user.click(list);
+  await user.click(preflight.getByText("Zakres reguł · pominięte 1 · częściowe 0"));
+  expect(preflight.getByText(/Nagła Zasłona wymaga używanej tarczy/)).toBeInTheDocument();
+  expect(preflight.queryByText(/Widmowy manewr/)).not.toBeInTheDocument();
+  expect(preflight.getByText("Nagła Zasłona 1")).toBeInTheDocument();
+  expect(onChange).not.toHaveBeenCalled();
+
+  const snapshot = buildSnapshotFromSelection(preflightFighter, selection);
+  expect(snapshot.maneuvers.map(m => m.id)).toEqual(["cover"]);
+  expect(JSON.stringify(snapshot)).not.toMatch(/duelMembership|membershipSnapshot|unresolved-link|only-authorized|reverse-only/);
+  expect(preflightFighter.maneuvers).toHaveLength(3);
+
+  rerender(<CombatantPicker title="Dodaj postać" value={{ ...selection, usesShield: true }} onChange={onChange} />);
+  expect(preflight.queryByText(/Nagła Zasłona wymaga używanej tarczy/)).not.toBeInTheDocument();
+});
+
+it("keeps an older or incomplete character projection distinguishable from a clean card", () =>
+{
+  const selection = createSelection(shieldFighter.id, shieldFighter.name);
+  render(<CombatantPicker title="Postać A" value={selection} onChange={vi.fn()} />);
+  const preflight = within(screen.getByRole("region", { name: "Przed walką · Wojownik z tarczą" }));
+  expect(preflight.getByText("Brak danych o powiązaniach na karcie.")).toBeInTheDocument();
+  expect(preflight.getByText(/pominięte 1/)).toBeInTheDocument();
+
+  const incomplete = { ...preflightFighter, duelMembership: { stances: preflightFighter.duelMembership.stances } };
+  expect(buildSnapshotFromSelection(incomplete, createSelection(incomplete.id, incomplete.name)).maneuvers).toHaveLength(3);
 });
