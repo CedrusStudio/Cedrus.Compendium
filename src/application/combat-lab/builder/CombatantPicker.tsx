@@ -57,7 +57,7 @@ export type CombatantPickerProps =
   title: string;
   value: CombatantSelection | null;
   onChange: (selection: CombatantSelection | null) => void;
-  addAction?: { label: string; onAdd: () => void };
+  addAction?: { label: string; onAdd: (selection: CombatantSelection) => void };
 };
 
 export function CombatantPicker({ title, value, onChange, addAction }: CombatantPickerProps)
@@ -76,10 +76,12 @@ export function CombatantPicker({ title, value, onChange, addAction }: Combatant
   const { characters } = useSearchCharactersSummary(search, emptyUlid);
   const { character: loadedCharacter, isError, isSuccess, refetch } = useCharacterById(value?.characterId);
   const character = useMemo(() => loadedCharacter && duelCardAbilities(loadedCharacter), [loadedCharacter]);
-  const { specifications } = usePowerSpecifications(character);
-  const preview = value && loadedCharacter?.id === value.characterId
-    ? buildSnapshotFromSelection(loadedCharacter, { ...value, powerSpecifications: specifications })
+  const { specifications, isLoading: isLoadingPowers } = usePowerSpecifications(character);
+  const resolvedSelection = value && { ...value, powerSpecifications: specifications };
+  const preview = resolvedSelection && loadedCharacter?.id === resolvedSelection.characterId
+    ? buildSnapshotFromSelection(loadedCharacter, resolvedSelection)
     : undefined;
+  const loadingSpells = isLoadingPowers && character?.powers.some(power => power.powerSpecificationId && power.spells.length > 0);
   const profileReview = character && preview && value ? reviewCombatantProfile(character, preview, value) : null;
   const requiresNoShield = (effects: Effect[]) =>
     flattenEffects(effects).some(effect => effect.type === "stat" && effect.requiresNoShield);
@@ -239,7 +241,12 @@ export function CombatantPicker({ title, value, onChange, addAction }: Combatant
                 <CombatantEquipmentChoices review={profileReview} requiresUnshielded={requiresUnshielded}
                   usesShield={value.usesShield} usesHeavyArmor={value.usesHeavyArmor}
                   onChange={choice => onChange({ ...value, ...choice })} />
-                {addAction && <Button type="button" size="sm" variant="outline" onClick={addAction.onAdd}>{addAction.label}</Button>}
+                {addAction && resolvedSelection && (
+                  <Button type="button" size="sm" variant="outline" disabled={loadingSpells}
+                    onClick={() => addAction.onAdd(resolvedSelection)}>
+                    {loadingSpells ? "Wczytuję ofensywy zaklęć…" : addAction.label}
+                  </Button>
+                )}
               </CombatantProfilePanel>
             )}
             {!preview && (isError || isSuccess ? (

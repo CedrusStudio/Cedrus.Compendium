@@ -1,5 +1,5 @@
 import { followUpStrikeDamageGrade, followUpStrikeTrigger, type FollowUpStrikeRoll } from "@/domain/characters/combat/followUpStrike";
-import { calculateCriticalDamage, expectedDie, expectedWeaponDie, roll, type Offense, type WeaponOffense, type WeaponSlot } from "@/domain/characters/combat/Offense";
+import { calculateCriticalDamage, roll, type Offense, type WeaponOffense, type WeaponSlot } from "@/domain/characters/combat/Offense";
 import type { DamageSpec, RollModifierEffect } from "@/domain/combat-lab/effects/Effect";
 import type { RandomSource } from "@/domain/combat-lab/rng/Rng";
 
@@ -186,8 +186,10 @@ function bestInstinctiveDie(dice: readonly OffenseDie[], rank: number)
   {
     if (die.grade <= 0) continue;
     const face = Math.min(die.grade + rank - 1, 2 * die.grade);
-    const expected = die.weapon ? expectedWeaponDie(die.weapon) - die.weapon.bonus : expectedDie(die.grade);
-    const gain = face - expected;
+    // Both results keep the same weapon bonus. Average the face differences
+    // directly so mathematically equal gains preserve pool order.
+    const values = faceDamageValues(die);
+    const gain = values.reduce((total, damage) => total + (face - damage), 0) / values.length;
     if (!best || gain > best.gain) best = { die, face, gain };
   }
   return best;

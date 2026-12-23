@@ -38,15 +38,14 @@ export function MatchupAnalyzer()
 
   const allLoaded = roster.length >= 2 && roster.every(r => byId.has(r.characterId));
 
-  const addDraft = () =>
+  const addDraft = (selection: CombatantSelection) =>
   {
-    if (!draft) return;
-    if (roster.some(r => r.characterId === draft.characterId))
+    if (roster.some(r => r.characterId === selection.characterId))
     {
       toast.error("Ta postać jest już w macierzy.");
       return;
     }
-    setRoster(prev => [...prev, draft]);
+    setRoster(prev => [...prev, selection]);
     setDraft(null);
   };
 

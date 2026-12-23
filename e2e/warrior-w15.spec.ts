@@ -142,6 +142,27 @@ test("W15 compares copies, follows a chart to a seed and verifies local decision
   await expect(result).toContainText("Pary o różnym przebiegu · 0 / 128");
 });
 
+test("public matchups use the visible cards without a protected batch request", async ({ page }) =>
+{
+  await mockApplication(page, { admin: false });
+  const requests: string[] = [];
+  page.on("request", request => {
+    if (new URL(request.url()).pathname === "/api/characters/by-ids") requests.push(request.method());
+  });
+  await page.goto("/combat-lab");
+  await openTab(page, "Matchupy");
+  for (const name of [characterName, "Borowit z Południowej Strażnicy"])
+  {
+    await page.getByRole("button", { name, exact: true }).click();
+    await page.getByRole("button", { name: "Dodaj do macierzy" }).click();
+  }
+  await page.getByRole("spinbutton").fill("5");
+  await page.getByRole("button", { name: "Policz macierz" }).click();
+  await expect(page.getByRole("button", { name: /Porównaj w Projektancie · / })).toHaveCount(2);
+  expect(requests).toEqual([]);
+  await expectPageFits(page);
+});
+
 test("W15 opens the frozen ordered matchup and returns to the matrix", async ({ page }) =>
 {
   await mockApplication(page);

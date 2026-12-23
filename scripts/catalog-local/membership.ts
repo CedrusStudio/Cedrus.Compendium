@@ -6,7 +6,7 @@ import { backupManifestFile, readBackupSnapshot } from "@/infrastructure/data-qu
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { checkMembershipChange, type Change, type RecordData } from "./drafts";
+import { checkMembershipChange, type MembershipChange, type RecordData } from "./drafts";
 import { linkPlan } from "./links";
 import { project } from "./rehearse";
 
@@ -15,7 +15,7 @@ export type LinkModel = typeof linkModels[number];
 export type LinkData = Map<string, RecordData[]>;
 export type LinkStore = {
   read(): Promise<LinkData>;
-  update(change: Change, restoreOriginal: boolean): Promise<void>;
+  update(change: MembershipChange, restoreOriginal: boolean): Promise<void>;
 };
 export type LinkTransaction = (work: (store: LinkStore) => Promise<ChangeResult>) => Promise<ChangeResult>;
 
@@ -64,9 +64,9 @@ export function planMembership(directory: string, history: string[])
   const snapshot = linkSnapshot(directory);
   const { changes } = linkPlan(directory, history);
   if (!changes.length) block("No membership changes.");
-  for (const change of changes) checkMembershipChange(change);
   const before = graphHash(snapshot.data);
   const rows = project(snapshot.data, changes);
+  rows.forEach(checkMembershipChange);
   const after = graphHash(snapshot.data);
   if (rows.length !== changes.length || before === after) block("Empty membership patch.");
   if (contentHash(snapshot.evidence) !== contentHash(linkSnapshot(directory).evidence)) block("Source changed during planning.");
@@ -86,17 +86,13 @@ export async function executeMembership(
   const target = forward ? after : before;
   if (contentHash(plan.batch) !== plan.batchHash || contentHash(plan.rows) !== contentHash(plan.batch.changes))
     block("Modified membership plan.");
+  plan.rows.forEach(checkMembershipChange);
   return transaction(async store => {
     const current = graphHash(await store.read());
     if (current !== target)
     {
       if (completed || current !== source) block("Graph changed or contains mixed before/after assignments.");
-      for (const row of plan.rows)
-      {
-        const change = { model: row.model, id: row.id, patch: forward ? row.after : row.before };
-        checkMembershipChange(change, !forward);
-        await store.update(change, !forward);
-      }
+      for (const row of plan.rows) await store.update(row, !forward);
       if (graphHash(await store.read()) !== target) block("Stored graph failed verification.");
     }
     const status = forward ? current === target ? "already_applied" : "applied"

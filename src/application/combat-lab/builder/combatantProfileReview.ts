@@ -139,6 +139,8 @@ export function reviewCombatantProfile(
   }
   const manual = [...new Set(perks.filter(perk => manualPerks.has(perk.name)).map(perk => perk.name))];
   if (manual.length) details.push(`Sprawdź ręczne rozliczenie atutów · ${manual.join(", ")}.`);
+  if (perks.some(perk => perk.name === "Czyrakownik"))
+    warnings.push("Czyrakownik · symulacja nie dolicza obrażeń za utracone PŻ. Rozlicz premię ręcznie.");
   const undead = perks.find(perk => perk.name === "Nieumarły");
   if (undead)
   {

@@ -1,5 +1,5 @@
 import type { PrismaClient, Prisma } from "@prisma/client";
-import { checkMembershipChange, type Change } from "./drafts";
+import { checkMembershipChange, type MembershipChange } from "./drafts";
 import type { LinkData, LinkTransaction } from "./membership";
 
 async function readGraph(tx: Prisma.TransactionClient): Promise<LinkData>
@@ -21,10 +21,11 @@ async function readGraph(tx: Prisma.TransactionClient): Promise<LinkData>
   ]);
 }
 
-async function update(tx: Prisma.TransactionClient, change: Change, restoreOriginal: boolean)
+async function update(tx: Prisma.TransactionClient, change: MembershipChange, restoreOriginal: boolean)
 {
-  checkMembershipChange(change, restoreOriginal);
-  const { model, id, patch } = change;
+  checkMembershipChange(change);
+  const { model, id, before, after } = change;
+  const patch = restoreOriginal ? before : after;
   const where = { id };
   const select = { id: true } as const;
   const data = Object.fromEntries(Object.entries(patch).map(([field, value]) => [field, { set: value as string[] }]));

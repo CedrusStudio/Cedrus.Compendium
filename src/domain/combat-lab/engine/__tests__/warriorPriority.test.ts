@@ -159,6 +159,32 @@ describe("Instynktowny Atak", () =>
     expect(random).not.toHaveBeenCalled();
   });
 
+  it("chooses the surviving die after a reaction increases immunity", () =>
+  {
+    const maneuver = duelManeuver(catalogManeuver("instinctiveAttack", 2));
+    const source = profileRanks.find(rank => rank.rule === "awareness")!;
+    const awareness = duelManeuver(toManeuverDefinition({
+      id: "awareness", name: source.name, grade: source.grade, price: 1,
+      description: source.original, castTime: source.castTime, cooldown: source.cooldown,
+      tags: [...source.tags!], structuredRequirements: [...source.structuredRequirements!],
+    }));
+    const offense = makeOffense("weapon", 1, 1);
+    offense.damageBonus = { amount: 1, grade: 3, bonus: 0, isPhantom: true };
+    const attacker = makeSnapshot("attacker", { offense, initiativeValue: 30, maneuvers: [maneuver] });
+    const target = makeSnapshot("defender", { maneuvers: [awareness] });
+    expect(resolveAttack(attacker, target, firstFace, { warriorDice: { instinctiveAttack: 2 } }))
+      .toMatchObject({ warriorDice: { instinctiveAttack: { pool: "leadingWeapon" } } });
+
+    const { events } = runCombat(attacker, target, {
+      seed: 1, maxRounds: 1, policyA: scriptedPolicy([maneuver.name]), policyB: scriptedPolicy([awareness.name]),
+    });
+    expect(events.filter(event => event.kind === "reaction" || (event.kind === "attack" && event.actorId === attacker.id)))
+      .toMatchObject([
+        { kind: "reaction", maneuverId: awareness.id, awareness: true },
+        { kind: "attack", immunityDice: 1, raw: 4, warriorDice: { instinctiveAttack: { pool: "damageBonus", face: 4 } } },
+      ]);
+  });
+
   it("selects the most valuable expected replacement with stable tie order", () =>
   {
     const offense = makeOffense("weapon", 1, 2, 5);
@@ -168,6 +194,18 @@ describe("Instynktowny Atak", () =>
     expect(estimatedInstinctiveAttackGain(createRuntime(attacker), createRuntime(defender), 2)).toBe(0.5);
     expect(resolveAttack(attacker, defender, firstFace, { warriorDice: { instinctiveAttack: 2 } })).toMatchObject({
       raw: 12, warriorDice: { instinctiveAttack: { pool: "damageBonus", face: 6 } },
+    });
+  });
+
+  it("breaks ties in pool order when identical dice have different weapon bonuses", () =>
+  {
+    const offense = makeOffense("weapons", 1, 3);
+    offense.leadingWeapon.critical.power = 2;
+    offense.secondaryWeapon = { ...offense.leadingWeapon, bonus: 20 };
+    const attacker = makeSnapshot("attacker", { offense });
+
+    expect(resolveAttack(attacker, defender, firstFace, { warriorDice: { instinctiveAttack: 2 } })).toMatchObject({
+      raw: 25, warriorDice: { instinctiveAttack: { pool: "leadingWeapon", face: 4 } },
     });
   });
 

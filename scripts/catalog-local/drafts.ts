@@ -9,6 +9,7 @@ import { perkPatch } from "./perks";
 
 export type RecordData = Record<string, unknown>;
 export type Change = { model: string; id: string; patch: RecordData };
+export type MembershipChange = { model: string; id: string; before: RecordData; after: RecordData };
 export type Source = DataChangeSet["source"];
 
 function patchOf(model: ContentCollection, row: RecordData): RecordData
@@ -97,14 +98,42 @@ const membershipFields: Record<string, readonly string[]> = {
   Weapon: ["characterIds"], Spell: ["characterIds"], PowerSpecification: ["characterIds"],
 };
 
-export function checkMembershipChange({ model, id, patch }: Change, restoreOriginal = false)
+function isRelationshipIds(value: unknown): value is string[]
 {
-  if (!Object.hasOwn(membershipFields, model) || !id || !Object.keys(patch).length)
-    throw new Error("Invalid relationship target.");
-  for (const [field, ids] of Object.entries(patch))
+  return Array.isArray(value) && value.every(id => typeof id === "string" && id.length > 0);
+}
+
+function preservesReverseDuplicates(before: string[], after: string[])
+{
+  const existing = new Set(before);
+  const additions = new Set<string>();
+  let next = 0;
+  for (const id of after)
   {
-    if (!membershipFields[model].includes(field) || !Array.isArray(ids) ||
-      ids.some(value => typeof value !== "string" || !value) || (!restoreOriginal && new Set(ids).size !== ids.length))
+    if (!existing.has(id))
+    {
+      if (additions.has(id)) return false;
+      additions.add(id);
+      continue;
+    }
+    const index = before.indexOf(id, next);
+    if (index === -1) return false;
+    next = index + 1;
+  }
+  return true;
+}
+
+export function checkMembershipChange({ model, id, before, after }: MembershipChange)
+{
+  const fields = Object.keys(after);
+  if (!Object.hasOwn(membershipFields, model) || !id || !fields.length || Object.keys(before).length !== fields.length)
+    throw new Error("Invalid relationship target.");
+  for (const [field, ids] of Object.entries(after))
+  {
+    const previous = before[field];
+    if (!membershipFields[model].includes(field) || !Object.hasOwn(before, field) ||
+      !isRelationshipIds(previous) || !isRelationshipIds(ids) ||
+      (new Set(ids).size !== ids.length && (model === "Character" || !preservesReverseDuplicates(previous, ids))))
       throw new Error("Invalid relationship field or repeated ID.");
   }
 }

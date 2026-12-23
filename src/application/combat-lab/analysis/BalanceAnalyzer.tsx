@@ -59,15 +59,14 @@ export function BalanceAnalyzer()
 
   if (designer) return <DesignerPanel roster={designer} onBack={() => setDesigner(undefined)} />;
 
-  const addDraft = () =>
+  const addDraft = (selection: CombatantSelection) =>
   {
-    if (!draft) return;
-    if (roster.some(r => r.characterId === draft.characterId))
+    if (roster.some(r => r.characterId === selection.characterId))
     {
       toast.error("Ta postać jest już w rosterze.");
       return;
     }
-    setRoster(prev => [...prev, draft]);
+    setRoster(prev => [...prev, selection]);
     setDraft(null);
   };
 

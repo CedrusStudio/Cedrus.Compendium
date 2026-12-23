@@ -5,6 +5,18 @@ In **Combat Lab → Projektant**, start with **Obrażenia** and select
 are synthetic. Use the same seeds to compare the original build with a
 copy that adds two points to the selected physical attack.
 
+## Loading a roster
+
+For public cards without a key, Matchupy and Balans share the same visible
+card queries as the picker. With a key, the roster uses the protected batch
+endpoint. Changing access selects a separate cache. An inaccessible card
+cannot supply a participant. Character write permissions stay unchanged.
+
+Adding a caster carries the selected spell offense and the resolved power
+specifications into the roster. Wait for spell data before adding the
+character. Run the matrix, open a cell, and verify both participants in
+the Designer. See the [five-card checks](warrior-data.md#before-integrating-the-code).
+
 ## Ability evidence in W17
 
 Use [the ability review](warrior-ability-review.md) to check assignments

@@ -97,11 +97,13 @@ export function rehearse(
     };
   });
   const links = linkPlan(input, history);
-  links.changes.forEach(change => checkMembershipChange(change));
   const changes = batches.flatMap(batch => batch.rows.map(row => ({
     model: row.collection, id: row.id, patch: row.proposed,
   })));
-  const journal = project(original.data, [...changes, ...links.changes]);
+  const contentJournal = project(original.data, changes);
+  const linkJournal = project(original.data, links.changes);
+  linkJournal.forEach(checkMembershipChange);
+  const journal = [...contentJournal, ...linkJournal];
   const changed = new Set(journal.map(entry => entry.model));
   const snapshot = join(out, "rehearsal");
   const reviews = join(out, "pending");

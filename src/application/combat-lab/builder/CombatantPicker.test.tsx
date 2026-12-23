@@ -1,5 +1,7 @@
 import { defaultPerk } from "@/domain/characters/Perk";
 import { defaultManeuver } from "@/domain/characters/combat/Maneuver";
+import { defaultPower, defaultPowerOffense, defaultPowerSpecification, defaultSpell } from "@/domain/characters/combat/Power";
+import { captureRoster } from "../analysis/designer/roster";
 import { SnapshotPerks, formatSnapshotAttack } from "./SnapshotAttack";
 import { selectMode } from "@/domain/combat-lab/engine/selectMode";
 import { useState } from "react";
@@ -7,6 +9,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import { CombatantPicker } from "@/application/combat-lab/builder/CombatantPicker";
+import { usePowerSpecifications } from "@/application/combat-lab/hooks/usePowerSpecifications";
 import { buildSnapshotFromSelection, createSelection, type CombatantSelection } from "@/application/combat-lab/builder/combatantSelection";
 import { CreateEmptyCharacter } from "@/domain/characters/Character";
 import { membershipSnapshot } from "@/domain/characters/characterMembership";
@@ -23,7 +26,10 @@ vi.mock("@/application/combat-lab/hooks/useCharacterById", () => ({
   useCharacterById: (id?: string) => ({ character: characters.find(candidate => candidate.id === id) }),
 }));
 vi.mock("@/application/combat-lab/hooks/usePowerSpecifications", () => ({
-  usePowerSpecifications: () => ({ specifications: {} }),
+  usePowerSpecifications: vi.fn((card?: { id: string }) => ({
+    specifications: card?.id === caster.id ? { [casterSpec.id]: casterSpec } : {},
+    isLoading: false,
+  })),
 }));
 vi.mock("@/application/combat-lab/hooks/useModeFamilies", () => ({
   useModeFamilies: (kind: string) => ({ families: kind === "state" ? stateFamilies : [warlord] }),
@@ -104,7 +110,41 @@ const preflightFighter = {
   ],
   stances: [{ ...character.stances[0], id: "assigned-stance", name: "Postawa przypisana" }],
 };
-const characters = [character, clawFighter, otherClawFighter, shieldFighter, knight, preflightFighter, ...shieldSpecialists];
+const casterSpec = {
+  ...defaultPowerSpecification, id: "power-specification", offenses: [defaultPowerOffense, {
+    ...defaultPowerOffense, spellDamage: { ...defaultPowerOffense.spellDamage, bonus: 9 },
+  }],
+};
+const caster = {
+  ...character, id: "caster", name: "Mag", powers: [{
+    ...defaultPower, id: "caster-power", powerSpecificationId: casterSpec.id,
+    spells: [{ ...defaultSpell, id: "caster-spell" }],
+  }],
+};
+const characters = [character, clawFighter, otherClawFighter, shieldFighter, knight, preflightFighter, caster, ...shieldSpecialists];
+
+it("keeps the picker's resolved spell offense when capturing the roster for Matchups or Designer", async () =>
+{
+  const user = userEvent.setup();
+  const add = vi.fn<(selection: CombatantSelection) => void>();
+  const value = {
+    ...createSelection(caster.id, caster.name), attackKind: "rangedMagic" as const,
+    spellOffenseSelection: { [caster.powers[0].id]: 1 },
+  };
+  const picker = () => <CombatantPicker title="Próba" value={value} onChange={vi.fn()}
+    addAction={{ label: "Dodaj do macierzy", onAdd: add }} />;
+  vi.mocked(usePowerSpecifications).mockReturnValueOnce({ specifications: {}, isLoading: true });
+  const { rerender } = render(picker());
+  expect(screen.getByRole("button", { name: "Wczytuję ofensywy zaklęć…" })).toBeDisabled();
+
+  rerender(picker());
+  await user.click(screen.getByRole("button", { name: "Dodaj do macierzy" }));
+
+  const [picked] = add.mock.calls[0];
+  expect(picked).toMatchObject({ characterId: caster.id });
+  const { entries } = captureRoster([picked], new Map([[caster.id, caster]]));
+  expect(entries[0].spells[0].offense.damageBonus.bonus).toBe(9);
+});
 
 const guarded: ModeFamily = {
   name: "Stan wymagający braku tarczy",

@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { checkMembershipChange } from "../../../scripts/catalog-local/drafts";
 import { planLinks, type RankEvidence } from "../../../scripts/catalog-local/links";
 import type { CharacterLinks, Entry, Source } from "../../../scripts/warrior-review/source";
 
@@ -24,7 +25,7 @@ function historic(id: string, additions: Partial<RankEvidence> = {}): RankEviden
 }
 
 it("keeps valid card links in order, quarantines every missing occurrence and repairs the projected inverse", () => {
-  const live = rank("live", { characterIds: ["orphan", "one", "one", "reverse-only"] });
+  const live = rank("live", { characterIds: ["orphan", "one", "one", "reverse-only", "reverse-only"] });
   const second = rank("second", { name: "Second" });
   const original = source([
     card("one", { perksIds: ["missing", "second", "live", "missing", "live"], maneuversIds: ["other-missing"] }),
@@ -33,7 +34,9 @@ it("keeps valid card links in order, quarantines every missing occurrence and re
   const history = [historic("missing")];
   const { changes, report } = planLinks(original, history);
   expect(changes).toContainEqual({ model: "Character", id: "one", patch: { maneuversIds: [], perksIds: ["second", "live"] } });
-  expect(changes).toContainEqual({ model: "Perk", id: "live", patch: { characterIds: ["one", "reverse-only", "two"] } });
+  expect(changes).toContainEqual({ model: "Perk", id: "live", patch: { characterIds: ["one", "reverse-only", "reverse-only", "two"] } });
+  for (const { model, id, field, before, after } of report.fields)
+    expect(() => checkMembershipChange({ model, id, before: { [field]: before }, after: { [field]: after } })).not.toThrow();
   expect(report.fields).toContainEqual({ model: "Character", id: "one", field: "perksIds",
     before: ["missing", "second", "live", "missing", "live"], after: ["second", "live"] });
   const perks = report.catalogs.find(catalog => catalog.kind === "Perk");

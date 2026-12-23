@@ -15,6 +15,11 @@ links and fills the catalog's inverse `characterIds` from the valid assignments.
 It removes inverse links to absent characters. A reverse-only link to a
 character present in the export stays in place and is reported for review.
 
+The guard checks both the original and proposed arrays before writing.
+A repair may retain repeated reverse-only references in their existing
+order. It cannot introduce or multiply a duplicate. Direct arrays must be
+unique after repair. Rollback uses the full original arrays.
+
 The report quarantines each direct link whose target is absent. It records
 the character, the absent ID, its occurrence count, the historical identity
 when available, and candidates or conflicting ranks. The active arrays keep

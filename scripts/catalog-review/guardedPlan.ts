@@ -95,8 +95,7 @@ export function verifyEarlierPlan(
   {
     if (Object.keys(row.after).some(field => field.endsWith("Ids")))
     {
-      checkMembershipChange({ model: row.model, id: row.id, patch: row.before }, true);
-      checkMembershipChange({ model: row.model, id: row.id, patch: row.after });
+      checkMembershipChange(row);
       membership.push(row);
     }
     else content.push(row);

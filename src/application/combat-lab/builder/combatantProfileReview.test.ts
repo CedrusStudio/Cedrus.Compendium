@@ -121,6 +121,17 @@ it("qualifies shield links, manual pools, Steel Clad and incomplete cards indepe
   expect(inspect(card(), { offenseId: "removed" }).warnings.join(" ")).toContain("profil zastępczy");
 });
 
+it("flags the loss-based perk separately from any declared critical reduction", () => {
+  const source = card({ perks: [
+    { ...defaultPerk, id: "undead", name: "Nieumarły", description: "Redukcja na krytyki 3" },
+    { ...defaultPerk, id: "loss", name: "Czyrakownik", grade: 1 },
+  ] });
+  const result = inspect(source, { criticalReduction: 3 });
+  expect(result.warnings.join(" ")).toContain("Czyrakownik");
+  expect(result.warnings.join(" ")).not.toContain("redukcję krytyków");
+  expect(inspect(card({ perks: [] })).warnings.join(" ")).not.toContain("Czyrakownik");
+});
+
 it("keeps the undead perk in manual review even after the stated critical reduction is declared", () => {
   const source = card({ perks: [{ ...defaultPerk, id: "undead", name: "Nieumarły", description: "Redukcja na krytyki 3" }] });
   expect(inspect(source).warnings.join(" ")).toContain("w tej walce wpisano 0");

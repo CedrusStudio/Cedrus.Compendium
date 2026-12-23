@@ -44,18 +44,21 @@ describe("local catalog rehearsal", () =>
 
   it("only journals changed fields and restores order without exposing unrelated card values", () =>
   {
-    const card = { id: "c", apiKeys: ["test-value"], perksIds: ["x", "y"] };
+    const card = { id: "c", apiKeys: ["test-value"], perksIds: ["x", "x", "y"] };
     const data = new Map([["Character", [card]]]);
     const edit = { model: "Character", id: "c", patch: { perksIds: ["y"] } };
-    checkMembershipChange(edit);
     const [journal] = project(data, [edit]);
-    expect(journal.before).toEqual({ perksIds: ["x", "y"] });
+    expect(() => checkMembershipChange(journal)).not.toThrow();
+    expect(journal.before).toEqual({ perksIds: ["x", "x", "y"] });
     expect(JSON.stringify(journal)).not.toContain("test-value");
     expect(card.perksIds).toEqual(["y"]);
     project(data, [{ ...edit, patch: journal.before }]);
-    expect(card.perksIds).toEqual(["x", "y"]);
-    expect(() => checkMembershipChange({ ...edit, patch: { apiKeys: [] } })).toThrow();
-    expect(() => checkMembershipChange({ ...edit, patch: { perksIds: ["x", "x"] } })).toThrow();
+    expect(card.perksIds).toEqual(["x", "x", "y"]);
+    expect(() => checkMembershipChange({ ...journal, before: { apiKeys: [] }, after: { apiKeys: [] } })).toThrow();
+    expect(() => checkMembershipChange({ ...journal, after: { perksIds: ["x", "x"] } })).toThrow();
+    expect(() => checkMembershipChange({
+      model: "Armor", id: "a", before: { characterIds: ["orphan"] }, after: { characterIds: [] },
+    })).toThrow();
     expect(() => project(data, [edit, edit])).toThrow();
     expect(() => project(data, [{ ...edit, id: "missing" }])).toThrow();
   });

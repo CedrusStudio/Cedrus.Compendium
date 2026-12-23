@@ -8,6 +8,29 @@ ordinary hit keeps three weapon dice, its other damage pools and its defense.
 The secondary pool belongs to the selected offense. The rehearsal creates no
 weapon catalog record or equipment relation.
 
+## Before integrating the code
+
+Run the same build against two disposable databases. Seed one with the
+original export and one with the [reviewed proposal](catalog-review.md)
+including the separate card patch. Exclude restricted cards and their
+inverse references from a credential-free preview. Keep the original export
+intact. The [recovery procedure](catalog-migration.md) applies separately.
+
+Inspect these five public profiles and run the ten pairs in both seat
+orders. Use the same seeds and policy in both copies. Keep the attack,
+armor and critical reduction choices visible with each result.
+
+| Profile | Check |
+| --- | --- |
+| Dualista | Confirm three weapon dice in total, their distribution above and the unchanged k8 +7 damage pool. |
+| Pięściarz | Declare unarmed. Keep +13 damage and parry 8. The conditional parry rank II leaves 6 against an armed attacker. Confirm Potężne Uderzenie II. |
+| Szachraj | Declare unarmed. Keep +7 damage and parry 7. The conditional parry rank I leaves 6 against an armed attacker. |
+| Mumia | Check the proposed Czyrakownik I link. The preview warns that loss-based damage remains manual. Compare the default critical reduction with 3 from Nieumarły. |
+| Konny Rycerz Białej Iglicy | Check the remaining direct links and compare critical reduction with 4 from Nieumarły. The duel uses the foot profile. Test shield and heavy armor only as explicit scenario choices. |
+
+The old and proposed matrices isolate data changes on the new engine. They
+cannot establish equivalence with a deployed build or human acceptance.
+
 ## Evidence and Balance sensitivity
 
 The qualified export and the earlier catalog export contain 54 warriors with
