@@ -55,7 +55,7 @@ export type CombatEvent =
   | { kind: "stanceRank"; actorId: string; delta: number; duration: number; target: "stance" | "state" }
   | { kind: "stanceChange"; actorId: string; from: string | null; to: string; grade: number; timing: "roundStart" | "beforeAttack" | "afterAttack" }
   | { kind: "contestedTest"; shieldAttack?: { modifier: number; defense: "strength" | "dexterity"; damage: number }; piercing?: { modifier: number; defense: "artifice" | "fencing"; damage: number }; sourceId: string; targetId: string; attackerResult: number; defenderResult: number; margin: number; win: boolean; opponentPerk?: OpponentPerkTrigger }
-  | { kind: "saveTest"; shieldAttack?: true; balanceFallback?: true; sourceId?: string; targetId: string; roll: number; st: number; failMargin: number; failed: boolean; opponentPerk?: OpponentPerkTrigger }
+  | { kind: "saveTest"; shieldAttack?: true; balanceFallback?: true; balanceVariantBonus?: number; sourceId?: string; targetId: string; roll: number; st: number; failMargin: number; failed: boolean; opponentPerk?: OpponentPerkTrigger }
   | { kind: "chanceRolled"; sourceId: string; chance: number; passed: boolean }
   | { kind: "pass"; actorId: string; reason: string }
   | { kind: "turnEnd"; round: number; actorId: string; determinationLeft?: number }

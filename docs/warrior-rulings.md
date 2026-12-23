@@ -1,0 +1,68 @@
+# Warrior rulings and simulation boundaries
+
+Use the [combat chapter](../public/data/rulebook/system-walki.json) for play and
+the [W11–W16 plan](../features-to-implement/warriors-w11-w16.md) for open work.
+This register records decisions that affect more than one surface. When a rule
+changes, update its chapter, the relevant row here, its example and its test
+in the same change. A different simulation result also needs a replay decision.
+Keep the original catalog description and any proposal separately reviewable.
+
+## Where a rule applies
+
+The character sheet records choices, totals and damage entered by the player.
+The [round guide](warrior-round.md) describes the actions it tracks. A Combat Lab
+selection makes an independent copy. Its strategy chooses among modeled actions.
+A strategy choice, an empty database field and the result of a simulation cannot
+establish a rule of play. A manual or partially modeled entry stays visible as such.
+
+| Decision | Rule and check | Boundary |
+| --- | --- | --- |
+| [W1 descriptions](warrior-description-standard.md) | Preserve the source and rank. Describe trigger, target, amount, duration, cost and expiry. Distinguish learning requirements from conditions in combat. | Review proposals offline. Neither catalog changes nor backfills follow from the text alone. |
+| [W2 stance and state](../features-to-implement/data-quality-pilot-decisions.md) | Choose before the first turn. Replacing a stance removes its ongoing effects. An independent state persists. Postawa Defensywna V with Ostrość Umysłu gives −3 once per successful physical attack, including two weapons and a maneuver. | No spell bonus. Defensywny Rytm requires no shield in use, raises parry and penalizes the fencing test without lowering the base skill. |
+| [W2 reactions and attacks](../features-to-implement/data-quality-pilot-decisions.md) | Roll Pełniejsza Zasłona or Instynktowny Unik once through round end. Koci Instynkt covers the incoming hit and refreshes without stacking. Both hooks charge parry on declaration. | Jager changes the shot's hit test. Weapon and die eligibility still require review. |
+| [W3 perks](warrior-description-standard.md#w3-perk-review) | Większy Fechtunek is in the entered base. Treat Skupienie na Broni as included unless the player opts in per profile. Count actual weapon dice on both physical weapons, including phantom and ranged dice. | Preserve written totals. See the unarmed exclusion below. |
+| [W4 actions and health](warrior-round.md#shared-rules) | One standard pair, separate physical and magical immediate actions and an over-immediate action, or full-round plus over-immediate. Refresh both sides together. Count own turns ending at nonpositive HP. Positive HP clears that count. | No exchanges. An early reaction spends the same round's slot. Track one-turn conditions through the end of the nearest own turn. |
+| [W5 coverage](warrior-round.md#complex-rules-and-coverage) | A known trigger can be logged even if the remaining effect is manual. Check the participant's assignments and the reason for omission. | No independent Jager hits or assumed self-only Stadne Wycie. Missing coverage cannot measure effectiveness. |
+| [W6 comparison](warrior-balance.md) | Freeze inputs and report outcomes, timeouts and sensitivity separately. | The study establishes no price or catalog change. |
+| [W7 one hit](warrior-sources.md) | An addition uses the attack's one reaction and one defense. Only an explicit independent hit opens another window. Chwytne Szpony count both current profiles after stagger and immunity, including phantom dice and excluding temporary additions. | Two weapon dice and one damage die per side add 6 to one hit. No reaction chains. |
+| [W8 physical attacks](warrior-maneuvers.md) | HP loss unlocks one Odwet against its source. Garda charges the next physical attack even on a miss. Zapał counts each die rolled once. Echo selects before rolling and keeps the better face. Precyzyjny Cios selects afterwards and keeps the last face. | A barrier loss alone gives no Odwet. Rerolls concern weapon and damage dice, including additional and phantom dice. |
+| [W9 targets and defense](warrior-tactics.md) | Nagła Zasłona never makes a shot blockable. Tajna Garda doubles whole parry before spending. Przebijające Uderzenie adds one per two full margin points. | Zamaszysty Cios uses a separate calculator for one shared roll and one removal order, with defense and barrier per target. |
+| [W10 equipment](warrior-equipment.md) | Declare shield, heavy armor and unarmed attacks. Keep entered Walka Wręcz values by default. Deduct included Defensywna Walka Wręcz against armed attackers. An armed melee attacker chooses an extra die from existing pools only. | The Lab does not infer gear from a name. Stagger or knockdown alone does not make an armed opponent unarmed. |
+| [W10 knockdown](warrior-round.md#knockdown-on-the-sheet-and-in-a-duel) | Test Balance after a shield hit at margin 8 or greater if the defender remains in combat, even if all damage was absorbed. Beat the margin strictly. A prone target can react, loses its nearest turn and stands at the end of it. | The sheet requires manual adjudication. The Lab halves parry and dodge rounding down and updates initiative for the next round. |
+
+## W11 decisions
+
+New duels use `duel-10`. Compatible frozen selections from `duel-6` through
+`duel-9` keep their previous behavior. The [replay check](../src/domain/combat-lab/persistence/reproduceFight.ts)
+rejects W11-only markers on an earlier version. Rebuild the selection from the
+character to apply current rules.
+
+| Question | Decision | Check |
+| --- | --- | --- |
+| Unarmed damage | Remove base damage dice in both pools before applying explicit effects. Keep the fist roll, grades, flat bonuses and dice granted by effects. | With two base dice and one secondary damage die, the omission count is three. The builder and report show the warning. |
+| Weapon Focus | Hide the option for a declared unarmed profile. Attribute no part of its bonus to Skupienie na Broni. | The player checks that a manually entered fist total does not already include the perk. |
+| Interrupted maneuver | If a reaction staggers the attacker, cancel the unresolved maneuver. Keep paid costs and execute the ordinary restricted hit if legal. | An interrupted Odwet consumes the opportunity. No Echo reroll or shield contest remains. Already resolved effects and independent state modifiers keep their own rules. |
+| Initiative | Use the [card die and full modifier](../public/data/rulebook/cechy-i-umiejetnosci.json) both initially and on standing. | Usually k6. Only the standing-up participant replaces their score. A tie-break changes the order within the tied group only. |
+| Missing Balance | Keep a valid recorded talent. Treat an empty list as missing data. Compare the k6 + 0 assumption with k6 + 1, + 3 or + 5. | The [profile guide](warrior-equipment.md#resolve-the-attack) distinguishes a recorded roll from a saved variant. No variant writes back to the character. |
+
+Check the [profile and initiative cases](../src/domain/combat-lab/engine/__tests__/warriorW11.test.ts),
+[interruption cases](../src/domain/combat-lab/engine/__tests__/warriorRuntime.test.ts),
+[replay tests](../src/domain/combat-lab/persistence/__tests__/warriorReplay.test.ts)
+and [browser journey](../e2e/warrior-w10.spec.ts).
+
+## Evidence limits
+
+The W1 export contains 218 characters. Of 1,500 direct maneuver references,
+12 use 10 missing keys on 11 cards. Among the 54 warriors, 598 of 601 references
+resolve. The three unknown keys occur on two cards. The copy and local history
+do not establish their original names or ranks. Resolve them only against a
+source that preserves the original identifiers. Keep them out of coverage
+denominators until then.
+
+All 54 warriors lack recorded talent data. In a controlled shield contest,
+a rank III attacker with 11 + k8 against 6 + k6 reaches margin 8 or more
+in 21 of 48 equally likely pairs. With k6 + 0 or + 1 the target then falls
+every time. With k6 + 5 the unconditional probability falls to 32.64%.
+For two equal 6 + k6 profiles even rank III cannot reach that margin.
+These are probabilities per shield attack against a surviving target.
+Use actual defenses and talent data before evaluating a build or pricing a rank.

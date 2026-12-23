@@ -13,7 +13,8 @@
 
 import { readEventPerks, type EventPerks, type RuleNote } from "@/domain/characters/combat/complexRules";
 import type { WarlordChoice } from "@/domain/characters/combat/warlord";
-import { defensiveMartialRank } from "./unarmed";
+import { defensiveMartialRank, unarmedBaseDice, withoutBaseDamageDice } from "./unarmed";
+import { balanceForDuel, type BalanceBonus, type BalanceRoll } from "./balance";
 import { usesClaws } from "./graspingClaws";
 import { duelManeuver, duelStanceOption } from "./ruleCoverage";
 import { canFocusOffense, readWarriorPerks, withWeaponFocus, type FocusContribution, type WarriorPerks } from "@/domain/characters/combat/warriorPerks";
@@ -134,7 +135,9 @@ export type CombatantSnapshot = WarriorEquipment & EventPerks &
   /** Defensive stat used as ranged to-hit ST (refleks). */
   reflex: Statistic;
   defensiveMartialRank?: number;
-  balance?: { grade: number; bonus: number };
+  balance?: BalanceRoll;
+  balanceVariant?: true;
+  unarmedDamageDiceOmitted?: number;
   /**
    * Raw attributes + characteristics (post-buff) for contested tests (T2c).
    * `precision`/`initiative`/`reflex` above are duplicated here for convenience;
@@ -159,6 +162,7 @@ export type CombatantSnapshot = WarriorEquipment & EventPerks &
 
 export type SnapshotOptions = WarriorEquipment &
 {
+  balanceBonusOverride?: BalanceBonus;
   /**
    * Override the maneuver definitions (with authored `effects`). If omitted,
    * the character's maneuvers are lifted with their authored effects.
@@ -250,30 +254,30 @@ function buildSpells(
  */
 export function toCombatantSnapshot(character: Character, options: SnapshotOptions = {}): CombatantSnapshot
 {
-  // Per-simulation buffs: optionally override which profiles are active, then
-  // layer any extra temporary profiles on top.
-  const withActiveOverride = options.overrideActiveBuffProfileIds
-    ? { ...character, activeBuffProfileIds: options.overrideActiveBuffProfileIds }
+  const defaultOffenseId = options.offenseId && character.offenses.some(o => o.id === options.offenseId)
+    ? options.offenseId : character.defaultOffenseId;
+  const base = selectDefaultOffense({ offenses: character.offenses, defaultOffenseId });
+  const meleeProfile = (options.attackKind ?? "melee") === "melee" && base &&
+    (!options.offenseId || options.offenseId === base.id) && canFocusOffense(character.offenses, base.id) ? base : undefined;
+  const unarmed = meleeProfile && options.unarmedOffenseId === meleeProfile.id;
+  const omitted = unarmed ? unarmedBaseDice(meleeProfile) : 0;
+  // Remove sheet dice before adding explicit effects. Old replays already contain a resolved snapshot.
+  const source = omitted > 0
+    ? { ...character, offenses: character.offenses.map(o => o === base ? withoutBaseDamageDice(o) : o) }
     : character;
-
+  const withActiveOverride = options.overrideActiveBuffProfileIds
+    ? { ...source, activeBuffProfileIds: options.overrideActiveBuffProfileIds }
+    : source;
   let buffed = applyActiveBuffProfile(withActiveOverride);
   if (options.extraBuffProfiles && options.extraBuffProfiles.length > 0)
-  {
     buffed = applyBuffProfiles(buffed, options.extraBuffProfiles);
-  }
 
   const { ranks, notes } = readEventPerks(buffed.perks);
-  const perks = readWarriorPerks(buffed.perks ?? []);
-  const defaultOffenseId = options.offenseId && buffed.offenses.some(o => o.id === options.offenseId)
-    ? options.offenseId : buffed.defaultOffenseId;
+  const held = readWarriorPerks(buffed.perks ?? []);
+  const perks = unarmed ? { ...held, weaponFocus: 0 } : held;
   const selected = selectDefaultOffense({ offenses: buffed.offenses, defaultOffenseId });
-  const meleeProfile = (options.attackKind ?? "melee") === "melee" && selected &&
-    (!options.offenseId || options.offenseId === selected.id) &&
-    buffed.offenses.filter(o => o.id === selected.id).length === 1 ? selected : undefined;
   const clawsOffenseId = meleeProfile && options.clawsOffenseId === meleeProfile.id ? meleeProfile.id : undefined;
-  const unarmed = meleeProfile && options.unarmedOffenseId === meleeProfile.id;
   const defensiveRank = unarmed ? defensiveMartialRank(buffed.perks ?? []) : 0;
-  const balance = buffed.talents?.find(t => t.name.trim().toLowerCase() === "zachowanie równowagi");
   const maneuvers = (options.maneuverDefinitions ?? buffed.maneuvers.map(toManeuverDefinition))
     .map(m => duelManeuver(m, !!clawsOffenseId));
   for (const note of notes)
@@ -332,9 +336,9 @@ export function toCombatantSnapshot(character: Character, options: SnapshotOptio
     }),
     ...(meleeProfile && options.unarmedOffenseId !== meleeProfile.id && options.unarmedAdvantage &&
       { unarmedAdvantage: options.unarmedAdvantage }),
-    ...(meleeProfile && !unarmed && options.knightWeapon && meleeProfile[options.knightWeapon]?.amount && { knightWeapon: options.knightWeapon }),
-    ...(balance && Number.isSafeInteger(balance.grade) && balance.grade > 0 && Number.isSafeInteger(balance.bonus)
-      && { balance: { grade: balance.grade, bonus: balance.bonus } }),
+    ...(meleeProfile && !unarmed && options.knightWeapon && selected?.[options.knightWeapon]?.amount && { knightWeapon: options.knightWeapon }),
+    ...(omitted > 0 && { unarmedDamageDiceOmitted: omitted }),
+    ...balanceForDuel(buffed.talents, options.balanceBonusOverride),
     initiative: buffed.attributes.initiative,
     precision: buffed.attributes.precision,
     reflex: buffed.attributes.reflex,

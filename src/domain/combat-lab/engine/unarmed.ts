@@ -1,3 +1,4 @@
+import type { Offense } from "@/domain/characters/combat/Offense";
 import type { Perk } from "@/domain/characters/Perk";
 import type { Statistic } from "@/domain/characters/statistics/Statistic";
 import type { CombatantSnapshot } from "./CombatantSnapshot";
@@ -8,6 +9,23 @@ export function isUnarmedAttack(snapshot: CombatantSnapshot): boolean
 {
   return snapshot.attackKind === "melee" && !!snapshot.unarmedOffenseId
     && selectDefaultOffense(snapshot)?.id === snapshot.unarmedOffenseId;
+}
+
+/** Only the counts from the selected sheet profile are omitted. An explicit effect may add dice later. */
+export function unarmedBaseDice(offense: Offense): number
+{
+  return offense.damageBonus.amount + (offense.additionalDamageBonus?.amount ?? 0);
+}
+
+export function withoutBaseDamageDice(offense: Offense): Offense
+{
+  return {
+    ...offense,
+    damageBonus: { ...offense.damageBonus, amount: 0 },
+    ...(offense.additionalDamageBonus && {
+      additionalDamageBonus: { ...offense.additionalDamageBonus, amount: 0 },
+    }),
+  };
 }
 
 export function defensiveMartialRank(perks: readonly Pick<Perk, "name" | "grade" | "description">[]): number

@@ -8,7 +8,8 @@ authorization to modify the catalog are separate decisions.
 ## Rule decisions and open questions
 
 The W2 decisions cover round timing, physical damage, reactions and hooks.
-See the [combat rulebook](../public/data/rulebook/system-walki.json).
+See the [combat rulebook](../public/data/rulebook/system-walki.json) and
+[decision index](../docs/warrior-rulings.md) for subsequent rulings.
 The builder asks about shield use for a selected state, stance, stance option
 or enabled maneuver that requires fighting without a shield. Only an explicit “Nie używa tarczy” enables the
 effect. A missing declaration, including one in an old snapshot, does not. This
@@ -18,7 +19,7 @@ learning. All proposed catalog changes remain unapproved.
 
 | Decision | Current interpretation and example |
 | --- | --- |
-| D1. Stance/state lifetime | Apply the selected state's ongoing modifiers and both stance declarations at round start, before either turn. Both choices see the pre-change stance of the other participant. Initiative order is established once. A slower defender benefits before the first hit. A selected state is independent and remains selected across rounds. |
+| D1. Stance/state lifetime | Apply the selected state's ongoing modifiers and both stance declarations at round start, before either turn. Both choices see the pre-change stance of the other participant. Use the established initiative at round start. A character who gets up after [knockdown](../docs/warrior-equipment.md#resolve-the-attack) rolls again at turn end. The new order applies next round. Other participants keep their rolls. A slower defender benefits before the first hit. A selected state is independent and remains selected across rounds. |
 | D2. Replacing a stance | Replace the previous stance's ongoing modifiers immediately. Changing from Postawa Defensywna V to neutral removes +8 resistance and −5 physical damage together. Independent timed effects keep their own clocks. |
 | D3. Damage modifiers | Apply Ostrość Umysłu +2 and the stance penalty once to each successful physical attack. A two-weapon blow with Postawa Defensywna V and Ostrość Umysłu changes by −3 in total, including any maneuver addition. Spells, magical shots and independent damage effects receive neither modifier. |
 | D4. Koci Instynkt | The reaction covers the incoming attack through round end. All ranks remove one non-phantom die and grant resistance equal to rank. Reuse refreshes the group without stacking. Rank II grants +1 immunity and +2 resistance even if the wearer acts later that round. |

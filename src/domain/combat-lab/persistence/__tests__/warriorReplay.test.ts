@@ -4,7 +4,7 @@ import { toManeuverDefinition } from "../../effects/ManeuverDefinition";
 import { makeOffense, makeSnapshot } from "../../engine/__tests__/engineFixtures";
 import { duelManeuver } from "../../engine/ruleCoverage";
 import { canReplay, isDuel6CompatibleSnapshot, reproduceFight } from "../reproduceFight";
-import { COMBAT_RULES_VERSION, DUEL_6_RULES_VERSION, type SavedSimulationConfiguration } from "../SavedSimulation";
+import { COMBAT_RULES_VERSION, DUEL_6_RULES_VERSION, DUEL_9_RULES_VERSION, type SavedSimulationConfiguration } from "../SavedSimulation";
 
 const legacyZeal = toManeuverDefinition({
   ...defaultManeuver,
@@ -31,7 +31,7 @@ function legacyConfiguration(): SavedSimulationConfiguration
 
 describe("W8 saved combat replay", () =>
 {
-  it.each(["duel-6", "duel-7", "duel-8", COMBAT_RULES_VERSION])("resolves inability to fight under %s", rulesVersion =>
+  it.each(["duel-6", "duel-7", "duel-8", DUEL_9_RULES_VERSION, COMBAT_RULES_VERSION])("resolves inability to fight under %s", rulesVersion =>
   {
     const saved = legacyConfiguration();
     saved.rulesVersion = rulesVersion;
@@ -39,7 +39,8 @@ describe("W8 saved combat replay", () =>
     const log = reproduceFight(saved, 3);
     const attack = log.events.find(e => e.kind === "attack");
     expect(attack?.actorId).toBe(saved.a.id);
-    expect(attack?.advantageDie).toBe(rulesVersion === COMBAT_RULES_VERSION ? "leadingWeapon" : undefined);
+    const supportsIncapacity = rulesVersion === DUEL_9_RULES_VERSION || rulesVersion === COMBAT_RULES_VERSION;
+    expect(attack?.advantageDie).toBe(supportsIncapacity ? "leadingWeapon" : undefined);
   });
 
   it("replays duel-6 using its frozen effects without projecting a matching legacy description", () =>
@@ -54,7 +55,7 @@ describe("W8 saved combat replay", () =>
     });
   });
 
-  it.each(["duel-7", "duel-8", COMBAT_RULES_VERSION])("replays the frozen W8 marker after serialization for %s", rulesVersion =>
+  it.each(["duel-7", "duel-8", DUEL_9_RULES_VERSION, COMBAT_RULES_VERSION])("replays the frozen W8 marker after serialization for %s", rulesVersion =>
   {
     const legacy = legacyConfiguration();
     const saved: SavedSimulationConfiguration = {
@@ -64,7 +65,7 @@ describe("W8 saved combat replay", () =>
     };
     const restored: SavedSimulationConfiguration = JSON.parse(JSON.stringify(saved));
 
-    expect(COMBAT_RULES_VERSION).toBe("duel-9");
+    expect(COMBAT_RULES_VERSION).toBe("duel-10");
     expect(canReplay(restored)).toBe(true);
     const { events } = reproduceFight(restored, restored.seedStart);
     expect(events.find(event => event.kind === "maneuver")).toMatchObject({ maneuverId: legacyZeal.id });
@@ -94,7 +95,7 @@ describe("W8 saved combat replay", () =>
     },
   );
 
-  it.each([DUEL_6_RULES_VERSION, "duel-7", "duel-8", COMBAT_RULES_VERSION])("rejects colliding or empty participant IDs for %s", rulesVersion =>
+  it.each([DUEL_6_RULES_VERSION, "duel-7", "duel-8", DUEL_9_RULES_VERSION, COMBAT_RULES_VERSION])("rejects colliding or empty participant IDs for %s", rulesVersion =>
   {
     const saved = { ...legacyConfiguration(), rulesVersion };
 
@@ -133,10 +134,60 @@ describe("W8 saved combat replay", () =>
     saved.policyB = { name: "value" };
     const usesCover = (rulesVersion: string) => reproduceFight({ ...saved, rulesVersion }, 42).events.some(e => e.kind === "reaction");
     expect(usesCover("duel-8")).toBe(true);
+    expect(usesCover(DUEL_9_RULES_VERSION)).toBe(false);
     expect(usesCover(COMBAT_RULES_VERSION)).toBe(false);
   });
 
-  it.each([undefined, "duel-5", "duel-10"])("does not replay the unsupported version %s", rulesVersion =>
+  it.each([{ unarmedDamageDiceOmitted: 1 }, { balanceVariant: true }] as const)(
+    "rejects W11 snapshot fields from every earlier rules version (%j)", w11Field =>
+    {
+      const saved = legacyConfiguration();
+      const a = { ...saved.a, ...w11Field };
+      const b = { ...saved.b, ...w11Field };
+      for (const rulesVersion of [DUEL_6_RULES_VERSION, "duel-7", "duel-8", DUEL_9_RULES_VERSION])
+      {
+        expect(canReplay({ ...saved, rulesVersion, a })).toBe(false);
+        expect(canReplay({ ...saved, rulesVersion, b })).toBe(false);
+      }
+      expect(canReplay({ ...saved, rulesVersion: COMBAT_RULES_VERSION, a, b })).toBe(true);
+    },
+  );
+
+  it("keeps frozen pre-W11 bonuses when a reaction staggered the attacker", () =>
+  {
+    const saved = legacyConfiguration();
+    saved.a.maneuvers = [duelManeuver(legacyZeal)];
+    saved.b.maneuvers = [toManeuverDefinition({
+      ...defaultManeuver, id: "counter", name: "Kontra", castTime: "Natychmiastowa",
+      effects: [{ type: "status", status: "stagger", duration: 1 }],
+    })];
+    saved.policyB = { name: "scripted", sequence: ["Kontra"] };
+    const attack = (rulesVersion: string) => reproduceFight({ ...saved, rulesVersion }, saved.seedStart)
+      .events.find(e => e.kind === "attack" && e.actorId === saved.a.id);
+
+    for (const rulesVersion of ["duel-7", "duel-8", DUEL_9_RULES_VERSION])
+      expect(attack(rulesVersion)).toMatchObject({ staggered: true, warriorDice: { zeal: { dice: 1, bonus: 1 } } });
+    expect(attack(COMBAT_RULES_VERSION)).toMatchObject({ staggered: true });
+    expect(attack(COMBAT_RULES_VERSION)).not.toHaveProperty("warriorDice");
+  });
+
+  it("replays the original W10 dice pools for a frozen unarmed profile", () =>
+  {
+    const saved = legacyConfiguration();
+    saved.rulesVersion = DUEL_9_RULES_VERSION;
+    saved.a.unarmedOffenseId = saved.a.defaultOffenseId;
+    saved.a.offenses[0]!.damageBonus = { amount: 1, grade: 3, bonus: 2, isPhantom: false };
+    const withoutDamageDice = structuredClone(saved);
+    withoutDamageDice.a.offenses[0]!.damageBonus.amount = 0;
+    const attacks = (configuration: SavedSimulationConfiguration) => reproduceFight(configuration, saved.seedStart)
+      .events.filter(e => e.kind === "attack");
+
+    const [opening, response] = attacks(saved);
+    expect(opening?.raw).toBeGreaterThan(attacks(withoutDamageDice)[0]!.raw);
+    expect(response?.advantageDie).toBe("leadingWeapon");
+  });
+
+  it.each([undefined, "duel-5", "duel-11"])("does not replay the unsupported version %s", rulesVersion =>
   {
     expect(canReplay({ ...legacyConfiguration(), rulesVersion })).toBe(false);
   });

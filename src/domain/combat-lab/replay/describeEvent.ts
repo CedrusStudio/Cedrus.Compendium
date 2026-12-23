@@ -157,7 +157,8 @@ function describeBaseEvent(event: CombatEvent, nameOf: NameLookup): string
     case "saveTest":
       if (event.shieldAttack)
       {
-        const die = event.balanceFallback ? "k6 bez premii" : "rzut z karty";
+        const die = event.balanceVariantBonus !== undefined ? `wariant k6 + ${event.balanceVariantBonus}`
+          : event.balanceFallback ? "założenie k6 bez premii" : "rzut z karty";
         return `Zachowanie Równowagi · ${nameOf(event.targetId)} · ${die} · wynik ${event.roll}, trzeba przekroczyć ST ${event.st} · `
           + (event.failed ? "obalenie, utrata najbliższej tury" : "cel utrzymał równowagę");
       }

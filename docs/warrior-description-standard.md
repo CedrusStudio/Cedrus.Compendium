@@ -83,7 +83,7 @@ a review. Only the two families below have W3 behavior in the application.
 | Held perk | Owner ruling and check |
 | --- | --- |
 | Większy Fechtunek I–XII | The base Fechtunek on the sheet already includes this perk. With rank VIII, a base of 8 and a separate +1 produce a test modifier of 9. Leave the entered parry value intact. |
-| Skupienie na Broni I–III | Players enter total weapon bonuses. By default the displayed share is assumed to be included. If the chosen physical profile omits the perk, explicitly add the rank once to each rolled weapon die. Count both weapons, including phantom and ranged dice. Exclude ordinary damage pools and spells. |
+| Skupienie na Broni I–III | Players enter total weapon bonuses. By default the displayed share is assumed to be included. If the chosen physical profile omits the perk, explicitly add the rank once to each rolled weapon die. Count both weapons, including phantom and ranged dice. Exclude ordinary damage pools, spells and [declared unarmed attacks](warrior-equipment.md#check-the-selected-profiles). For fists keep the entered total and attribute no share to this perk. |
 
 Use the highest valid rank held on the character for each exact family name.
 The application cannot tell which bonuses went into a manual total. Only enable

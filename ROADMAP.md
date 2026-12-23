@@ -5,7 +5,16 @@
 ## Otwarte prace
 
 Tabela zbiera otwarte prace produktowe i brakujące potwierdzenia odbioru.
-Kolejność realizacji ustala właściciel produktu. Po manewrach i postawach W2
+Kolejność realizacji ustala właściciel produktu.
+
+### Wojownicy i Combat Lab
+
+[Plan W11–W16](features-to-implement/warriors-w11-w16.md) ustala kolejność prac,
+pytania projektowe i warunki zakończenia. [Rejestr rozstrzygnięć](docs/warrior-rulings.md)
+łączy podręcznik z kartą, symulacją i kontrolami. [Status Combat Lab](features-to-implement/combat-lab-STATUS.md)
+prowadzi do funkcji i procedur ich sprawdzania.
+
+Po manewrach i postawach W2
 [etap W3](docs/warrior-description-standard.md#w3-perk-review) obejmuje rozliczanie
 Większego Fechtunku i Skupienia na Broni. Propozycje zmian opisów atutów czekają
 na osobne zatwierdzenie. [Etap W4](docs/warrior-round.md) ujednolica rozliczanie
@@ -24,8 +33,13 @@ obalenia. Na wspólnym profilu wręcz bez szponów Lab obsługuje 210 z 598
 przypisań z kopii W1, z tarczą 252. Przy ciężkiej zbroi z 10 punktami
 ochrony, tarczy i przeciwniku bez broni kwalifikuje się 277 przypisań.
 Dwa arkusze mają łącznie trzy odwołania do brakujących manewrów.
-Nadal trzeba zatwierdzić zmiany w katalogu, uzupełnić
-brakujące efekty i sprawdzić wybrane zestawy na sesji z graczami.
+W11 porządkuje rozliczanie walki bez broni, puli akcji i obalenia.
+Kontrola kopii W1 wykazała, że wszystkie 54 karty wojowników mają puste listy
+talentów. Przed oceną siły Ataku Tarczą sprawdź wariant z talentem i bez niego.
+Brakujące odwołania wymagają ustalenia źródeł. Zmiany w katalogu, odbiór
+na sesji z graczami i wdrożenie pozostają otwarte.
+
+### Pozostałe prace produktowe
 
 | Pozycja | Gdzie | Skala |
 |---|---|---|

@@ -7,8 +7,8 @@ W4 implements the owner's rulings on [combat](../public/data/rulebook/system-wal
 [W8](warrior-maneuvers.md#replay-compatibility) introduced `duel-7`.
 [W9](warrior-tactics.md#replay-compatibility) introduced `duel-8`.
 [W10](warrior-equipment.md) adds the equipment declarations and knockdown rules.
-New runs use `duel-9`. Replay supports compatible frozen `duel-6`, `duel-7`
-and `duel-8` selections with distinct participants.
+[W11](warrior-rulings.md) uses `duel-10` for new runs. Replay supports
+compatible frozen `duel-6` through `duel-9` selections with distinct participants.
 Older summaries remain readable. Start a new selection for current rules.
 
 ## Running a fight
@@ -39,7 +39,7 @@ Older summaries remain readable. Start a new selection for current rules.
 | P04 and P11 | Each combatant has a standard, a physical immediate, a magical immediate and one over-immediate action per round. A full-round action permits only the over-immediate slot alongside it. No exchanges. |
 | Standard action | Combine one weapon attack with one standard maneuver, or one power attack with one standard spell. Each pair spends one standard slot. A Lab spell attack includes its power roll. |
 | P06 and P17 | Both sides refresh at the next round boundary. A reaction before the defender's turn spends the same budget as a later reaction. Zero or absent cooldown means once per fight. Cooldown one returns next round. |
-| Reaction window | Add a maneuver bonus to its hit. One hit gives one opportunity to react and one use of resistance. Only an explicit separate attack opens a new window, including a standalone full-round attack. Reactions never trigger further reactions. A counter that incapacitates the attacker interrupts the pending action. See the [W7 source review](warrior-sources.md#how-to-check-a-hit). |
+| Reaction window | Add a maneuver bonus to its hit. One hit gives one opportunity to react and one use of resistance. Only an explicit separate attack opens a new window, including a standalone full-round attack. Reactions never trigger further reactions. A counter that incapacitates the attacker interrupts the pending action. If a counter causes stagger, cancel the unresolved maneuver, retain its costs and continue the restricted ordinary hit if legal. See the [W7 source review](warrior-sources.md#how-to-check-a-hit). |
 | P15 | Resistance applies to the first six eligible positive sources each round. Then consume parry, dodge, block, armor and the remaining bonus separately. The implementation uses parry first where the book permits either guard. Direct and blockable damage skip ineligible layers. Unavoidable and lethal damage bypass reduction. Only lethal damage bypasses the barrier. |
 | P16 | Ongoing stance protection applies before the first hit in either initiative order. A triggered effect on the wearer's turn keeps its own timing. |
 | Stun and stagger | A one-turn effect applies immediately and expires at the end of the affected character's next own turn, counting a turn already in progress. Both suppress stance benefits. Stun prevents actions and active guards. Stagger prevents maneuvers, halves active guards, removes one weapon die before immunity and disables weapon criticals. Independent state bonuses still apply. |
@@ -78,6 +78,15 @@ See the [shared action budget](../src/domain/characters/combat/CombatActions.ts)
 [round examples](../src/domain/combat-lab/engine/__tests__/roundContract.test.ts),
 [die examples](../src/domain/combat-lab/engine/__tests__/weaponDiceRules.test.ts)
 and [browser walkthrough](../e2e/warrior-round.spec.ts).
+
+## Knockdown on the sheet and in a duel
+
+The sheet tracks a round and lets the player mark stun or stagger. A fallen
+character is a different case. Resolve the [prone rules](warrior-equipment.md#resolve-the-attack)
+at the table, including the guard values, the missed turn and the new
+initiative. Do not select stun or stagger as a substitute. Combat Lab
+automates these steps after Shield Attack. Movement, charge and general
+initiative changes still require adjudication.
 
 ## Complex rules and coverage
 

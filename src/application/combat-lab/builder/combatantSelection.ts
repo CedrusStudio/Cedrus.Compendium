@@ -4,6 +4,7 @@
  * point 6 — independent of what's toggled on the saved character).
  */
 
+import type { BalanceBonus } from "@/domain/combat-lab/engine/balance";
 import type { Character } from "@/domain/characters/Character";
 import type { CombatantSnapshot, AttackKind, SnapshotMode } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import { toCombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
@@ -22,6 +23,7 @@ export type CombatantSelection =
   /** Heavy armor worn for this simulation. */
   usesHeavyArmor?: boolean;
   criticalReduction?: number;
+  balanceBonusOverride?: BalanceBonus;
   /** Which offense profile to lead with (defaults to the character's default). */
   offenseId?: string;
   focusOffenseId?: string;
@@ -87,6 +89,7 @@ export function buildSnapshotFromSelection(character: Character, selection: Comb
     usesShield: selection.usesShield,
     usesHeavyArmor: sameCharacter ? selection.usesHeavyArmor : undefined,
     criticalReduction: selection.criticalReduction,
+    balanceBonusOverride: sameCharacter ? selection.balanceBonusOverride : undefined,
     overrideActiveBuffProfileIds: selection.activeBuffProfileIds,
     extraBuffProfiles: selection.extraBuffProfiles,
     startingResources: selection.startingResources,

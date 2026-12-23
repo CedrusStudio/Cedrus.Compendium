@@ -550,6 +550,11 @@
               "type": "paragraph",
               "id": "paragraph-1",
               "content": "Określa zdolność do fechtowania bronią, w którą jest się wyszkolonym. Fechtunek daje premię do parowania w walce bronią. Wiele broni posiada premie/kary/ograniczenia fechtunku ze względu na styl walki jaki jest z nimi związany. Przykładowo mieczem fechtuje się lepiej niż korbaczem. Z fechtunkiem związanych jest bardzo dużo manewrów, zarówno ofensywnych jak i defensywnych."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-2",
+              "content": "Atut **Większy Fechtunek I–XII** uwzględnij już w podstawowej wartości na karcie. Gdy przy VIII randze masz wpisane 8 oraz osobną premię +1, do rzutu dodajesz 9. Nie dodawaj ponownie rangi atutu."
             }
           ],
           "subsections": [],
@@ -581,7 +586,12 @@
             {
               "type": "paragraph",
               "id": "paragraph-1",
-              "content": "Określa dynamikę postaci, czyli ma wpływ na kolejność tur w rundzie. Co więcej inicjatywa określa jak szybko postać jest w stanie pozbierać się po negatywnych efektach jak obalenie czy wytrącenie z równowagi. Aby określić kolejność wykonywania tur postaci w walce należy wykonać test inicjatywy (k6+inicjatywa). Otrzymana wartość nazywa się ustalona inicjatywą. Następnie postacie wykonują swoje tury w kolejności danej od największej ustalonej inicjatywy do najmniejszej ustalonej inicjatywy. Jeśli dwie lub więcej postaci mają taką samą ustaloną inicjatywę, to wewnątrz tej grupy ponawiają rzut (dodając całą swoją inicjatywę do rzutu) w celu ustalenia kolejności wewnątrz tej grupy."
+              "content": "Na początku walki rzuć kością Inicjatywy z karty (standardowo k6) i dodaj pełny modyfikator testu, czyli wartość umiejętności, premię i modyfikator testowy. Postacie wykonują tury od najwyższego wyniku do najniższego. Remisujące postacie powtarzają test między sobą. Dogrywka ustala tylko kolejność w tej grupie, pierwotne wyniki pozostają w mocy."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-2",
+              "content": "Po obaleniu tracisz najbliższą własną turę. Na jej końcu wstajesz i ponownie testujesz Inicjatywę według tej samej zasady. Pozostali zachowują swoje wyniki. Nowa kolejność obowiązuje od następnej rundy."
             }
           ],
           "subsections": [],
@@ -645,6 +655,11 @@
               "type": "paragraph",
               "id": "paragraph-4",
               "content": "Przeciwnika, który nie może ani użyć broni, ani walczyć bez broni, traktuj jak nieuzbrojonego na potrzeby dodatkowej kości atakującego. Tak jest przy ogłuszeniu. Samo oszołomienie, obalenie lub unieruchomienie nie wystarcza."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-5",
+              "content": "Jeżeli w parowaniu i obrażeniach na karcie uwzględniono już Walkę Wręcz, zachowaj te sumy. Sprawdź obie osobno. **Defensywna Walka Wręcz** zwiększa parowanie tylko przeciw atakowi bez broni. Jeśli zawiera ją wpisana suma, odejmij rangę atutu przeciw uzbrojonemu. Przy parowaniu 8 z wliczoną rangą II zostaje wtedy 6."
             }
           ],
           "subsections": [],
@@ -764,7 +779,7 @@
           "lastModified": "2025-11-11T09:57:04.643Z"
         }
       ],
-      "lastModified": "2026-12-23T09:00:53.485Z"
+      "lastModified": "2026-12-23T09:34:53.077Z"
     }
   ]
 }

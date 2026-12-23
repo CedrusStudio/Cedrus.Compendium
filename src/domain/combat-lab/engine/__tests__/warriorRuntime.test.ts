@@ -84,6 +84,27 @@ describe("W8 combat boundaries", () =>
     expect(magic).toEqual(runCombat({ ...actor, maneuvers: [] }, foe, settings));
   });
 
+  it.each([zeal, echo, revenge])("spends $name but loses its bonus when a counter staggers the attacker", supplement =>
+  {
+    const counter = toManeuverDefinition({
+      id: "counter", name: "Kontra", description: "", grade: 1, price: 1, tags: [], castTime: "Natychmiastowa",
+      effects: [{ type: "status", status: "stagger", duration: 1 }],
+    });
+    const actor = makeSnapshot("actor", { maxHp: 500, maneuvers: [supplement], offense: makeOffense("sword", 2, 1) });
+    const opponent = { ...foe, initiative: { ...foe.initiative, value: 30 }, maneuvers: [counter] };
+    const settings = { seed: 1, maxRounds: 2, policyB: scriptedPolicy([counter.name]) };
+    const run = runCombat(actor, opponent, { ...settings, policyA: scriptedPolicy([supplement.name]) });
+    const baseline = runCombat({ ...actor, maneuvers: [] }, opponent, settings);
+    const blows = (log: typeof run) => log.events.filter(e => e.kind === "attack" && e.actorId === actor.id);
+
+    expect(run.events.filter(e => e.kind === "maneuver" && e.actorId === actor.id))
+      .toMatchObject([{ maneuverId: supplement.id, cooldown: supplement.cooldown }]);
+    expect(run.events.filter(e => e.kind === "reaction")).toMatchObject([{ maneuverId: counter.id }]);
+    expect(blows(run)).toHaveLength(2);
+    expect(blows(run)[0]).toMatchObject({ staggered: true });
+    expect(blows(run)).toEqual(blows(baseline));
+  });
+
   it("uses a single physical hit after a successful shot and spends no reroll on a miss", () =>
   {
     const profile = makeOffense("bow", 2, 4, 3);

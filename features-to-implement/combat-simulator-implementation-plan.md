@@ -172,7 +172,7 @@ W przeciwieństwie do zwarcia, ataki z łuku/kuszy mają **test trafienia**: pre
 
 ### Inicjatywa — zasób zmienny (odłożone)
 
-Inicjatywa jest ustalana na początku, ale **zmienia się** w trakcie (manewry, postawy, konkretne stany), co potrafi odwrócić kolejność; spadek poniżej 0 = obalenie. Silnik dziś rzuca inicjatywę raz i sortuje. Dynamiczna inicjatywa → **Scenario Builder (v0.4)**.
+Pierwotny plan odkładał zmiany inicjatywy w trakcie walki. [W10](../docs/warrior-equipment.md#resolve-the-attack) obsługuje obalenie po Ataku Tarczą i ponowny rzut wstającej postaci. Nowa kolejność obowiązuje od kolejnej rundy. Ogólne modyfikacje inicjatywy przez ruch, manewry, postawy i stany wymagają osobnego modelu.
 
 ### Odporność vs. redukcja + wiele źródeł
 
@@ -277,7 +277,7 @@ Pozostaje do domknięcia v0.1: **CombatantPicker** (realne postacie + wzmocnieni
 - **Przegląd `public/data/rulebook/zdrowie-i-regeneracja.json`** — leczenie (krótki/długi odpoczynek, poziom leczenia, medycyna, magiczne leczenie), urazy, zmęczenie, autoregeneracja mocy, efekty krytyczne. Sprawdzić, co z tego wpływa na pojedynczą walkę (raczej niewiele — leczenie w walce, DoT), a co to mechaniki poza-walkowe (pominąć w symulatorze walki 1v1).
 - Redukcja jako malejąca pula per runda + odporność na 6 źródeł (walka grupowa, v0.4).
 - Redukcja na obrażenia krytyczne (osobne pole/efekt).
-- Dynamiczna inicjatywa (manewry/postawy/stany, obalenie) — v0.4.
+- Ogólne zmiany inicjatywy przez ruch, manewry, postawy i stany. Wyjątek dotyczący wstawania opisuje [W10](../docs/warrior-equipment.md#resolve-the-attack).
 
 ---
 

@@ -175,6 +175,26 @@ it("only adds the chosen comparison to the selected physical profile and include
   expect(screen.queryByRole("checkbox", { name: /Dolicz Skupienie na Broni/ })).toBeNull();
 });
 
+it("clears Focus when the fighter declares an unarmed profile and never restores it implicitly", async () =>
+{
+  const user = userEvent.setup();
+  const updates = vi.fn<(selection: CombatantSelection | null) => void>();
+  const armed = { ...createSelection(character.id, character.name), offenseId: "sword", focusOffenseId: "sword" };
+  const view = (value: CombatantSelection) => <CombatantPicker title="A" value={value} onChange={updates} />;
+  const { rerender } = render(view(armed));
+  const unarmed = () => screen.getByRole("checkbox", { name: "Atakuje bez broni" });
+  const focus = () => screen.queryByRole("checkbox", { name: /Dolicz Skupienie na Broni/ });
+  expect(focus()).toBeChecked();
+  await user.click(unarmed());
+  const fists = updates.mock.lastCall![0]!;
+  expect(fists.focusOffenseId).toBeUndefined();
+  rerender(view(fists));
+  expect(focus()).toBeNull();
+  await user.click(unarmed());
+  rerender(view(updates.mock.lastCall![0]!));
+  expect(focus()).not.toBeChecked();
+});
+
 it("only enables Focus for the displayed fallback after the user confirms a new selection", async () =>
 {
   const user = userEvent.setup();

@@ -50,9 +50,11 @@ export type CombatOptions =
   distanceST?: number;
   /** Frozen duel-6 through duel-8 fights did not grant a die against an incapacitated target. */
   legacyDuel?: boolean;
+  /** Frozen duel-6 through duel-9 fights kept some pending bonuses after a counter staggered the attacker. */
+  legacyManeuverInterruptions?: boolean;
 };
 
-type TurnRules = { distanceST: number; legacyDuel: boolean };
+type TurnRules = { distanceST: number; legacyDuel: boolean; legacyManeuverInterruptions: boolean };
 
 export function runCombat(
   snapshotA: CombatantSnapshot,
@@ -62,7 +64,11 @@ export function runCombat(
 {
   const maxRounds = options.maxRounds ?? 100;
   const maxActionsPerTurn = options.maxActionsPerTurn ?? 12;
-  const rules = { distanceST: options.distanceST ?? DISTANCE_ST.normalny, legacyDuel: !!options.legacyDuel };
+  const rules = {
+    distanceST: options.distanceST ?? DISTANCE_ST.normalny,
+    legacyDuel: !!options.legacyDuel,
+    legacyManeuverInterruptions: !!options.legacyDuel || !!options.legacyManeuverInterruptions,
+  };
   const rng = createRng(options.seed);
   const random = rng.next;
   const log = new CombatLogBuilder(options.seed);
@@ -171,6 +177,8 @@ function takeTurn(
   // A standard maneuver accompanies a weapon attack. A full-round maneuver
   // occupies the whole standard phase. Initiative never creates a second budget.
   let supplement: ManeuverDefinition | undefined;
+  const rollModsBeforeManeuver = actor.rollMods.length;
+  let maneuverRollCount = 0;
   const maneuvers = availableProactiveManeuvers(actor, opponent);
   if (maneuvers.length && maxActionsPerTurn > 0)
   {
@@ -197,6 +205,7 @@ function takeTurn(
         },
         onDamage: target => checkLethalHealth(target, log),
       });
+      maneuverRollCount = actor.rollMods.length - rollModsBeforeManeuver;
       checkLethalHealthForBoth(actor, opponent, log);
       if (!canAct(actor) || !opponent.alive) return;
     }
@@ -229,7 +238,14 @@ function takeTurn(
       : !!availableAttack(actor);
     if (!legal) return;
 
+    if (!rules.legacyManeuverInterruptions && isStaggered(actor))
+    {
+      // The declaration already spent its costs. Only the unresolved additions to this attack are lost.
+      supplement = undefined;
+      actor.rollMods.splice(rollModsBeforeManeuver, maneuverRollCount);
+    }
     executeAttack(actor, opponent, chosen, random, log, rules, policy, supplement);
+    maneuverRollCount = 0;
     recordAction(actor, chosen);
     checkLethalHealthForBoth(actor, opponent, log);
     if (!canAct(actor) || !opponent.alive) return;

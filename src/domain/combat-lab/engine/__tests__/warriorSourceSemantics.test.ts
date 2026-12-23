@@ -225,6 +225,40 @@ describe("warrior damage sources", () =>
       ]);
   });
 
+  it.each([
+    { type: "roll", modifier: "meleeDamage", bonus: extraDamage },
+    { type: "roll", modifier: "meleeDamage", profileDice: "claws" },
+  ] satisfies Effect[])("drops the interrupted maneuver's queued blow modifier without clearing another source", roll =>
+  {
+    const a = {
+      ...makeSnapshot("A", {
+        initiativeValue: 30, offense: flatOffense(20), defense: makeDefense("parry", { parry: 5 }),
+        maneuvers: [{
+          ...maneuver("attached", "Standardowa", roll),
+          effects: [{ type: "stat", mode: "self", parry: -2, duration: 1, roundEnd: true }, roll],
+        }],
+      }),
+      state: {
+        name: "Independent extra damage", baseGrade: 1,
+        variantsByGrade: { 1: [{ type: "roll", modifier: "meleeDamage", bonus: 2 }] },
+      } satisfies SnapshotMode,
+    };
+    const b = makeSnapshot("B", {
+      maxHp: 100, offense: flatOffense(8),
+      maneuvers: [maneuver("counter", "Natychmiastowa", { type: "status", status: "stagger", duration: 1 })],
+    });
+
+    const { events } = runCombat(a, b, {
+      seed: 7, policyA: takeOfferedAction, policyB: takeOfferedAction, maxRounds: 1,
+    });
+    const blows = events.filter(e => e.kind === "attack");
+    expect(blows).toMatchObject([
+      { actorId: a.id, raw: 22, staggered: true, defense: { source: 1 } },
+      { actorId: b.id, raw: 8, reduced: 3 },
+    ]);
+    expect(blows[0]).not.toHaveProperty("claws");
+  });
+
   it("uses the same weapon rolls and raw sum with an ordinary fixed supplement", () =>
   {
     const b = makeSnapshot("B", { maxHp: 500, offense: flatOffense(0) });

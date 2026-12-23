@@ -10,7 +10,7 @@ import { expectedContestValue, prepareTestRoll, resolveContestedTest } from "./r
 
 const strength: SkillRef = { group: "characteristics", key: "strength" };
 const dexterity: SkillRef = { group: "characteristics", key: "dexterity" };
-const knockdownMargin = 8;
+export const knockdownMargin = 8;
 
 function contest(grade: number)
 {
@@ -67,6 +67,7 @@ export function resolveShieldAttackKnockdown(
     kind: "saveTest", sourceId: actor.snapshot.id, targetId: opponent.snapshot.id,
     roll: result, st, failMargin: Math.max(0, st - result), failed, shieldAttack: true,
     ...(fallback && { balanceFallback: true }),
+    ...(opponent.snapshot.balanceVariant && { balanceVariantBonus: balance.bonus }),
   });
   return failed;
 }

@@ -4,6 +4,9 @@ Aktualne prace i brakujące potwierdzenia odbioru są na
 [roadmapie Compendium](../ROADMAP.md#otwarte-prace). Do nowej symulacji,
 analizatorów i zapisanych biegów prowadzi `/combat-lab`.
 
+- [Plan W11–W16](warriors-w11-w16.md) określa kolejne prace.
+  [Rejestr rozstrzygnięć W11](../docs/warrior-rulings.md) prowadzi od reguły
+  do jej źródła, ograniczeń i testów. W razie zmiany zasad zacznij od rejestru.
 - [Domena Combat Lab](../src/domain/combat-lab/) zawiera deterministyczny silnik,
   model efektów, replay i analizy. Korzysta z domeny postaci.
 - [Widoki](../src/application/combat-lab/runner/CombatLabTabs.tsx) definiują
@@ -32,9 +35,14 @@ analizatorów i zapisanych biegów prowadzi `/combat-lab`.
 - [Manewry W10](../docs/warrior-equipment.md) obejmują Rycerski Ruch,
   Zakutego W Stal, Atak Tarczą, Podkulenie Ogona i Gardę Pięściarza.
   Lab zachowuje wpisane premie Walki Wręcz. Sprawdź deklaracje profili
-  i warunki Defensywnej Walki Wręcz. Nowe symulacje korzystają z `duel-9`.
-  Lab odtwarza zgodne zapisy `duel-6`, `duel-7` i `duel-8`.
+  i warunki Defensywnej Walki Wręcz. W10 wprowadził `duel-9`.
   [Przegląd W10](../scripts/README.md#equipment-review-w10) wymaga opcji `--w10`.
+- [W11](../docs/warrior-rulings.md) wprowadza `duel-10` i odtwarza zgodne
+  zapisy od `duel-6` do `duel-9`. Po oszołomieniu przez reakcję przepada
+  nierozliczona część manewru. Profil pięści zachowuje wpisane premie,
+  pomija bazowe kości obrażeń i wyłącza doliczanie Skupienia na Broni.
+  Gdy brakuje Zachowania Równowagi, w obronie można porównać założone
+  k6 bez premii z trzema wariantami. Wybór pozostaje w zapisanej walce.
 - [Kontrole deweloperskie](../docs/development.md#verification) opisują dobór
   testów. [Testy przeglądarkowe](../e2e/README.md) obejmują analizatory po
   nawigacji i rzeczywisty worker z kontrolowanym API.

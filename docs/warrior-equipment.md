@@ -1,6 +1,7 @@
 # W10 · Equipment and unarmed combat
 
-Open `/combat-lab` and start a new duel. The [combat chapter](../public/data/rulebook/system-walki.json)
+Open `/combat-lab` and start a new duel. The [rulings index](warrior-rulings.md)
+tracks the sheet, simulator and manual cases across the warrior work. The [combat chapter](../public/data/rulebook/system-walki.json)
 defines the rules at the table. The [reviewed descriptions](../src/domain/combat-lab/engine/warriorManeuvers.ts)
 and [offline review](../scripts/README.md#equipment-review-w10) cover eleven ranks.
 These projections leave the catalog, character totals and earlier fights intact.
@@ -36,6 +37,13 @@ On 10 of those 79 the default parry was below the skill. Eight of the ten
 Boxer Guard cards matched skill plus perk exactly. These observations support
 a conservative default and cannot establish how each author entered a total.
 
+An explicitly unarmed profile omits the base counts of both damage pools
+before applying buffs. The fist roll, flat amounts, die grades and dice
+granted by effects remain. Check the warning in the builder and the saved
+report. Weapon Focus has no automatic contribution or attributed share
+here. If somebody typed that perk into the total, prepare a fist profile
+without it. The Lab cannot infer how that total was calculated.
+
 ## Resolve the attack
 
 An armed melee attacker against an unarmed target chooses an extra weapon or
@@ -60,16 +68,27 @@ and its ordinary attack share one standard action and one defense window.
 At a shield margin of at least 8, a surviving defender tests **Zachowanie
 Równowagi** after the hit even if protection absorbed everything. Roll the
 talent die with its entered bonus. Without the talent roll k6 with no bonus.
-The roll must exceed the margin. A tie fails. Consequently the fallback die
-can never succeed at the minimum threshold. Only 3 of 218 exported characters
-had this talent. Check the talent data before using results to set a price.
+The roll must exceed the margin. A tie fails. For ST 8 even k6 + 1 fails
+on every face. With k6 + 3 only a 6 succeeds. With k6 + 5 a 4, 5 or 6
+succeeds. These figures assume the shield contest already reached margin 8.
+
+An empty list means **missing data**. In the W1 export 215 of 218 characters,
+including all 54 warriors, have empty talent lists. Only three have entered
+Balance rolls. The Lab uses the first valid recorded die and bonus. Otherwise
+open **Zachowanie Równowagi** under defense to compare the assumed k6 with
+k6 + 1, + 3 or + 5. Keep the seed and profiles fixed. Read the report for the
+assumption, card value or temporary variant. This choice never writes to the
+character. Confirm the talent data before using results to set a price.
 
 A fallen defender may react. Halve parry and dodge separately, rounding
 down. Keep full block. Tajna Garda doubles current whole parry before spent
 points are deducted. Parry 5 becomes 2 while prone and 4 with that reaction.
 Halve the Strength test modifier against a standing opponent. The target
 misses the nearest own turn, gets up at its end and rerolls its initiative.
-The new order starts next round. The standing opponent keeps its roll.
+At the start of combat and after standing, use the Initiative die on the card
+(normally k6) plus value, bonus and test modifier. The new order starts next
+round. The standing opponent keeps its roll. A tie-break changes only the
+order within the tied group. It leaves the established totals intact.
 
 ## Simulator choices and limits
 
@@ -100,10 +119,13 @@ The new order starts next round. The standing opponent keeps its roll.
 
 ## Replay compatibility
 
-New runs use `duel-9`. [Replay](../src/domain/combat-lab/persistence/reproduceFight.ts)
-accepts compatible frozen `duel-6`, `duel-7` and `duel-8` snapshots and
-keeps their old shot strategy and incapacity behavior. A W10 marker or
-profile declaration cannot be assigned to an older version. Check the
+W10 introduced `duel-9`. [W11](warrior-rulings.md) uses `duel-10`.
+[Replay](../src/domain/combat-lab/persistence/reproduceFight.ts) accepts
+compatible frozen `duel-6` through `duel-9` snapshots. It preserves their
+previous interruption behavior and the pre-W10 shot strategy and incapacity
+rules where applicable. W11 comparison and omission markers require the
+new version. Rebuild from the card to apply the new rules. Check the
+[W11 cases](../src/domain/combat-lab/engine/__tests__/warriorW11.test.ts),
 [engine cases](../src/domain/combat-lab/engine/__tests__/warriorW10.test.ts),
 [replay tests](../src/domain/combat-lab/persistence/__tests__/warriorReplay.test.ts)
 and [browser journey](../e2e/warrior-w10.spec.ts).

@@ -1,0 +1,122 @@
+# Wojownicy w Compendium · plan W11–W16
+
+[Roadmapa](../ROADMAP.md#otwarte-prace) prowadzi do otwartych prac produktu.
+Tutaj opisujemy zakres i warunki zakończenia kolejnych etapów dotyczących wojowników.
+[Rejestr rozstrzygnięć](../docs/warrior-rulings.md) prowadzi do reguł gry, wyjątków
+i ograniczeń symulacji. [Status Combat Lab](combat-lab-STATUS.md) opisuje dostępne funkcje.
+
+| Etap | Stan | Pytanie do rozstrzygnięcia |
+| --- | --- | --- |
+| [W11](#w11) | Zrealizowany lokalnie | Czy podręcznik, karta i Lab tak samo rozliczają uzgodnione sytuacje? |
+| [W12](#w12) | Plan | Które kolejne manewry poszerzą zbiór porównywalnych postaci? |
+| [W13](#w13) | Plan | Z czego pochodzi każdy punkt i kiedy wygasa? |
+| [W14](#w14) | Plan | Czy wynik zależy od postaci czy od wyboru strategii? |
+| [W15](#w15) | Plan | Czy projektant potrafi samodzielnie porównać zmiany i uzasadnić decyzję? |
+| [W16](#w16) | Plan | Co można bezpiecznie przyjąć i przygotować do wdrożenia? |
+
+Właściciel zasad rozstrzyga sporne interpretacje i zatwierdza zmiany katalogu.
+Zespół Compendium przygotowuje implementację, kontrolę techniczną i odtwarzalne
+porównania. Próby agentów oznaczamy osobno od pracy człowieka i odbioru właścicielskiego.
+Wyniki odnosimy do konkretnej wersji reguł, kopii danych i wariantu wyposażenia.
+
+<a id="w11"></a>
+## W11 · Zgodność zasad i audyt
+
+- Uzupełnić rozdziały podręcznika i rejestr decyzji W1–W10. Rozróżnić zasady przy
+  stole, ręczne rozliczenie na karcie, automatyzację Lab i wybory strategii.
+- Sprawdzić deklarację walki bez broni, wpisane premie, kości obrażeń, koszt
+  reakcji, test równowagi i zmianę inicjatywy po wstaniu. Zachować stare powtórki.
+- Sprawdzić odwołania do manewrów i talenty całej kopii W1. Ustalić zasięg
+  problemów wśród wojowników. Nie zgadywać nazw na podstawie podobieństwa.
+- Zmierzyć osobno prawdopodobieństwo przewagi, upadku i utraty tury.
+  Porównać identyczne warunki bez manewru, z samą premią do ciosu i z obaleniem.
+
+**Warunek zakończenia** — znane rozbieżności mają poprawkę z testem lub jawny
+zakres ręczny. Można wskazać źródło ustaleń, odtworzyć audyt z kopii i oddzielić
+wnioski o danych od wniosków o sile manewru. Brakujące rekordy wymagają źródła
+przed ewentualną naprawą. Dane postaci i propozycje katalogowe pozostają oddzielne.
+
+**Wynik lokalny** — [rejestr W11](../docs/warrior-rulings.md#w11-decisions)
+opisuje reguły `duel-10` i ograniczenia karty. Spośród 601 odwołań wojowników
+do manewrów 598 ma dopasowanie, a 3 na dwóch kartach pozostają bez źródła.
+Wszystkie 54 karty wojowników mają puste listy talentów. Dla Ataku Tarczą III
+przy Sile 11 + k8 przeciw 6 + k6 ryzyko upadku na jedno użycie wynosi 43,75%
+przy założonym k6 bez premii i 32,64% przy k6 + 5. Ten przykład zakłada, że
+obrońca pozostał w walce po ciosie. Zmiana ceny wymaga rzeczywistych danych
+o talentach i obronie. Katalog i baza postaci pozostały bez zmian.
+
+<a id="w12"></a>
+## W12 · Kolejne rodziny manewrów
+
+Na kopii W1 zacząć od **Pewnego Ciosu** (9 kart), **Ustawicznych Ciosów** (9)
+i **Szczwanego Ruchu** (8). Te trzy grupy obejmują 26 różnych wojowników.
+**Finta** i **Podstępne Kopnięcie** występują na tych samych 7 kartach ze
+Szczwanym Ruchem. **Pewny Strzał** i **Stabilny Strzał** dotyczą tych samych
+7 kolejnych kart. **Rozpłatanie** poszerza łączny zbiór o 3. Wszystkie osiem
+rodzin obejmuje 36 z 54 wojowników. Dalszą kolejność ustalić po porównaniu
+zasięgu, kosztu wdrożenia i zależności.
+
+Przed wdrożeniem każdej rangi ustalić wybór kości, moment testu,
+warunki celu, czas działania, koszt i sposób odświeżenia. Sprawdzić m.in.
+działanie minimalnego wyniku po przerzucie, ponowienie premii w kolejnej turze
+i warstwę obrony zwiększaną przez Fortel.
+
+**Warunek zakończenia** — dla każdej wybranej rangi istnieje porównanie starego
+i proponowanego opisu, przykład legalny, odmowa przy braku warunku i powtórka
+z wynikiem. Niepełne reguły są widocznie pominięte. Raport pokazuje zmianę
+pokrycia na tych samych profilach oraz liczbę różnych kart korzystających ze zmiany.
+
+<a id="w13"></a>
+## W13 · Postawy, stany i atuty
+
+Zinwentaryzować rangi postaw oraz zasady wejścia, zastępowania i wykluczania.
+Sprawdzić niezależne stany, premie warunkowe, skutki testów wymuszonych,
+kumulację i kolizje z wartościami wpisanymi przez gracza. Priorytet mają
+Postawa Wojmistrza, Riposta i Stalowy Opór. Powiązać każdą premię z jej źródłem,
+momentem aktywacji i wygaśnięcia. Dla sum ręcznych pokazywać przyjęte założenie.
+
+**Warunek zakończenia** — projektant może odtworzyć obrażenia, parowanie i
+odporność z rozbicia na karcie i w powtórce. Testy obejmują zmianę postawy,
+utratę jej korzyści, trwanie stanu, brak aktywacji i ponowne użycie bez podwojenia.
+
+<a id="w14"></a>
+## W14 · Decyzje przeciwników
+
+Porównać strategie agresywną, defensywną, zrównoważoną, kontroli przeciwnika,
+oszczędzania reakcji i sekwencję ustaloną przez prowadzącego. Uwzględnić PŻ,
+pozostałe akcje i koszt utraty tury. Najpierw zbadać dwie groźby w jednej rundzie,
+w tym mało skuteczny pierwszy atak oraz możliwość utraty reakcji przed drugim.
+
+**Warunek zakończenia** — dziennik uzasadnia wybór i rezygnację, strategia zna
+tylko informacje dostępne przed decyzją, a ten sam zapis i ziarno odtwarzają walkę.
+Dla każdej strategii porównać wyniki po zamianie stron i przy obu kolejnościach tur.
+
+<a id="w15"></a>
+## W15 · Narzędzie dla projektanta
+
+Rozwinąć istniejące analizatory i macierz pojedynków. Porównywać kopie wariantów
+bez zapisywania zmian na kartach, mierzyć wrażliwość na koszt, obrażenia i ochronę,
+pokazać rozkład czasu walki, utratę PŻ i tur, częstość użycia oraz przypadki bez
+rozstrzygnięcia. Z wykresu przechodzić do pierwszego zdarzenia różniącego warianty.
+Reguły Compendium pozostają w tej aplikacji. Workbench i Designer dostarczają
+wzorców porównania i odtwarzania badań.
+
+**Warunek zakończenia** — z poziomu aplikacji można przeprowadzić trzy próby
+od pytania do decyzji o zmianie. Porównać dwa archetypy, premię +2 obrażeń
+i dwie zdolności o tym samym koszcie. Zachować założenia, ograniczenia i dane
+do odtworzenia. Przy braku uczestników próba zastępcza pozostaje techniczna.
+
+<a id="w16"></a>
+## W16 · Kwalifikacja i przygotowanie wdrożenia
+
+Ponowić audyt pełnej, aktualnej kopii. Porównać ją z W1 oraz z propozycjami
+zmian. Rozdzielić automatyzację, częściową obsługę i reguły ręczne. Przeprowadzić
+niezależny przegląd zasad i kodu, regresję historycznych symulacji, testy wydajności,
+urządzeń mobilnych i odtworzenia danych w izolacji. Przygotować zestaw zmian
+z kontrolą wersji wejściowej, próbą migracji i sprawdzonym wycofaniem.
+
+**Warunek zakończenia** — właściciel otrzymuje listę gotowych i odroczonych pozycji,
+dowody, ryzyka oraz osobne decyzje o przyjęciu zasad, zmianie danych i wdrożeniu.
+Ukończenie planu nie uruchamia publikacji. Po W16 ponownie ocenić wartość walki
+grupowej, ruchu i zasięgu, zdolności potworów oraz oceny trudności spotkania.
+Rozbudowa magii pozostaje dalszym priorytetem.

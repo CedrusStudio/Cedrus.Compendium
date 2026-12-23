@@ -24,7 +24,9 @@ import { selectDefaultOffense, type AttackKind } from "@/domain/combat-lab/engin
 import { toManeuverDefinition } from "@/domain/combat-lab/effects/ManeuverDefinition";
 import { duelManeuver } from "@/domain/combat-lab/engine/ruleCoverage";
 import { isGraspingClaws } from "@/domain/combat-lab/engine/graspingClaws";
-import { defensiveMartialRank } from "@/domain/combat-lab/engine/unarmed";
+import { defensiveMartialRank, unarmedBaseDice } from "@/domain/combat-lab/engine/unarmed";
+import { recordedBalance } from "@/domain/combat-lab/engine/balance";
+import { BalancePicker } from "./BalancePicker";
 import type { DamageOffense } from "@/domain/characters/combat/Offense";
 import { canFocusOffense, readWarriorPerks } from "@/domain/characters/combat/warriorPerks";
 import { flattenEffects, type Effect } from "@/domain/combat-lab/effects/Effect";
@@ -102,7 +104,7 @@ export function CombatantPicker({ title, value, onChange }: CombatantPickerProps
   const hasUniqueOffense = canFocusOffense(character?.offenses ?? [], offenseId);
   const hasMeleeOffense = value?.attackKind === "melee" && character?.id === value.characterId && hasUniqueOffense;
   const showClawsChoice = hasMeleeOffense && character?.maneuvers.some(isGraspingClaws);
-  const isUnarmed = !!offenseId && value?.offenseId === offenseId && value.unarmedOffenseId === offenseId;
+  const isUnarmed = hasMeleeOffense && !!offenseId && value?.offenseId === offenseId && value.unarmedOffenseId === offenseId;
   const defensiveRank = isUnarmed ? defensiveMartialRank(character?.perks ?? []) : 0;
   const hasLeadingWeapon = hasDice(offense?.leadingWeapon);
   const hasSecondaryWeapon = hasDice(offense?.secondaryWeapon);
@@ -231,6 +233,7 @@ export function CombatantPicker({ title, value, onChange }: CombatantPickerProps
                       ...value,
                       offenseId,
                       unarmedOffenseId: checked === true ? offenseId : undefined,
+                      focusOffenseId: undefined,
                       unarmedAdvantage: undefined,
                       knightWeapon: undefined,
                       addMartialParry: undefined,
@@ -243,11 +246,18 @@ export function CombatantPicker({ title, value, onChange }: CombatantPickerProps
                 {isUnarmed && (
                   <>
                     <p id={unarmedHelpId} className="text-xs text-muted-foreground">
-                      Deklaracja dotyczy tylko wybranej ofensywy. Domyślnie Lab zachowuje wpisane parowanie i obrażenia.
+                      Deklaracja dotyczy tylko wybranej ofensywy. Lab zachowuje wpisane parowanie i stałe premie.
+                      {focusGrade > 0 && " Lab nie dolicza Skupienia na Broni. Sprawdź, czy premia pięści na karcie nie zawiera już tego atutu."}
                       {defensiveRank > 0 && (value.defensiveMartialMissing
                         ? ` Przeciw atakom bez broni Lab doliczy ${defensiveRank} do parowania.`
                         : ` Lab zakłada, że premia obronna jest już wpisana. Przeciw uzbrojonemu odejmie ${defensiveRank} od parowania.`)}
                     </p>
+                    {offense && unarmedBaseDice(offense) > 0 && (
+                      <p role="status" className="text-xs text-amber-800 dark:text-amber-300">
+                        Bez broni Lab pomija bazowe kości obrażeń ({unarmedBaseDice(offense)}).
+                        Zostają stałe premie i kości przyznane przez efekty.
+                      </p>
+                    )}
                     <details className="space-y-1">
                       <summary className="cursor-pointer text-xs text-muted-foreground">Premie Walki Wręcz</summary>
                       <p className="text-xs text-muted-foreground">
@@ -325,7 +335,7 @@ export function CombatantPicker({ title, value, onChange }: CombatantPickerProps
               </div>
             )}
 
-            {focusGrade > 0 && offenseId && value.attackKind !== "rangedMagic" && (
+            {!isUnarmed && focusGrade > 0 && offenseId && value.attackKind !== "rangedMagic" && (
               <div className="space-y-1">
                 <label className="flex items-center gap-2 text-sm">
                   <Checkbox
@@ -376,6 +386,11 @@ export function CombatantPicker({ title, value, onChange }: CombatantPickerProps
                   </SelectContent>
                 </Select>
               </div>
+            )}
+
+            {character?.id === value.characterId && !recordedBalance(character.talents) && (
+              <BalancePicker bonus={value.balanceBonusOverride}
+                onChange={balanceBonusOverride => onChange({ ...value, balanceBonusOverride })} />
             )}
 
             <label className="flex flex-wrap items-center justify-between gap-2 text-sm">

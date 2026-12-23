@@ -1456,6 +1456,11 @@
               "type": "paragraph",
               "id": "paragraph-1",
               "content": "Określa zdolność do fechtowania bronią, w którą jest się wyszkolonym. Fechtunek daje premię do parowania w walce bronią. Wiele broni posiada premie/kary/ograniczenia fechtunku ze względu na styl walki jaki jest z nimi związany. Przykładowo mieczem fechtuje się lepiej niż korbaczem. Z fechtunkiem związanych jest bardzo dużo manewrów, zarówno ofensywnych jak i defensywnych."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-2",
+              "content": "Atut **Większy Fechtunek I–XII** uwzględnij już w podstawowej wartości na karcie. Gdy przy VIII randze masz wpisane 8 oraz osobną premię +1, do rzutu dodajesz 9. Nie dodawaj ponownie rangi atutu."
             }
           ],
           "subsections": [],
@@ -1487,7 +1492,12 @@
             {
               "type": "paragraph",
               "id": "paragraph-1",
-              "content": "Określa dynamikę postaci, czyli ma wpływ na kolejność tur w rundzie. Co więcej inicjatywa określa jak szybko postać jest w stanie pozbierać się po negatywnych efektach jak obalenie czy wytrącenie z równowagi. Aby określić kolejność wykonywania tur postaci w walce należy wykonać test inicjatywy (k6+inicjatywa). Otrzymana wartość nazywa się ustalona inicjatywą. Następnie postacie wykonują swoje tury w kolejności danej od największej ustalonej inicjatywy do najmniejszej ustalonej inicjatywy. Jeśli dwie lub więcej postaci mają taką samą ustaloną inicjatywę, to wewnątrz tej grupy ponawiają rzut (dodając całą swoją inicjatywę do rzutu) w celu ustalenia kolejności wewnątrz tej grupy."
+              "content": "Na początku walki rzuć kością Inicjatywy z karty (standardowo k6) i dodaj pełny modyfikator testu, czyli wartość umiejętności, premię i modyfikator testowy. Postacie wykonują tury od najwyższego wyniku do najniższego. Remisujące postacie powtarzają test między sobą. Dogrywka ustala tylko kolejność w tej grupie, pierwotne wyniki pozostają w mocy."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-2",
+              "content": "Po obaleniu tracisz najbliższą własną turę. Na jej końcu wstajesz i ponownie testujesz Inicjatywę według tej samej zasady. Pozostali zachowują swoje wyniki. Nowa kolejność obowiązuje od następnej rundy."
             }
           ],
           "subsections": [],
@@ -1551,6 +1561,11 @@
               "type": "paragraph",
               "id": "paragraph-4",
               "content": "Przeciwnika, który nie może ani użyć broni, ani walczyć bez broni, traktuj jak nieuzbrojonego na potrzeby dodatkowej kości atakującego. Tak jest przy ogłuszeniu. Samo oszołomienie, obalenie lub unieruchomienie nie wystarcza."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-5",
+              "content": "Jeżeli w parowaniu i obrażeniach na karcie uwzględniono już Walkę Wręcz, zachowaj te sumy. Sprawdź obie osobno. **Defensywna Walka Wręcz** zwiększa parowanie tylko przeciw atakowi bez broni. Jeśli zawiera ją wpisana suma, odejmij rangę atutu przeciw uzbrojonemu. Przy parowaniu 8 z wliczoną rangą II zostaje wtedy 6."
             }
           ],
           "subsections": [],
@@ -1670,7 +1685,7 @@
           "lastModified": "2025-11-11T09:57:04.643Z"
         }
       ],
-      "lastModified": "2026-12-23T09:00:53.485Z"
+      "lastModified": "2026-12-23T09:34:53.077Z"
     },
     {
       "id": "section-system-walki-mechanika-walki",
@@ -2183,13 +2198,13 @@
               "id": "list-11",
               "ordered": false,
               "items": [
-                "**Walka wręcz** - nie ma się kości obrażeń"
+                "**Walka bez broni** — pomiń bazowe kości obrażeń z obu pul. Zachowaj stałe premie oraz dodatkowe kości przyznane wprost przez efekt. Kość samego ciosu pięścią pozostaje."
               ]
             }
           ]
         }
       ],
-      "lastModified": "2025-11-11T09:57:04.645Z"
+      "lastModified": "2026-12-23T09:34:53.077Z"
     },
     {
       "id": "section-system-walki-ataki-okolicznościowe",
@@ -2496,6 +2511,11 @@
           "type": "paragraph",
           "id": "paragraph-2",
           "content": "Czas odnowienia liczy się w rundach od użycia manewru. Jeśli wynosi 1, możesz ponownie użyć manewru w następnej rundzie. Ikona walki oznacza jedno użycie na całą walkę. Wymogi nauki, np. ranga tarczy, nie zastępują warunku używania danego wyposażenia w walce."
+        },
+        {
+          "type": "paragraph",
+          "id": "paragraph-3",
+          "content": "Jeżeli reakcja obrońcy oszołomi cię przed ciosem, tracisz nierozliczoną część manewru. Koszt deklaracji pozostaje. Przykładowo po zadeklarowaniu Odwetu tracisz prawo do premii i potrzebujesz nowego zranienia. Jeśli możesz nadal atakować, wykonaj zwykły cios z ograniczeniami oszołomienia."
         }
       ],
       "subsections": [
@@ -2524,12 +2544,12 @@
             {
               "type": "paragraph",
               "id": "paragraph-4",
-              "content": "**Odwet I–III** daje +1, +2 lub +3 do ataku przeciw przeciwnikowi, przez którego straciłeś PŻ. Sama utrata bariery nie wystarcza. Deklaracja zużywa uprawnienie także przy chybieniu. Kolejne użycie wymaga ponownego zranienia przez tego przeciwnika."
+              "content": "**Odwet I–III** daje +1, +2 lub +3 do obrażeń ciosu wręcz lub fizycznego strzału przeciw przeciwnikowi, przez którego straciłeś PŻ. Sama utrata bariery nie wystarcza. Deklaracja zużywa uprawnienie także przy chybieniu. Kolejne użycie wymaga ponownego zranienia przez tego przeciwnika."
             },
             {
               "type": "paragraph",
               "id": "paragraph-5",
-              "content": "**Zapał Wojownika** daje po +1 za każdą rzeczywiście rzucaną kość broni i obrażeń. Licz także kości drugiej broni, widmowe i dodatkowe, każdą raz. **Skupienie na Broni** działa osobno na każdą rzuconą kość broni fizycznej, także widmowej i dystansowej, bez kości obrażeń i czarów."
+              "content": "**Zapał Wojownika** daje po +1 za każdą rzeczywiście rzucaną kość broni i obrażeń. Licz także kości drugiej broni, widmowe i dodatkowe, każdą raz. **Skupienie na Broni** działa osobno na każdą rzuconą kość broni fizycznej, także widmowej i dystansowej, bez kości obrażeń i czarów. Jeżeli premia jest już wpisana na karcie, nie doliczaj jej drugi raz. Skupienie na Broni nie obejmuje ciosu bez broni, nawet jeżeli kość pięści wpisano w polu broni."
             }
           ]
         },
@@ -2548,7 +2568,7 @@
             {
               "type": "paragraph",
               "id": "paragraph-2",
-              "content": "Przy przewadze co najmniej 8 po rozliczeniu ciosu obrońca sprawdza **Zachowanie Równowagi**, nawet jeśli nie stracił PŻ. Rzuca kością z premią z karty, a bez tej umiejętności k6 bez premii. Musi przekroczyć ST równy przewadze. Przy wyniku równym ST lub niższym zostaje obalony. Przy przewadze 8 potrzeba wyniku co najmniej 9."
+              "content": "Przy przewadze co najmniej 8 po rozliczeniu ciosu obrońca pozostający w walce sprawdza **Zachowanie Równowagi**, nawet jeśli nie stracił PŻ. Rzuca kością z premią z karty, a bez tego talentu k6 bez premii. Musi przekroczyć ST równy przewadze. Przy wyniku równym ST lub niższym zostaje obalony. Przy przewadze 8 potrzeba wyniku co najmniej 9. Pusta lista talentów oznacza brak danych. Przyjmując w symulacji k6 bez premii, zaznacz to założenie i porównaj wynik z wariantem z talentem."
             },
             {
               "type": "paragraph",
@@ -2619,9 +2639,38 @@
               "content": "Oba manewry dotyczą fizycznych ciosów i strzałów. Obejmują kości broni i obrażeń, także widmowe i dodatkowe. Nie obejmują testu trafienia ani zaklęć."
             }
           ]
+        },
+        {
+          "id": "subsection-obrona-i-sierpowe",
+          "title": "Obrona, sierpowe i strzał",
+          "anchor": "obrona-i-sierpowe",
+          "slug": "obrona-i-sierpowe",
+          "category": "system-walki",
+          "content": [
+            {
+              "type": "paragraph",
+              "id": "paragraph-1",
+              "content": "**Pełniejsza Zasłona** daje +1k2 do parowania, a **Instynktowny Unik** daje +1k6 do uników. Rzuć raz przy użyciu. Premia działa do końca bieżącej rundy. Późniejsze użycie nie zmienia rozliczonych już ataków."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-2",
+              "content": "**Koci Instynkt I–III** od ataku, na który reagujesz, do końca rundy daje +1 do Niewrażliwości i odpowiednio +1, +2 lub +3 do odporności. Ponowne użycie odświeża efekt bez kumulacji."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-3",
+              "content": "**Lewy Sierpowy** dodaje 1k2 obrażeń, a **Prawy Sierpowy** dodaje 2 obrażenia do najbliższego ciosu wręcz w tej turze. Niewykorzystany dodatek przepada. Od deklaracji do końca rundy zmniejsz parowanie odpowiednio o 1 lub 2, nawet przy chybieniu."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-4",
+              "content": "**Jager I–III** obniża Precyzję tylko w teście trafienia wybranego strzału. Zachowaj podstawowe obrażenia. Przykładowo dla wybranej k10 kara do testu wynosi 3 na I randze, a 5 na II i III randze."
+            }
+          ]
         }
       ],
-      "lastModified": "2026-12-23T09:00:53.485Z"
+      "lastModified": "2026-12-23T09:34:53.077Z"
     },
     {
       "id": "section-system-walki-postawy",
@@ -2633,7 +2682,7 @@
         {
           "type": "paragraph",
           "id": "paragraph-1",
-          "content": "Postawy określają bonusy jakie postać otrzymuje ze względu na jego ustawienie, przygotowanie i metodologię walki. Postać wchodzi w postawę na początku rundy i będzie obowiązywała ona do początku następnej rundy. Można zmienić swoją postawę na początku każdej rundy. Bazowo można być tylko w jednej postawie"
+          "content": "Postawę wybierasz na początku rundy, przed pierwszą turą. Obie strony dokonują wyboru na podstawie poprzednich postaw. Domyślnie możesz używać jednej postawy. Przy zmianie usuń wszystkie stałe modyfikatory poprzedniej postawy. Niezależne efekty czasowe zachowują własny czas trwania."
         },
         {
           "type": "paragraph",
@@ -2649,10 +2698,15 @@
             "Postawa Defensywna 1 – dodaje 1 odporności i odejmuje 1 obrażenie.",
             "Postawa Pełna Defensywna 1"
           ]
+        },
+        {
+          "type": "paragraph",
+          "id": "paragraph-4",
+          "content": "**Postawa Defensywna I–VI** zwiększa odporność odpowiednio o 1, 2, 4, 6, 8 lub 11 i zmniejsza obrażenia fizyczne o 1, 2, 3, 4, 5 lub 6. Odejmij karę raz od całego trafionego ataku fizycznego, również przy dwóch broniach i manewrze dodanym do ciosu. Nie stosuj jej do zaklęć ani strzałów magicznych."
         }
       ],
       "subsections": [],
-      "lastModified": "2025-11-11T09:57:04.652Z"
+      "lastModified": "2026-12-23T09:34:53.077Z"
     },
     {
       "id": "section-system-walki-stany",
@@ -2664,11 +2718,21 @@
         {
           "type": "paragraph",
           "id": "paragraph-1",
-          "content": "Stany określają schemat zachowań postaci i dodają bonusy niezależnie od postaw. Wejście w stan postać deklaruje na początku rundy podobnie jak wyjście w postawę. Bazowo można być tylko w jednym stanie."
+          "content": "Stan działa niezależnie od postawy. Wybierasz go na początku rundy przed pierwszą turą. Pozostaje aktywny w kolejnych rundach do rezygnacji lub zmiany. Domyślnie możesz używać jednego stanu."
+        },
+        {
+          "type": "paragraph",
+          "id": "paragraph-2",
+          "content": "**Defensywny Rytm I–III** wymaga walki bez używanej tarczy. Pozostałe warunki dotyczą nauki. Nie musisz przyjmować konkretnej postawy. Zwiększ parowanie o 1, 2 lub 3 i o tyle samo zmniejsz wynik testu Fechtunku. Wartość samej umiejętności pozostaje bez zmian."
+        },
+        {
+          "type": "paragraph",
+          "id": "paragraph-3",
+          "content": "**Ostrość Umysłu** dodaje 2 obrażenia raz do całego trafionego ataku fizycznego niezależnie od Siły. Z Postawą Defensywną V daje łącznie −3 obrażenia, także przy dwóch broniach. Oba modyfikatory pomiń przy zaklęciach, strzałach magicznych i niezależnych efektach obrażeń."
         }
       ],
       "subsections": [],
-      "lastModified": "2025-11-11T09:57:04.653Z"
+      "lastModified": "2026-12-23T09:34:53.077Z"
     },
     {
       "id": "section-system-walki-poruszanie-sie-w-walce",
@@ -4260,5 +4324,5 @@
     }
   ],
   "version": "1.0",
-  "lastUpdated": "2026-12-23T09:00:53.699Z"
+  "lastUpdated": "2026-12-23T09:34:53.189Z"
 }

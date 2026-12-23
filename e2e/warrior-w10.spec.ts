@@ -15,6 +15,19 @@ test('W10 rulebook shows the guard restriction, the shield test and the extra di
   await expectPageFits(page);
 });
 
+test('W11 rulebook explains interrupted maneuvers and the initiative die', async ({ page }) => {
+  await mockApplication(page);
+  await page.goto('/rulebook/system-walki/manewry');
+  await expect(page.getByText(/tracisz nierozliczoną część manewru/).first()).toBeVisible();
+  await expect(page.getByText(/Pusta lista talentów oznacza brak danych/).first()).toBeVisible();
+  await expect(page.getByText(/Skupienie na Broni nie obejmuje ciosu bez broni/).first()).toBeVisible();
+  await expectPageFits(page);
+  await page.goto('/rulebook/cechy-i-umiejetnosci/atrybuty');
+  await expect(page.getByText(/rzuć kością Inicjatywy z karty/).first()).toBeVisible();
+  await expect(page.getByText(/Dogrywka ustala tylko kolejność/).first()).toBeVisible();
+  await expectPageFits(page);
+});
+
 const opponentName = 'Borowit z Południowej Strażnicy';
 const knightManeuvers = (['knightlyMove', 'steelClad', 'boxerGuard'] as const).map(rule => {
   const { name, grade, castTime, cooldown, original, structuredRequirements } =
@@ -50,7 +63,7 @@ test('W10 carries an explicit weapon, heavy armor and unarmed offense into the w
     leadingWeapon: weapon(1, 3, 3), secondaryWeapon: weapon(1, 1, 2), damageBonus: { ...blankDamage, amount: 1, grade: 1 },
   };
   const opponentOffense = {
-    id: 'opponent-offense', name: 'Ofensywa Borowita', leadingWeapon: weapon(2, 1, 4), damageBonus: blankDamage,
+    id: 'opponent-offense', name: 'Ofensywa Borowita', leadingWeapon: weapon(2, 1, 4), damageBonus: { ...blankDamage, amount: 1, grade: 3 },
   };
   const armor = { ...character.defenses[0], immunity: 0, resistance: 0, protection: 10, block: 0, parry: 0, dodge: 0, bonus: 0 };
   await page.route(`**/api/search/${characterId}*`, route => route.fulfill({ json: {
@@ -70,7 +83,7 @@ test('W10 carries an explicit weapon, heavy armor and unarmed offense into the w
   } }));
   await page.route(`**/api/search/${opponentId}*`, route => route.fulfill({ json: {
     ...character,
-    id: opponentId, name: opponentName, shortName: 'Borowit',
+    id: opponentId, name: opponentName, shortName: 'Borowit', talents: [],
     attributes: {
       ...character.attributes,
       initiative: { grade: 1, value: 0, bonus: 0, testBonus: 0 },
@@ -94,6 +107,10 @@ test('W10 carries an explicit weapon, heavy armor and unarmed offense into the w
   await expect(unarmed).toHaveCount(2);
   await expect(unarmed.last()).not.toBeChecked();
   await unarmed.last().check();
+  await expect(page.getByText(/Bez broni Lab pomija bazowe kości obrażeń/)).toBeVisible();
+  await page.getByText(/Zachowanie Równowagi · brak danych, przyjęto k6/).last().click();
+  await page.getByRole('combobox', { name: 'Rzut na równowagę', exact: true }).click();
+  await page.getByRole('option', { name: 'Wariant k6 + 3', exact: true }).click();
   await page.getByText('Premia przeciw nieuzbrojonemu', { exact: true }).click();
   await page.getByRole('combobox', { name: 'Dodatkowa kość przeciw nieuzbrojonemu', exact: true }).click();
   await page.getByRole('option', { name: 'Kość obrażeń', exact: true }).click();
@@ -114,9 +131,12 @@ test('W10 carries an explicit weapon, heavy armor and unarmed offense into the w
   await page.getByRole('button', { name: 'Zapisz bieg', exact: true }).click();
   const { configuration, result } = (await savedRun).postDataJSON();
   expect(configuration).toMatchObject({
-    rulesVersion: 'duel-9',
+    rulesVersion: 'duel-10',
     a: { knightWeapon: 'secondaryWeapon', usesHeavyArmor: true, unarmedAdvantage: 'damage' },
-    b: { unarmedOffenseId: opponentOffense.id },
+    b: {
+      unarmedOffenseId: opponentOffense.id, unarmedDamageDiceOmitted: 1,
+      balanceVariant: true, balance: { grade: 3, bonus: 3 },
+    },
   });
   expect(result.maneuverUses).toEqual(expect.arrayContaining([
     { name: 'Rycerski Ruch', side: 'A', kind: 'maneuver', count: 1 },
@@ -142,7 +162,9 @@ test('W10 carries an explicit weapon, heavy armor and unarmed offense into the w
 
   await page.goto('/combat-lab/report/mobile-run');
   await expect(page.getByRole('heading', { name: runName, exact: true })).toBeVisible();
-  await expect(page.getByText('Wersja reguł: duel-9', { exact: true })).toBeVisible();
+  await expect(page.getByText(/Zachowanie Równowagi · wariant k6 \+ 3/).first()).toBeVisible();
+  await expect(page.getByText(/Pominięte bazowe kości obrażeń/).first()).toBeVisible();
+  await expect(page.getByText('Wersja reguł: duel-10', { exact: true })).toBeVisible();
   await expect(page.getByText('Rycerski Ruch · strona A · manewr: 1', { exact: true })).toBeVisible();
   await expectPageFits(page);
 });
