@@ -65,6 +65,9 @@ describe("warrior mode lifecycle", () =>
     const legacy = runCombat(a, b, { ...options, legacyW13: true });
     expect(legacy.events.some(event => event.kind === "modeLifecycle" || event.modeSource)).toBe(false);
     expect(attacks(legacy.events, "B")).toMatchObject([{ dealt: 3 }, { dealt: 3 }]);
+    // Frozen W6/W7 studies invoke the engine directly, outside the saved replay adapter.
+    expect(runCombat(a, b, { ...options, legacyDuel: true })).toEqual(legacy);
+    expect(runCombat(a, b, { ...options, legacyManeuverInterruptions: true })).toEqual(legacy);
   });
 
   it("never applies a queued stance rank to a state", () =>

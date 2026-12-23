@@ -81,8 +81,10 @@ export function runCombat(
   const log = new CombatLogBuilder(options.seed);
 
   const { a, b } = duelParticipants(snapshotA, snapshotB);
-  const runtimeA = createRuntime(a, options.legacyW13);
-  const runtimeB = createRuntime(b, options.legacyW13);
+  // Direct study callers can request a pre-W11 ruleset without going through reproduceFight.
+  const legacyModes = rules.legacyManeuverInterruptions || !!options.legacyW13;
+  const runtimeA = createRuntime(a, legacyModes);
+  const runtimeB = createRuntime(b, legacyModes);
   const policies = new Map<string, ActionPolicy>([
     [runtimeA.snapshot.id, options.policyA ?? greedyDamagePolicy],
     [runtimeB.snapshot.id, options.policyB ?? basicAttackPolicy],
