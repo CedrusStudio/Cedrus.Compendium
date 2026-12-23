@@ -5,6 +5,9 @@ import { flattenEffects } from "../effects/Effect";
 import { isUnarmedAttack, martialValue } from "./unarmed";
 import { STEEL_PROTECTION_COST, chooseWeapon } from "./warriorTactics";
 import { selectDefaultDefense, selectDefaultOffense } from "./CombatantSnapshot";
+import { isAttributeBlow } from "./attributeBlows";
+import { warriorMeleeProfile, isWarriorMelee } from "./warriorMeleeOffense";
+import { isWarriorShot } from "./warriorShots";
 import { prepareWarriorManeuver } from "./warriorManeuvers";
 import { prepareClaws } from "./graspingClaws";
 import { reviewLegacyDamage } from "./legacyManeuverDamage";
@@ -14,13 +17,13 @@ import type { ManeuverDefinition } from "../effects/ManeuverDefinition";
 import type { CombatantSnapshot, SnapshotMode } from "./CombatantSnapshot";
 
 /** Keep the source in the character editor. Quarantine incomplete projections in the duel only. */
-export function duelManeuver(maneuver: ManeuverDefinition, claws = false): ManeuverDefinition
+export function duelManeuver(maneuver: ManeuverDefinition, claws = false, catalogOnly = false): ManeuverDefinition
 {
   const review = reviewComplexRule("Maneuver", maneuver);
   if (review?.support !== "manual")
   {
     const prepared = prepareClaws(reviewLegacyDamage(maneuver), claws);
-    return prepareStanceAccumulation(prepareWarriorManeuver(prepared));
+    return prepareStanceAccumulation(prepareWarriorManeuver(prepared, catalogOnly));
   }
   const explicitReason = maneuver.simulatable === false && !maneuver.effects.length
     ? maneuver.unsupportedReason?.trim() : undefined;
@@ -51,8 +54,14 @@ export function maneuverOmission(maneuver: ManeuverDefinition, snapshot?: Combat
     if (snapshot.attackKind !== "melee" || isUnarmedAttack(snapshot) || !offense || !chooseWeapon(offense))
       return "Rycerski Ruch wymaga ciosu wręcz z kością broni.";
   }
-  if (maneuver.warrior === "cunningMove") return;
-  if (snapshot && (maneuver.warrior === "sureShot" || maneuver.warrior === "steadyShot") && snapshot.attackKind !== "rangedPhysical")
+  if (maneuver.warrior === "cunningMove" || maneuver.warrior === "powerParry" || maneuver.warrior === "awareness") return;
+  if (snapshot && isAttributeBlow(maneuver.warrior) && snapshot.attackKind !== "melee")
+    return "Ten manewr wymaga ciosu wręcz.";
+  if (snapshot && maneuver.warrior === "professionalStrike" && !isUnarmedAttack(snapshot))
+    return "Cios Zawodowca wymaga walki bez broni.";
+  if (snapshot && isWarriorMelee(maneuver.warrior) && !warriorMeleeProfile(snapshot, maneuver.warrior))
+    return "Manewr wymaga zgodnego profilu ataku w zwarciu.";
+  if (snapshot && (maneuver.warrior === "sureShot" || maneuver.warrior === "steadyShot" || isWarriorShot(maneuver.warrior)) && snapshot.attackKind !== "rangedPhysical")
     return "Ten manewr wymaga fizycznego strzału.";
   if (snapshot && (maneuver.warrior === "feint" || maneuver.warrior === "trickKick" ||
     maneuver.warrior === "sureBlow" || maneuver.warrior === "cleave") && snapshot.attackKind !== "melee")

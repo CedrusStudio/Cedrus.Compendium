@@ -1,21 +1,22 @@
 import type { Character } from "@/domain/characters/Character";
 import { canFocusOffense } from "@/domain/characters/combat/warriorPerks";
-import { toOffenseString, type Offense, type WeaponOffense } from "@/domain/characters/combat/Offense";
+import { toOffenseString } from "@/domain/characters/combat/Offense";
 import { formatCombatOffense } from "@/application/common/combat/CombatProfileBreakdown";
 import { selectDefaultDefense, selectDefaultOffense, type CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import { defensiveMartialRank, isUnarmedAttack, martialValue } from "@/domain/combat-lab/engine/unarmed";
 import { STEEL_PROTECTION_COST } from "@/domain/combat-lab/engine/warriorTactics";
 import type { CombatantSelection } from "./combatantSelection";
+import {
+  conditionalProfileDescriptions, missingOffHandManeuvers, profileAttackKind, sameWeaponPool, selectedAttackChoices, shieldDefenseChoice,
+  type ProfileAttackKind,
+} from "./combatantProfileChoices";
 
-const rangedTags = ["dystansowy", "łucznik", "kusznik"];
-const unarmedTag = "walczący-wręcz";
 const manualPerks = new Set([
   "Potężne Uderzenie", "Napiętnowane Mięśnie", "Odpowiednia Dźwignia", "Doświadczony Walczak",
   "Profesjonalizm", "Sztuka Walki", "Zwodnicza Technika", "Wyrobiony Instynkt", "Nieumarły",
 ]);
 
-type SuggestedKind = "rangedPhysical" | "unarmed";
-type ProfileSuggestion = { kind: SuggestedKind; offenseId: string; offenseName: string };
+type ProfileSuggestion = { kind: ProfileAttackKind; offenseId: string; offenseName: string };
 
 export type CombatantProfileReview = {
   warnings: string[];
@@ -25,29 +26,6 @@ export type CombatantProfileReview = {
   showShieldChoice: boolean;
   showHeavyArmorChoice: boolean;
 };
-
-function attackHint(name: string): SuggestedKind | undefined
-{
-  if (/(?:^|[^\p{L}])(?:pięści(?:ami)?|bez broni)(?!\p{L})/iu.test(name)) return "unarmed";
-  if (/(?:^|[^\p{L}])(?:łuk(?:iem)?|kusz[ayą]|kuszy|strzał|dystans fizyczny)(?!\p{L})/iu.test(name)) return "rangedPhysical";
-}
-
-function pickSuggestedOffense(kind: SuggestedKind, card: Character, selected?: Offense): Offense | undefined
-{
-  const matching = card.offenses.filter(offense => attackHint(offense.name) === kind);
-  const name = selected?.name.trim();
-  const genericName = !name || /^(?:podstawow[ay]|domyśln[ay]|ofensywa|profil|atak)(?: \d+)?$/iu.test(name);
-  const candidate = matching.find(offense => offense.id === selected?.id)
-    ?? (matching.length === 1 ? matching[0] : undefined)
-    ?? (card.offenses.length === 1 && genericName ? selected : undefined);
-  return candidate && canFocusOffense(card.offenses, candidate.id) ? candidate : undefined;
-}
-
-function sameWeaponPool(pool: WeaponOffense | undefined, weapon: WeaponOffense): boolean
-{
-  return !!pool && pool.amount === weapon.amount && pool.grade === weapon.grade && pool.bonus === weapon.bonus &&
-    pool.isPhantom === weapon.isPhantom && pool.critical.power === weapon.critical.power && pool.critical.range === weapon.critical.range;
-}
 
 function missingLinks(ids: readonly string[], entries: readonly { id: string }[]): number
 {
@@ -95,34 +73,24 @@ export function reviewCombatantProfile(
   const tags = new Set(card.tags.map(tag => tag.trim().toLowerCase()));
   const perks = card.perks;
   const martialRank = defensiveMartialRank(perks);
-  const rangedEvidence = [
-    ...rangedTags.filter(tag => tags.has(tag)).map(tag => `tag „${tag}”`),
-    ...weapons.filter(weapon => weapon.tags.includes("dystansowe") || attackHint(weapon.name) === "rangedPhysical").map(weapon => weapon.name),
-    ...maneuvers.filter(({ warrior }) => warrior === "sureShot" || warrior === "steadyShot").map(({ name }) => name),
-  ];
-  const unarmedEvidence = [
-    ...(tags.has(unarmedTag) ? [`tag „${unarmedTag}”`] : []),
-    ...(martialRank > 0 ? ["Defensywna walka wręcz"] : []),
-    ...maneuvers.filter(({ warrior }) => warrior === "boxerGuard" || warrior === "relentlessBlows").map(({ name }) => name),
-  ];
+  const attackChoices = selectedAttackChoices(card, snapshot);
   const isUnarmed = isUnarmedAttack(snapshot);
   const selectedKind = isUnarmed ? "unarmed" : snapshot.attackKind;
-  const selectedHint = offense && attackHint(offense.name);
-  for (const [kind, signals] of [["rangedPhysical", rangedEvidence], ["unarmed", unarmedEvidence]] as const)
+  const selectedHint = offense && profileAttackKind(offense.name);
+  for (const { kind, evidence, offense: candidate } of attackChoices)
   {
-    if (kind === selectedKind) continue;
-    const names = card.offenses.filter(profile => attackHint(profile.name) === kind).map(profile => `ofensywa „${profile.name}”`);
-    const evidence = [...new Set([...names, ...signals])];
-    if (!evidence.length) continue;
+    if (kind === selectedKind || !evidence.length) continue;
     const label = kind === "rangedPhysical" ? "fizyczny strzał" : "atak bez broni";
     const shownEvidence = evidence.slice(0, 3).join(", ");
     warnings.push(selectedHint === kind
       ? `Nazwa wybranej ofensywy wskazuje na ${label}. Sprawdź deklarację ataku.`
       : `Karta wskazuje na możliwy ${label} (${shownEvidence}). Wybierz wariant do tej walki.`);
-    const candidate = pickSuggestedOffense(kind, card, offense);
     if (candidate) suggestions.push({ kind, offenseId: candidate.id, offenseName: candidate.name });
   }
 
+  const shieldChoice = shieldDefenseChoice(card, snapshot);
+  if (shieldChoice && snapshot.usesShield === undefined)
+    details.push(`Wybrana obrona i powiązana tarcza wskazują na użycie tarczy · ${shieldChoice.evidence.join(", ")}.`);
   if (showShieldChoice && snapshot.usesShield === undefined)
     warnings.push(`Ustal, czy postać używa tarczy. Zapisany blok (${defense?.block ?? "brak"}) pozostaje częścią profilu.`);
   if (snapshot.usesShield === true && !selectedDefense?.block)
@@ -159,15 +127,12 @@ export function reviewCombatantProfile(
   const [armor] = armors;
   if (defense && armor && armors.length === 1 && armor.protection !== defense.protection)
     details.push(`Pancerz z obrony (${defense.protection}) różni się od ochrony „${armor.name}” (${armor.protection}).`);
-  if (offense && !offense.secondaryWeapon?.amount)
-  {
-    const offhand = card.maneuvers.find(maneuver => /w niewiodącej ręce/iu.test(maneuver.description ?? ""));
-    if (offhand) details.push(`„${offhand.name}” odwołuje się do drugiej broni. W ofensywie brakuje jej puli.`);
-  }
+  for (const maneuver of missingOffHandManeuvers(card, offense))
+    details.push(`„${maneuver}” odwołuje się do drugiej broni. W ofensywie brakuje jej puli.`);
 
   if (offense && [offense.leadingWeapon, offense.secondaryWeapon, offense.damageBonus, offense.additionalDamageBonus].some(pool => pool?.bonus))
     details.push(`Wpisane obrażenia · ${formatCombatOffense(offense)}. Sprawdź uwzględnione premie przed dodaniem modyfikatorów.`);
-  if (defense && (isUnarmed || unarmedEvidence.length || selectedHint === "unarmed"))
+  if (defense && (isUnarmed || attackChoices.some(choice => choice.kind === "unarmed" && choice.evidence.length > 0)))
   {
     const martial = martialValue(card.attributes.martialArt);
     details.push(`Walka Wręcz ${martial} · zapisane parowanie ${defense.parry}. Sprawdź skład sumy${martialRank ? ` i rangę Defensywnej walki wręcz (${martialRank})` : ""}.`);
@@ -181,8 +146,10 @@ export function reviewCombatantProfile(
     if (critical && Number(critical) !== snapshot.criticalReduction)
       warnings.push(`Nieumarły · opis atutu podaje redukcję krytyków ${critical}, w tej walce wpisano ${snapshot.criticalReduction ?? 0}. Sprawdź odpowiednią wartość.`);
   }
-  for (const profile of [offense, defense])
-    if (profile?.description && /strzał raz na|flanking|uniki przeciw jednemu celowi/iu.test(profile.description))
+  if (snapshot.reloadAfterShot)
+    details.push("Po strzale, także niecelnym, na następnej własnej turze nie można wykonać fizycznego strzału. Obrona działa normalnie.");
+  for (const profile of [snapshot.reloadAfterShot ? undefined : offense, defense])
+    if (profile && conditionalProfileDescriptions(profile).length)
       warnings.push(`Profil „${profile.name || "bez nazwy"}” ma opis warunkowy. Lab używa zapisanych wartości.`);
 
   return { warnings, details, suggestions, shieldManeuvers, showShieldChoice, showHeavyArmorChoice };

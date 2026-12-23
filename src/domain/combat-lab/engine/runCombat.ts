@@ -29,6 +29,9 @@ import { applyEffects } from "@/domain/combat-lab/engine/applyEffect";
 import type { ManeuverDefinition } from "../effects/ManeuverDefinition";
 import { declareKick, resolveBlowAdditions } from "./warriorBlow";
 import { tickRelentlessBlows } from "./warriorContests";
+import { declareAttributeBlow, type AttributeAddition } from "./attributeBlows";
+import { isProfileRule } from "./profileRules";
+import { isWarriorShot } from "./warriorShots";
 import type { ShotManeuver } from "./resolveRangedAttack";
 import { resolveShieldAttackKnockdown } from "./shieldAttack";
 import { isUnarmedAttack } from "./unarmed";
@@ -204,6 +207,7 @@ function takeTurn(
   // A standard maneuver accompanies a weapon attack. A full-round maneuver
   // occupies the whole standard phase. Initiative never creates a second budget.
   let supplement: ManeuverDefinition | undefined;
+  let addition: AttributeAddition | undefined;
   let rollModsBeforeManeuver = actor.rollMods.length;
   let maneuverRollCount = 0;
   const proactive = availableProactiveManeuvers(actor, opponent);
@@ -219,10 +223,12 @@ function takeTurn(
     {
       const { maneuver } = pick;
       if (maneuver.warrior) supplement = maneuver;
+      addition = declareAttributeBlow(actor, maneuver.warrior);
       // Spend the opportunity on declaration. A later counterattack can open a fresh one.
       if (maneuver.warrior === "revenge") actor.hurtBy?.delete(opponent.snapshot.id);
       recordAction(actor, pick);
       log.push({
+        ...(addition && { reductionChange: addition.reduction }),
         ...(maneuver.warrior === "tailTuck" && declareTailTuck(actor, maneuver.grade)),
         kind: "maneuver", actorId: actor.snapshot.id, targetId: opponent.snapshot.id,
         maneuverId: maneuver.id, maneuverName: maneuver.name, castTime: maneuver.castTime, cooldown: maneuver.cooldown,
@@ -255,6 +261,8 @@ function takeTurn(
     {
       if (i === 0 && isActionForbidden(actor, "attack"))
         log.push({ kind: "pass", actorId: actor.snapshot.id, reason: "attackForbidden" });
+      else if (i === 0 && actor.reloadTurns)
+        log.push({ kind: "pass", actorId: actor.snapshot.id, reason: "przerwa po strzale" });
       return;
     }
 
@@ -264,7 +272,7 @@ function takeTurn(
     const window: ReactionWindow = chosen.kind === "attack" ? "zwyczajne"
       : chosen.kind === "ranged" && actor.snapshot.attackKind === "rangedPhysical" ? "shot" : "blokowane";
     const immediate = kick && chosen.kind === "attack" ? declareKick(actor, opponent, policy, log) : undefined;
-    const shot = chosen.kind === "ranged" && (supplement?.warrior === "sureShot" || supplement?.warrior === "steadyShot")
+    const shot = chosen.kind === "ranged" && (supplement?.warrior === "sureShot" || supplement?.warrior === "steadyShot" || isWarriorShot(supplement?.warrior))
       ? supplement.warrior : undefined;
     reactToAttack(opponent, actor, policies, random, log, window,
       { kind: "attack", action: chosen, supplement, last: i + 1 >= maxActionsPerTurn }, rules.distanceST,
@@ -282,11 +290,11 @@ function takeTurn(
       actor.rollMods.splice(rollModsBeforeManeuver, maneuverRollCount);
       maneuverRollCount = 0;
     }
-    if ((supplement?.warrior === "sureBlow" || supplement?.warrior === "sureShot" || supplement?.warrior === "steadyShot")
+    if (supplement && (supplement.warrior === "sureBlow" || supplement.warrior === "sureShot" || supplement.warrior === "steadyShot" || isProfileRule(supplement.warrior))
       && (isActionForbidden(actor, "maneuvers") || isTagForbidden(actor, supplement.tags, "maneuvers")))
       supplement = undefined;
     const queuedRolls = actor.rollMods;
-    executeAttack(actor, opponent, chosen, random, log, rules, policy, supplement, immediate);
+    executeAttack(actor, opponent, chosen, random, log, rules, policy, supplement, immediate, addition);
     if (chosen.kind === "spell" && maneuverRollCount && actor.rollMods.length)
     {
       // Adjust the maneuver's slice after spell-eligible rolls have been spent.
@@ -295,6 +303,7 @@ function takeTurn(
       rollModsBeforeManeuver = rollModifiersAfterSpell(actor, queuedRolls.slice(0, rollModsBeforeManeuver)).length;
     }
     else maneuverRollCount = 0;
+    if (chosen.kind !== "spell" && isProfileRule(supplement?.warrior)) supplement = undefined;
     recordAction(actor, chosen);
     checkLethalHealthForBoth(actor, opponent, log);
     if (!canAct(actor) || !opponent.alive) return;
@@ -313,6 +322,7 @@ function executeAttack(
   policy: ActionPolicy,
   supplement?: ManeuverDefinition,
   kick?: ManeuverDefinition,
+  addition?: AttributeAddition,
 ): void
 {
   const { distanceST } = rules;
@@ -322,6 +332,7 @@ function executeAttack(
   const suppressCrit = suppressCriticals(actor);
   const additions = action.kind === "attack"
     ? resolveBlowAdditions(actor, opponent, supplement, kick, random, log) : undefined;
+  const attributeHit = addition && additions?.marker === addition.kind ? addition : undefined;
   const melee = action.kind === "attack";
   const incomingUnarmed = melee && isUnarmedAttack(actor.snapshot);
   const modeDefense = modeDefenseTrace(opponent, { melee, incomingUnarmed });
@@ -331,7 +342,7 @@ function executeAttack(
   const steelResistance = perkApplies ? consumeSteelResistance(opponent, actor) : undefined;
   const riposte = perkApplies && physical ? riposteAgainst(actor, opponent) : undefined;
   const strike = physical
-    ? prepareStrike(actor, opponent, policy, supplement, (additions?.damage ?? 0) + (riposte?.amount ?? 0)) : undefined;
+    ? prepareStrike(actor, opponent, policy, supplement, (additions?.damage ?? 0) + (attributeHit?.damage ?? 0) + (riposte?.amount ?? 0)) : undefined;
   if (action.kind === "attack" && additions)
   {
     const { marker, piercingBonus, shield, relentlessBonus } = additions;
@@ -342,6 +353,7 @@ function executeAttack(
     const weapon = marker === "knightlyMove" ? knightWeapon(actor) : undefined;
     const result = resolveAttack(actor.snapshot, opponent.snapshot, random, {
       knightWeapon: weapon,
+      meleeManeuver: additions.meleeManeuver,
       cleave: marker === "cleave",
       defenderProne: opponent.prone,
       defenderIncapacitated: !rules.legacyDuel && !canAct(opponent),
@@ -369,6 +381,8 @@ function executeAttack(
       ...(riposte && { riposte }),
       ...(steelResistance && { steelResistance: { ...steelResistance, amount: result.breakdown.temporaryReduction ?? 0 } }),
       ...(piercingBonus !== undefined && { piercingBonus }),
+      ...(attributeHit && { attributeHit }),
+      ...(additions.meleeManeuver && { meleeManeuver: additions.meleeManeuver }),
       ...(relentlessBonus && { relentlessBonus }),
       ...(result.cleaveBonus !== undefined && { cleaveBonus: result.cleaveBonus }),
       ...(shield && { shieldBonus: shield.damage }),
@@ -408,7 +422,8 @@ function executeAttack(
     const result = resolveRangedAttack(actor.snapshot, opponent.snapshot, random, {
       distanceST,
       category: rangedCategory(kind),
-      shotManeuver: supplement?.warrior === "sureShot" || supplement?.warrior === "steadyShot" ? supplement.warrior : undefined,
+      shotManeuver: supplement?.warrior === "sureShot" || supplement?.warrior === "steadyShot" || isWarriorShot(supplement?.warrior) ? supplement?.warrior : undefined,
+      shotGrade: supplement?.grade,
       shotReflex: activeShotReflex(opponent),
       disabledGuards: !canAct(opponent),
       defenderStaggered: isStaggered(opponent),
@@ -432,6 +447,7 @@ function executeAttack(
       kind: "rangedAttack", castTime: "Standardowa",
       ...(result.stWithoutCover !== undefined && { stWithoutCover: result.stWithoutCover }),
       ...(result.shotTest && { shotTest: result.shotTest }),
+      ...(result.warriorShot && { warriorShot: result.warriorShot }),
       ...effects,
       ...(result.hit && riposte && { riposte }),
       ...(steelResistance && { steelResistance: { ...steelResistance, amount: result.breakdown?.temporaryReduction ?? 0 } }),
@@ -532,8 +548,9 @@ function reactToAttack(
       return;
     }
     const threat = policy.decide ? declaredThreat(attacker, defender, window, declaration, distanceST) : undefined;
+    const shotGrade = shotManeuver && declaration.kind === "attack" ? declaration.supplement?.grade : undefined;
     const choice = policy.chooseAction(defender, attacker, [{ kind: "pass" }, ...reactive],
-      window === "shot" ? { kind: "shotReaction", distanceST, shotManeuver, ...(threat && { threat }) }
+      window === "shot" ? { kind: "shotReaction", distanceST, shotManeuver, ...(shotGrade && { shotGrade }), ...(threat && { threat }) }
         : threat ? { kind: "reaction", threat } : undefined);
     if (choice.kind !== "maneuver" || !reactive.some(a => a.kind === "maneuver" && a.maneuver === choice.maneuver)) return;
     const { maneuver } = choice;
@@ -649,6 +666,7 @@ function attackMultipliers(actor: CombatantRuntime, opponent: CombatantRuntime):
 
 function finishTurn(actor: CombatantRuntime, round: number, log: CombatLogBuilder): void
 {
+  if (actor.reloadTurns && --actor.reloadTurns === 0) actor.reloadTurns = undefined;
   actor.rollMods = [];
   actor.controls = actor.controls.filter(c => c.control !== "stun" || --c.remaining > 0);
   actor.statuses = actor.statuses.filter(status =>

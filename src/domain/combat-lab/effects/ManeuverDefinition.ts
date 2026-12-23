@@ -42,7 +42,8 @@ export type ManeuverDefinition = Maneuver &
   warrior?: "revenge" | "guard" | "zeal" | "echo" | "preciseStrike"
     | "suddenCover" | "piercingStrike" | "secretGuard" | "sweepingStrike"
     | "knightlyMove" | "steelClad" | "shieldAttack" | "tailTuck" | "boxerGuard"
-    | "sureBlow" | "sureShot" | "steadyShot" | "relentlessBlows" | "feint" | "trickKick" | "cleave" | "cunningMove";
+    | "sureBlow" | "sureShot" | "steadyShot" | "relentlessBlows" | "feint" | "trickKick" | "cleave" | "cunningMove"
+    | import("../engine/profileRules").ProfileRule;
   hardRequirements: MechanicalRequirement[];
   cost: ActionCost;
 };

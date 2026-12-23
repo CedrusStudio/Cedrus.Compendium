@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { profileRuleKeys } from "../../engine/profileRules";
 import { allowedCastTimes } from "@/domain/characters/Castable";
 import type { CombatantSnapshot, SnapshotMode } from "../../engine/CombatantSnapshot";
 import { effectSchema, maneuverDefinitionExtrasSchema } from "../../effects/effectSchema";
@@ -56,7 +57,7 @@ const maneuver = maneuverDefinitionExtrasSchema.extend({
   warrior: z.enum([
     "revenge", "guard", "zeal", "echo", "preciseStrike", "suddenCover", "piercingStrike", "secretGuard",
     "sweepingStrike", "knightlyMove", "steelClad", "shieldAttack", "tailTuck", "boxerGuard", "sureBlow",
-    "sureShot", "steadyShot", "relentlessBlows", "feint", "trickKick", "cleave", "cunningMove",
+    "sureShot", "steadyShot", "relentlessBlows", "feint", "trickKick", "cleave", "cunningMove", ...profileRuleKeys,
   ] satisfies ManeuverDefinition["warrior"][]).optional(),
 }) satisfies z.ZodType<ManeuverDefinition>;
 
@@ -83,5 +84,6 @@ export const studySnapshotSchema = z.object({
   balanceVariant: z.literal(true).optional(),
   positional: z.object({ airborne: flag, charging: flag }).optional(),
   startingResources: z.object({ essence: number.optional() }).optional(),
+  reloadAfterShot: z.literal(true).optional(),
   attackKind: z.enum(["melee", "rangedPhysical", "rangedMagic"]),
 }) satisfies z.ZodType<CombatantSnapshot>;

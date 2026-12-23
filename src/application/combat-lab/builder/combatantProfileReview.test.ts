@@ -39,7 +39,7 @@ function inspect(source: Character, changes: Partial<CombatantSelection> = {})
 }
 
 it("suggests the named shooting variant or the lone generic profile without changing entered attack data", () => {
-  const crossbow = { ...makeOffense("crossbow", 2, 4, 3), name: "Kusza · 2k8", description: "Strzał raz na dwie rundy" };
+  const crossbow = { ...makeOffense("crossbow", 2, 4, 3), name: "Kusza · 2k8", description: "Strzał raz na 2 tury" };
   const source = card({
     tags: ["kusznik"], maneuvers: [maneuver(steadyShot)],
     offenses: [makeOffense("sword", 1, 2), crossbow], defaultOffenseId: "sword",
@@ -52,7 +52,9 @@ it("suggests the named shooting variant or the lone generic profile without chan
   const confirmed = inspect(source, { attackKind: "rangedPhysical", offenseId: "crossbow" });
   expect(confirmed.suggestions).toEqual([]);
   expect(confirmed.snapshot.offenses.find(profile => profile.id === "crossbow")).toEqual(crossbow);
-  expect(confirmed.warnings.join(" ")).toContain("opis warunkowy");
+  expect(initial.warnings.join(" ")).not.toContain("opis warunkowy");
+  expect(confirmed.snapshot.reloadAfterShot).toBe(true);
+  expect(confirmed.details.join(" ")).toContain("Po strzale, także niecelnym");
   for (const name of ["", "Podstawowa"])
     expect(inspect(card({ tags: ["łucznik"], offenses: [{ ...makeOffense("base", 2, 4), name }] })).suggestions[0]?.offenseId).toBe("base");
 });

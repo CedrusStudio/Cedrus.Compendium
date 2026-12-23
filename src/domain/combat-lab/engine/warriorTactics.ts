@@ -85,9 +85,9 @@ export function armedAdvantage(offense: Offense, preferred?: "weapon" | "damage"
 }
 
 /** Compare expected dice damage for this profile, before resistance and critical reduction. */
-export function expectedTacticGain(actor: CombatantRuntime, opponent: CombatantRuntime, tactic: "steelClad" | "knightlyMove"): number
+export function expectedTacticGain(actor: CombatantRuntime, opponent: CombatantRuntime, tactic: "steelClad" | "knightlyMove" | "awareness"): number
 {
-  const armor = tactic === "steelClad";
+  const armor = tactic !== "knightlyMove";
   const attacker = armor ? opponent : actor;
   const defender = armor ? actor : opponent;
   const base = selectDefaultOffense(attacker.snapshot);
@@ -97,7 +97,7 @@ export function expectedTacticGain(actor: CombatantRuntime, opponent: CombatantR
   const immunity = guard?.immunity ?? 0;
   const previous = expectedOffenseDamage(applyImmunity(offense, immunity));
   if (armor)
-    return Math.max(0, previous - expectedOffenseDamage(applyImmunity(offense, immunity + 1)) - STEEL_PROTECTION_COST);
+    return Math.max(0, previous - expectedOffenseDamage(applyImmunity(offense, immunity + 1)) - (tactic === "steelClad" ? STEEL_PROTECTION_COST : 0));
   const slot = chooseWeapon(offense, actor.snapshot.knightWeapon);
   return slot ? expectedOffenseDamage(applyImmunity(withProfileDie(offense, slot), immunity)) - previous : 0;
 }

@@ -4,6 +4,9 @@ import type { DamageType, ForbiddenActionKind } from "@/domain/combat-lab/effect
 import { canTradeArmor, knightWeapon } from "./warriorTactics";
 import { bypassesDefense } from "@/domain/characters/combat/DefenseResolution";
 import { canChooseSureBlow } from "./sureBlow";
+import { isAttributeBlow, powerParryValue } from "./attributeBlows";
+import { canUseWarriorMelee, isWarriorMelee } from "./warriorMelee";
+import { isWarriorShot } from "./warriorShots";
 import { canUseShotManeuver } from "./resolveRangedAttack";
 import { canUseRelentlessBlows, cunningValue } from "./warriorContests";
 import { effectiveOffense, effectivePrecision, effectiveSkills } from "./buffs";
@@ -62,10 +65,12 @@ export function availableProactiveManeuvers(runtime: CombatantRuntime, opponent?
       if (maneuver.warrior === "knightlyMove" && !knightWeapon(runtime)) continue;
       if (!hasPhysicalAttack(runtime)) continue;
       const marker = maneuver.warrior;
-      if (marker === "sureShot" || marker === "steadyShot")
+      if (isAttributeBlow(marker) && runtime.snapshot.attackKind !== "melee") continue;
+      if (isWarriorMelee(marker) && !canUseWarriorMelee(runtime, marker)) continue;
+      if (marker === "sureShot" || marker === "steadyShot" || isWarriorShot(marker))
       {
         if (runtime.snapshot.attackKind !== "rangedPhysical" ||
-          !canUseShotManeuver(marker, effectivePrecision(runtime.snapshot.precision, activeBuffProfiles(runtime, "rangedPhysical")).grade))
+          !canUseShotManeuver(marker, effectivePrecision(runtime.snapshot.precision, activeBuffProfiles(runtime, "rangedPhysical")).grade, maneuver.grade))
           continue;
       }
       if ((marker === "sureBlow" || marker === "cleave" || marker === "feint" || marker === "trickKick")
@@ -146,6 +151,8 @@ export function availableReactiveManeuvers(runtime: CombatantRuntime, window?: R
   {
     if (maneuver.warrior === "boxerGuard" && (!unarmed || window !== "zwyczajne" ||
       martialValue(effectiveSkills(runtime.snapshot.skills, activeBuffProfiles(runtime)).attributes.martialArt) <= 0)) continue;
+    if (maneuver.warrior === "powerParry" &&
+      (powerParryValue(runtime) <= 0 || (window && window !== "shot" && bypassesDefense(window)))) continue;
     if (maneuver.warrior === "cunningMove" &&
       (cunningValue(runtime) <= 0 || (window && window !== "shot" && bypassesDefense(window)))) continue;
     if (maneuver.warrior === "steelClad" && !canTradeArmor(runtime)) continue;
@@ -205,6 +212,7 @@ export function availableStanceChanges(runtime: CombatantRuntime): Action[]
 export function availableAttack(runtime: CombatantRuntime): Extract<Action, { kind: "attack" | "ranged" }> | undefined
 {
   if (!canAct(runtime) || isActionForbidden(runtime, "attack")) return;
+  if (runtime.snapshot.attackKind === "rangedPhysical" && runtime.reloadTurns) return;
   const action = runtime.snapshot.attackKind === "melee" ? { kind: "attack" } as const : { kind: "ranged" } as const;
   if (canUseCombatAction(actionCost(runtime, action), runtime.actions)) return action;
 }
@@ -218,6 +226,8 @@ export function availableActions(runtime: CombatantRuntime, opponent?: Combatant
 
 export function recordAction(runtime: CombatantRuntime, action: Action): void
 {
+  if (action.kind === "ranged" && runtime.snapshot.attackKind === "rangedPhysical" && runtime.snapshot.reloadAfterShot)
+    runtime.reloadTurns = 2;
   if (action.kind === "pass" || action.kind === "stanceChange") return;
   runtime.actions.push(actionCost(runtime, action));
   if (action.kind === "spell")

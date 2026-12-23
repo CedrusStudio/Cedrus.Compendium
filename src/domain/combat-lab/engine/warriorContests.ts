@@ -6,14 +6,16 @@ import { effectiveSkills } from "./buffs";
 import { forcedTestOutcome, recordOpponentPerkTrigger } from "./opponentMemory";
 import { expectedContestValue, prepareTestRoll, resolveContestedTest } from "./resolveContestedTest";
 import { isUnarmedAttack } from "./unarmed";
+import type { MeleeContestKind } from "./warriorMeleeOffense";
 
 export type WarriorContestKind = "relentlessBlows" | "feint" | "trickKick";
 
 export type WarriorContestDetails =
 {
-  kind: WarriorContestKind;
+  kind: WarriorContestKind | MeleeContestKind;
   modifier: number;
-  defense: "martialArt" | "artifice" | "fencing";
+  defenderModifier?: number;
+  defense: "martialArt" | "artifice" | "fencing" | "strength" | "dexterity";
   damage: number;
   duration?: number;
 };

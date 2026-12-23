@@ -2,16 +2,23 @@ import { createHash } from "node:crypto";
 import { lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildSnapshotFromSelection, createSelection, duelCardAbilities } from "@/application/combat-lab/builder/combatantSelection";
+import { toManeuverDefinition } from "@/domain/combat-lab/effects/ManeuverDefinition";
 import { POWER_SCALES } from "@/domain/ai-character-generation/powerTiers";
 import type { Character } from "@/domain/characters/Character";
-import type { WeaponOffense } from "@/domain/characters/combat/Offense";
+import { conditionalProfileDescriptions, missingOffHandManeuvers, profileAttackSelection, qualifiedProfileChoices, sameWeaponPool } from "@/application/combat-lab/builder/combatantProfileChoices";
 import { studySnapshotSchema } from "@/domain/combat-lab/analysis/designer/studySnapshotSchema";
 import { comparisonManeuvers } from "@/domain/combat-lab/analysis/designer/variants";
 import { selectDefaultDefense, selectDefaultOffense, type CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
-import { maneuverOmission } from "@/domain/combat-lab/engine/ruleCoverage";
+import { duelManeuver, maneuverOmission } from "@/domain/combat-lab/engine/ruleCoverage";
 import { defensiveMartialRank, isUnarmedAttack, martialValue } from "@/domain/combat-lab/engine/unarmed";
 import { loadPlugins } from "@/domain/combat-lab/plugins/loadPlugins";
 import { toCharacter, type CharacterWithRelations, type CharacterWithoutRelations } from "@/persistence/mappings/characterMapping";
+
+type ProfileLoadOptions = { projection: "qualified" };
+type ProfileProjectionAudit = ReturnType<typeof qualifiedProfileChoices> & {
+  conditionalProfiles: string[];
+  missingOffHandManeuvers: string[];
+};
 
 type PricePair = { firstId: string; secondId: string; price: number };
 type ProfileChoice = "stored-default" | "first-profile" | "stale-default" | "ambiguous-default" | "missing-profile";
@@ -25,6 +32,7 @@ export type WarriorProfile = {
   flags: string[];
   pairs: PricePair[];
   audit: ReturnType<typeof profileAudit>["audit"];
+  projection?: ProfileProjectionAudit;
 };
 
 function readCollection<Row extends { id: string }>(
@@ -68,13 +76,6 @@ function profileChoice(rows: readonly { id: string }[], id: string | undefined):
   return matches === 1 ? "stored-default" : matches === 0 ? "stale-default" : "ambiguous-default";
 }
 
-function sameWeaponPool(pool: WeaponOffense | undefined, weapon: WeaponOffense): boolean
-{
-  return pool !== undefined && pool.amount === weapon.amount && pool.grade === weapon.grade &&
-    pool.bonus === weapon.bonus && pool.isPhantom === weapon.isPhantom &&
-    pool.critical.power === weapon.critical.power && pool.critical.range === weapon.critical.range;
-}
-
 function equipmentLinks(ids: readonly string[], rows: readonly { id: string }[])
 {
   const unique = new Set(ids);
@@ -84,11 +85,12 @@ function equipmentLinks(ids: readonly string[], rows: readonly { id: string }[])
 
 function profileAudit(character: Character, snapshot: CombatantSnapshot, unresolved: number, missingReverse: number)
 {
-  const offense = selectDefaultOffense(character);
+  const offenseId = selectDefaultOffense(snapshot)?.id;
+  const offense = character.offenses.find(row => row.id === offenseId);
   const defenseId = selectDefaultDefense(snapshot)?.id;
   const defense = character.defenses.find(row => row.id === defenseId);
-  const offenseChoice = profileChoice(snapshot.offenses, snapshot.defaultOffenseId);
-  const defenseChoice = profileChoice(snapshot.defenses, snapshot.defaultDefenseId);
+  const offenseChoice = profileChoice(character.offenses, character.defaultOffenseId);
+  const defenseChoice = profileChoice(character.defenses, character.defaultDefenseId);
   const tags = new Set(character.tags.map(tag => tag.trim().toLowerCase()));
   const { weapons, armors, shields } = character.equipment;
   const membership = character.membershipSnapshot!;
@@ -122,10 +124,11 @@ function profileAudit(character: Character, snapshot: CombatantSnapshot, unresol
   if (Object.values(character.duelMembership ?? {}).some(counts => counts.duplicates)) flags.push("duplicate-ability-links");
   if ([weaponLinks, armorLinks, shieldLinks].some(links => links.unresolved || links.duplicates))
     flags.push("equipment-link-review");
-  if (rangedHint) flags.push("ranged-card-projected-as-melee");
-  if (unarmedHint) flags.push("unarmed-choice-unverified");
+  if (rangedHint && snapshot.attackKind === "melee") flags.push("ranged-card-projected-as-melee");
+  if (unarmedHint && !isUnarmedAttack(snapshot)) flags.push("unarmed-choice-unverified");
   if (weaponLinks.linked) flags.push("linked-weapon-use-undeclared");
-  if (shieldLinks.linked || shieldManeuver || !!defense?.block) flags.push("shield-use-undeclared");
+  if (snapshot.usesShield === undefined && (shieldLinks.linked || shieldManeuver || !!defense?.block))
+    flags.push("shield-use-undeclared");
   if (armorLinks.linked || heavyArmorManeuver || !!defense?.protection) flags.push("heavy-armor-use-undeclared");
   if (!armorLinks.resolved && defense?.protection) flags.push("protection-without-linked-armor");
   if (unarmedHint && martial) flags.push("martial-parry-and-damage-unverified");
@@ -195,8 +198,10 @@ export function pricePairs(snapshot: CombatantSnapshot): PricePair[]
     .map(second => ({ firstId: first.id, secondId: second.id, price: first.price })));
 }
 
-/** Preserve W17's direct-ID order and selections. Equipment rows supply review evidence only. */
-export function loadBalanceProfiles(directory: string, expectedHashes?: Readonly<Record<string, string>>): WarriorProfile[]
+/** Preserve direct-ID order. The default projection reproduces W17's selections. */
+export function loadBalanceProfiles(
+  directory: string, expectedHashes?: Readonly<Record<string, string>>, options?: ProfileLoadOptions,
+): WarriorProfile[]
 {
   loadPlugins();
   const read = <Row extends { id: string }>(model: string) => readCollection<Row>(directory, model, expectedHashes);
@@ -231,7 +236,31 @@ export function loadBalanceProfiles(directory: string, expectedHashes?: Readonly
       mounts: [],
     });
     const selection = createSelection(character.id, character.name);
-    const snapshot = checkedSnapshot(buildSnapshotFromSelection(character, selection), position, "default");
+    const historical = options?.projection !== "qualified";
+    function build(pick: typeof selection)
+    {
+      const result = buildSnapshotFromSelection(character, pick);
+      if (historical)
+        result.maneuvers = duelCardAbilities(character).maneuvers.map(m => duelManeuver(toManeuverDefinition(m), false, true));
+      return result;
+    }
+    const baseline = build(selection);
+    const choices = options?.projection === "qualified" ? qualifiedProfileChoices(duelCardAbilities(character), baseline) : undefined;
+    const attackChoice = choices?.attack && profileAttackSelection(choices.attack.kind, choices.attack.offenseId);
+    const snapshot = checkedSnapshot(choices?.attack || choices?.shield
+      ? build({ ...selection, ...attackChoice, usesShield: choices.shield?.usesShield })
+      : baseline, position, choices ? "qualified" : "default");
+    const chosenOffenseId = selectDefaultOffense(snapshot)?.id;
+    const chosenDefenseId = selectDefaultDefense(snapshot)?.id;
+    const sourceOffense = character.offenses.find(offense => offense.id === chosenOffenseId);
+    const projection = choices && {
+      ...choices,
+      conditionalProfiles: conditionalProfileDescriptions(
+        sourceOffense,
+        character.defenses.find(defense => defense.id === chosenDefenseId),
+      ),
+      missingOffHandManeuvers: missingOffHandManeuvers(character, sourceOffense),
+    };
     const counts = Object.values(character.duelMembership ?? {});
     const unresolved = counts.reduce((total, entry) => total + entry.unresolved, 0);
     const missingReverse = counts.reduce((total, entry) => total + entry.directWithoutReverse, 0);
@@ -239,10 +268,11 @@ export function loadBalanceProfiles(directory: string, expectedHashes?: Readonly
     const pairs = pricePairs(snapshot);
     const offense = selectDefaultOffense(snapshot);
     const unarmed = offense && snapshot.maneuvers.some(maneuver => maneuver.warrior === "boxerGuard")
-      ? buildSnapshotFromSelection(character, { ...selection, unarmedOffenseId: offense.id }) : undefined;
+      ? build({ ...selection, unarmedOffenseId: offense.id }) : undefined;
     if (unarmed && !isUnarmedAttack(unarmed)) flags.push("unarmed-sensitivity-unavailable");
     return {
       position, snapshot, unresolved, missingReverse, flags, pairs, audit,
+      ...(projection ? { projection } : {}),
       ...(unarmed && isUnarmedAttack(unarmed) ? { unarmed: checkedSnapshot(unarmed, position, "unarmed") } : {}),
     };
   });

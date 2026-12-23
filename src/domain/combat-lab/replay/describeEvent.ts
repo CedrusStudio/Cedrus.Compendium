@@ -211,6 +211,7 @@ function describeBaseEvent(event: CombatEvent, nameOf: NameLookup): string
     case "chanceRolled":
       return `Rzut na szansę ${event.chance}%: ${event.passed ? "sukces" : "porażka"}`;
     case "pass":
+      if (event.reason === "przerwa po strzale") return `${nameOf(event.actorId)} nie wykonuje strzału (przeładowanie)`;
       return `${nameOf(event.actorId)} pomija turę (${event.reason})`;
     case "turnEnd":
       return `Koniec tury: ${nameOf(event.actorId)}`;

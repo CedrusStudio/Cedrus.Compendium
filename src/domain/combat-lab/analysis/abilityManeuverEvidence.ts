@@ -266,6 +266,8 @@ export function maneuverEvidenceReader(
           primary = frame;
           observe(frame, index, "declared", event.kind);
           if (maneuver.warrior) pending.set(maneuver.warrior, frame);
+          if (event.reductionChange)
+            observe(frame, index, event.reductionChange > 0 ? "capacity" : "cost", "declaration-reduction");
           if (event.tailBlock !== undefined)
             observe(frame, index, event.tailBlock > 0 ? "capacity" : "limited", "tail-block-capacity");
         }
@@ -274,6 +276,8 @@ export function maneuverEvidenceReader(
           reaction = frame;
           observe(frame, index, "reactive", event.kind);
           const receipts = {
+            "power-reduction-capacity": event.powerReduction,
+            "awareness-immunity": event.awareness ? 1 : undefined,
             "cunning-reduction-capacity": event.cunningReduction,
             "boxer-parry-capacity": event.boxerParry,
             "cover-block-capacity": event.coverBlock,
@@ -314,12 +318,15 @@ export function maneuverEvidenceReader(
         consumeGuard(actorId, "boxerGuard", event.boxerPenalty, index, hit);
         if (event.kind === "attack")
         {
+          if (event.attributeHit) report(event.attributeHit.kind, event.attributeHit.damage ? "effect" : "limited");
+          if (event.meleeManeuver)
+            report(event.meleeManeuver.kind, event.immunityDice || event.staggered ? "limited" : "effect");
           if (event.cleaveBonus !== undefined) report("cleave", event.cleaveBonus !== 0 ? "effect" : "limited");
           if (event.knightWeapon !== undefined)
             report("knightlyMove", event.immunityDice === 0 && !event.staggered ? "effect" : "limited");
           if (event.piercingBonus !== undefined && event.piercingBonus !== 0) report("piercingStrike");
           if (event.shieldBonus !== undefined && event.shieldBonus !== 0) shieldSave = report("shieldAttack");
-          for (const warrior of ["feint", "trickKick"] as const)
+          for (const warrior of ["feint", "trickKick", "heavyBlow", "shatter"] as const)
           {
             const frame = pending.get(warrior);
             const testIndex = frame?.pendingHit;
@@ -354,7 +361,14 @@ export function maneuverEvidenceReader(
           }
         }
         if (event.kind === "rangedAttack" && event.shotTest)
-          report(event.shotTest.maneuver, event.hit ? "effect" : "failed", event.hit ? "shot-test" : "shot-missed");
+        {
+          const shot = event.warriorShot;
+          const resolved = !shot || shot.maneuver === "preciseShot" || shot.maneuver === "excellentShot" ||
+            shot.maneuver === "scatterShot" || shot.damageBonus || shot.weaponGradeBonus ||
+            shot.criticalPowerBonus || shot.criticalRangeBonus;
+          report(event.shotTest.maneuver, !event.hit ? "failed" : resolved ? "effect" : "limited",
+            !event.hit ? "shot-missed" : resolved ? "shot-test" : "shot-no-adjustment");
+        }
         flush(index, "no-effect-receipt");
         return;
       }
@@ -396,7 +410,7 @@ export function maneuverEvidenceReader(
         observe(frame, index, event.win ? "active" : "failed", "warrior-contest");
       if (frame)
       {
-        const queuesHit = (warrior === "feint" || warrior === "trickKick") && event.win && (event.warriorContest?.damage ?? 0) > 0;
+        const queuesHit = (warrior === "feint" || warrior === "trickKick" || warrior === "heavyBlow" || warrior === "shatter") && event.win && (event.warriorContest?.damage ?? 0) > 0;
         frame.pendingHit = queuesHit ? index : undefined;
         frame.resolutionSeen = !queuesHit;
       }

@@ -18,6 +18,7 @@ import {
   type DamageOffense,
   type Offense,
   type WeaponOffense,
+  type WeaponSlot,
 } from "@/domain/characters/combat/Offense";
 import { followUpStrikeDamageGrade, followUpStrikeTrigger, type FollowUpStrikeRoll } from "@/domain/characters/combat/followUpStrike";
 import type { DamageSpec, RollModifierEffect } from "@/domain/combat-lab/effects/Effect";
@@ -164,12 +165,14 @@ export function expectedMeleeSureBlowGain(
 
 export function rollMeleeDamage(
   offense: Offense, immunity: number, random: RandomSource, mods: RollModifierEffect[], followUpStrikeRank?: number,
-  warriorDice?: WarriorDiceModifiers, legacyW16 = false,
+  warriorDice?: WarriorDiceModifiers, legacyW16 = false, discardLowestWeapon?: WeaponSlot,
 ): ModifiedOffenseRoll & { removedDice: number }
 {
   const effective = prepareDamageDice(offense, immunity, mods, true, legacyW16);
   return {
-    ...rollOffenseWithModifiers(effective.offense, random, effective.survivors, effective.additions, followUpStrikeRank, warriorDice),
+    ...rollOffenseWithModifiers(
+      effective.offense, random, effective.survivors, effective.additions, followUpStrikeRank, warriorDice, discardLowestWeapon,
+    ),
     removedDice: effective.removedDice,
   };
 }
@@ -189,10 +192,11 @@ export function rollOffenseWithModifiers(
   additions: readonly DamageSpec[] = [],
   followUpStrikeRank?: number,
   warriorDice?: WarriorDiceModifiers,
+  discardLowestWeapon?: WeaponSlot,
 ): ModifiedOffenseRoll
 {
-  if (warriorDice?.echo || warriorDice?.preciseStrike || warriorDice?.zeal || warriorDice?.sureBlow)
-    return rollWarriorAttack(offense, random, rollMods, additions, followUpStrikeRank, warriorDice);
+  if (discardLowestWeapon || warriorDice?.echo || warriorDice?.preciseStrike || warriorDice?.zeal || warriorDice?.sureBlow)
+    return rollWarriorAttack(offense, random, rollMods, additions, followUpStrikeRank, warriorDice ?? {}, discardLowestWeapon);
   const hasAdvantage = rollMods.some(m => m.modifier === "advantage");
   const hasDisadvantage = rollMods.some(m => m.modifier === "disadvantage");
 

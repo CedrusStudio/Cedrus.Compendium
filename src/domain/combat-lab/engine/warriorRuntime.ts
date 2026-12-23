@@ -2,7 +2,10 @@ import type { ManeuverDefinition } from "../effects/ManeuverDefinition";
 import type { ActionPolicy } from "./ai/policy";
 import type { CombatLogBuilder } from "./CombatLog";
 import type { CombatantRuntime } from "./CombatState";
-import { activeBuffProfiles, isStaggered } from "./CombatState";
+import { attributeAddition, changeRoundDefense, isAttributeBlow, powerParryValue } from "./attributeBlows";
+import { expectedWarriorShotGain, isWarriorShot } from "./warriorShots";
+import { expectedWarriorMeleeValue, isWarriorMelee } from "./warriorMelee";
+import { activeBuffProfiles, isStaggered, suppressCriticals } from "./CombatState";
 import { isUnarmedAttack } from "./unarmed";
 import { selectDefaultOffense } from "./CombatantSnapshot";
 import { availableRerolls, recordAction, type Action } from "./actionEconomy";
@@ -64,7 +67,7 @@ export function finishStrike(
   dice: WarriorDiceDetails | undefined, hit: boolean, log: CombatLogBuilder,
 )
 {
-  if (!strike) return {};
+  if (!strike) return dice?.discardedWeapon ? { warriorDice: dice } : {};
   const selected = strike.selectedReroll();
   if (selected && dice?.preciseStrike)
   {
@@ -91,6 +94,14 @@ export function warriorScore(
   distanceST: number = DISTANCE_ST.normalny,
 ): number
 {
+  if (isAttributeBlow(maneuver.warrior))
+  {
+    const { damage, reduction } = attributeAddition(self, maneuver.warrior);
+    return damage + (includeDefense ? reduction : 0);
+  }
+  if (maneuver.warrior === "powerParry") return includeDefense ? powerParryValue(self) : 0;
+  if (maneuver.warrior === "awareness") return includeDefense ? expectedTacticGain(self, opponent, "awareness") : 0;
+  if (isWarriorMelee(maneuver.warrior)) return expectedWarriorMeleeValue(self, opponent, maneuver.warrior, maneuver.grade);
   if (maneuver.warrior === "cunningMove") return includeDefense ? cunningValue(self) : 0;
   if (maneuver.warrior === "relentlessBlows" || maneuver.warrior === "feint" || maneuver.warrior === "trickKick")
     return expectedWarriorContestValue(self, opponent, maneuver.warrior, maneuver.grade);
@@ -113,6 +124,13 @@ export function warriorScore(
   const defenderBuffs = activeBuffProfiles(opponent);
   const current = effectiveOffense(base, attackerBuffs);
   const guard = defenseForHit(opponent.snapshot, defenderBuffs, isStaggered(opponent));
+  if (isWarriorShot(maneuver.warrior))
+    return expectedWarriorShotGain(self.snapshot, opponent.snapshot, current, {
+      distanceST, shotReflex: activeShotReflex(opponent), attackerBuffs, defenderBuffs,
+      shotManeuver: maneuver.warrior, shotGrade: maneuver.grade, immunity: guard?.immunity,
+      attackerStaggered: isStaggered(self), suppressCrit: suppressCriticals(self),
+      damageDelta: -(self.guardPenalty ?? 0) - (self.boxerPenalty ?? 0),
+    });
   const pools = applyImmunity(current, guard?.immunity ?? 0);
   if (maneuver.warrior === "sureShot" || maneuver.warrior === "steadyShot")
   {
@@ -156,6 +174,17 @@ export function declareTailTuck(actor: CombatantRuntime, grade: number)
 /** Grow capacity without resetting the amounts already spent in the round. */
 export function declareDefense(actor: CombatantRuntime, maneuver: ManeuverDefinition, incomingUnarmed = false)
 {
+  if (maneuver.warrior === "powerParry")
+  {
+    const powerReduction = powerParryValue(actor);
+    changeRoundDefense(actor, powerReduction);
+    return { powerReduction };
+  }
+  if (maneuver.warrior === "awareness")
+  {
+    changeRoundDefense(actor, 0, 1);
+    return { awareness: true as const };
+  }
   if (maneuver.warrior === "cunningMove")
   {
     const cunningReduction = cunningValue(actor);

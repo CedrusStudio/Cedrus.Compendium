@@ -19,6 +19,9 @@ import type { FollowUpStrikeRoll } from "@/domain/characters/combat/followUpStri
 import type { StatusId, DamageType } from "@/domain/combat-lab/effects/Effect";
 import type { StatBuffDefenseRolls } from "@/domain/combat-lab/effects/statBuff";
 import type { WarriorContestDetails } from "./warriorContests";
+import type { AttributeAddition } from "./attributeBlows";
+import type { WarriorShotDetails } from "./warriorShots";
+import type { WarriorMeleeModifier } from "./warriorMeleeOffense";
 import type { ShotTestDetails } from "./resolveRangedAttack";
 import type { ModeContribution, ModeSource } from "./modeProvenance";
 
@@ -48,11 +51,11 @@ export type CombatEvent = ModeReceipt & (
   | { kind: "initiative"; order: { id: string; roll: number; tieBreaks?: number[] }[] }
   | { kind: "roundStart"; round: number }
   | { kind: "turnStart"; round: number; actorId: string }
-  | HitReceipt & PhysicalReceipt & ActionReceipt & ModeAttackReceipt & { kind: "attack"; cleaveBonus?: number; relentlessBonus?: number; knightWeapon?: WeaponSlot; advantageDie?: AdvantagePool; martialParry?: number; martialDamage?: number; proneWeapon?: WeaponSlot; shieldBonus?: number; piercingBonus?: number; claws?: { own: number; opponent: number }; weaponFocus?: FocusContribution; followUpStrike?: FollowUpStrikeRoll; followUpStrikePending?: true; actorId: string; targetId: string; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number; resistance: number; reduction: number; immunityDice: number }
-  | HitReceipt & PhysicalReceipt & ActionReceipt & ModeAttackReceipt & { kind: "rangedAttack"; shotTest?: ShotTestDetails; stWithoutCover?: number; weaponFocus?: FocusContribution; actorId: string; targetId: string; hit: boolean; attackRoll: number; st: number; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number }
+  | HitReceipt & PhysicalReceipt & ActionReceipt & ModeAttackReceipt & { kind: "attack"; attributeHit?: AttributeAddition; meleeManeuver?: WarriorMeleeModifier; cleaveBonus?: number; relentlessBonus?: number; knightWeapon?: WeaponSlot; advantageDie?: AdvantagePool; martialParry?: number; martialDamage?: number; proneWeapon?: WeaponSlot; shieldBonus?: number; piercingBonus?: number; claws?: { own: number; opponent: number }; weaponFocus?: FocusContribution; followUpStrike?: FollowUpStrikeRoll; followUpStrikePending?: true; actorId: string; targetId: string; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number; resistance: number; reduction: number; immunityDice: number }
+  | HitReceipt & PhysicalReceipt & ActionReceipt & ModeAttackReceipt & { kind: "rangedAttack"; warriorShot?: WarriorShotDetails; shotTest?: ShotTestDetails; stWithoutCover?: number; weaponFocus?: FocusContribution; actorId: string; targetId: string; hit: boolean; attackRoll: number; st: number; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number }
   | HitReceipt & ActionReceipt & ModeAttackReceipt & { kind: "spellCast"; actorId: string; targetId: string; spellId: string; spellName: string; hit: boolean; attackRoll: number; st: number; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number; costEssence: number; remainingEssence: number; retainedMeleeRolls?: number }
-  | ActionReceipt & { kind: "maneuver"; tailBlock?: number; actorId: string; targetId: string; maneuverId: string; maneuverName: string }
-  | ActionReceipt & { kind: "reaction"; cunningReduction?: number; steelCost?: number; boxerParry?: number; coverBlock?: number; secretParry?: number; guardParry?: number; actorId: string; targetId: string; maneuverId: string; maneuverName: string }
+  | ActionReceipt & { kind: "maneuver"; reductionChange?: number; tailBlock?: number; actorId: string; targetId: string; maneuverId: string; maneuverName: string }
+  | ActionReceipt & { kind: "reaction"; awareness?: true; powerReduction?: number; cunningReduction?: number; steelCost?: number; boxerParry?: number; coverBlock?: number; secretParry?: number; guardParry?: number; actorId: string; targetId: string; maneuverId: string; maneuverName: string }
   | HitReceipt & { kind: "damage"; sourceId: string; targetId: string; amount: number; damageType: DamageType; remainingHp: number }
   | { kind: "heal"; sourceId: string; targetId: string; amount: number; remainingHp: number }
   | { kind: "statusApplied"; sourceId: string; targetId: string; status: StatusId; duration: number; stacks: number }

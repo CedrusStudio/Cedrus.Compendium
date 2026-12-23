@@ -2550,6 +2550,21 @@
               "type": "paragraph",
               "id": "paragraph-5",
               "content": "**Zapał Wojownika** daje po +1 za każdą rzeczywiście rzucaną kość broni i obrażeń. Licz także kości drugiej broni, widmowe i dodatkowe, każdą raz. **Skupienie na Broni** działa osobno na każdą rzuconą kość broni fizycznej, także widmowej i dystansowej, bez kości obrażeń i czarów. Jeżeli premia jest już wpisana na karcie, nie doliczaj jej drugi raz. Skupienie na Broni nie obejmuje ciosu bez broni, nawet jeżeli kość pięści wpisano w polu broni."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-profile-1",
+              "content": "Znacznik manewru, np. „dwuręczny”, „łuki”, „kusze” albo „walka-wręcz”, sam w sobie nie nakłada ograniczenia broni. W trakcie walki stosuj opis i właściwy rodzaj ataku. Wymogi nauki sprawdzaj przy nauce. Zakaz używania manewrów z danym znacznikiem nadal obowiązuje."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-profile-2",
+              "content": "**Napór** dodaje do jednego ciosu wręcz aktualną Wytrwałość z premią, bez modyfikatora testowego. Połowę tej wartości zaokrąglij w górę i odejmij od własnej łącznej redukcji od deklaracji do końca rundy. Przy Wytrwałości 5 dodaj 5 obrażeń i odejmij 3 redukcji. Koszt pozostaje także przy chybieniu lub przerwaniu manewru."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-profile-3",
+              "content": "**Surowa Siła** raz na walkę dodaje jedną trzecią Siły z premią bez modyfikatora testowego do obrażeń jednego ciosu wręcz i do własnej puli redukcji od użycia do końca rundy. Ułamek zaokrąglij w dół bez minimum. Przy Sile 5 zyskujesz po 1 punkcie. **Uderzenie Jastrzębia** raz na walkę dodaje do jednego ciosu wręcz bazowy Fechtunek bez premii."
             }
           ]
         },
@@ -2711,6 +2726,11 @@
               "type": "paragraph",
               "id": "paragraph-4",
               "content": "**Jager I–III** obniża Precyzję tylko w teście trafienia wybranego strzału. Zachowaj podstawowe obrażenia. Przykładowo dla wybranej k10 kara do testu wynosi 3 na I randze, a 5 na II i III randze."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-profile-1",
+              "content": "**Siłowa Parada** raz na walkę zwiększa pozostałą pulę redukcji ogólnej o dodatnią Siłę wraz z premią, bez modyfikatora testowego. Możesz zareagować na atak objęty tą redukcją. **Świadomość Otoczenia I–III** daje 1 Niewrażliwości. Obie reakcje działają od właśnie rozliczanego ataku do końca bieżącej rundy. Wymagania sprzętowe dotyczą nauki."
             }
           ]
         },
@@ -2735,6 +2755,31 @@
               "type": "paragraph",
               "id": "paragraph-3",
               "content": "**Rozpłatanie I–III** zwiększa obrażenia ciosu wręcz o 10%. Zsumuj obrażenia obu broni, premie i krytyki, potem oblicz dodatek przed redukcją. Zaokrąglij dodatek w dół. Z 29 obrażeń otrzymujesz 31. Obrońca rozlicza obronę jeden raz. Odnowienie trwa odpowiednio 5, 4 lub 3 rundy."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-profile-1",
+              "content": "**Cios Zawodowca I–III** w jednym ciosie bez broni zwiększa rangę kości pięści o 1, 2 lub 3. **Rozszczepienie I–III** zwiększa o tyle samo rangę kości broni w jednym ciosie w zwarciu. Zachowaj wpisane premie. Nie zwiększaj rangi kości dodatkowych obrażeń."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-profile-2",
+              "content": "Do jednego ciosu w zwarciu możesz dołączyć poniższy test sporny. Obrońca wybiera cechę przed rzutem. Przy remisie lub przegranej atakującego pozostaje zwykły cios. Manewr i cios mają wspólną reakcję i jedno rozliczenie obrony."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-profile-3",
+              "content": "**Ciężki Cios I–III** sprawdza Siłę z modyfikatorem −1, 0 lub +1 przeciw Sile albo Fortelowi. Przy obu wyborach obrońca odejmuje 2 od wyniku testu. Za każde pełne 2 punkty przewagi dodaj 3 obrażenia. **Roztrzaskanie I–III** sprawdza Siłę z modyfikatorem −2, −1 lub 0 przeciw Sile albo Zręczności. Dodaj do obrażeń całą dodatnią przewagę."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-profile-4",
+              "content": "**Grad Ciosów I–III** raz na walkę sprawdza Walkę Wręcz z modyfikatorem −2, −1 lub 0 przeciw Walce Wręcz, Fortelowi albo Sile. Po wygranej dodaj jedną kość broni przed Niewrażliwością."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-profile-5",
+              "content": "**Gniewne Natarcie I–III** sprawdza Siłę z modyfikatorem −1, 0 lub +1 przeciw Zręczności albo Sile. Po wygranej dodaj kość wybranej broni przed Niewrażliwością. Po niej odrzuć najniższy wynik z kości tej broni wraz z jego premią i ewentualnym krytykiem. Jeśli pozostała tylko jedna kość tej broni, odrzucasz właśnie ją."
             }
           ]
         },
@@ -2788,6 +2833,26 @@
               "type": "paragraph",
               "id": "paragraph-3",
               "content": "Oba manewry są standardowe i dotyczą wyłącznie strzałów fizycznych. Każdy odnawia się po 5 rundach. W jednym strzale możesz użyć tylko jednego z nich."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-profile-1",
+              "content": "Gdy profil określa strzał raz na dwie tury, pierwszy strzał jest dostępny od razu. Po każdym oddanym strzale pomiń możliwość strzału w najbliższej własnej turze, także po chybieniu. Pozostają obrona i reakcje. Jeśli strzelasz w turze 2, kolejny strzał jest możliwy w turze 4."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-profile-2",
+              "content": "Poniższe manewry dotyczą jednego fizycznego strzału. **Precyzyjny Strzał** daje +1 do testu trafienia. **Znakomity Strzał** podnosi rangę kości testu Precyzji o 1. **Roztrzał** podnosi ją o 2 i odejmuje 2 od wyniku tego testu. Nie zmieniaj przez to rangi kości broni."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-profile-3",
+              "content": "**Długi Naciąg** po trafieniu dodaje połowę Zręczności z premią, bez modyfikatora testowego. Zaokrąglij w dół bez minimum. **Przeszywający Strzał I–III** dodaje po trafieniu 1 obrażenie za każdy punkt powyżej końcowego ST, najwyżej 3, 6 lub 9. Osłona podnosząca ST zmniejsza przewagę także wtedy, gdy strzał nadal trafia."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-profile-4",
+              "content": "**Krytyczna Strzała I–III** zwiększa siłę krytyka o 1, 2 lub 3. **Mierzony Strzał I–II** zwiększa zasięg krytyka o 1 albo 2. **Wytrawny Strzelec I–IV** dodaje do siły i zasięgu odpowiednio +1/+1, +1/+1, +2/+1 albo +2/+2. **Strzał Weterana** raz na walkę podnosi rangę kości broni i zasięg krytyka o 1. Zmiany dotyczą wszystkich kości obu broni, także widmowych. Nie dotyczą kości obrażeń."
             }
           ]
         },
@@ -4510,5 +4575,5 @@
     }
   ],
   "version": "1.0",
-  "lastUpdated": "2026-12-23T18:04:26.933Z"
+  "lastUpdated": "2026-12-23T18:49:55.795Z"
 }

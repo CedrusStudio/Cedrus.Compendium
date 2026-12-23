@@ -1,3 +1,4 @@
+import { profileRuleNames } from "../engine/profileRules";
 import type { WarriorDicePool } from "../engine/warriorDice";
 import type { CombatEvent } from "../engine/CombatLog";
 
@@ -21,12 +22,21 @@ export function warriorDetails(event: CombatEvent): string
   if (event.kind === "contestedTest" && event.warriorContest)
   {
     const { kind, modifier, defense, damage, duration } = event.warriorContest;
-    const label = { feint: "Finta", trickKick: "Podstępne Kopnięcie", relentlessBlows: "Ustawiczne Ciosy" }[kind];
-    const against = { artifice: "Fortelowi", fencing: "Fechtunkowi", martialArt: "Walce Wręcz" }[defense];
-    const skill = kind === "relentlessBlows" ? "Walka Wręcz" : "Fortel";
-    const result = duration ? `+1 obr. przez ${duration} r. z bieżącą` : `+${damage} obr. do ciosu`;
-    return ` · ${label} · ${skill}${modifier ? " +" + modifier : ""} przeciw ${against} · ${result}`;
+    const label = { ...profileRuleNames, feint: "Finta", trickKick: "Podstępne Kopnięcie", relentlessBlows: "Ustawiczne Ciosy" }[kind];
+    const against = { artifice: "Fortelowi", fencing: "Fechtunkowi", martialArt: "Walce Wręcz", strength: "Sile", dexterity: "Zręczności" }[defense];
+    const skill = kind === "relentlessBlows" || kind === "barrage" ? "Walka Wręcz"
+      : kind === "feint" || kind === "trickKick" ? "Fortel" : "Siła";
+    const result = duration ? `+1 obr. przez ${duration} r. z bieżącą` : kind === "barrage" || kind === "furiousCharge"
+      ? event.win ? "dodatkowa kość broni" : "bez dodatkowej kości"
+      : `+${damage} obr. do ciosu`;
+    const adjust = (n = 0) => n ? " " + (n > 0 ? "+" : "−") + Math.abs(n) : "";
+    return ` · ${label} · ${skill}${adjust(modifier)} przeciw ${against}${adjust(event.warriorContest.defenderModifier)} · ${result}`;
   }
+  if (event.kind === "reaction" && event.awareness) return " · +1 Niewrażliwości do końca rundy";
+  if (event.kind === "reaction" && event.powerReduction !== undefined)
+    return ` · Siła +${event.powerReduction} do puli redukcji ogólnej do końca rundy`;
+  if (event.kind === "maneuver" && event.reductionChange)
+    return ` · ${event.reductionChange > 0 ? "+" : ""}${event.reductionChange} do własnej puli redukcji do końca rundy`;
   if (event.kind === "reaction" && event.cunningReduction !== undefined)
     return ` · Fortel +${event.cunningReduction} do puli redukcji ogólnej do końca rundy`;
   if (event.kind === "contestedTest" && event.shieldAttack)
@@ -87,12 +97,23 @@ export function warriorDetails(event: CombatEvent): string
     const test = `k${2 * precisionGrade} ${precisionBonus < 0 ? "−" : "+"} ${Math.abs(precisionBonus)}`;
     parts.push(maneuver === "steadyShot"
       ? `Stabilny Strzał · ${test} · ${rolls.join(" i ")} → średnia w górę ${event.attackRoll}`
-      : `Pewny Strzał · Precyzja ${test} → ${event.attackRoll}`);
+      : `${maneuver === "sureShot" ? "Pewny Strzał" : profileRuleNames[maneuver]} · Precyzja ${test} → ${event.attackRoll}`);
+    const effect = event.warriorShot;
+    if (effect?.damageBonus) parts.push(`dodatek do strzału ${effect.damageBonus} obr.`);
+    if (effect?.criticalPowerBonus) parts.push(`siła krytyka +${effect.criticalPowerBonus}`);
+    if (effect?.criticalRangeBonus) parts.push(`zasięg krytyka +${effect.criticalRangeBonus}`);
+    if (effect?.weaponGradeBonus) parts.push(`ranga kości broni +${effect.weaponGradeBonus}`);
   }
   if (event.kind === "attack" && event.cleaveBonus !== undefined)
     parts.push(`Rozpłatanie · 10% z ${event.raw - event.cleaveBonus} → +${event.cleaveBonus} obr.`);
   if (event.kind === "attack" && event.relentlessBonus)
     parts.push(`Ustawiczne Ciosy · +${event.relentlessBonus} obr. w ten cel`);
+  if (event.kind === "attack" && event.attributeHit)
+    parts.push(`${profileRuleNames[event.attributeHit.kind]} · dodatek do ciosu ${event.attributeHit.damage} obr.`);
+  if (event.kind === "attack" && event.meleeManeuver && "grade" in event.meleeManeuver)
+    parts.push(`${profileRuleNames[event.meleeManeuver.kind]} · ranga kości broni +${event.meleeManeuver.grade}`);
+  const discarded = event.warriorDice?.discardedWeapon;
+  if (discarded) parts.push(`Gniewne Natarcie · ${dieLabel(discarded)} · odrzucono ${discarded.face} z premią i krytykiem`);
   const { echo, preciseStrike, zeal, sureBlow } = event.warriorDice ?? {};
   if (echo) parts.push(`Echo Ciosu · ${dieLabel(echo)} · ${echo.faces.join(" i ")} → ${echo.kept}`);
   if (preciseStrike)

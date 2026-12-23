@@ -3,40 +3,12 @@ import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { revision } from "./revision";
 import { parseArgs } from "node:util";
-import { availableParallelism } from "node:os";
-import { Worker } from "node:worker_threads";
+import { runBatch } from "./priceBatch";
 import { COMBAT_RULES_VERSION } from "@/domain/combat-lab/persistence/SavedSimulation";
 import { loadPlugins } from "@/domain/combat-lab/plugins/loadPlugins";
 import { inspectExport } from "../warrior-review/audit";
-import { assign, guardChecks, panel, type Assignment, type measureCase } from "./panel";
-import { loadBalanceProfiles, type WarriorProfile } from "./profiles";
-
-type Result = ReturnType<typeof measureCase>;
-
-function runBatch(profiles: WarriorProfile[], cases: Assignment[]): Promise<Result[]>
-{
-  const threads = Math.min(4, availableParallelism(), cases.length);
-  const workers: Worker[] = [];
-  const jobs = Array.from({ length: threads }, (_, index) =>
-    new Promise<Result[]>((done, reject) => {
-      const tasks = cases.filter((_, i) => i % threads === index);
-      const worker = new Worker(new URL("./priceWorker.ts", import.meta.url), { workerData: { profiles, tasks } });
-      workers.push(worker);
-      const results: Result[] = [];
-      worker.on("message", (result: Result) => results.push(result));
-      worker.on("error", reject);
-      worker.on("exit", code => {
-        if (code !== 0 || results.length !== tasks.length) reject(new Error("Incomplete comparison batch."));
-        else done(results);
-      });
-    }));
-  return Promise.all(jobs)
-    .then(runs => runs.flat().sort((a, b) => a.position - b.position || a.pair - b.pair))
-    .catch(async error => {
-      await Promise.allSettled(workers.map(worker => worker.terminate()));
-      throw error;
-    });
-}
+import { assign, guardChecks, panel } from "./panel";
+import { loadBalanceProfiles } from "./profiles";
 
 async function main()
 {
@@ -52,7 +24,7 @@ async function main()
   const { hashes } = inspectExport(source, commit).evidence;
   const digest = createHash("sha256").update(JSON.stringify(Object.keys(hashes).sort().map(key => [key, hashes[key]]))).digest("hex");
   if (digest !== "e5614435400a99a2773a684ab4f1b67fd3b8f7eda3c226b9ce6e3455a876f2ef" ||
-    COMBAT_RULES_VERSION !== "duel-17") throw new Error("The W18 reference export or rules do not match.");
+    COMBAT_RULES_VERSION !== "duel-18") throw new Error("The W18 reference export or rules do not match.");
   loadPlugins();
   const profiles = loadBalanceProfiles(source, hashes);
   const assignments = assign(profiles);

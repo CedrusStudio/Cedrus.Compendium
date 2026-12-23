@@ -1,5 +1,5 @@
 import { followUpStrikeDamageGrade, followUpStrikeTrigger, type FollowUpStrikeRoll } from "@/domain/characters/combat/followUpStrike";
-import { calculateCriticalDamage, roll, type Offense, type WeaponOffense } from "@/domain/characters/combat/Offense";
+import { calculateCriticalDamage, roll, type Offense, type WeaponOffense, type WeaponSlot } from "@/domain/characters/combat/Offense";
 import type { DamageSpec, RollModifierEffect } from "@/domain/combat-lab/effects/Effect";
 import type { RandomSource } from "@/domain/combat-lab/rng/Rng";
 
@@ -35,6 +35,7 @@ export type WarriorDiceDetails =
   };
   zeal?: { dice: number; bonus: number };
   sureBlow?: DieLocation & { face: number; kept: number; criticalSuppressed: boolean };
+  discardedWeapon?: { pool: WeaponSlot; index: number; grade: number; face: number };
 };
 
 type OffenseDie = DieLocation & { weapon?: WeaponOffense; sureBlow?: true };
@@ -170,7 +171,9 @@ export function expectedSureBlowGain(
   return bestSureBlow([...offenseDice(offense, additions).dice, ...extraDice(mods)])?.gain;
 }
 
-export function rollWarriorBlow(dice: readonly OffenseDie[], echoDie: OffenseDie | undefined, random: RandomSource)
+export function rollWarriorBlow(
+  dice: readonly OffenseDie[], echoDie: OffenseDie | undefined, random: RandomSource, discardLowestWeapon?: WeaponSlot,
+)
 {
   let echo: WarriorDiceDetails["echo"];
   const rolledDice = dice.map(die =>
@@ -183,7 +186,8 @@ export function rollWarriorBlow(dice: readonly OffenseDie[], echoDie: OffenseDie
     return { ...die, face: kept };
   });
 
-  return { dice: rolledDice, echo };
+  const discardedWeapon = discardLowestWeapon ? discardLowestWeaponFace(rolledDice, discardLowestWeapon) : undefined;
+  return { dice: rolledDice, echo, ...(discardedWeapon && { discardedWeapon }) };
 }
 
 function rerollGain(die: RolledOffenseDie): number
@@ -234,12 +238,22 @@ export function zealBonus(dice: readonly RolledOffenseDie[]): WarriorDiceDetails
   return count ? { dice: count, bonus: count } : undefined;
 }
 
+function discardLowestWeaponFace(dice: RolledOffenseDie[], pool: WeaponSlot): WarriorDiceDetails["discardedWeapon"]
+{
+  let index = -1;
+  for (const [i, die] of dice.entries())
+    if (die.pool === pool && (index < 0 || die.face < dice[index]!.face)) index = i;
+  if (index < 0) return undefined;
+  const [die] = dice.splice(index, 1);
+  return { pool, index: die!.index, grade: die!.grade, face: die!.face };
+}
+
 // Preserve the legacy random stream when a warrior rule does not need the faces.
 // Advantage selects a candidate before any optional reroll. A follow-up can only
 // be triggered once, using the final weapon faces.
 export function rollWarriorAttack(
   offense: Offense, random: RandomSource, mods: RollModifierEffect[], additions: readonly DamageSpec[],
-  followUpRank: number | undefined, rules: WarriorDiceModifiers,
+  followUpRank: number | undefined, rules: WarriorDiceModifiers, discardLowestWeapon?: WeaponSlot,
 )
 {
   const { dice, flatBonus } = offenseDice(offense, additions);
@@ -248,11 +262,11 @@ export function rollWarriorAttack(
   const sureDie = rules.sureBlow ? bestSureBlow(allDice)?.die : undefined;
   if (sureDie) sureDie.sureBlow = true;
   const echoDie = rules.echo ? selectEchoDie(allDice) : undefined;
-  let blow = rollWarriorBlow(dice, echoDie, random);
+  let blow = rollWarriorBlow(dice, echoDie, random, discardLowestWeapon);
   const advantage = mods.some(m => m.modifier === "advantage");
   if (advantage || mods.some(m => m.modifier === "disadvantage"))
   {
-    const second = rollWarriorBlow(dice, echoDie, random);
+    const second = rollWarriorBlow(dice, echoDie, random, discardLowestWeapon);
     const firstTotal = summarizeWarriorBlow(blow.dice, flatBonus).total;
     const secondTotal = summarizeWarriorBlow(second.dice, flatBonus).total;
     if (advantage ? secondTotal > firstTotal : secondTotal < firstTotal) blow = second;
@@ -287,6 +301,7 @@ export function rollWarriorAttack(
     ...(echo && { echo }),
     ...(reroll && { preciseStrike: reroll }),
     ...(zeal && { zeal }),
+    ...(blow.discardedWeapon && { discardedWeapon: blow.discardedWeapon }),
   };
   return {
     total: result.total + (followUpStrike?.roll ?? 0) + (zeal?.bonus ?? 0),
@@ -295,6 +310,6 @@ export function rollWarriorAttack(
     weaponDice: result.leadingRolls.length + result.secondaryRolls.length,
     ...(followUpStrike && { followUpStrike }),
     ...(trigger === "manual" && { followUpStrikePending: true as const }),
-    ...((echo || reroll || zeal || sureBlow) && { warriorDice: details }),
+    ...((echo || reroll || zeal || sureBlow || blow.discardedWeapon) && { warriorDice: details }),
   };
 }

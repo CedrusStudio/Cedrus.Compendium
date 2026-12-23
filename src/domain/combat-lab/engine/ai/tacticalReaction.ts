@@ -1,14 +1,16 @@
 import { canKeepFighting } from "@/domain/characters/combat/FightingAbility";
 import { canUseCombatAction } from "@/domain/characters/combat/CombatActions";
+import { stripCritical } from "@/domain/characters/combat/Offense";
 import { actionCost, availableAttack, type Action } from "../actionEconomy";
 import { selectDefaultOffense } from "../CombatantSnapshot";
-import { activeBuffProfiles, isStaggered, type CombatantRuntime } from "../CombatState";
+import { activeBuffProfiles, isStaggered, suppressCriticals, type CombatantRuntime } from "../CombatState";
 import { defenseForHit, effectiveOffense } from "../buffs";
 import { bypassesBarrier, reduceDamage } from "../damage";
 import { prepareRangedHitTest, rangedCategory, rangedHitChance } from "../resolveRangedAttack";
 import { applyImmunity } from "../rollOffense";
 import { isUnarmedAttack } from "../unarmed";
 import { activeShotReflex, declareDefense } from "../warriorRuntime";
+import { expectedShotBonusOnHit, modifyShotWeapons } from "../warriorShots";
 import { flattenEffects } from "../../effects/Effect";
 import { canApplyStatEffect } from "../../effects/statBuff";
 import { expectedManeuverValue, expectedStatProfile } from "./policyValue";
@@ -37,15 +39,19 @@ export function reactionEvaluation(
   {
     const profiles = activeBuffProfiles(defender, undefined, incomingUnarmed);
     const defense = defenseForHit(defender.snapshot, profiles, isStaggered(defender), false, defender.prone, incomingUnarmed);
-    const removed = offense && defense?.immunity
-      ? baseDamage - expectedOffenseDamage(applyImmunity(offense, defense.immunity)) : 0;
-    const dealt = reduceDamage(Math.max(0, raw - removed), defense, window, { ...defender.defenseSpent });
-    const wound = Math.max(0, dealt - (bypassesBarrier(window) ? 0 : defender.barrier));
-    const hit = shot ? rangedHitChance(prepareRangedHitTest(opponent.snapshot, defender.snapshot, {
-      distanceST: context.distanceST, shotManeuver: context.shotManeuver,
+    const test = shot ? prepareRangedHitTest(opponent.snapshot, defender.snapshot, {
+      distanceST: context.distanceST, shotManeuver: context.shotManeuver, shotGrade: context.shotGrade,
       shotReflex: activeShotReflex(defender), defenderBuffs: profiles,
       attackerBuffs: attackerProfiles,
-    })) : 1;
+    }) : undefined;
+    const hit = test ? rangedHitChance(test) : 1;
+    const shotOffense = offense && test?.warriorShot ? modifyShotWeapons(offense, test.modifiers) : undefined;
+    const pools = shotOffense && suppressCriticals(opponent) ? stripCritical(shotOffense) : shotOffense ?? offense;
+    const poolDamage = pools ? expectedOffenseDamage(pools) : 0;
+    const removed = pools && defense?.immunity ? poolDamage - expectedOffenseDamage(applyImmunity(pools, defense.immunity)) : 0;
+    const damageBonus = test ? expectedShotBonusOnHit(test, opponent.snapshot, attackerProfiles, hit) : 0;
+    const dealt = reduceDamage(Math.max(0, raw + (poolDamage - baseDamage) + damageBonus - removed), defense, window, { ...defender.defenseSpent });
+    const wound = Math.max(0, dealt - (bypassesBarrier(window) ? 0 : defender.barrier));
     const stopsFighting = !canKeepFighting(defender.snapshot, defender.currentHp - wound, defender.roundsDowned);
     // The threat marks possible control, without revealing whether it will trigger.
     const turnLoss = stopsFighting ? hit : threat?.controlRisk ? hit * 0.5 : 0;

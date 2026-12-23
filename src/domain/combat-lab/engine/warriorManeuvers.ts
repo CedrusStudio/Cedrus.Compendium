@@ -3,13 +3,16 @@ import type { RankedRequirement, Requirement } from "@/domain/requirements/Requi
 import { requirementsEqual } from "@/domain/requirements/applyStructuredRequirement";
 import type { ManeuverDefinition } from "../effects/ManeuverDefinition";
 import { revisedWarriorManeuverDescription } from "./warriorManeuverDescriptions";
+import { profileRanks } from "./profileRanks";
 
-type WarriorManeuverReview = Readonly<{
+export type WarriorManeuverReview = Readonly<{
   name: string;
   grade: number;
   castTime: CastTime;
   cooldown: number;
   original: string;
+  editorial?: string;
+  tags?: readonly string[];
   proposal: string;
   rule: NonNullable<ManeuverDefinition["warrior"]>;
   structuredRequirements?: readonly Requirement[];
@@ -242,9 +245,11 @@ export const w12WarriorManeuverReviews: readonly StructuredWarriorManeuverReview
   },
 ];
 
-const reviewedRanks = [
+const catalogRanks = [
   ...warriorManeuverReviews, ...w9WarriorManeuverReviews, ...w10WarriorManeuverReviews, ...w12WarriorManeuverReviews,
 ];
+
+const currentRanks = [...catalogRanks, ...profileRanks];
 
 function hasReviewedRequirements(maneuver: ManeuverDefinition, expected: readonly Requirement[] | undefined): boolean
 {
@@ -262,7 +267,8 @@ function normalizeDescription(text: string): string
 function matchReviewedDescription(description: string, review: WarriorManeuverReview)
 {
   const text = normalizeDescription(description);
-  if (text === normalizeDescription(review.original) || text === normalizeDescription(review.proposal))
+  if (text === normalizeDescription(review.original) || text === normalizeDescription(review.proposal) ||
+    (review.editorial && text === normalizeDescription(review.editorial)))
     return { description: review.proposal, requirements: review.structuredRequirements };
 
   const revised = revisedWarriorManeuverDescription(review.rule, review.grade);
@@ -271,11 +277,12 @@ function matchReviewedDescription(description: string, review: WarriorManeuverRe
 }
 
 /** Project an unassessed catalog rank when creating a new duel snapshot. */
-export function prepareWarriorManeuver(maneuver: ManeuverDefinition): ManeuverDefinition
+export function prepareWarriorManeuver(maneuver: ManeuverDefinition, catalogOnly = false): ManeuverDefinition
 {
   if (maneuver.effects.length || maneuver.simulatable != null || maneuver.unsupportedReason != null)
     return maneuver;
 
+  const reviewedRanks = catalogOnly ? catalogRanks : currentRanks;
   const review = reviewedRanks.find(rank => rank.name === maneuver.name && rank.grade === maneuver.grade);
   if (!review)
   {
@@ -284,7 +291,8 @@ export function prepareWarriorManeuver(maneuver: ManeuverDefinition): ManeuverDe
   }
 
   const wording = matchReviewedDescription(maneuver.description, review);
-  if (!wording || maneuver.castTime !== review.castTime || maneuver.cooldown !== review.cooldown ||
+  const tagsMatch = !review.tags || (review.tags.length === maneuver.tags.length && review.tags.every(tag => maneuver.tags.includes(tag)));
+  if (!wording || !tagsMatch || maneuver.castTime !== review.castTime || maneuver.cooldown !== review.cooldown ||
     maneuver.cost.castTime !== review.castTime || maneuver.cost.essence != null || maneuver.hardRequirements.length ||
     !hasReviewedRequirements(maneuver, wording.requirements))
     return omitWarriorManeuver(maneuver);

@@ -1,6 +1,6 @@
 import type { CombatantSnapshot } from "../../engine/CombatantSnapshot";
 import { DISTANCE_ST } from "../../engine/resolveRangedAttack";
-import { COMBAT_RULES_VERSION, DUEL_16_RULES_VERSION, DUEL_15_RULES_VERSION, type SavedSimulationConfiguration } from "../../persistence/SavedSimulation";
+import { COMBAT_RULES_VERSION, DUEL_17_RULES_VERSION, DUEL_16_RULES_VERSION, DUEL_15_RULES_VERSION, type SavedSimulationConfiguration } from "../../persistence/SavedSimulation";
 import { abilitySeries, type AbilityTotal } from "../abilitySeries";
 import { checkAdjustedProfile, checkProfiles } from "./profileValidation";
 import { buildVariants, type VariantChange } from "./variants";
@@ -60,7 +60,7 @@ export function prepareStudy(input: DesignerInput, rulesVersion: string = COMBAT
     throw new Error("Zmiana musi mieścić się w zakresie od −100 do 100.");
   const [first, second] = buildVariants(subject, change);
   // duel-13/14 receipts checked the original inputs only. Preserve their replay boundary.
-  const checkVariant = rulesVersion === COMBAT_RULES_VERSION || rulesVersion === DUEL_16_RULES_VERSION || rulesVersion === DUEL_15_RULES_VERSION;
+  const checkVariant = rulesVersion === COMBAT_RULES_VERSION || rulesVersion === DUEL_17_RULES_VERSION || rulesVersion === DUEL_16_RULES_VERSION || rulesVersion === DUEL_15_RULES_VERSION;
   if (checkVariant && (change.kind === "damage" || change.kind === "protection"))
     checkAdjustedProfile(second);
   const configuration = (a: CombatantSnapshot): SavedSimulationConfiguration => ({

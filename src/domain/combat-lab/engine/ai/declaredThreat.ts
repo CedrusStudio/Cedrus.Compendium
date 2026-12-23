@@ -7,6 +7,8 @@ import { selectDefaultOffense } from "../CombatantSnapshot";
 import { activeBuffProfiles, canAct, isStaggered, rollModifiersAfterSpell, suppressCriticals, type CombatantRuntime } from "../CombatState";
 import { prepareMeleeOffense } from "../resolveAttack";
 import { prepareRangedHitTest, rangedHitChance } from "../resolveRangedAttack";
+import { attributeAddition, isAttributeBlow } from "../attributeBlows";
+import { expectedWarriorMeleeValue, isWarriorMelee } from "../warriorMelee";
 import { activeShotReflex } from "../warriorRuntime";
 import { knightWeapon } from "../warriorTactics";
 import { expectedDamageSpec, expectedOffenseDamage } from "./expectedDamage";
@@ -33,7 +35,10 @@ function profileDamage(actor: CombatantRuntime, target: CombatantRuntime, action
     const bonus = actor.rollMods.reduce((sum, mod) => mod.modifier !== "meleeDamage" ? sum
       : sum + (mod.grade ? mod.grade + 0.5 : mod.bonus ?? 0), 0);
     const martialDamage = actor.legacyS1 ? 0 : unarmedDamageAdjustment(actor.snapshot, attackerBuffs);
-    return Math.max(0, expectedOffenseDamage(prepared.offense) + bonus + martialDamage - (actor.guardPenalty ?? 0) - (actor.boxerPenalty ?? 0));
+    const marker = supplement?.warrior;
+    const addition = isAttributeBlow(marker) ? attributeAddition(actor, marker).damage
+      : supplement && isWarriorMelee(marker) ? expectedWarriorMeleeValue(actor, target, marker, supplement.grade) : 0;
+    return Math.max(0, expectedOffenseDamage(prepared.offense) + addition + bonus + martialDamage - (actor.guardPenalty ?? 0) - (actor.boxerPenalty ?? 0));
   }
   const base = action.kind === "spell" ? action.spell.offense : selectDefaultOffense(actor.snapshot);
   const kind = action.kind === "spell" ? "rangedMagic" : actor.snapshot.attackKind;

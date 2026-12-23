@@ -30,6 +30,7 @@ import { BalancePicker } from "./BalancePicker";
 import { CombatantPreflight } from "./CombatantPreflight";
 import { attackKindLabels, CombatantEquipmentChoices, CombatantProfilePanel } from "./CombatantProfilePanel";
 import { reviewCombatantProfile } from "./combatantProfileReview";
+import { profileAttackSelection } from "./combatantProfileChoices";
 import type { DamageOffense } from "@/domain/characters/combat/Offense";
 import { canFocusOffense, readWarriorPerks } from "@/domain/characters/combat/warriorPerks";
 import { flattenEffects, type Effect } from "@/domain/combat-lab/effects/Effect";
@@ -234,8 +235,7 @@ export function CombatantPicker({ title, value, onChange, addAction }: Combatant
 
             {preview && profileReview && (
               <CombatantProfilePanel snapshot={preview} review={profileReview} onSuggest={({ kind, offenseId }) =>
-                changeAttackProfile({ attackKind: kind === "unarmed" ? "melee" : kind, offenseId,
-                  unarmedOffenseId: kind === "unarmed" ? offenseId : undefined })}>
+                changeAttackProfile(profileAttackSelection(kind, offenseId))}>
                 <CombatantEquipmentChoices review={profileReview} requiresUnshielded={requiresUnshielded}
                   usesShield={value.usesShield} usesHeavyArmor={value.usesHeavyArmor}
                   onChange={choice => onChange({ ...value, ...choice })} />

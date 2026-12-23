@@ -7,6 +7,7 @@ import { availableProactiveManeuvers, isActionForbidden, isTagForbidden, recordA
 import { relentlessBlowsBonus, resolveWarriorContest } from "./warriorContests";
 import { resolvePiercingStrike } from "./piercingStrike";
 import { resolveShieldAttack } from "./shieldAttack";
+import { isWarriorMelee, resolveWarriorMelee } from "./warriorMelee";
 
 /** Spend the physical immediate slot only when a melee blow is actually declared. */
 export function declareKick(actor: CombatantRuntime, opponent: CombatantRuntime, policy: ActionPolicy, log: CombatLogBuilder)
@@ -41,10 +42,12 @@ export function resolveBlowAdditions(
     ? resolveShieldAttack(actor, opponent, pending.grade, random, log) : undefined;
   const contest = pending && (marker === "feint" || marker === "relentlessBlows")
     ? resolveWarriorContest(actor, opponent, marker, pending.grade, random, log) : 0;
+  const melee = pending && isWarriorMelee(marker)
+    ? resolveWarriorMelee(actor, opponent, marker, pending.grade, random, log) : undefined;
   const kickBonus = kick && allowed(kick) ? resolveWarriorContest(actor, opponent, "trickKick", kick.grade, random, log) : 0;
   const relentlessBonus = relentlessBlowsBonus(actor, opponent);
   return {
-    marker, piercingBonus, shield, relentlessBonus,
-    damage: (piercingBonus ?? shield?.damage ?? 0) + contest + kickBonus + relentlessBonus,
+    marker, piercingBonus, shield, relentlessBonus, meleeManeuver: melee?.modifier,
+    damage: (piercingBonus ?? shield?.damage ?? melee?.damage ?? 0) + contest + kickBonus + relentlessBonus,
   };
 }

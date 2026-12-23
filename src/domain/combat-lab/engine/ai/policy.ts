@@ -33,7 +33,7 @@ export type PolicyDecision = { action: Action; reason: string; alternative?: str
 
 export type ActionContext =
   | { readonly kind: "reaction"; readonly threat: AttackThreat }
-  | { readonly kind: "shotReaction"; readonly threat?: AttackThreat; readonly distanceST: number; readonly shotManeuver?: ShotManeuver }
+  | { readonly kind: "shotReaction"; readonly threat?: AttackThreat; readonly distanceST: number; readonly shotManeuver?: ShotManeuver; readonly shotGrade?: number }
   | { readonly kind: "maneuverChoice"; readonly distanceST: number; readonly deferred?: string }
   | { readonly kind: "beforeMelee" };
 
@@ -209,7 +209,7 @@ export const valuePolicy: ActionPolicy =
     return argmax(self, opponent, available, (defender, attacker, action) =>
     {
       if (context?.kind === "shotReaction" && action.kind === "maneuver" && action.maneuver.warrior === "suddenCover"
-        && !canCoverChangeShot(defender, attacker, context.distanceST, context.shotManeuver)) return -Infinity;
+        && !canCoverChangeShot(defender, attacker, context.distanceST, context.shotManeuver, context.shotGrade)) return -Infinity;
       return valueScore(defender, attacker, action, context?.kind === "maneuverChoice" ? context.distanceST : undefined);
     });
   },

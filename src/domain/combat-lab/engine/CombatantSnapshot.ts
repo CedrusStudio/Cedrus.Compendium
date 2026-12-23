@@ -92,6 +92,8 @@ type WarriorEquipment = {
 export type CombatantSnapshot = WarriorEquipment & EventPerks &
 {
   eventNotes?: RuleNote[];
+  /** One full own turn between shots, tied to the selected physical offense. */
+  reloadAfterShot?: true;
   /** Participant key. For repeated cards sourceCharacterId preserves the original key. */
   id: string;
   sourceCharacterId?: string;
@@ -322,6 +324,8 @@ export function toCombatantSnapshot(character: Character, options: SnapshotOptio
       ? buffed.offenses.map(o => o === selected ? withWeaponFocus(o, perks.weaponFocus) : o)
       : buffed.offenses,
     defaultOffenseId,
+    ...(options.attackKind === "rangedPhysical" && base && /^strzał raz na (?:2 tury|dwie rundy)\.?$/iu.test(base.description?.trim() ?? "")
+      && { reloadAfterShot: true as const }),
     ...(clawsOffenseId && maneuvers.some(m => m.effects.some(usesClaws)) && { clawsOffenseId }),
     ...(perks.greaterFencing || perks.weaponFocus ? { warriorPerks: { ...perks, focusOffenseId } } : {}),
     maneuvers,

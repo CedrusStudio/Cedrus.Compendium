@@ -5,7 +5,7 @@ import { effectSchema } from "@/domain/combat-lab/effects/effectSchema";
 import { effectsAuthoringSchema } from "@/domain/combat-lab/effects/effectAuthoringSchema";
 import { toManeuverDefinition, type ManeuverDefinition } from "@/domain/combat-lab/effects/ManeuverDefinition";
 import { graspingClawsDescription, usesClaws } from "@/domain/combat-lab/engine/graspingClaws";
-import { duelManeuver } from "@/domain/combat-lab/engine/ruleCoverage";
+import { duelManeuver as projectManeuver } from "@/domain/combat-lab/engine/ruleCoverage";
 import { revisedWarriorManeuverDescription } from "@/domain/combat-lab/engine/warriorManeuverDescriptions";
 import { canonicalJson } from "@/domain/data-quality/dataChangeSet";
 import { requirementsSchema } from "@/persistence/schemas/requirementSchema";
@@ -14,6 +14,13 @@ import {
   constantDefense, ethereality, felineInstinct, incompleteManeuverMapping, manualManeuverReason,
   projectedDescription, reviewedDodge,
 } from "./maneuvers-rules";
+
+// The immutable two-pass catalog is the input to the later warrior study.
+// Exclude the additional snapshot projections when reproducing that input.
+function duelManeuver(definition: ManeuverDefinition, claws = false)
+{
+  return projectManeuver(definition, claws, true);
+}
 
 type Support = "reviewed-rule" | "authored" | "manual" | "unassessed";
 type Content = {

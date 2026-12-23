@@ -5,8 +5,9 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { CreateEmptyCharacter } from "@/domain/characters/Character";
 import { createDefaultBuffProfile } from "@/domain/characters/buffs/BuffProfile";
+import { comparisonManeuvers } from "@/domain/combat-lab/analysis/designer/variants";
 import { selectDefaultDefense, selectDefaultOffense } from "@/domain/combat-lab/engine/CombatantSnapshot";
-import { w10WarriorManeuverReviews } from "@/domain/combat-lab/engine/warriorManeuvers";
+import { w9WarriorManeuverReviews, w10WarriorManeuverReviews, w12WarriorManeuverReviews } from "@/domain/combat-lab/engine/warriorManeuvers";
 import { loadBalanceProfiles, pricePairs } from "../../../scripts/warrior-balance/profiles";
 
 function card(id: string, tags: string[])
@@ -177,6 +178,79 @@ describe("offline warrior balance profiles", () => {
     expect(selectDefaultDefense(unarmed)?.parry).toBe(9);
     expect(profile.audit.bonuses).toMatchObject({ martial: 7, defensiveMartial: 2, storedParry: 9 });
     expect(pricePairs(unarmed)).toEqual([]);
+  });
+
+  it("uses a single tagged shooting offense and a corroborated shield only in qualified runs", () => {
+    const shooter = card("fixture-shooter", ["wojak", "kusznik"]);
+    const shooting = { ...shooter.offenses[1], name: "Podstawowa", description: "Strzał raz na 2 tury" };
+    shooter.offenses = [shooting];
+    const guard = card("fixture-guard", ["wojak"]);
+    guard.defenses[0].name = "Obrona z tarczą";
+    guard.shieldsIds = ["fixture-matching-shield"];
+    shooter.maneuversIds = ["fixture-sure-shot", "fixture-steady-shot"];
+    guard.maneuversIds = ["fixture-cover", "fixture-shield-attack"];
+    const reviewed = (id: string, characterId: string, rank: typeof w12WarriorManeuverReviews[number]) => ({
+      ...fixtureManeuver(id, 5, [characterId]), name: rank.name, description: rank.original, grade: rank.grade,
+      castTime: rank.castTime, cooldown: rank.cooldown, structuredRequirements: rank.structuredRequirements, effects: [],
+    });
+    const { directory, hashes } = writeCollections({
+      Character: [shooter, guard],
+      Maneuver: [
+        reviewed("fixture-sure-shot", shooter.id, w12WarriorManeuverReviews.find(rank => rank.rule === "sureShot")!),
+        reviewed("fixture-steady-shot", shooter.id, w12WarriorManeuverReviews.find(rank => rank.rule === "steadyShot")!),
+        reviewed("fixture-cover", guard.id, w9WarriorManeuverReviews.find(rank => rank.rule === "suddenCover")!),
+        reviewed("fixture-shield-attack", guard.id, w10WarriorManeuverReviews.find(rank => rank.rule === "shieldAttack")!),
+      ],
+      Shield: [{ ...guard.equipment.shields[0], id: guard.shieldsIds[0], name: "Mała Tarcza", block: 5 }],
+    });
+
+    const baseline = loadBalanceProfiles(directory, hashes);
+    expect(baseline.map(profile => comparisonManeuvers(profile.snapshot).length)).toEqual([0, 0]);
+    expect(baseline.map(profile => profile.projection)).toEqual([undefined, undefined]);
+    const [qualifiedShooter, qualifiedGuard] = loadBalanceProfiles(directory, hashes, { projection: "qualified" });
+    expect(qualifiedShooter.snapshot).toMatchObject({ attackKind: "rangedPhysical", reloadAfterShot: true });
+    expect(selectDefaultOffense(qualifiedShooter.snapshot)).toEqual(shooting);
+    expect(qualifiedShooter.projection).toMatchObject({
+      attack: { kind: "rangedPhysical", offenseId: shooting.id, basis: "card-tag" },
+      conditionalProfiles: [shooting.description],
+      unresolvedAttacks: [],
+    });
+    expect(qualifiedShooter.flags).not.toContain("ranged-card-projected-as-melee");
+    expect(qualifiedGuard.snapshot.usesShield).toBe(true);
+    expect(qualifiedGuard.projection?.shield?.evidence).toEqual(["Obrona z tarczą", "Mała Tarcza"]);
+    expect(selectDefaultDefense(qualifiedGuard.snapshot)).toEqual(guard.defenses[0]);
+    expect(qualifiedGuard.flags).not.toContain("shield-use-undeclared");
+    expect([qualifiedShooter, qualifiedGuard].map(profile => comparisonManeuvers(profile.snapshot).length)).toEqual([2, 2]);
+  });
+
+  it("preserves confirmed unarmed totals and identifies choices that need profile evidence", () => {
+    const unarmed = card("fixture-unarmed", ["wojak", "walczący-wręcz"]);
+    const fists = {
+      ...unarmed.offenses[1], name: "Podstawowa", damageBonus: { ...unarmed.offenses[1].damageBonus, amount: 0 },
+    };
+    unarmed.offenses = [fists];
+    const damageDice = { ...unarmed, id: "fixture-damage-dice", offenses: [{ ...fists, damageBonus: { ...fists.damageBonus, amount: 2 } }] };
+    const conflicting = { ...unarmed, id: "fixture-conflicting", tags: [...unarmed.tags, "łucznik"] };
+    const withDefault = card("fixture-stored-default", ["wojak", "łucznik"]);
+    withDefault.offenses[0].name = "Kusza";
+    withDefault.offenses[1].name = "Miecz";
+    const { directory } = writeCollections({ Character: [unarmed, damageDice, conflicting, withDefault] });
+
+    const [boxer, uncertainDice, uncertainType, stored] = loadBalanceProfiles(directory, undefined, { projection: "qualified" });
+    expect(boxer.snapshot.unarmedOffenseId).toBe(fists.id);
+    expect(selectDefaultOffense(boxer.snapshot)).toEqual(fists);
+    expect(selectDefaultDefense(boxer.snapshot)).toEqual(unarmed.defenses[0]);
+    expect(boxer.snapshot.addMartialDamage).toBeUndefined();
+    expect(boxer.snapshot.addMartialParry).toBeUndefined();
+    expect(uncertainDice.snapshot.unarmedOffenseId).toBeUndefined();
+    expect(uncertainDice.projection?.unresolvedAttacks).toMatchObject([{ kind: "unarmed", reason: "unarmed-damage-dice" }]);
+    expect(uncertainType.snapshot.unarmedOffenseId).toBeUndefined();
+    expect(uncertainType.projection?.unresolvedAttacks).toMatchObject([
+      { kind: "rangedPhysical", reason: "conflicting-kinds" }, { kind: "unarmed", reason: "conflicting-kinds" },
+    ]);
+    expect(stored.snapshot.defaultOffenseId).toBe(withDefault.defaultOffenseId);
+    expect(stored.snapshot.attackKind).toBe("melee");
+    expect(stored.projection?.unresolvedAttacks).toMatchObject([{ kind: "rangedPhysical", reason: "stored-offense-conflict" }]);
   });
 
   it("preserves W17 modifier selection and rejects changed collection bytes after verification", () => {

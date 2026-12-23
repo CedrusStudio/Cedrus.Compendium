@@ -16,6 +16,7 @@ import type { FollowUpStrikeRoll } from "@/domain/characters/combat/followUpStri
 import { focusContribution, selectDefaultOffense } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import { isUnarmedAttack } from "./unarmed";
 import { armedAdvantage, extraWeapon, withProfileDie, type AdvantagePool } from "./warriorTactics";
+import { prepareWarriorMeleeOffense, type WarriorMeleeModifier } from "./warriorMeleeOffense";
 import { applyStaggerToOffense, stripCritical, type WeaponSlot } from "@/domain/characters/combat/Offense";
 import { applyCriticalDamageReduction } from "@/domain/characters/combat/DefenseResolution";
 import { rollMeleeDamage } from "@/domain/combat-lab/engine/rollOffense";
@@ -77,6 +78,7 @@ export type AttackModifiers =
   rollMods?: RollModifierEffect[];
   legacyW16?: boolean;
   warriorDice?: WarriorDiceModifiers;
+  meleeManeuver?: WarriorMeleeModifier;
   /** A flat modifier on this physical hit, applied once before defense. */
   damageDelta?: number;
   temporaryReductionCapacity?: number;
@@ -128,7 +130,11 @@ export function resolveAttack(
   const martialParry = !modifiers.disabledGuards && unarmedParryAdjustment(defender, profiles, unarmed);
   const martialDamage = unarmedDamageAdjustment(attacker, modifiers.attackerBuffs ?? []);
   const followUpStrikeRank = attacker.attackKind === "melee" ? attacker.followUpStrike : undefined;
-  const rolled = rollMeleeDamage(offense, defense?.immunity ?? 0, random, modifiers.rollMods ?? [], followUpStrikeRank, modifiers.warriorDice, modifiers.legacyW16);
+  const pending = prepareWarriorMeleeOffense(offense, modifiers.meleeManeuver);
+  const rolled = rollMeleeDamage(
+    pending.offense, defense?.immunity ?? 0, random, modifiers.rollMods ?? [], followUpStrikeRank,
+    modifiers.warriorDice, modifiers.legacyW16, pending.discardLowestWeapon,
+  );
   const adjustment = (modifiers.damageDelta ?? 0) + martialDamage;
   const beforeCleave = adjustment || modifiers.cleave ? Math.max(0, rolled.total + adjustment) : rolled.total;
   const cleaveBonus = modifiers.cleave && attacker.attackKind === "melee" ? Math.floor(beforeCleave / 10) : undefined;

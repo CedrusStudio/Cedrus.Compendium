@@ -135,6 +135,8 @@ export type CombatantRuntime =
   rollMods: RollModifierEffect[];
   /** The next physical attack pays this debt, even across a round boundary. */
   guardPenalty?: number;
+  /** Cleared at the end of the next own turn, even if the actor cannot act. */
+  reloadTurns?: number;
   boxerPenalty?: number;
   prone?: boolean;
   /** Combatant IDs are duel identities, including mirror matches. */
