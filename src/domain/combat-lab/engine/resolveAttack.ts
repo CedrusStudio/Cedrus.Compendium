@@ -1,22 +1,28 @@
 /**
  * Resolve a basic MELEE weapon attack: roll the attacker's offense, reduce by
- * the defender's defense. Pure — returns numbers only; the caller applies them
- * to runtime state and logs. Randomness is injected (deterministic).
+ * the defender's defense. The caller applies HP changes and logs. Randomness
+ * is injected, and an optional ledger tracks spent defense for the round.
  *
  * Rulebook: melee has NO to-hit roll — you roll damage dice (after the
  * defender's Niewrażliwość removes dice) and subtract reduction. Dodge/parry are
  * damage reduction, not a miss chance. Melee deals "zwyczajne" damage → full
- * reduction. (Ranged attacks DO have a precyzja to-hit test and deal
- * "bezpośrednie" damage — see plan; not yet modelled.)
+ * reduction.
  */
 
+import type { WarriorDiceDetails, WarriorDiceModifiers } from "./warriorDice";
 import type { CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
-import { selectDefaultOffense, selectDefaultDefense } from "@/domain/combat-lab/engine/CombatantSnapshot";
-import { applyImmunity, rollOffenseWithModifiers, stripCritical } from "@/domain/combat-lab/engine/rollOffense";
-import { reduceDamage, halveGuards } from "@/domain/combat-lab/engine/damage";
+import type { FocusContribution } from "@/domain/characters/combat/warriorPerks";
+import type { FollowUpStrikeRoll } from "@/domain/characters/combat/followUpStrike";
+import { focusContribution, selectDefaultOffense } from "@/domain/combat-lab/engine/CombatantSnapshot";
+import { isUnarmedAttack } from "./unarmed";
+import { armedAdvantage, extraWeapon, withProfileDie, type AdvantagePool } from "./warriorTactics";
+import { prepareWarriorMeleeOffense, type WarriorMeleeModifier } from "./warriorMeleeOffense";
+import { applyStaggerToOffense, stripCritical, type WeaponSlot } from "@/domain/characters/combat/Offense";
+import { applyCriticalDamageReduction } from "@/domain/characters/combat/DefenseResolution";
+import { rollMeleeDamage } from "@/domain/combat-lab/engine/rollOffense";
+import { resolveDamageReduction, type RoundDefense } from "@/domain/combat-lab/engine/damage";
 import type { RollModifierEffect } from "@/domain/combat-lab/effects/Effect";
-import { effectiveOffense, effectiveDefense } from "@/domain/combat-lab/engine/buffs";
-import { calculateSelectedReduction } from "@/domain/characters/combat/Defense";
+import { effectiveOffense, defenseForHit, unarmedDamageAdjustment, unarmedParryAdjustment } from "@/domain/combat-lab/engine/buffs";
 import type { BuffProfile } from "@/domain/characters/buffs/BuffProfile";
 import type { RandomSource } from "@/domain/combat-lab/rng/Rng";
 
@@ -29,6 +35,8 @@ export type ReductionBreakdown =
   reduction: number;
   /** Niewrażliwość — dice removed from the attack before rolling. */
   immunityDice: number;
+  criticalReduction?: number;
+  temporaryReduction?: number;
 };
 
 export type AttackResolution =
@@ -38,6 +46,15 @@ export type AttackResolution =
   dealt: number;
   critical: boolean;
   breakdown: ReductionBreakdown;
+  weaponFocus?: FocusContribution;
+  warriorDice?: WarriorDiceDetails;
+  followUpStrike?: FollowUpStrikeRoll;
+  followUpStrikePending?: true;
+  proneWeapon?: WeaponSlot;
+  advantageDie?: AdvantagePool;
+  martialDamage?: number;
+  martialParry?: number;
+  cleaveBonus?: number;
 };
 
 export type AttackModifiers =
@@ -46,15 +63,51 @@ export type AttackModifiers =
   attackerStaggered?: boolean;
   /** Defender is staggered → half block/parry/dodge. */
   defenderStaggered?: boolean;
+  disabledGuards?: boolean;
+  defenderProne?: boolean;
+  defenderIncapacitated?: boolean;
+  knightWeapon?: WeaponSlot;
+  cleave?: boolean;
   /** Active buff/debuff profiles on the attacker (raise the offense). */
   attackerBuffs?: BuffProfile[];
   /** Active buff/debuff profiles on the defender (raise/lower the defense). */
   defenderBuffs?: BuffProfile[];
+  /** Optional ledger shared by all damage sources against this defender this round. */
+  defenseSpent?: RoundDefense;
   /** Roll modifiers (T2b) queued for this attack (advantage / extra die …). */
   rollMods?: RollModifierEffect[];
+  legacyW16?: boolean;
+  warriorDice?: WarriorDiceModifiers;
+  meleeManeuver?: WarriorMeleeModifier;
+  /** A flat modifier on this physical hit, applied once before defense. */
+  damageDelta?: number;
+  temporaryReductionCapacity?: number;
   /** Attacker's crits are suppressed this attack ("nie można zadać krytyka"). */
   suppressCrit?: boolean;
 };
+
+/** Build the weapon and damage pools before the defender's immunity is applied. */
+export function prepareMeleeOffense(
+  attacker: CombatantSnapshot, defender: CombatantSnapshot | undefined,
+  modifiers: Pick<AttackModifiers, "attackerBuffs" | "knightWeapon" | "defenderIncapacitated" | "defenderProne" | "attackerStaggered" | "suppressCrit">,
+)
+{
+  const baseOffense = selectDefaultOffense(attacker);
+  if (!baseOffense) return undefined;
+
+  let buffedOffense = effectiveOffense(baseOffense, modifiers.attackerBuffs ?? []);
+  if (modifiers.knightWeapon) buffedOffense = withProfileDie(buffedOffense, modifiers.knightWeapon);
+  const unarmed = isUnarmedAttack(attacker);
+  const advantageDie = attacker.attackKind === "melee" && !unarmed &&
+    ((defender && isUnarmedAttack(defender)) || modifiers.defenderIncapacitated)
+    ? armedAdvantage(buffedOffense, attacker.unarmedAdvantage) : undefined;
+  if (advantageDie) buffedOffense = withProfileDie(buffedOffense, advantageDie);
+  const proneWeapon = modifiers.defenderProne ? extraWeapon(buffedOffense) : undefined;
+  if (proneWeapon) buffedOffense = withProfileDie(buffedOffense, proneWeapon);
+  const offense = modifiers.attackerStaggered ? applyStaggerToOffense(buffedOffense)
+    : modifiers.suppressCrit ? stripCritical(buffedOffense) : buffedOffense;
+  return { baseOffense, offense, unarmed, advantageDie, proneWeapon };
+}
 
 /**
  * Roll `attacker`'s default offense against `defender`'s default defense (melee,
@@ -67,38 +120,50 @@ export function resolveAttack(
   modifiers: AttackModifiers = {},
 ): AttackResolution
 {
-  const baseOffense = selectDefaultOffense(attacker);
-
-  if (!baseOffense)
-  {
+  const prepared = prepareMeleeOffense(attacker, defender, modifiers);
+  if (!prepared)
     return { raw: 0, reduced: 0, dealt: 0, critical: false, breakdown: { resistance: 0, reduction: 0, immunityDice: 0 } };
-  }
 
-  // Active buffs raise the attacker's offense (e.g. a self-buff maneuver used
-  // earlier this turn) and adjust the defender's defense.
-  const buffedOffense = effectiveOffense(baseOffense, modifiers.attackerBuffs ?? []);
-  const offense = modifiers.suppressCrit ? stripCritical(buffedOffense) : buffedOffense;
-  const rawDefense = selectDefaultDefense(defender);
-  const buffedDefense = rawDefense ? effectiveDefense(rawDefense, modifiers.defenderBuffs ?? []) : undefined;
-  const defense = buffedDefense && modifiers.defenderStaggered ? halveGuards(buffedDefense) : buffedDefense;
-
-  // Niewrażliwość removes attacker dice before the roll; stagger removes one more.
-  const diceToRemove = (buffedDefense?.immunity ?? 0) + (modifiers.attackerStaggered ? 1 : 0);
-  const rolledOffense = diceToRemove > 0 ? applyImmunity(offense, diceToRemove) : offense;
-
-  // Roll modifiers (T2b): advantage/disadvantage/extraDie — shared with ranged.
-  const rolled = rollOffenseWithModifiers(rolledOffense, random, modifiers.rollMods ?? []);
-  const dealt = reduceDamage(rolled.total, defense, "zwyczajne");
+  const { baseOffense, offense, unarmed, advantageDie, proneWeapon } = prepared;
+  const profiles = modifiers.defenderBuffs ?? [];
+  const defense = defenseForHit(defender, profiles, !!modifiers.defenderStaggered, modifiers.disabledGuards, modifiers.defenderProne, unarmed);
+  const martialParry = !modifiers.disabledGuards && unarmedParryAdjustment(defender, profiles, unarmed);
+  const martialDamage = unarmedDamageAdjustment(attacker, modifiers.attackerBuffs ?? []);
+  const followUpStrikeRank = attacker.attackKind === "melee" ? attacker.followUpStrike : undefined;
+  const pending = prepareWarriorMeleeOffense(offense, modifiers.meleeManeuver);
+  const rolled = rollMeleeDamage(
+    pending.offense, defense?.immunity ?? 0, random, modifiers.rollMods ?? [], followUpStrikeRank,
+    modifiers.warriorDice, modifiers.legacyW16, pending.discardLowestWeapon,
+  );
+  const adjustment = (modifiers.damageDelta ?? 0) + martialDamage;
+  const beforeCleave = adjustment || modifiers.cleave ? Math.max(0, rolled.total + adjustment) : rolled.total;
+  const cleaveBonus = modifiers.cleave && attacker.attackKind === "melee" ? Math.floor(beforeCleave / 10) : undefined;
+  const raw = beforeCleave + (cleaveBonus ?? 0);
+  const afterCritical = applyCriticalDamageReduction(raw, rolled.criticalBonus, defender.criticalReduction ?? 0);
+  const { dealt, resistance, reduction, temporaryReduction } = resolveDamageReduction(
+    afterCritical, defense, "zwyczajne", modifiers.defenseSpent, modifiers.temporaryReductionCapacity,
+  );
 
   return {
-    raw: rolled.total,
-    reduced: rolled.total - dealt,
+    raw,
+    reduced: raw - dealt,
+    ...(cleaveBonus !== undefined && { cleaveBonus }),
+    ...(proneWeapon && { proneWeapon }),
+    ...(advantageDie && { advantageDie }),
+    ...(martialParry && { martialParry }),
+    ...(martialDamage && { martialDamage }),
+    ...(rolled.warriorDice && { warriorDice: rolled.warriorDice }),
     dealt,
     critical: rolled.critical,
+    weaponFocus: focusContribution(attacker, baseOffense.id, rolled.weaponDice),
+    ...(rolled.followUpStrike && { followUpStrike: rolled.followUpStrike }),
+    ...(rolled.followUpStrikePending && { followUpStrikePending: rolled.followUpStrikePending }),
     breakdown: {
-      resistance: Math.max(0, defense?.resistance ?? 0),
-      reduction: defense ? calculateSelectedReduction(defense, "full") : 0,
-      immunityDice: diceToRemove,
+      resistance,
+      reduction,
+      immunityDice: rolled.removedDice,
+      ...(afterCritical < raw && { criticalReduction: raw - afterCritical }),
+      ...(temporaryReduction && { temporaryReduction }),
     },
   };
 }

@@ -2,11 +2,14 @@
 import type { SavedPolicy } from "@/domain/combat-lab/persistence/SavedSimulation";
 import type { ActionPolicy } from "@/domain/combat-lab/engine/ai/policy";
 import { greedyDamagePolicy, valuePolicy, basicAttackPolicy, scriptedPolicy } from "@/domain/combat-lab/engine/ai/policy";
+import { tacticalPolicy } from "./tacticalPolicy";
+import { isTacticalPolicyName } from "./policyNames";
 import { getPolicyPlugin } from "@/domain/combat-lab/plugins/registry";
 
 export function resolvePolicy(policy: SavedPolicy | undefined): ActionPolicy | undefined
 {
   if (!policy) return undefined;
+  if (isTacticalPolicyName(policy.name)) return tacticalPolicy(policy.name);
   switch (policy.name)
   {
     case "greedyDamage":

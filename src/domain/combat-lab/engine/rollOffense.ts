@@ -10,12 +10,22 @@
  */
 
 import {
+  expectedDie,
+  expectedWeaponDie,
   handleWeaponDamageRolls,
   handleDamageOffenseRolls,
+  roll,
+  type DamageOffense,
   type Offense,
+  type WeaponOffense,
+  type WeaponSlot,
 } from "@/domain/characters/combat/Offense";
+import { followUpStrikeDamageGrade, followUpStrikeTrigger, type FollowUpStrikeRoll } from "@/domain/characters/combat/followUpStrike";
 import type { DamageSpec, RollModifierEffect } from "@/domain/combat-lab/effects/Effect";
+import { rollWarriorAttack, type WarriorDiceDetails, type WarriorDiceModifiers } from "@/domain/combat-lab/engine/warriorDice";
 import type { RandomSource } from "@/domain/combat-lab/rng/Rng";
+
+export { applyStaggerToOffense, stripCritical } from "@/domain/characters/combat/Offense";
 
 export type OffenseRollBreakdown =
 {
@@ -26,6 +36,7 @@ export type OffenseRollBreakdown =
   additionalDamageBonus: number;
   /** True if any weapon die landed in its critical range. */
   critical: boolean;
+  criticalBonus: number;
 };
 
 /**
@@ -35,6 +46,11 @@ export type OffenseRollBreakdown =
  */
 export function rollOffense(offense: Offense, random: RandomSource): OffenseRollBreakdown
 {
+  return rollOffensePools(offense, random).breakdown;
+}
+
+function rollOffensePools(offense: Offense, random: RandomSource)
+{
   const leadingResult = handleWeaponDamageRolls(offense.leadingWeapon, random);
   const secondaryResult = offense.secondaryWeapon
     ? handleWeaponDamageRolls(offense.secondaryWeapon, random)
@@ -42,18 +58,21 @@ export function rollOffense(offense: Offense, random: RandomSource): OffenseRoll
   const damageBonusResult = handleDamageOffenseRolls(offense.damageBonus, random);
   const additionalDamageBonusResult = handleDamageOffenseRolls(offense.additionalDamageBonus, random);
 
-  const critical =
-    leadingResult.rolls.some(([, isCrit]) => isCrit) ||
-    secondaryResult.rolls.some(([, isCrit]) => isCrit);
+  const leadingCriticals = leadingResult.rolls.filter(([, isCrit]) => isCrit).length;
+  const secondaryCriticals = secondaryResult.rolls.filter(([, isCrit]) => isCrit).length;
+  const criticalBonus = leadingCriticals * offense.leadingWeapon.critical.power
+    + secondaryCriticals * (offense.secondaryWeapon?.critical.power ?? 0);
 
-  return {
+  const breakdown: OffenseRollBreakdown = {
     total: leadingResult.total + secondaryResult.total + damageBonusResult.total + additionalDamageBonusResult.total,
     leading: leadingResult.total,
     secondary: secondaryResult.total,
     damageBonus: damageBonusResult.total,
     additionalDamageBonus: additionalDamageBonusResult.total,
-    critical,
+    critical: criticalBonus > 0,
+    criticalBonus,
   };
+  return { breakdown, leadingRolls: leadingResult.rolls, secondaryRolls: secondaryResult.rolls };
 }
 
 /**
@@ -61,14 +80,26 @@ export function rollOffense(offense: Offense, random: RandomSource): OffenseRoll
  * offense before rolling. Rulebook: "o ile mniej kości, z wyłączeniem kości
  * widmowych, będzie stosował przeciwnik... Przeciwnik sam wybiera, która kość
  * jest redukowana." A rational attacker drops the lowest-value dice first, so
- * we remove from the smallest-`grade` non-phantom components first. Flat bonuses
- * are untouched (they are not dice). Returns a shallow copy; the input is not
- * mutated.
+ * we minimize expected damage lost, including per-die weapon bonuses and
+ * critical damage. Flat bonuses are unaffected by removing dice.
  */
 export function applyImmunity(offense: Offense, immunity: number): Offense
 {
-  let toRemove = Math.max(0, Math.floor(immunity));
-  if (toRemove === 0) return offense;
+  return applyImmunityWithCount(offense, immunity).offense;
+}
+
+export function applyImmunityWithCount(offense: Offense, immunity: number): { offense: Offense; removedDice: number }
+{
+  return removeDice(offense, immunity, []);
+}
+
+/** Ordinary dice granted by a maneuver share the attack's immunity selection.
+ * Only temporary dice and the cloned offense are mutated. */
+function removeDice(offense: Offense, immunity: number, extra: DamageOffense[]): { offense: Offense; removedDice: number }
+{
+  const requested = Math.max(0, Math.floor(immunity));
+  let toRemove = requested;
+  if (toRemove === 0) return { offense, removedDice: 0 };
 
   const next: Offense = {
     ...offense,
@@ -78,49 +109,109 @@ export function applyImmunity(offense: Offense, immunity: number): Offense
     additionalDamageBonus: offense.additionalDamageBonus ? { ...offense.additionalDamageBonus } : undefined,
   };
 
-  // Removable components (non-phantom, with dice), smallest grade first.
-  const components = [next.leadingWeapon, next.secondaryWeapon, next.damageBonus, next.additionalDamageBonus]
-    .filter((c): c is NonNullable<typeof c> => !!c && !c.isPhantom && c.amount > 0)
-    .sort((a, b) => a.grade - b.grade);
+  const weapons = [next.leadingWeapon, next.secondaryWeapon]
+    .filter((pool): pool is WeaponOffense => !!pool)
+    .map(pool => ({ pool, loss: expectedWeaponDie(pool) }));
+  const damage = [next.damageBonus, next.additionalDamageBonus, ...extra]
+    .filter((pool): pool is DamageOffense => !!pool)
+    .map(pool => ({ pool, loss: expectedDie(pool.grade) }));
+  const candidates = [...weapons, ...damage]
+    .filter(({ pool }) => !pool.isPhantom && pool.amount > 0)
+    .sort((a, b) => a.loss - b.loss);
 
-  for (const component of components)
+  for (const { pool } of candidates)
   {
     if (toRemove === 0) break;
-    const removed = Math.min(component.amount, toRemove);
-    component.amount -= removed;
+    const removed = Math.min(pool.amount, toRemove);
+    pool.amount -= removed;
     toRemove -= removed;
   }
 
-  return next;
+  return { offense: next, removedDice: requested - toRemove };
+}
+
+type ModifiedOffenseRoll = Pick<OffenseRollBreakdown, "total" | "critical" | "criticalBonus"> & {
+  weaponDice: number;
+  followUpStrike?: FollowUpStrikeRoll;
+  followUpStrikePending?: true;
+  warriorDice?: WarriorDiceDetails;
+};
+
+/** A late die competes for immunity with the other pools. Only survivors
+ * roll once, after choosing a blow, even with advantage or disadvantage. */
+export function prepareDamageDice(
+  offense: Offense, immunity: number, mods: readonly RollModifierEffect[], melee: boolean, legacyW16 = false,
+)
+{
+  const additions = mods.flatMap(mod => melee && mod.modifier === "meleeDamage"
+    ? [{ amount: mod.grade ? 1 : 0, grade: mod.grade ?? 0, bonus: mod.bonus ?? 0, isPhantom: false }]
+    : []);
+  const late = legacyW16 ? [] : mods.flatMap(mod => mod.modifier === "extraDie"
+    ? [{ amount: 1, grade: Math.max(1, mod.grade ?? 3), bonus: 0, isPhantom: false }]
+    : []);
+  const result = removeDice(offense, immunity, [...additions, ...late]);
+  let next = 0;
+  const survivors = mods.filter(mod => legacyW16 || mod.modifier !== "extraDie" || late[next++]!.amount > 0);
+  return { ...result, additions, survivors };
+}
+
+export function rollMeleeDamage(
+  offense: Offense, immunity: number, random: RandomSource, mods: RollModifierEffect[], followUpStrikeRank?: number,
+  warriorDice?: WarriorDiceModifiers, legacyW16 = false, discardLowestWeapon?: WeaponSlot,
+): ModifiedOffenseRoll & { removedDice: number }
+{
+  const effective = prepareDamageDice(offense, immunity, mods, true, legacyW16);
+  return {
+    ...rollOffenseWithModifiers(
+      effective.offense, random, effective.survivors, effective.additions, followUpStrikeRank, warriorDice, discardLowestWeapon,
+    ),
+    removedDice: effective.removedDice,
+  };
 }
 
 /**
  * Roll an offense applying T2b roll modifiers deterministically:
  *   - advantage/disadvantage → roll the whole offense twice, keep higher/lower total;
- *   - extraDie → add one weapon die of rank `grade` on top.
+ *   - extraDie → add a separate damage die of rank `grade` on top.
  * Shared by melee (`resolveAttack`) and ranged (`resolveRangedAttack`) so both
- * behave identically. Extra rolls consume additional draws from the seeded rng.
+ * behave identically. A melee perk checks the weapon faces of the selected blow.
+ * Extra rolls consume additional draws from the seeded rng.
  */
 export function rollOffenseWithModifiers(
   offense: Offense,
   random: RandomSource,
   rollMods: RollModifierEffect[],
-): { total: number; critical: boolean }
+  additions: readonly DamageSpec[] = [],
+  followUpStrikeRank?: number,
+  warriorDice?: WarriorDiceModifiers,
+  discardLowestWeapon?: WeaponSlot,
+): ModifiedOffenseRoll
 {
+  if (discardLowestWeapon || warriorDice?.echo || warriorDice?.preciseStrike || warriorDice?.zeal || warriorDice?.sureBlow || warriorDice?.instinctiveAttack)
+    return rollWarriorAttack(offense, random, rollMods, additions, followUpStrikeRank, warriorDice ?? {}, discardLowestWeapon);
   const hasAdvantage = rollMods.some(m => m.modifier === "advantage");
   const hasDisadvantage = rollMods.some(m => m.modifier === "disadvantage");
 
-  const first = rollOffense(offense, random);
+  // A maneuver die is part of each candidate blow. The separate extraDie
+  // modifier still grants its single roll after the winning blow is selected.
+  function rollBlow()
+  {
+    const blow = rollOffensePools(offense, random);
+    for (const extra of additions) blow.breakdown.total += rollDamageSpec(extra, random);
+    return blow;
+  }
+
+  const first = rollBlow();
   let chosen = first;
   if (hasAdvantage || hasDisadvantage)
   {
-    const second = rollOffense(offense, random);
+    const second = rollBlow();
     chosen = hasAdvantage
-      ? (second.total > first.total ? second : first)
-      : (second.total < first.total ? second : first);
+      ? (second.breakdown.total > first.breakdown.total ? second : first)
+      : (second.breakdown.total < first.breakdown.total ? second : first);
   }
 
-  let total = chosen.total;
+  let total = chosen.breakdown.total;
   for (const mod of rollMods)
   {
     if (mod.modifier === "extraDie")
@@ -129,21 +220,16 @@ export function rollOffenseWithModifiers(
     }
   }
 
-  return { total, critical: chosen.critical };
-}
-
-/**
- * Zero out the critical window on every weapon component of an offense, so a
- * roll can never land a crit ("nie można zadać krytycznych obrażeń"). Flat
- * damage bonuses carry no crit. Returns a copy; the input is not mutated.
- */
-export function stripCritical(offense: Offense): Offense
-{
-  const noCrit = <T extends { critical: { power: number; range: number } }>(w: T): T => ({ ...w, critical: { power: 0, range: 0 } });
+  const followUpGrade = followUpStrikeDamageGrade(followUpStrikeRank);
+  const trigger = followUpGrade ? followUpStrikeTrigger(chosen.leadingRolls, chosen.secondaryRolls) : "none";
+  const followUpStrike = followUpGrade && trigger === "single" ? { grade: followUpGrade, roll: roll(followUpGrade, random) } : undefined;
   return {
-    ...offense,
-    leadingWeapon: noCrit(offense.leadingWeapon),
-    secondaryWeapon: offense.secondaryWeapon ? noCrit(offense.secondaryWeapon) : undefined,
+    total: total + (followUpStrike?.roll ?? 0),
+    critical: chosen.breakdown.critical,
+    criticalBonus: chosen.breakdown.criticalBonus,
+    weaponDice: offense.leadingWeapon.amount + (offense.secondaryWeapon?.amount ?? 0),
+    ...(followUpStrike && { followUpStrike }),
+    ...(trigger === "manual" && { followUpStrikePending: true as const }),
   };
 }
 

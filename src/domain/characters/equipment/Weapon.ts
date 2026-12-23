@@ -1,5 +1,5 @@
 import { Item } from "@/domain/characters/equipment/Item";
-import { Critical, DamageOffense, WeaponOffense } from "@/domain/characters/combat/Offense";
+import { CreateWeaponOffense, Critical, DamageOffense, WeaponOffense } from "@/domain/characters/combat/Offense";
 import { defaultDiceGrade } from "@/domain/diceDefaults";
 import { ulid } from "ulid";
 
@@ -25,7 +25,7 @@ export const defaultWeapon: Omit<Weapon, "id"> =
   style: "Jednoręczny",
   range: 1,
   damageBonus: { amount: 1, grade: defaultDiceGrade, bonus: 0, isPhantom: false },
-  offense: { amount: 1, grade: defaultDiceGrade, bonus: 0, critical: { range: 0, power: 0 }, isPhantom: false },
+  offense: CreateWeaponOffense(),
   tags: []
 };
 

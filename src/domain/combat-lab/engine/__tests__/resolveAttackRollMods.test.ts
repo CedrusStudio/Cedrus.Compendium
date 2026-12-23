@@ -16,6 +16,17 @@ describe("resolveAttack — roll modifiers (T2b)", () => {
     expect(extra.raw).toBeGreaterThan(plain.raw);
   });
 
+  it.each(["advantage", "disadvantage"] as const)("includes the hook die in both rolls with %s", modifier =>
+  {
+    const fighter = makeSnapshot("A", { offense: makeOffense("punch", 1, 1) });
+    const draws = [0, 0, 0, 0.99]; // two complete blows: 1 + 1 and 1 + 2
+    const result = resolveAttack(fighter, def, () => draws.shift()!, {
+      rollMods: [{ type: "roll", modifier: "meleeDamage", grade: 1 }, { type: "roll", modifier }],
+    });
+    expect(result.raw).toBe(modifier === "advantage" ? 3 : 2);
+    expect(draws).toHaveLength(0);
+  });
+
   it("advantage never rolls lower than a single roll on the same seed", () => {
     const plain = resolveAttack(atk, def, seed(), {});
     const adv = resolveAttack(atk, def, seed(), { rollMods: [{ type: "roll", modifier: "advantage" }] });

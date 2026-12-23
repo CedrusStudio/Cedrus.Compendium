@@ -1,0 +1,243 @@
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseArgs } from "node:util";
+import { z } from "zod";
+import { canonicalJson, contentHash, dataChangeSetSchema, reviewSnapshot } from "@/domain/data-quality/dataChangeSet";
+import { loadPlugins } from "@/domain/combat-lab/plugins/loadPlugins";
+import { profileRanks, priorityRanks } from "@/domain/combat-lab/engine/profileRanks";
+import { backupManifestFile } from "@/infrastructure/data-quality/backupSnapshot";
+import { inspect, outsideSources } from "../catalog-local/rehearse";
+import { buildCandidate, reviewDescriptions, sameCatalog, verifyEarlierPlan, type NamedBatch } from "./guardedPlan";
+import { triageRemaining } from "./triage";
+
+const digest = z.string().regex(/^[a-f0-9]{64}$/u);
+const revision = z.string().regex(/^[a-f0-9]{40}$/u);
+const model = z.string().regex(/^[A-Z][A-Za-z0-9]*$/u);
+const filename = z.string().regex(/^\d{3}-(Maneuver|Stance|State|Perk)\.json$/u);
+const hashes = z.record(z.string(), digest);
+const source = z.object({ exportCreatedAt: z.iso.datetime(), sourceRevision: revision });
+const reviewedReceipt = z.object({
+  revision, approval: z.literal("pending"), databaseWrites: z.literal(0),
+  evidence: z.object({ migration: digest, maneuvers: digest }),
+});
+const catalogReceipt = z.object({
+  source, engineRevision: revision, original: hashes, rehearsal: hashes,
+  rollbackChecked: z.literal(true), databaseWrites: z.literal(0),
+});
+const migrationSchema = z.object({
+  direction: z.literal("apply"), approval: z.literal("pending"),
+  planHash: digest, before: digest, after: digest, changes: z.int().positive(),
+  contentOrder: z.array(z.object({ name: filename, hash: digest, rows: z.int().positive() })),
+  rollbackOrder: z.array(filename),
+});
+const journalSchema = z.array(z.object({
+  model, id: z.ulid(), before: z.record(z.string(), z.json()), after: z.record(z.string(), z.json()),
+}));
+const decisionsSchema = z.array(z.object({
+  id: z.ulid(), name: z.string().min(1), grade: z.int(), category: z.string(), sourceHash: digest, expectedHash: digest,
+}));
+const repo = fileURLToPath(new URL("../../", import.meta.url));
+const sha256 = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
+const equal = (first: unknown, second: unknown) => canonicalJson(first) === canonicalJson(second);
+
+function readBytes(file: string)
+{
+  if (!lstatSync(file).isFile()) throw new Error("Review inputs must be regular files.");
+  return readFileSync(file);
+}
+
+function readJson(file: string, expected?: string): unknown
+{
+  const bytes = readBytes(file);
+  if (expected !== undefined && sha256(bytes) !== expected) throw new Error("Review evidence hash differs.");
+  return JSON.parse(bytes.toString("utf8"));
+}
+
+function save(file: string, bytes: Buffer)
+{
+  writeFileSync(file, bytes, { flag: "wx", mode: 0o600 });
+  return sha256(bytes);
+}
+
+function saveJson(file: string, data: unknown)
+{
+  return save(file, Buffer.from(JSON.stringify(data, null, 2)));
+}
+
+function git(...args: string[])
+{
+  return execFileSync("git", args, { cwd: repo, windowsHide: true, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
+}
+
+/** A draft can be rehearsed before commit. Bind evidence to current code bytes as well as HEAD. */
+function codeIdentity()
+{
+  const scope = ["src", "scripts", "package.json", "package-lock.json", "prisma/schema.prisma"];
+  const files = git("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ...scope).split("\0").filter(Boolean);
+  return {
+    revision: revision.parse(git("rev-parse", "HEAD").trim()),
+    sourceHash: contentHash([...new Set(files)].sort().map(file => {
+      const path = join(repo, file);
+      return [file, lstatSync(path, { throwIfNoEntry: false })?.isFile() ? sha256(readBytes(path)) : null];
+    })),
+    dirty: git("status", "--porcelain", "--untracked-files=all", "--", ...scope).length > 0,
+    node: process.version,
+  };
+}
+
+function readBatches(path: string, order: z.infer<typeof migrationSchema>["contentOrder"]): NamedBatch[]
+{
+  const names = order.map(item => item.name);
+  if (new Set(names).size !== names.length || !equal(readdirSync(path).sort(), [...names].sort()))
+    throw new Error("Guarded content file set differs from the verified order.");
+  return order.map(item => {
+    const batch = dataChangeSetSchema.parse(readJson(join(path, item.name)));
+    if (contentHash(batch) !== item.hash || batch.rows.length !== item.rows)
+      throw new Error("Guarded batch hash or row count differs.");
+    return { ...item, batch };
+  });
+}
+
+function writeBatches(path: string, batches: readonly NamedBatch[])
+{
+  mkdirSync(path, { mode: 0o700 });
+  const retained = [];
+  for (const { name, batch, hash, rows } of batches)
+  {
+    const file = join(path, name);
+    saveJson(file, batch);
+    if (contentHash(dataChangeSetSchema.parse(readJson(file))) !== hash) throw new Error("Written guarded batch differs.");
+    retained.push({ name, hash, rows });
+  }
+  return retained;
+}
+
+function readQualification(input: string, qualified: string)
+{
+  const catalog = join(qualified, "catalog");
+  const rehearsal = join(catalog, "rehearsal");
+  const qualification = reviewedReceipt.parse(readJson(join(qualified, "complete.json")));
+  const receipt = catalogReceipt.parse(readJson(join(catalog, "complete.json")));
+  const original = inspect(input);
+  const local = inspect(rehearsal);
+  if (receipt.engineRevision !== qualification.revision ||
+      original.manifest.createdAt !== receipt.source.exportCreatedAt || !equal(original.hashes, receipt.original)
+      || !equal(local.hashes, receipt.rehearsal))
+    throw new Error("Original export or qualified catalog differs from the verified receipts.");
+  for (const commit of [receipt.source.sourceRevision, receipt.engineRevision])
+    git("--no-lazy-fetch", "cat-file", "-e", commit + "^{commit}");
+
+  const migration = migrationSchema.parse(readJson(join(qualified, "migration.json"), qualification.evidence.migration));
+  if (!equal(migration.rollbackOrder, migration.contentOrder.map(item => item.name).reverse()))
+    throw new Error("Existing migration rollback order differs.");
+  const priorBatches = readBatches(join(catalog, "pending"), migration.contentOrder);
+  const priorJournal = journalSchema.parse(readJson(join(catalog, "journal.json")));
+  const { membership } = verifyEarlierPlan(original.data, local.data, priorJournal, priorBatches, migration, receipt.source);
+  const { _manifest, ...collectionHashes } = original.hashes;
+  const linkSource = { manifestHash: _manifest, createdAt: original.manifest.createdAt, collectionHashes };
+  const expectedPlan = { format: "catalog-links-1", source: linkSource, before: migration.before, after: migration.after, changes: membership };
+  if (contentHash(expectedPlan) !== migration.planHash) throw new Error("Previous guarded link plan hash differs.");
+
+  const decisions = decisionsSchema.parse(readJson(join(qualified, "maneuvers.json"), qualification.evidence.maneuvers));
+  const before = new Map(original.data.get("Maneuver")!.map(row => [row.id, row]));
+  const after = new Map(local.data.get("Maneuver")!.map(row => [row.id, row]));
+  if (new Set(decisions.map(row => row.id)).size !== decisions.length ||
+      decisions.some(item => {
+        const first = before.get(item.id);
+        const second = after.get(item.id);
+        return !first || !second || item.name !== second.name || item.grade !== second.grade
+          || reviewSnapshot(first).hash !== item.sourceHash || reviewSnapshot(second).hash !== item.expectedHash;
+      }))
+    throw new Error("Qualification rank evidence differs from the verified catalog.");
+  return { original, local, receipt, qualification, rehearsal, catalog, migration, priorBatches, membership, decisions };
+}
+
+function run()
+{
+  const { values } = parseArgs({ options: {
+    source: { type: "string" }, qualified: { type: "string" }, out: { type: "string" },
+  } });
+  const { source: input, qualified, out } = values;
+  if (!input || !qualified || !out) throw new Error("Expected --source, --qualified and --out.");
+  outsideSources(out, [input, qualified]);
+  const code = codeIdentity();
+  loadPlugins();
+  const prior = readQualification(input, qualified);
+  const { original, local, receipt, qualification, migration } = prior;
+  if (profileRanks.length !== 42 || priorityRanks.length !== 4)
+    throw new Error("The reviewed profile inventories have changed.");
+  const wave = reviewDescriptions(original.data, local.data, profileRanks);
+  const priorities = reviewDescriptions(original.data, local.data, priorityRanks);
+  const descriptions = [...wave, ...priorities];
+  const triage = triageRemaining(local.data.get("Character")!, prior.decisions,
+    new Set(wave.map(row => row.id)), new Set(priorities.map(row => row.id)));
+  if (triage.warriors !== 54 || triage.summary.ranks !== 66 || triage.summary.families !== 46 ||
+      triage.summary.assignments !== 103 || triage.summary.cards !== 30 || triage.summary.projected !== 2)
+    throw new Error("Warrior triage denominator differs from the verified study.");
+  const result = buildCandidate(original.data, local.data, descriptions, prior.priorBatches, prior.membership,
+    migration, receipt.source, code.revision, qualification.revision);
+
+  const catalog = join(out, "catalog");
+  const rehearsal = join(catalog, "rehearsal");
+  const delta = join(out, "delta");
+  for (const path of [out, catalog, rehearsal, delta]) mkdirSync(path, { mode: 0o700 });
+  const descriptionsHash = saveJson(join(out, "diff.json"), descriptions);
+  const triageHash = saveJson(join(out, "triage.json"), triage);
+  const contentOrder = writeBatches(join(catalog, "pending"), result.pending);
+  const deltaOrder = writeBatches(join(delta, "pending"), result.deltaPending);
+  const contentJournalHash = saveJson(join(catalog, "journal.json"), result.journal);
+  const deltaJournalHash = saveJson(join(delta, "journal.json"), result.deltaJournal);
+  const relationshipHash = save(join(catalog, "relationships.json"), readBytes(join(prior.catalog, "relationships.json")));
+  const migrationHash = saveJson(join(out, "migration.json"), {
+    ...migration, contentOrder, rollbackOrder: contentOrder.map(item => item.name).reverse(),
+  });
+  const deltaPlanHash = saveJson(join(delta, "plan.json"), {
+    approval: "pending", base: local.hashes, contentOrder: deltaOrder,
+    rollbackOrder: deltaOrder.map(item => item.name).reverse(),
+  });
+  for (const { model } of local.manifest.collections)
+  {
+    const file = model + ".json";
+    save(join(rehearsal, file), model === "Maneuver" ? Buffer.from(JSON.stringify(result.full.get(model), null, 2))
+      : readBytes(join(prior.rehearsal, file)));
+  }
+  save(join(rehearsal, backupManifestFile), readBytes(join(prior.rehearsal, backupManifestFile)));
+  const copy = inspect(rehearsal);
+  sameCatalog(copy.data, result.full);
+  for (const [collection, hash] of Object.entries(local.hashes))
+    if (collection !== "Maneuver" && copy.hashes[collection] !== hash)
+      throw new Error("The review changed bytes outside the maneuver collection.");
+  const rowIndex = new Map(copy.data.get("Maneuver")!.map(row => [row.id, row]));
+  if (descriptions.some(row => reviewSnapshot(rowIndex.get(row.id)!).hash !== row.proposedHash))
+    throw new Error("Written maneuver differs from reviewed proposal.");
+  if (!equal(inspect(input).hashes, original.hashes) || !equal(inspect(prior.rehearsal).hashes, local.hashes))
+    throw new Error("Input export changed during review.");
+  if (!equal(codeIdentity(), code)) throw new Error("Working source changed during review. Use a fresh output directory.");
+
+  const catalogHash = saveJson(join(catalog, "complete.json"), {
+    source: receipt.source, engineRevision: code.revision, original: original.hashes, rehearsal: copy.hashes,
+    pendingBatches: result.pending.length, relationshipRows: prior.membership.length, rollbackChecked: true, databaseWrites: 0,
+  });
+  const complete = {
+    code, qualifiedRevision: qualification.revision, approval: "pending", databaseWrites: 0,
+    profileRanks: wave.length, priorityRanks: priorities.length, changedDescriptions: result.deltaJournal.length,
+    triage: { warriors: triage.warriors, ...triage.summary },
+    consolidated: { batches: contentOrder.length, contentRows: contentOrder.reduce((sum, item) => sum + item.rows, 0), linkRows: prior.membership.length },
+    delta: { batches: deltaOrder.length, rows: result.deltaJournal.length },
+    linkGraph: { before: migration.before, afterLinks: migration.after, planHash: migration.planHash },
+    evidence: { descriptionsHash, triageHash, contentJournalHash, deltaJournalHash, relationshipHash, migrationHash, deltaPlanHash, catalogHash },
+    rollbackChecked: true,
+  };
+  saveJson(join(out, "complete.json"), complete);
+  console.log(JSON.stringify(complete, null, 2));
+}
+
+try { run(); }
+catch (error)
+{
+  console.error(error instanceof Error && error.name === "Error" ? error.message : "Review failed. Check the source, verified receipts and destination.");
+  process.exitCode = 1;
+}

@@ -14,24 +14,40 @@
  * resource-pool model until Scenario Builder, v0.4).
  */
 
-import type { Effect, EffectCondition } from "@/domain/combat-lab/effects/Effect";
+import { opposedSkills } from "./opposedSkills";
+import type { DamageSpec, DamageType, Effect, EffectCondition } from "@/domain/combat-lab/effects/Effect";
 import type { CombatantRuntime } from "@/domain/combat-lab/engine/CombatState";
 import type { CombatLogBuilder } from "@/domain/combat-lab/engine/CombatLog";
 import type { RandomSource } from "@/domain/combat-lab/rng/Rng";
-import { reduceDamage, dealDamage, healDamage, bypassesBarrier, halveGuards } from "@/domain/combat-lab/engine/damage";
+import { resolveDamageReduction, dealDamage, healDamage, bypassesBarrier, bypassesDefense } from "@/domain/combat-lab/engine/damage";
 import { rollDamageSpec } from "@/domain/combat-lab/engine/rollOffense";
-import { selectDefaultDefense } from "@/domain/combat-lab/engine/CombatantSnapshot";
-import { isStaggered, activeBuffProfiles } from "@/domain/combat-lab/engine/CombatState";
-import { effectiveDefense, effectiveSkills } from "@/domain/combat-lab/engine/buffs";
-import { statEffectToProfile } from "@/domain/combat-lab/effects/statBuff";
+import { isStaggered, activeBuffProfiles, canAct } from "@/domain/combat-lab/engine/CombatState";
+import { defenseForHit, effectiveSkills } from "@/domain/combat-lab/engine/buffs";
+import { canApplyStatEffect, statEffectDefenseRolls, statEffectToProfile } from "@/domain/combat-lab/effects/statBuff";
+import { roll } from "@/domain/characters/combat/Offense";
 import { resolveContestedTest, resolveSaveTest } from "@/domain/combat-lab/engine/resolveContestedTest";
 import { countScaleSource, scaleTimes, resolveDamageSpecGrade } from "@/domain/combat-lab/engine/scaleSource";
+import { defenseTrace, modeDefenseTrace } from "./defenseTrace";
+import { sharesModeSource, type ModeSource } from "./modeProvenance";
+import { enforceStateStanceExclusion, queueModeRank, syncStanceSuspension } from "./modeLifecycle";
+import { consumeSteelResistance, forcedTestOutcome, recordOpponentPerkTrigger, trackOpponentTestSkills } from "./opponentMemory";
 import { getEffectPlugin } from "@/domain/combat-lab/plugins/registry";
 
 export type EffectContext =
 {
   random: RandomSource;
-  log: CombatLogBuilder;
+  log: Pick<CombatLogBuilder, "push">;
+  modeSlot?: "stance" | "state";
+  modeSource?: ModeSource;
+  /** Direct damage from a declared maneuver counts as its own attack. */
+  maneuverAttack?: boolean;
+  /** Only the reviewed declaration with the selected claws profile can queue this roll. */
+  reviewedClawRoll?: boolean;
+  /** Only a maneuver can open an interrupt window. Propagated through nested effects. */
+  beforeDamage?: (source: CombatantRuntime, target: CombatantRuntime, category: DamageType, damage: DamageSpec) => boolean;
+  /** An interrupted hit cancels the rest of that maneuver, including nested branches. */
+  interrupted?: boolean;
+  onDamage?: (target: CombatantRuntime) => void;
 };
 
 export function applyEffects(
@@ -43,6 +59,7 @@ export function applyEffects(
 {
   for (const effect of effects)
   {
+    if (!source.alive || ctx.interrupted) return;
     applyEffect(effect, source, target, ctx);
   }
 }
@@ -87,12 +104,23 @@ function applyEffect(
   {
     case "damage":
     {
+      if (!target.alive) return;
+      if (source !== target && ctx.beforeDamage && !ctx.beforeDamage(source, target, effect.damageType, resolveDamageSpecGrade(effect.damage, source, target)))
+      {
+        ctx.interrupted = true;
+        return;
+      }
       const raw = rollDamageSpec(resolveDamageSpecGrade(effect.damage, source, target), ctx.random);
-      const rawDefense = selectDefaultDefense(target.snapshot);
-      const buffedDefense = rawDefense ? effectiveDefense(rawDefense, activeBuffProfiles(target)) : undefined;
-      const defense = buffedDefense && isStaggered(target) ? halveGuards(buffedDefense) : buffedDefense;
-      const dealt = reduceDamage(raw, defense, effect.damageType);
-      const remainingHp = dealDamage(target, dealt, bypassesBarrier(effect.damageType));
+      const defense = defenseForHit(target.snapshot, activeBuffProfiles(target), isStaggered(target), !canAct(target), target.prone);
+      const before = { ...target.defenseSpent };
+      const previousBarrier = target.barrier;
+      const modes = modeDefenseTrace(target, { prone: true });
+      const steelResistance = ctx.maneuverAttack && !bypassesDefense(effect.damageType)
+        ? consumeSteelResistance(target, source) : undefined;
+      const { dealt, resistance, temporaryReduction } = resolveDamageReduction(
+        raw, defense, effect.damageType, target.defenseSpent, steelResistance?.rank,
+      );
+      const remainingHp = dealDamage(target, dealt, bypassesBarrier(effect.damageType), source.snapshot.id);
       ctx.log.push({
         kind: "damage",
         sourceId: source.snapshot.id,
@@ -100,7 +128,10 @@ function applyEffect(
         amount: dealt,
         damageType: effect.damageType,
         remainingHp,
+        ...(steelResistance && { steelResistance: { ...steelResistance, amount: temporaryReduction ?? 0 } }),
+        defense: defenseTrace(target, before, previousBarrier, resistance, 0, modes),
       });
+      ctx.onDamage?.(target);
       break;
     }
 
@@ -115,6 +146,7 @@ function applyEffect(
         amount,
         remainingHp,
       });
+      syncStanceSuspension(source, ctx.log);
       break;
     }
 
@@ -126,11 +158,16 @@ function applyEffect(
       {
         existing.remaining = Math.max(existing.remaining, effect.duration);
         existing.stacks += stacks;
-        if (effect.tick) existing.tick = effect.tick;
+        if (effect.tick)
+        {
+          existing.tick = effect.tick;
+          existing.sourceId = source.snapshot.id;
+        }
       }
       else
       {
-        target.statuses.push({ status: effect.status, remaining: effect.duration, stacks, tick: effect.tick });
+        target.statuses.push({ status: effect.status, remaining: effect.duration, stacks, tick: effect.tick,
+          ...(effect.tick && { sourceId: source.snapshot.id }) });
       }
       ctx.log.push({
         kind: "statusApplied",
@@ -140,6 +177,7 @@ function applyEffect(
         duration: effect.duration,
         stacks,
       });
+      syncStanceSuspension(target, ctx.log);
       break;
     }
 
@@ -155,6 +193,7 @@ function applyEffect(
         control: effect.control,
         duration: effect.duration,
       });
+      syncStanceSuspension(target, ctx.log);
       break;
     }
 
@@ -199,9 +238,11 @@ function applyEffect(
       const profile = source.snapshot.buffProfiles.find(p => p.id === effect.profile.profileId);
       if (profile)
       {
-        const existing = recipient.activeBuffs.find(b => b.profile.id === profile.id);
+        const existing = recipient.activeBuffs.find(b => b.profile.id === profile.id && b.modeSlot === ctx.modeSlot
+          && sharesModeSource(b.modeSource, ctx.modeSource));
         if (existing) existing.remaining = Math.max(existing.remaining, effect.duration);
-        else recipient.activeBuffs.push({ profile, remaining: effect.duration });
+        else recipient.activeBuffs.push({ profile, remaining: effect.duration, modeSlot: ctx.modeSlot,
+          ...(ctx.modeSource && { modeSource: ctx.modeSource }) });
       }
       ctx.log.push({
         kind: "buff",
@@ -220,40 +261,64 @@ function applyEffect(
       // ActiveBuff — same runtime path as a profile-based buff, so it affects
       // the recipient's effective offense/defense (defensive maneuvers work).
       const recipient = effect.mode === "self" ? source : target;
-      const profile = statEffectToProfile(effect);
-      const existing = recipient.activeBuffs.find(b => b.profile.id === profile.id);
-      if (existing) existing.remaining = Math.max(existing.remaining, effect.duration);
-      else recipient.activeBuffs.push({ profile, remaining: effect.duration });
-      // Crit suppression is a flag (buffs can only add), tracked on the runtime.
-      if (effect.critDisabled) recipient.critSuppressedRemaining = Math.max(recipient.critSuppressedRemaining, effect.duration);
+      if (!canApplyStatEffect(effect, source.snapshot.usesShield)) break;
+      const rolledDefense = statEffectDefenseRolls(effect, grade => roll(grade, ctx.random));
+      const profile = statEffectToProfile(effect, rolledDefense);
+      const roundEnd = effect.roundsIncludingCurrent || effect.roundEnd;
+      const existing = recipient.activeBuffs.findIndex(buff =>
+        buff.modeSlot === ctx.modeSlot && !!buff.roundEnd === !!roundEnd &&
+        sharesModeSource(buff.modeSource, ctx.modeSource) &&
+        buff.refreshGroup === effect.refreshGroup && (effect.refreshGroup !== undefined || buff.profile.id === profile.id));
+      // An old roundEnd override lasts one round even if its raw duration is larger.
+      // Compare effective windows when two clocks refresh the same family.
+      const previous = recipient.activeBuffs[existing];
+      const inclusive = !!(previous?.roundsIncludingCurrent || effect.roundsIncludingCurrent);
+      const previousTime = inclusive && previous?.roundEnd && !previous.roundsIncludingCurrent ? 1 : previous?.remaining ?? 0;
+      const requestedTime = inclusive && effect.roundEnd ? 1 : effect.duration;
+      const remaining = Math.max(previousTime, requestedTime);
+      const buff = {
+        profile, modeSlot: ctx.modeSlot, suppressCrit: effect.critDisabled, refreshGroup: effect.refreshGroup,
+        ...(ctx.modeSource && { modeSource: ctx.modeSource }),
+        roundEnd, ...(inclusive && { roundsIncludingCurrent: true }), physicalDamage: effect.physicalDamage, remaining,
+      };
+      if (existing < 0) recipient.activeBuffs.push(buff);
+      else recipient.activeBuffs[existing] = buff;
+      if (effect.critDisabled && !ctx.modeSlot && !roundEnd)
+        recipient.critSuppressedRemaining = Math.max(recipient.critSuppressedRemaining, effect.duration);
       ctx.log.push({
         kind: "buff",
         sourceId: source.snapshot.id,
         targetId: recipient.snapshot.id,
         profileId: profile.id,
-        duration: effect.duration,
+        duration: inclusive ? remaining : effect.duration,
         mode: effect.mode === "self" ? "buff" : "debuff",
+        ...(inclusive ? { roundsIncludingCurrent: true } : ctx.modeSlot || effect.roundEnd ? { roundEnd: true } : {}),
+        ...(Object.keys(rolledDefense).length > 0 ? { rolledDefense } : {}),
       });
       break;
     }
 
     case "stanceRank":
     {
-      // Bump the chosen slot's rank; fall back to whichever mode is active.
-      const chosen = effect.target === "state"
-        ? (source.activeState ?? source.activeStance)
-        : (source.activeStance ?? source.activeState);
-      if (chosen)
+      if (source.legacyW13)
       {
-        chosen.rankBonus = Math.max(chosen.rankBonus, effect.delta);
-        chosen.rankBonusRemaining = Math.max(chosen.rankBonusRemaining, effect.duration);
+        const chosen = effect.target === "state"
+          ? (source.activeState ?? source.activeStance)
+          : (source.activeStance ?? source.activeState);
+        if (chosen)
+        {
+          chosen.rankBonus = Math.max(chosen.rankBonus, effect.delta);
+          chosen.rankBonusRemaining = Math.max(chosen.rankBonusRemaining, effect.duration);
+        }
       }
+      else queueModeRank(source, effect);
       ctx.log.push({
         kind: "stanceRank",
         actorId: source.snapshot.id,
         delta: effect.delta,
         duration: effect.duration,
         target: effect.target ?? "stance",
+        ...(!source.legacyW13 && { starts: "nextRound" }),
       });
       break;
     }
@@ -261,15 +326,18 @@ function applyEffect(
     case "forbidTag":
     {
       const scope = effect.scope ?? "all";
-      const existing = source.forbiddenTags.find(ban => ban.tag === effect.tag && ban.scope === scope);
+      const existing = source.forbiddenTags.find(ban => ban.tag === effect.tag && ban.scope === scope && ban.modeSlot === ctx.modeSlot
+        && sharesModeSource(ban.modeSource, ctx.modeSource));
       if (existing)
       {
         existing.remaining = Math.max(existing.remaining, effect.duration);
       }
       else
       {
-        source.forbiddenTags.push({ tag: effect.tag, scope, remaining: effect.duration });
+        source.forbiddenTags.push({ tag: effect.tag, scope, remaining: effect.duration, modeSlot: ctx.modeSlot,
+          ...(ctx.modeSource && { modeSource: ctx.modeSource }) });
       }
+      enforceStateStanceExclusion(source, ctx.log);
       break;
     }
 
@@ -277,14 +345,14 @@ function applyEffect(
     {
       // Na `source`, nie `target`: zakaz akcji opisuje, czego NIE MOŻE ten, kto
       // nosi postawę — Pełna Defensywna zabrania atakować sobie, nie wrogowi.
-      const existing = source.forbiddenActions.find(ban => ban.action === effect.action);
+      const existing = source.forbiddenActions.find(ban => ban.action === effect.action && ban.modeSlot === ctx.modeSlot);
       if (existing)
       {
         existing.remaining = Math.max(existing.remaining, effect.duration);
       }
       else
       {
-        source.forbiddenActions.push({ action: effect.action, remaining: effect.duration });
+        source.forbiddenActions.push({ action: effect.action, remaining: effect.duration, modeSlot: ctx.modeSlot });
       }
       break;
     }
@@ -311,8 +379,8 @@ function applyEffect(
 
     case "roll":
     {
-      // Queue a roll modifier on the caster; the next attack this turn consumes
-      // it (see runCombat). Transient — not duration-based.
+      if (effect.profileDice === "claws" && !ctx.reviewedClawRoll) break;
+      // Queue a roll modifier on the caster for an eligible attack this turn.
       source.rollMods.push(effect);
       ctx.log.push({
         kind: "buff",
@@ -330,14 +398,18 @@ function applyEffect(
       // Obie strony przez `effectiveSkills`: `mode: "target"` nakłada profil
       // o ujemnych wartościach na przeciwnika, więc debuff celu liczy się tak
       // samo jak buff źródła.
+      const defenderSkills = trackOpponentTestSkills(source, target);
       const res = resolveContestedTest(
-        effectiveSkills(source.snapshot.skills, activeBuffProfiles(source)),
-        effectiveSkills(target.snapshot.skills, activeBuffProfiles(target)),
+        opposedSkills(source, target),
+        opposedSkills(target, source),
         effect,
         ctx.random,
+        defenderSkills,
       );
+      const opponentPerk = recordOpponentPerkTrigger(source, target, defenderSkills, forcedTestOutcome(-res.margin));
       ctx.log.push({
         kind: "contestedTest",
+        ...(opponentPerk && { opponentPerk }),
         sourceId: source.snapshot.id,
         targetId: target.snapshot.id,
         attackerResult: res.attackerResult,
@@ -367,8 +439,14 @@ function applyEffect(
       // The saver (target by default) rolls its pool vs a fixed ST. On failure,
       // onFail effects hit the saver, scaled by the margin of failure.
       const saver = effect.who === "self" ? source : target;
-      const res = resolveSaveTest(saver.snapshot.skills, effect, ctx.random);
-      ctx.log.push({ kind: "saveTest", targetId: saver.snapshot.id, roll: res.roll, st: res.st, failMargin: res.failMargin, failed: res.failed });
+      const saverSkills = effectiveSkills(saver.snapshot.skills, activeBuffProfiles(saver));
+      const selectedSkills = trackOpponentTestSkills(source, saver);
+      const res = resolveSaveTest(saverSkills, effect, ctx.random, selectedSkills);
+      const opponentPerk = recordOpponentPerkTrigger(source, saver, selectedSkills, forcedTestOutcome(res.roll - res.st));
+      ctx.log.push({
+        kind: "saveTest", targetId: saver.snapshot.id, roll: res.roll, st: res.st, failMargin: res.failMargin, failed: res.failed,
+        ...(opponentPerk && { opponentPerk }),
+      });
       if (res.failed)
       {
         applyEffects(effect.onFail, source, saver, ctx);

@@ -4,6 +4,7 @@
  * point 6 — independent of what's toggled on the saved character).
  */
 
+import type { BalanceBonus } from "@/domain/combat-lab/engine/balance";
 import type { Character } from "@/domain/characters/Character";
 import type { CombatantSnapshot, AttackKind, SnapshotMode } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import { toCombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
@@ -17,8 +18,26 @@ export type CombatantSelection =
   characterId: string;
   characterName: string;
   attackKind: AttackKind;
+  /** Shield declared for this simulation. Undefined means no declaration. */
+  usesShield?: boolean;
+  /** Heavy armor worn for this simulation. */
+  usesHeavyArmor?: boolean;
+  criticalReduction?: number;
+  balanceBonusOverride?: BalanceBonus;
   /** Which offense profile to lead with (defaults to the character's default). */
   offenseId?: string;
+  focusOffenseId?: string;
+  /** Claws declared for this melee offense in the simulation. */
+  clawsOffenseId?: string;
+  /** Unarmed combat declared for this melee offense in the simulation. */
+  unarmedOffenseId?: string;
+  addMartialParry?: boolean;
+  addMartialDamage?: boolean;
+  defensiveMartialMissing?: boolean;
+  /** Die category preferred by the selected armed melee profile against an unarmed foe. */
+  unarmedAdvantage?: "weapon" | "damage";
+  /** Hand chosen for Knightly Move, tied to the selected melee offense. */
+  knightWeapon?: { offenseId: string; weapon: NonNullable<CombatantSnapshot["knightWeapon"]> };
   /** Which defense profile to guard with (defaults to the character's default). */
   defenseId?: string;
   /** Buff-profile ids active for this simulation (overrides the character's own). */
@@ -34,13 +53,33 @@ export type CombatantSelection =
   /** Starting stance/state for this run (chosen from the library in the picker). */
   stance?: SnapshotMode;
   /**
-   * Extra stances this fighter may switch into mid-fight. Changing stance is a
-   * move-like action in the rulebook; with an empty repertoire the engine simply
-   * never offers it, so the default behaviour is unchanged.
+   * Stances the fighter may declare at round start. Without a repertoire
+   * there is no change to offer.
    */
   stanceRepertoire?: SnapshotMode[];
   state?: SnapshotMode;
 };
+
+function uniqueDirectAbilities<T extends { id: string }>(abilities: T[], linkedIds: readonly string[] | undefined): T[]
+{
+  if (!linkedIds) return abilities;
+  const available = new Set(linkedIds);
+  return abilities.filter(ability => available.delete(ability.id));
+}
+
+/** The duel can use each resolved direct rank once. Keep the editor's projection intact. */
+export function duelCardAbilities(character: Character): Character
+{
+  const { duelMembership, membershipSnapshot } = character;
+  if (!duelMembership || !membershipSnapshot) return character;
+  return {
+    ...character,
+    maneuvers: uniqueDirectAbilities(character.maneuvers, duelMembership.maneuvers && membershipSnapshot.maneuversIds),
+    perks: uniqueDirectAbilities(character.perks, duelMembership.perks && membershipSnapshot.perksIds),
+    stances: uniqueDirectAbilities(character.stances, duelMembership.stances && membershipSnapshot.stancesIds),
+    states: uniqueDirectAbilities(character.states, duelMembership.states && membershipSnapshot.statesIds),
+  };
+}
 
 export function createSelection(characterId: string, characterName: string): CombatantSelection
 {
@@ -55,27 +94,39 @@ export function createSelection(characterId: string, characterName: string): Com
  */
 export function buildSnapshotFromSelection(character: Character, selection: CombatantSelection): CombatantSnapshot
 {
-  const snapshot = toCombatantSnapshot(character, {
+  const sameCharacter = selection.characterId === character.id;
+  const knightWeapon = selection.knightWeapon?.offenseId === selection.offenseId ? selection.knightWeapon?.weapon : undefined;
+  const snapshot = toCombatantSnapshot(duelCardAbilities(character), {
     attackKind: selection.attackKind,
+    offenseId: selection.offenseId,
+    focusOffenseId: sameCharacter ? selection.focusOffenseId : undefined,
+    clawsOffenseId: sameCharacter ? selection.clawsOffenseId : undefined,
+    unarmedOffenseId: sameCharacter ? selection.unarmedOffenseId : undefined,
+    addMartialParry: sameCharacter ? selection.addMartialParry : undefined,
+    addMartialDamage: sameCharacter ? selection.addMartialDamage : undefined,
+    defensiveMartialMissing: sameCharacter ? selection.defensiveMartialMissing : undefined,
+    unarmedAdvantage: sameCharacter ? selection.unarmedAdvantage : undefined,
+    knightWeapon: sameCharacter ? knightWeapon : undefined,
+    usesShield: selection.usesShield,
+    usesHeavyArmor: sameCharacter ? selection.usesHeavyArmor : undefined,
+    criticalReduction: selection.criticalReduction,
+    balanceBonusOverride: sameCharacter ? selection.balanceBonusOverride : undefined,
     overrideActiveBuffProfileIds: selection.activeBuffProfileIds,
     extraBuffProfiles: selection.extraBuffProfiles,
     startingResources: selection.startingResources,
     powerSpecifications: selection.powerSpecifications,
     spellOffenseSelection: selection.spellOffenseSelection,
     stance: selection.stance,
-    // The starting stance rides along so the engine can offer a way BACK to it
-    // after a switch; `availableStanceChanges` filters out whatever is active.
+    // Ordinary starting stances remain reachable after a switch. Warlord
+    // declarations use independently selected re-entry variants.
     stanceOptions: selection.stanceRepertoire && selection.stanceRepertoire.length > 0
-      ? [...(selection.stance ? [selection.stance] : []), ...selection.stanceRepertoire]
+      ? [...(selection.stance && !selection.stance.warlordGrades ? [selection.stance] : []), ...selection.stanceRepertoire]
       : undefined,
     state: selection.state,
   });
 
   return {
     ...snapshot,
-    defaultOffenseId: selection.offenseId && snapshot.offenses.some(o => o.id === selection.offenseId)
-      ? selection.offenseId
-      : snapshot.defaultOffenseId,
     defaultDefenseId: selection.defenseId && snapshot.defenses.some(d => d.id === selection.defenseId)
       ? selection.defenseId
       : snapshot.defaultDefenseId,

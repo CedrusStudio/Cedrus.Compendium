@@ -2,7 +2,7 @@ import { Character } from '@/domain/characters/Character';
 import { Statistic } from '@/domain/characters/statistics/Statistic';
 import { calculateTotalHealthForCharacter } from '@/domain/characters/combat/Health';
 import { calculateSelectedReduction, Defense } from '@/domain/characters/combat/Defense';
-import { DamageOffense, Offense, toCriticalRangeString, toOffenseString, WeaponOffense } from '@/domain/characters/combat/Offense';
+import { DamageOffense, Offense, toCriticalRangeString, toDamageOffenseString, toOffenseString, WeaponOffense } from '@/domain/characters/combat/Offense';
 import { Power, Spell } from '@/domain/characters/combat/Power';
 import { Maneuver } from '@/domain/characters/combat/Maneuver';
 import { Mode } from '@/domain/characters/combat/Mode';
@@ -482,7 +482,7 @@ function toCriticalString(weaponOffense: WeaponOffense): string
 
 function toDamageString(damageOffense: DamageOffense): string
 {
-  return toOffenseString(damageOffense) || '—';
+  return toDamageOffenseString(damageOffense) || '—';
 }
 
 function buildEquipment(character: Character, summaryLength?: number): SheetEquipment

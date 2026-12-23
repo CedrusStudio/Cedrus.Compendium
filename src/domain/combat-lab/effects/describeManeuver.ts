@@ -7,6 +7,7 @@
  * Pure domain, deterministic — same definition always yields the same text.
  */
 
+import { roundWindowLabel } from "./roundWindow";
 import type { DamageSpec, Effect } from "@/domain/combat-lab/effects/Effect";
 import type {
   ManeuverDefinition,
@@ -20,7 +21,7 @@ import {
   roundsLabelPl,
 } from "@/domain/combat-lab/i18n/labels";
 import { getEffectPlugin } from "@/domain/combat-lab/plugins/registry";
-import { statEffectDeltas } from "@/domain/combat-lab/effects/statBuff";
+import { STAT_BUFF_DEFENSE_DICE, statEffectDeltas } from "@/domain/combat-lab/effects/statBuff";
 
 import type { TestSide, EffectCondition, ScaleSource } from "@/domain/combat-lab/effects/Effect";
 
@@ -125,12 +126,19 @@ function describeEffect(effect: Effect): string
       return `osłabia ${roundsLabel(effect.duration)}`.trim();
     case "stat":
     {
-      const deltas = statEffectDeltas(effect)
-        .map(([label, value]) => `${label} ${value > 0 ? "+" : ""}${value}`)
-        .join(", ");
+      const modifiers = statEffectDeltas(effect)
+        .map(([label, value]) => `${label} ${value > 0 ? "+" : ""}${value}`);
+      for (const { field, label } of STAT_BUFF_DEFENSE_DICE)
+      {
+        const grade = effect[field];
+        if (grade !== undefined) modifiers.push(`${label} +1k${grade * 2}`);
+      }
+      if (effect.requiresNoShield) modifiers.push("tylko gdy wykonawca nie używa tarczy");
+      if (effect.refreshGroup) modifiers.push(`odświeża bez kumulacji (${effect.refreshGroup})`);
+      const deltas = modifiers.join(", ");
       const verb = effect.mode === "self" ? "sobie" : "celowi";
       const body = deltas.length > 0 ? `: ${deltas}` : "";
-      return `zmienia ${verb}${body} ${roundsLabel(effect.duration)}`.trim();
+      return `zmienia ${verb}${body} ${roundWindowLabel(effect) ?? roundsLabel(effect.duration)}`.trim();
     }
     case "multiplier":
     {
@@ -179,6 +187,10 @@ function describeEffect(effect: Effect): string
     case "roll":
       if (effect.modifier === "advantage") return "przewaga na rzut ataku (2 rzuty, wyższy)";
       if (effect.modifier === "disadvantage") return "utrudnienie rzutu ataku (2 rzuty, niższy)";
+      if (effect.modifier === "meleeDamage" && effect.profileDice === "claws")
+        return "do ciosu +1 za każdą pozostałą kość broni i obrażeń obu profili, w tym widmową, bez chwilowych dodatków";
+      if (effect.modifier === "meleeDamage")
+        return `do najbliższego ciosu w tej turze +${effect.grade ? "1k" + effect.grade * 2 : effect.bonus} obrażeń`;
       return `dodatkowa kość obrażeń k${(effect.grade ?? 3) * 2}`;
     case "push":
       return `odpycha o ${effect.distance}`;
@@ -235,6 +247,7 @@ export function describeManeuver(definition: ManeuverDefinition): string
     parts.push(`Wymaga: ${definition.hardRequirements.map(requirementLabels).join(", ")}.`);
   }
 
+  if (definition.warrior) parts.push(definition.description);
   if (definition.effects.length > 0)
   {
     const clauses = definition.effects.map(describeEffect);

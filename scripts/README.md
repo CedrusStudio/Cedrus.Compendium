@@ -131,6 +131,28 @@ npm run extract-contested-pools -- $backup (Join-Path $out.FullName contested-po
 
 Run the offline CSV regression checks with `node --test scripts/tests/data-review.test.mjs`.
 
+## Local catalog rehearsal
+
+After the first rehearsal, [qualify the catalog](../docs/catalog-qualification.md#reproduce-the-private-candidate)
+and review the [link and content migration sequence](../docs/catalog-migration.md)
+before any write. The qualifier has no database write mode.
+
+Use the [local rehearsal guide](../docs/catalog-rehearsal.md) for the scope
+and rulings. Start from a clean code revision. Verify the complete export,
+provide older export directories as history and choose a new private path
+with an existing parent outside all source directories.
+
+```powershell
+node --import tsx scripts/verify-mongodb-backup.ts "$inputFolder"
+if ($LASTEXITCODE) { throw 'Incomplete source export' }
+node --import ./scripts/ts-alias-hooks.mjs scripts/catalog-local/run.ts --input "$inputFolder" --history "$w1" --history "$w16" --source "$exportRevision" --out "$output"
+if ($LASTEXITCODE) { throw 'Incomplete rehearsal' }
+node --import tsx scripts/verify-mongodb-backup.ts (Join-Path $output 'rehearsal')
+```
+
+These commands read files only from the selected inputs and never apply a
+change to a database. Keep the original and derived collections separate.
+
 ## Offline warrior catalog review (W1)
 
 Start with a completed `backup-mongodb` export. Keep the export and review output
@@ -162,6 +184,13 @@ matching rank. The detail pane keeps every rank in view and marks ranks outside
 the filters. A sheet assignment measures membership, not observed use in combat.
 A populated effect can still be wrong. See the [description standard](../docs/warrior-description-standard.md).
 
+For [W5](../docs/warrior-round.md#complex-rules-and-coverage), combine
+**Obszar złożonej reguły** with **Ocena obsługi reguły**. Both must match the
+same rule on one rank. Inspect the reason and impact before comparing characters.
+**Kandydat z opisu** flags wording for inspection only. A rank can have several
+areas, so count unique ranks when reporting coverage. The offline view covers
+the catalog. The duel report also checks the actual opponent and selected variant.
+
 - `review.json` retains catalog IDs, exact source wording, suggested text, questions,
   effect notes, raw stored effects, family observations and source file digests.
 - `review.csv` quotes spreadsheet cells and prefixes formula-like text with an
@@ -175,6 +204,158 @@ A populated effect can still be wrong. See the [description standard](../docs/wa
 This command has no write or approval mode. Confirm live identity and content
 before using the [guarded change procedure](#guarded-content-change-sets) on
 supported collections. Extending bulk editing to perks remains separate.
+
+## Warrior stance study (W6)
+
+Run from the repository root with installed local dependencies. Use a new
+directory under the ignored `backup/` tree. It needs no database, saved cards
+or Workbench installation. First run the [semantics checks](../src/domain/combat-lab/engine/__tests__/warriorBalanceSemantics.test.ts).
+
+```powershell
+node node_modules/vitest/vitest.mjs run src/domain/combat-lab/engine/__tests__/warriorBalanceSemantics.test.ts src/__tests__/scripts/warriorBalance.test.ts
+if ($LASTEXITCODE) { throw 'Check the study assumptions' }
+node --import ./scripts/ts-alias-hooks.mjs scripts/study-warriors.ts --out=backup/w6-run-01
+```
+
+The [collector](warrior-balance/collect.ts) refuses an existing output
+directory. Require a final `receipt.json` with both phases. Each contains
+`outcomes.csv`, first-seed traces and three Workbench inputs. Within each
+seed, `role` is the focal slot and `first` is the actual initiative indicator.
+Use `win` for elimination only. The three limit results are `pointsWin`,
+`pointsLoss` and `draw`. The two HP columns measure losses.
+
+For either phase, run an installed Workbench CLI with
+`analysis experiment --scenario <file>` on `paired.json` (knockouts),
+`limits.json` (timeouts) and `factorial.json` (interaction in knockout counts).
+In Designer import `paired.json` in **Plan a study**, set 5 percentage points,
+run and reopen the saved study. Keep phase outputs separate. See the
+[decision and limitations](../docs/warrior-balance.md).
+
+## Warrior damage sources (W7)
+
+Run from the repository root with installed dependencies. Use a fresh folder.
+The collector requires no database, service or Workbench installation.
+
+```powershell
+node node_modules/vitest/vitest.mjs run src/domain/combat-lab/engine/__tests__/warriorSourceSemantics.test.ts src/domain/combat-lab/engine/__tests__/graspingClaws.test.ts src/domain/combat-lab/engine/__tests__/legacyManeuverDamage.test.ts src/__tests__/scripts/warriorSources.test.ts
+if ($LASTEXITCODE) { throw 'Check the source semantics first' }
+New-Item -ItemType Directory -Force backup | Out-Null
+node --import ./scripts/ts-alias-hooks.mjs scripts/study-warrior-sources.ts --out=backup/w7-run-01
+if ($LASTEXITCODE) { throw 'Incomplete W7 run' }
+```
+
+The [collector](warrior-sources/collect.ts) produces a receipt after all four
+sets finish. Expect 98,304 starts per set and 81 files in total. The suffix
+is the cooldown, 1 or 3. Each folder contains first-seed traces, raw outcomes
+and three Workbench inputs. The CSV records HP **lost**, capped at 47, and
+incoming totals for resistance and spent reduction. Keep both A/B positions
+within each seed. Do not treat positions or repeated runs as independent.
+
+The three exports use Defensive III only. A combines the bonus with the hit.
+B splits it into a separate hit. Open `paired.json` in Designer with a +5
+percentage point threshold. With the CLI, run `cedrus.workbench analysis
+experiment --scenario <file>` on that input, `limits.json` and `factorial.json`.
+For the interaction divide the reported count by 12,288. Compare the
+[design, results and bounds](../docs/warrior-sources.md) before interpreting
+any rate. For an exact replay keep the same engine revision, dependencies
+and seeds. Compare SHA-256 by relative path across two fresh output trees.
+These commands regenerate the engine inputs, traces and raw observations.
+The separate reference enumeration, grouped summaries and the audit of the
+private W1 export belong to the local evidence bundle. Its review script
+pins the source revision and verifies input hashes before replay.
+
+## Warrior maneuver review (W8)
+
+Use an existing verified W1 export. Supply the original catalog revision
+from its receipt and an unused output path under an existing directory
+outside the export. Record the current generator revision separately.
+
+```powershell
+git rev-parse HEAD
+node --import ./scripts/ts-alias-hooks.mjs scripts/review-warrior-maneuvers.ts --from-backup=backup/<snapshot> --source-revision=<40-hex-catalog-revision> --out=backup/w8-review-01.json
+if ($LASTEXITCODE) { throw 'Incomplete W8 review' }
+node node_modules/vitest/vitest.mjs run src/__tests__/scripts/warriorManeuverReview.test.ts src/domain/combat-lab/engine/__tests__/warriorRoster.test.ts src/domain/combat-lab/engine/__tests__/warriorRuntime.test.ts src/domain/combat-lab/engine/__tests__/warriorDice.test.ts src/domain/combat-lab/persistence/__tests__/warriorReplay.test.ts
+```
+
+[The offline tool](review-warrior-maneuvers.ts) reads only `Maneuver.json`.
+It rejects changed inventories, duplicate identities, unexpected descriptions
+or timing and populated effect definitions. Compare the original `description`
+with `proposal` for all 12 ranks and check the input hash, price, requirements,
+replacement and cooldown. Keep the draft private. It has no database write
+operation. See [W8 decisions and replay](../docs/warrior-maneuvers.md) for
+coverage and the difference between selecting and using a maneuver.
+
+## Warrior tactics review (W9)
+
+Use the [W8 input precautions](#warrior-maneuver-review-w8) with a fresh
+destination. The `--w9` option selects ten ranks across four families.
+Omitting both version flags reproduces the W8 draft.
+
+```powershell
+git rev-parse HEAD
+node --import ./scripts/ts-alias-hooks.mjs scripts/review-warrior-maneuvers.ts --w9 --from-backup=backup/<snapshot> --source-revision=<40-hex-catalog-revision> --out=backup/w9-review-01.json
+if ($LASTEXITCODE) { throw 'Incomplete W9 review' }
+node node_modules/vitest/vitest.mjs run src/__tests__/scripts/warriorManeuverReview.test.ts src/domain/combat-lab/engine/__tests__/warriorManeuvers.test.ts src/domain/combat-lab/engine/__tests__/warriorW9.test.ts src/domain/combat-lab/engine/__tests__/sweepingStrike.test.ts src/domain/combat-lab/persistence/__tests__/warriorReplay.test.ts
+```
+
+Check the export hash, source revision, `databaseWrites` of zero, original
+fields and proposals. Only the three Zamaszysty Cios ranks should have a
+`duelOmissionReason`. Follow [W9](../docs/warrior-tactics.md) to check the
+seven duel ranks and the separate calculator. Keep all drafts local.
+
+## Equipment review (W10)
+
+Use the [W8 input precautions](#warrior-maneuver-review-w8) with an unused
+destination. Select exactly one batch. The `--w10` option reviews eleven
+ranks across five families. Do not combine it with `--w9`.
+
+```powershell
+git rev-parse HEAD
+node --import ./scripts/ts-alias-hooks.mjs scripts/review-warrior-maneuvers.ts --w10 --from-backup=backup/<snapshot> --source-revision=<40-hex-catalog-revision> --out=backup/w10-review-01.json
+if ($LASTEXITCODE) { throw 'Incomplete W10 review' }
+node node_modules/vitest/vitest.mjs run src/__tests__/scripts/warriorManeuverReview.test.ts src/domain/combat-lab/engine/__tests__/warriorManeuvers.test.ts src/domain/combat-lab/engine/__tests__/warriorW10.test.ts src/domain/combat-lab/engine/__tests__/shieldAttack.test.ts src/domain/combat-lab/engine/__tests__/suddenCoverPolicy.test.ts src/domain/combat-lab/persistence/__tests__/warriorReplay.test.ts
+```
+
+Check the export hash, revision, original fields and `databaseWrites` of zero.
+The [W10 guide](../docs/warrior-equipment.md) distinguishes learning conditions,
+combat declarations and current resource checks. Keep the draft local.
+
+## Additional warrior maneuver review (W12)
+
+Use the [W8 input precautions](#warrior-maneuver-review-w8) with an unused
+destination. The `--w12` option compares the original wording and draft wording
+for fourteen ranks across eight families. Use one batch flag per command.
+
+```powershell
+git rev-parse HEAD
+node --import ./scripts/ts-alias-hooks.mjs scripts/review-warrior-maneuvers.ts --w12 --from-backup=backup/<snapshot> --source-revision=<40-hex-catalog-revision> --out=backup/w12-review-01.json
+if ($LASTEXITCODE) { throw 'Incomplete W12 review' }
+node node_modules/vitest/vitest.mjs run src/__tests__/scripts/warriorManeuverReview.test.ts src/domain/combat-lab/engine/__tests__/warriorManeuvers.test.ts
+```
+
+Check the export hash, source revision, original fields and `databaseWrites`
+of zero. Review the proposals against the [W12 plan](../features-to-implement/warriors-w11-w16.md#w12).
+Keep the draft local.
+
+## Warrior decisions
+
+Run the [W14 protocol](warrior-decisions/protocol.md) from the Compendium
+worktree with installed dependencies. Use a new directory under ignored
+`backup/` each time. This command uses synthetic profiles and the local
+combat engine. It does not open a database or call an external service.
+
+```powershell
+node --import ./scripts/ts-alias-hooks.mjs --test scripts/warrior-decisions/design.test.ts
+if ($LASTEXITCODE) { throw 'Unexpected damage ranges' }
+node --import ./scripts/ts-alias-hooks.mjs scripts/study-warrior-decisions.ts --out=backup/w14-study-01
+if ($LASTEXITCODE) { throw 'Incomplete W14 comparison' }
+```
+
+Open `summary.json` for policy and seat comparisons. `runs.json` keeps the
+configurations and per-seed observations. `traces.json` contains sample logs.
+`timing.json` isolates the timing of the same round-long protection. Compare
+all four files on a second run with the same Node and engine versions.
+See the [interpretation and limits](../docs/warrior-decisions.md).
 
 ## Effect authoring validation
 
@@ -196,10 +377,164 @@ It reads `Maneuver.json`, `Stance.json` and `State.json`, changes no files and r
 exit code 1 if validation fails. It checks structure, not agreement with prose or combat
 balance. Use a fresh snapshot when assessing current database content.
 
+## Offline warrior qualification (W16)
+
+Run from a clean Compendium task checkout. Use the complete original W1
+export, a separate verified full export and a new private directory under
+an existing ignored backup folder. Keep the two exports immutable.
+
+```powershell
+$revision = git rev-parse HEAD
+npm run qualify-warriors -- "--baseline=$w1" "--current=$current" "--source-revision=$revision" "--out=$output"
+```
+
+The [offline entry point](qualify-warriors.ts) has no database connection.
+It verifies the complete file set and compares canonical record content
+by immutable ID. The SHA argument records the operator's stated revision.
+Verify it against the checkout separately. Keep the report and drafts
+private. Use a new directory after an interrupted run.
+
+* Inspect `audit.json` for model counts, both sets of file hashes, rank
+  classifications and unresolved catalog IDs. The text comparison reruns
+  today's suggestions on W1. Retain the original W1 review for comparison.
+* Compare `batches` by ID, expected hash and proposed hash. A match on
+  text alone cannot qualify a record. Status transitions indicate a change
+  in recognition or evidence. They cannot establish semantic equivalence.
+* Only unchanged W8, W9, W10 and W12 maneuver families with stable
+  classification can yield separate draft files. Confirm the full inventory
+  and check every before/after pair. The historical pilot overlaps W2.
+  Keep W2 effect changes and W3 perks separate. Never concatenate batches.
+* Both reviews remain pending. See the [W16 decision record](../docs/warrior-qualification.md)
+  before starting the [guarded change procedure](#guarded-content-change-sets).
+
+## Warrior catalog and card review
+
+Use the [consolidated review](../docs/catalog-review.md) on the original
+source and the qualified candidate. Then run the [card rehearsal](../docs/warrior-data.md)
+on the resulting catalog copy. Both commands write private files only.
+The [recovery procedure](../docs/catalog-migration.md) separates the card
+proposal, catalog changes and code deployment.
+
+## Warrior profile study
+
+Use the [qualified rehearsal](../docs/catalog-qualification.md#reproduce-the-private-candidate)
+as `$inputFolder` (its `catalog/rehearsal` directory). Choose a fresh
+private `$output` outside the input. Run from a committed worktree.
+
+```powershell
+node --import ./scripts/ts-alias-hooks.mjs scripts/warrior-balance/runQualified.ts --input "$inputFolder" --out "$output"
+```
+
+The [runner](warrior-balance/runQualified.ts) checks the exact source digest
+and `duel-19`, creates 54 Designer comparisons, checks replay and writes
+the ordered matrix, screening panel, shortlist and confirmations.
+Validate all five SHA-256 digests in `complete.json`. Treat a partial output
+directory as incomplete. The [profile study](../docs/warrior-profile-study.md)
+defines the variants and the limits on interpreting prices. Keep all sheets,
+receipts and raw outcomes private. The runner reads local files only.
+
+## Offline warrior validation (V3)
+
+Run the [V3 protocol](../docs/warrior-validation.md#v3-protocol-fixed-before-collection)
+from a clean commit. Point the archive at the W18 primary directory
+containing the original `inputs.json`, `shortlist.json` and
+`remaining.json` from the archived `duel-14` study. All three digests
+must match. [S4](../docs/warrior-stabilization.md) reruns the same design
+under `duel-15`. The [local catalog review](../docs/catalog-rehearsal.md)
+repeated it under `duel-16` and the [qualification](../docs/catalog-qualification.md)
+under `duel-17`. The current runner uses `duel-19`. The output distinguishes source and execution rules.
+Keep the archive unchanged even after repeating the price study. Select a fresh private
+destination outside the input directory. No database or API is used.
+
+```powershell
+node --import ./scripts/ts-alias-hooks.mjs --test scripts/warrior-balance/guardTiming.test.ts
+if ($LASTEXITCODE) { throw 'Guard policy tests failed' }
+npm run study-warrior-validation -- --archive "$archive" --out "$output"
+if ($LASTEXITCODE) { throw 'Incomplete V3 study' }
+Get-FileHash (Join-Path $output 'results.json')
+```
+
+The [runner](warrior-balance/runValidation.ts) records the source commit,
+runtime, rule version, seed range, outcome codes and expected count in
+`plan.json`. Only a successful run produces `results.json`. Keep both
+files private. In each row, character zero of `outcomes` corresponds to
+the first seed. Outcomes and HP lost refer to the subject regardless
+of seat. Use the same revision and Node version in a second directory
+for a byte comparison. The [guard options](warrior-balance/guardTiming.ts)
+are study interventions and are not saved application strategies.
+
+## Offline warrior price study (W18)
+
+Use the [fixed protocol and findings](../docs/warrior-prices.md). This
+runner requires the verified W16 reference export, the original Node
+toolchain and a clean, committed checkout of the study code. Run from
+the Compendium worktree with a new private destination outside the
+export. Use a second fresh directory to check reproduction.
+
+```powershell
+$revision = git rev-parse HEAD
+npm run study-warrior-prices -- --current "$current" --out "$output"
+if ($LASTEXITCODE) { throw 'Incomplete W18 study' }
+$run = Get-Content -Raw (Join-Path $output 'inputs.json') | ConvertFrom-Json -Depth 100
+if ($run.commit -ne $revision) { throw 'Study revision differs' }
+Get-Content (Join-Path $output 'completed.json')
+```
+
+The [runner](warrior-balance/runPrices.ts) checks fingerprints for all
+23 input files, reconstructs the W17 selection, and schedules up to
+four local workers. It opens no database connection. Preserve partial
+runs as failed attempts. Only a run with `completed.json` is complete.
+The command covers the main panel and both unarmed checks. The separate
+competitive follow-up and [round limit check](../docs/warrior-prices.md#does-the-round-limit-change-the-comparison)
+use the selection and seeds in the protocol.
+
+Keep `inputs.json` and every result private. They contain frozen combat
+profiles, names or local identifiers. `shortlist.json` contains both
+passes for the 15 selected cases. `remaining.json` contains the other
+74 screens. `guards.json` covers the separate guard check. File order
+is deterministic. Compare SHA-256 values across runs of the same
+revision and runtime. In each context the first bit of `winsBySeed`
+corresponds to the first seed. Only a subject elimination win is 1.
+The numerical gates omit data-quality and trigger review. Check
+`affected`, profile flags, costs and use counts separately.
+
+## Offline relationship review (W17)
+
+Use a checkout containing the [pinned catalog revisions](warrior-review/relationship-history.ts)
+and a complete local export as in W16. Set `$output` to a new private
+directory outside the export. Verify that the checkout matches the
+recorded source revision. Both commands work offline.
+
+```powershell
+$revision = git rev-parse HEAD
+npm run qualify-warriors -- --relationships --current "$current" --source-revision "$revision" --out "$output"
+if ($LASTEXITCODE) { throw 'Relationship review failed' }
+$preview = Join-Path $output 'relationship-preview.json'
+npm run qualify-warriors -- --check-relationship-preview "$preview" --current "$current" --source-revision "$revision"
+if ($LASTEXITCODE) { throw 'Review a new preview before proceeding' }
+```
+
+- `relationship-summary.json` contains totals and input fingerprints.
+- `relationship-details.json` contains private reference IDs and
+  historical rank evidence. It does not contain whole character records.
+- `relationship-preview.json` groups proposed ordered ID arrays by field
+  and record, including preconditions and counterpart fingerprints.
+  Recompute it after any change. An obsolete ID must still be absent and
+  its current same-name, same-grade counterpart must still be unique and
+  already assigned. Row hashes alone cannot establish those conditions.
+
+The check regenerates the entire preview in memory. An unavailable
+history revision, mismatched input or modified proposal blocks review.
+A successful check covers the supplied export only. See [the findings
+and scope](../docs/warrior-ability-review.md#offline-findings).
+These files cannot be applied through the content change sets below.
+No command here writes character data or opens a database connection.
+
 ## Guarded content change sets
 
 The maintained write path covers `description`, `effects`, `simulatable` and
-`unsupportedReason` on Maneuver, Stance and State. Each bundle is one atomic batch of
+`unsupportedReason` on Maneuver, Stance and State. Perk accepts only editorial
+patches to `description`. Each bundle is one atomic batch of
 1–20 reviewed records, capped at 1 MiB. These are initial operating limits, not a measured
 throughput guarantee. No automatic splitting or retries occur. Larger work uses separate
 reviewed batches and journals; there is no cross-batch transaction.
@@ -217,6 +552,38 @@ an output file. Supply the exact code revision corresponding to the source revie
 ```powershell
 node --import ./scripts/ts-alias-hooks.mjs scripts/prepare-data-review.ts --from-backup=backup/<snapshot> --source-revision=<40-character-SHA> --out=backup/review/pilot.json
 ```
+
+For the [W2 warrior review](../features-to-implement/data-quality-pilot-decisions.md#warrior-review),
+put `--warriors` first. Use the exact revision of the generator and engine you are
+verifying. The export timestamp and each original content hash identify the data.
+Keep this draft separate from the original pilot because their targets overlap.
+
+```powershell
+$revision = git rev-parse HEAD
+node --import ./scripts/ts-alias-hooks.mjs scripts/prepare-data-review.ts --warriors --from-backup=backup/<snapshot> --source-revision=$revision --out=backup/review/warriors.json
+```
+
+This selection generates twenty effect proposals, including explicit unsupported
+candidates for Jager. Nothing runs against the database. The review must retain
+both pending decisions until the exact rows and verification evidence are assessed.
+The W1 editorial comparison remains a separate document. A changed source
+description, effect, rank inventory or activation context may require new review.
+
+For the [W3 perk review](../docs/warrior-description-standard.md#w3-perk-review),
+run the offline catalog command above to inspect ownership and review stages.
+Prepare the editorial proposal separately with `--perks` first.
+
+```powershell
+$revision = git rev-parse HEAD
+node --import ./scripts/ts-alias-hooks.mjs scripts/prepare-data-review.ts --perks --from-backup=backup/<snapshot> --source-revision=$revision --out=backup/review/perks.json
+```
+
+This draft covers fourteen ranks across Cios za ciosem, Riposta, Skupienie
+na Broni, Specjalizacja w Manewrach and Stalowy Opór. The generator checks
+the original wording and rank inventory for each family. Changed sources
+require review. Większy Fechtunek keeps its existing description. Both
+approval decisions remain pending, including for ranks with settled mechanics.
+Keep the draft private and expect validation to block unapproved rows.
 
 The pilot covers all reviewed ranks of Koci Instynkt, Stadne Wycie, Postawa Defensywna and
 Ostrość Umysłu. It preserves source prose and before values, nonlinear rank numbers and
@@ -331,6 +698,6 @@ for reuse. On a forced process kill, inspect the saved receipt before manually c
 its container. There is no global Docker prune, production URL option or production apply.
 
 The [pilot owner-decision worksheet](../features-to-implement/data-quality-pilot-decisions.md)
-records timing and damage-scope questions found by engine characterization. All thirteen
-pilot rows now carry unresolved decisions. Passing characterization tests records current
-behavior; it cannot approve the mappings or fill semantic checks automatically.
+records timing and damage-scope questions found by engine characterization and
+the subsequent W2 rulings. Passing tests establish current behavior. Each row
+still needs explicit review of its mapping and semantic evidence.

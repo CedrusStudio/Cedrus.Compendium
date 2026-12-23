@@ -54,7 +54,7 @@ export function validateManeuvers(maneuvers: ManeuverDefinition[], context: Vali
       issues.push({ severity: "error", code: "schema", message: `Nieprawidłowe dane manewru: ${parsed.error.issues[0]?.message ?? "błąd schematu"}.`, ...tag });
     }
 
-    if (maneuver.effects.length === 0)
+    if (maneuver.effects.length === 0 && !maneuver.warrior)
     {
       if (maneuver.simulatable === false)
       {

@@ -6,7 +6,7 @@ import type { Effect } from "@/domain/combat-lab/effects/Effect";
  * A stance ("postawa") or state ("stan"): a `Perk` with a `grade` (rank).
  * Each rank is a separate record with its own authored effects; "raising the
  * rank by 1" swaps to the grade+1 sibling (see combat-lab engine-model-gaps §1).
- * The Combat Lab reads `effects`; legacy records have none (inert in the sim).
+ * The Lab reads authored effects and projects a closed set of reviewed legacy ranks.
  */
 export type Mode = Perk &
 {

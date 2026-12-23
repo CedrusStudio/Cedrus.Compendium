@@ -1,9 +1,11 @@
 import type { SimulationSummary } from "@/domain/combat-lab/simulation/RawResult";
 import { deathCauseLabelsPl } from "@/domain/combat-lab/i18n/labels";
 
-type OutcomeSummary = Pick<SimulationSummary, "count" | "draws" | "reasons" | "deathCauses" | "eliminationCount">;
+type OutcomeSummary = Pick<SimulationSummary, "count" | "draws" | "reasons" | "deathCauses" | "eliminationCount" | "winsByMethod">;
 
-export function OutcomeBreakdown({ summary }: { summary: OutcomeSummary })
+type Side = { id: string; name: string };
+
+export function OutcomeBreakdown({ summary, sides }: { summary: OutcomeSummary; sides?: [Side, Side] })
 {
   const { count, draws, reasons, eliminationCount } = summary;
   // In 1v1, the engine uses "draw" when both combatants are eliminated
@@ -26,6 +28,19 @@ export function OutcomeBreakdown({ summary }: { summary: OutcomeSummary })
           <li>Walki zakończone eliminacją: {singleEliminationFights + reasons.draw} / {count} walk</li>
         </ul>
         <p className="mt-1 text-muted-foreground">Po limicie decyduje liczba pozostałych HP.</p>
+        {sides && sides[0].id !== sides[1].id && summary.winsByMethod && (
+          <ul aria-label="Wygrane według strony" className="mt-2 space-y-1 [overflow-wrap:anywhere]">
+            {sides.map(({ id, name }, index) => {
+              const wins = summary.winsByMethod?.[id];
+              return (
+                <li key={id}>
+                  <strong>{index === 0 ? "A" : "B"} · {name}</strong>
+                  <div>Przez eliminację {wins?.elimination ?? 0} · na punkty {wins?.points ?? 0}</div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </section>
       <section>
         <h4 className="mb-1 font-medium">Przyczyny eliminacji</h4>

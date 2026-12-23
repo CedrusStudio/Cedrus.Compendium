@@ -12,12 +12,14 @@ it("creates 13 review-blocked proposals without private relations, preserving no
   const before = JSON.stringify([...records]);
   const batch = preparePilotReview(records, source);
   expect(batch.rows).toHaveLength(13);
-  expect(batch.rows.every(row => row.reviewState === "needs-decision" && row.mechanics.unknowns.length > 0)).toBe(true);
+  expect(batch.rows.filter(row => row.reviewState === "needs-decision")).toHaveLength(3);
+  expect(batch.rows.filter(row => row.reviewState === "unassessed")).toHaveLength(10);
+  expect(batch.rows.every(row => row.proposed.description === undefined)).toBe(true);
   expect(batch.rows.every(row => row.review.content.decision === "pending" && row.review.application.decision === "pending")).toBe(true);
   expect(JSON.stringify(batch)).not.toContain("private-character");
   expect(JSON.stringify([...records])).toBe(before);
   const ranks = batch.rows.filter(row => row.collection === "Stance");
-  expect(ranks.map(row => row.proposed.effects)).toEqual([1, 2, 4, 6, 8, 11].map((resistance, index) => [{ type: "stat", mode: "self", duration: 0, resistance, damage: -(index + 1) }]));
+  expect(ranks.map(row => row.proposed.effects)).toEqual([1, 2, 4, 6, 8, 11].map((resistance, index) => [{ type: "stat", mode: "self", duration: 0, resistance, physicalDamage: -(index + 1) }]));
   expect(() => prepareDataChangeSet(batch)).toThrow("Review is not ready");
   expect(batch.rows.every(row => row.verification.checks.some(check => check.kind === "engine" && check.result === "NOT_RUN"))).toBe(true);
 });

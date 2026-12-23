@@ -23,7 +23,7 @@ import type { AiCatalogSearchResult } from '@/domain/ai-character-generation/toA
 import aiCharacterDraftsClient from '@/infrastructure/clients/aiCharacterDraftsClient';
 import tagsClient from '@/infrastructure/clients/tagsClient';
 import { displayedText } from '@/common/translations';
-import { toCriticalRangeString, toOffenseString } from '@/domain/characters/combat/Offense';
+import { toCriticalRangeString, toDamageOffenseString, toOffenseString } from '@/domain/characters/combat/Offense';
 
 const MAX_REFERENCES = 3;
 const MIN_DESCRIPTION_LENGTH = 10;
@@ -534,8 +534,8 @@ const OFFENCE_SLOTS: readonly { slot: keyof OffenseEntry; label: string; hasCrit
  * Reusing the sheet's own formatter keeps the preview honest; rendering
  * `k${grade}` showed a k8 sword as „k4".
  */
-const dicePool = (pool: DamageEntry) => {
-  const rendered = toOffenseString(pool);
+const dicePool = (pool: DamageEntry | WeaponEntry) => {
+  const rendered = 'critical' in pool ? toOffenseString(pool) : toDamageOffenseString(pool);
   return rendered.length > 0 ? rendered : 'brak';
 };
 

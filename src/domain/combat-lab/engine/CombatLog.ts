@@ -7,7 +7,23 @@
  * `kind`) so logs can be persisted (`Json`) and streamed to the replay UI.
  */
 
+import type { DecisionEvent } from "./ai/decisionTrace";
+import type { AdvantagePool } from "./warriorTactics";
+import type { WeaponSlot } from "@/domain/characters/combat/Offense";
+import type { WarriorDiceDetails } from "./warriorDice";
+import type { DefenseTrace } from "./defenseTrace";
+import type { OpponentPerkApplication, OpponentPerkSource, OpponentPerkTrigger } from "./opponentMemory";
+import type { CastTime } from "@/domain/characters/Castable";
+import type { FocusContribution } from "@/domain/characters/combat/warriorPerks";
+import type { FollowUpStrikeRoll } from "@/domain/characters/combat/followUpStrike";
 import type { StatusId, DamageType } from "@/domain/combat-lab/effects/Effect";
+import type { StatBuffDefenseRolls } from "@/domain/combat-lab/effects/statBuff";
+import type { WarriorContestDetails } from "./warriorContests";
+import type { AttributeAddition } from "./attributeBlows";
+import type { WarriorShotDetails } from "./warriorShots";
+import type { WarriorMeleeModifier } from "./warriorMeleeOffense";
+import type { ShotTestDetails } from "./resolveRangedAttack";
+import type { ModeContribution, ModeSource } from "./modeProvenance";
 
 export type CombatEndReason = "knockout" | "lethal" | "timeout" | "draw";
 
@@ -18,34 +34,47 @@ export type CombatElimination =
   causeEventIndex?: number;
 };
 
-export type CombatEvent =
+type PhysicalReceipt = { warriorDice?: WarriorDiceDetails; revenge?: number; guardPenalty?: number; boxerPenalty?: number };
+type ActionReceipt = { castTime?: CastTime; cooldown?: number };
+type HitReceipt = {
+  defense?: DefenseTrace; staggered?: boolean; immunityRemoved?: number;
+  riposte?: OpponentPerkApplication; steelResistance?: OpponentPerkApplication;
+};
+
+type ModeReceipt = { modeSource?: ModeSource };
+type ModeAttackReceipt = { attackModifiers?: ModeContribution[] };
+
+export type CombatEvent = ModeReceipt & (
+  | DecisionEvent
   | { kind: "combatStart"; seed: number; combatants: { id: string; name: string; maxHp: number }[] }
+  | { kind: "standUp"; actorId: string; initiative: number }
   | { kind: "initiative"; order: { id: string; roll: number; tieBreaks?: number[] }[] }
   | { kind: "roundStart"; round: number }
   | { kind: "turnStart"; round: number; actorId: string }
-  | { kind: "attack"; actorId: string; targetId: string; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number; resistance: number; reduction: number; immunityDice: number }
-  | { kind: "rangedAttack"; actorId: string; targetId: string; hit: boolean; attackRoll: number; st: number; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number }
-  | { kind: "spellCast"; actorId: string; targetId: string; spellId: string; spellName: string; hit: boolean; attackRoll: number; st: number; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number; costEssence: number; remainingEssence: number }
-  | { kind: "maneuver"; actorId: string; targetId: string; maneuverId: string; maneuverName: string }
-  | { kind: "reaction"; actorId: string; targetId: string; maneuverId: string; maneuverName: string }
-  | { kind: "damage"; sourceId: string; targetId: string; amount: number; damageType: DamageType; remainingHp: number }
+  | HitReceipt & PhysicalReceipt & ActionReceipt & ModeAttackReceipt & { kind: "attack"; attributeHit?: AttributeAddition; meleeManeuver?: WarriorMeleeModifier; cleaveBonus?: number; relentlessBonus?: number; knightWeapon?: WeaponSlot; advantageDie?: AdvantagePool; martialParry?: number; martialDamage?: number; proneWeapon?: WeaponSlot; shieldBonus?: number; piercingBonus?: number; claws?: { own: number; opponent: number }; weaponFocus?: FocusContribution; followUpStrike?: FollowUpStrikeRoll; followUpStrikePending?: true; actorId: string; targetId: string; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number; resistance: number; reduction: number; immunityDice: number }
+  | HitReceipt & PhysicalReceipt & ActionReceipt & ModeAttackReceipt & { kind: "rangedAttack"; warriorShot?: WarriorShotDetails; shotTest?: ShotTestDetails; stWithoutCover?: number; weaponFocus?: FocusContribution; actorId: string; targetId: string; hit: boolean; attackRoll: number; st: number; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number }
+  | HitReceipt & ActionReceipt & ModeAttackReceipt & { kind: "spellCast"; actorId: string; targetId: string; spellId: string; spellName: string; hit: boolean; attackRoll: number; st: number; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number; costEssence: number; remainingEssence: number; retainedMeleeRolls?: number }
+  | ActionReceipt & { kind: "maneuver"; reductionChange?: number; tailBlock?: number; actorId: string; targetId: string; maneuverId: string; maneuverName: string }
+  | ActionReceipt & { kind: "reaction"; elusiveness?: { dodge: number; ownTurns: number }; awareness?: true; powerReduction?: number; cunningReduction?: number; steelCost?: number; boxerParry?: number; coverBlock?: number; secretParry?: number; guardParry?: number; actorId: string; targetId: string; maneuverId: string; maneuverName: string }
+  | HitReceipt & { kind: "damage"; sourceId: string; targetId: string; amount: number; damageType: DamageType; remainingHp: number }
   | { kind: "heal"; sourceId: string; targetId: string; amount: number; remainingHp: number }
   | { kind: "statusApplied"; sourceId: string; targetId: string; status: StatusId; duration: number; stacks: number }
-  | { kind: "statusTick"; targetId: string; status: StatusId; amount: number; remainingHp: number }
+  | HitReceipt & { kind: "statusTick"; targetId: string; status: StatusId; amount: number; remainingHp: number }
   | { kind: "statusExpired"; targetId: string; status: StatusId }
   | { kind: "control"; sourceId: string; targetId: string; control: string; duration: number }
   | { kind: "move"; sourceId: string; targetId: string; direction: "push" | "pull"; distance: number }
   | { kind: "resource"; targetId: string; resource: string; delta: number }
-  | { kind: "buff"; sourceId: string; targetId: string; profileId: string; duration: number; mode: "buff" | "debuff" }
+  | { kind: "buff"; sourceId: string; targetId: string; profileId: string; duration: number; mode: "buff" | "debuff"; roundEnd?: boolean; roundsIncludingCurrent?: boolean; rolledDefense?: StatBuffDefenseRolls }
   | { kind: "multiplier"; sourceId: string; targetId: string; multiplierTarget: "damageDealt" | "damageTaken"; factor: number; duration: number }
-  | { kind: "stanceRank"; actorId: string; delta: number; duration: number; target: "stance" | "state" }
-  | { kind: "stanceChange"; actorId: string; from: string | null; to: string; grade: number; timing: "beforeAttack" | "afterAttack" }
-  | { kind: "contestedTest"; sourceId: string; targetId: string; attackerResult: number; defenderResult: number; margin: number; win: boolean }
-  | { kind: "saveTest"; targetId: string; roll: number; st: number; failMargin: number; failed: boolean }
+  | { kind: "stanceRank"; actorId: string; delta: number; duration: number; target: "stance" | "state"; starts?: "nextRound" }
+  | { kind: "stanceChange"; actorId: string; from: string | null; to: string; grade: number; timing: "roundStart" | "beforeAttack" | "afterAttack" }
+  | { kind: "modeLifecycle"; actorId: string; modeSource: ModeSource; change: "entered" | "left" | "suppressed" | "resumed" | "rankChanged" | "rankExpired" | "effectExpired"; reason?: string; effect?: string }
+  | { kind: "contestedTest"; warriorContest?: WarriorContestDetails; shieldAttack?: { modifier: number; defense: "strength" | "dexterity"; damage: number }; piercing?: { modifier: number; defense: "artifice" | "fencing"; damage: number }; sourceId: string; targetId: string; attackerResult: number; defenderResult: number; margin: number; win: boolean; opponentPerk?: OpponentPerkTrigger }
+  | { kind: "saveTest"; shieldAttack?: true; balanceFallback?: true; balanceVariantBonus?: number; sourceId?: string; targetId: string; roll: number; st: number; failMargin: number; failed: boolean; opponentPerk?: OpponentPerkTrigger }
   | { kind: "chanceRolled"; sourceId: string; chance: number; passed: boolean }
   | { kind: "pass"; actorId: string; reason: string }
-  | { kind: "turnEnd"; round: number; actorId: string }
-  | { kind: "combatEnd"; reason: CombatEndReason; winnerId: string | null; rounds: number; eliminations?: CombatElimination[] };
+  | { kind: "turnEnd"; round: number; actorId: string; determinationLeft?: number; expiredRiposte?: OpponentPerkSource[]; elusivenessExpired?: true }
+  | { kind: "combatEnd"; reason: CombatEndReason; winnerId: string | null; rounds: number; eliminations?: CombatElimination[] });
 
 export type CombatLog =
 {

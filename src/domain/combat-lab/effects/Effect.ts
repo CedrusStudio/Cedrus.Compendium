@@ -166,17 +166,33 @@ export type StatBuffEffect =
   mode: "self" | "target";
   /** Duration in rounds. */
   duration: number;
+  /** Ends with the current round, even if the recipient still has a turn. */
+  roundEnd?: boolean;
+  /** Count duration at shared round boundaries, including the round of activation. */
+  roundsIncludingCurrent?: boolean;
+  /** Requires explicit confirmation that the source fights without a shield. */
+  requiresNoShield?: boolean;
+  /** Reuse one round-long self buff across ranks instead of adding multiple profiles. */
+  refreshGroup?: string;
   // Defence layers.
   block?: number;
   parry?: number;
   dodge?: number;
+  /** One parry bonus die rolled on application (k = grade × 2). */
+  parryDieGrade?: number;
+  /** One dodge bonus die rolled on application (k = grade × 2). */
+  dodgeDieGrade?: number;
   protection?: number;
+  /** Shared flat reduction, distinct from armor and resistance. */
+  reductionBonus?: number;
   resistance?: number;
   /** Niewrażliwość — removes attacker dice before the roll. */
   immunity?: number;
   // Offence.
   /** Flat damage bonus. */
   damage?: number;
+  /** Flat damage modifier applied once to a successful physical attack. */
+  physicalDamage?: number;
   /** Leading-weapon dice rank (k = rank × 2). */
   diceGrade?: number;
   /** Critical power (premia obrażeń krytyka). */
@@ -193,9 +209,8 @@ export type StatBuffEffect =
    * editor addresses fields by `path`, so nesting would buy nothing and cost a
    * component change.
    *
-   * Every value lands in the statistic's `.value`, never `.testBonus` — the
-   * rulebook's „zwiększa fechtunek o 1" raises the stat itself, and a bonus that
-   * applied only to tests would quietly diverge from the character sheet.
+   * Attribute and characteristic fields modify the statistic itself. A separate
+   * test-only field changes only the test bonus.
    *
    * There is no `harmonia`: the library uses it as a fighting STYLE tag, not a
    * statistic, so the Medytacji/Góry families stay unsimulatable until the model
@@ -205,6 +220,8 @@ export type StatBuffEffect =
   reflex?: number;
   initiative?: number;
   fencing?: number;
+  /** Flat modifier to Fencing tests, independent of the Fencing attribute. */
+  fencingTest?: number;
   artifice?: number;
   martialArt?: number;
   horsemanship?: number;
@@ -309,15 +326,19 @@ export type ForbiddenActionKind = "attack" | "maneuvers" | "stanceChange" | "spe
  * consumes one extra die roll.
  *   - "advantage"    → roll the whole offense twice, keep the higher total.
  *   - "disadvantage" → roll twice, keep the lower total.
- *   - "extraDie"     → add one weapon die of rank `grade` (k = grade × 2).
+ *   - "extraDie"     → add a separate damage die of rank `grade` (k = grade × 2).
  */
-export type RollModifierKind = "advantage" | "disadvantage" | "extraDie";
+export type RollModifierKind = "advantage" | "disadvantage" | "extraDie" | "meleeDamage";
 
 export type RollModifierEffect =
 {
   type: "roll";
   modifier: RollModifierKind;
-  /** For "extraDie": rank of the added die (k = grade × 2). Defaults to 3 (k6). */
+  /** Internal snapshot marker for a reviewed claw attack. Never inferred from generic damage. */
+  profileDice?: "claws";
+  /** Melee damage adds a flat bonus or one ordinary damage die to the next blow. */
+  bonus?: number;
+  /** Die rank. Only the legacy extraDie modifier defaults to rank 3 (k6). */
   grade?: number;
 };
 
@@ -499,37 +520,41 @@ export function isEffectOfType<T extends EffectType>(
 }
 
 /**
- * Recursively collect every effect, flattening `chance.then` branches. Used by
- * analysers (which effects a maneuver can ever produce) and the Rules Validator.
+ * Collect effects and their nested branches. An optional predicate can stop
+ * descent while keeping the parent effect in the result.
  */
-export function flattenEffects(effects: Effect[]): Effect[]
+export function flattenEffects(
+  effects: Effect[],
+  includeChildren: (effect: Effect) => boolean = () => true,
+): Effect[]
 {
   const result: Effect[] = [];
 
   for (const effect of effects)
   {
     result.push(effect);
+    if (!includeChildren(effect)) continue;
     if (effect.type === "chance")
     {
-      result.push(...flattenEffects(effect.then));
+      result.push(...flattenEffects(effect.then, includeChildren));
     }
     else if (effect.type === "contested")
     {
-      result.push(...flattenEffects(effect.onWin));
-      if (effect.perMargin) result.push(...flattenEffects([effect.perMargin.effect]));
+      result.push(...flattenEffects(effect.onWin, includeChildren));
+      if (effect.perMargin) result.push(...flattenEffects([effect.perMargin.effect], includeChildren));
     }
     else if (effect.type === "save")
     {
-      result.push(...flattenEffects(effect.onFail));
-      if (effect.perMarginOfFailure) result.push(...flattenEffects([effect.perMarginOfFailure.effect]));
+      result.push(...flattenEffects(effect.onFail, includeChildren));
+      if (effect.perMarginOfFailure) result.push(...flattenEffects([effect.perMarginOfFailure.effect], includeChildren));
     }
     else if (effect.type === "when")
     {
-      result.push(...flattenEffects(effect.then));
+      result.push(...flattenEffects(effect.then, includeChildren));
     }
     else if (effect.type === "scale")
     {
-      result.push(...flattenEffects([effect.effect]));
+      result.push(...flattenEffects([effect.effect], includeChildren));
     }
   }
 

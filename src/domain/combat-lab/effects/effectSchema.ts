@@ -16,6 +16,7 @@ import type {
 } from "@/domain/combat-lab/effects/Effect";
 import type { CastTime } from "@/domain/characters/Castable";
 import { allowedCastTimes } from "@/domain/characters/Castable";
+import { allowedDiceGrades } from "@/domain/characters/combat/Offense";
 
 const damageTypes = [
   "zwyczajne",
@@ -126,12 +127,20 @@ export const effectSchema: z.ZodType<Effect> = z.lazy(() =>
       mode: z.enum(["self", "target"]),
       duration: z.number().int().min(0),
       block: z.number().int().optional(),
+      roundEnd: z.boolean().optional(),
+      roundsIncludingCurrent: z.boolean().optional(),
+      requiresNoShield: z.boolean().optional(),
+      refreshGroup: z.string().regex(/^[a-z][a-z0-9-]{0,63}$/).optional(),
       parry: z.number().int().optional(),
       dodge: z.number().int().optional(),
+      parryDieGrade: z.literal(allowedDiceGrades).optional(),
+      dodgeDieGrade: z.literal(allowedDiceGrades).optional(),
       protection: z.number().int().optional(),
+      reductionBonus: z.number().int().optional(),
       resistance: z.number().int().optional(),
       immunity: z.number().int().optional(),
       damage: z.number().int().optional(),
+      physicalDamage: z.number().int().optional(),
       diceGrade: z.number().int().optional(),
       critPower: z.number().int().optional(),
       critRange: z.number().int().optional(),
@@ -140,6 +149,7 @@ export const effectSchema: z.ZodType<Effect> = z.lazy(() =>
       reflex: z.number().int().optional(),
       initiative: z.number().int().optional(),
       fencing: z.number().int().optional(),
+      fencingTest: z.number().int().optional(),
       artifice: z.number().int().optional(),
       martialArt: z.number().int().optional(),
       horsemanship: z.number().int().optional(),
@@ -152,7 +162,10 @@ export const effectSchema: z.ZodType<Effect> = z.lazy(() =>
       charisma: z.number().int().optional(),
       spellborn: z.number().int().optional(),
       barrier: z.number().int().optional(),
-    }),
+    }).refine(effect => !effect.roundsIncludingCurrent || (effect.duration > 0 && !effect.roundEnd && effect.mode === "self"),
+      "Inclusive rounds require a positive self duration and only one clock.")
+      .refine(effect => !effect.refreshGroup || ((effect.roundEnd || effect.roundsIncludingCurrent) && effect.mode === "self"),
+        "Only a round-long self bonus can share a refresh group."),
     z.object({
       type: z.literal("multiplier"),
       mode: z.enum(["self", "target"]),
@@ -180,9 +193,17 @@ export const effectSchema: z.ZodType<Effect> = z.lazy(() =>
     }),
     z.object({
       type: z.literal("roll"),
-      modifier: z.enum(["advantage", "disadvantage", "extraDie"]),
+      modifier: z.enum(["advantage", "disadvantage", "extraDie", "meleeDamage"]),
+      profileDice: z.literal("claws").optional(),
       grade: z.number().int().min(1).optional(),
-    }),
+      bonus: z.number().int().positive().optional(),
+    }).refine(effect => {
+      if (effect.profileDice === "claws")
+        return effect.modifier === "meleeDamage" && effect.grade === undefined && effect.bonus === undefined;
+      if (effect.modifier === "meleeDamage")
+        return (effect.grade === undefined) !== (effect.bonus === undefined) && (effect.grade ?? 1) <= 15;
+      return effect.bonus === undefined;
+    }, "A melee damage modifier requires a die rank, a flat bonus or a reviewed profile rule."),
     z.object({
       type: z.literal("push"),
       distance: z.number().int().min(0),

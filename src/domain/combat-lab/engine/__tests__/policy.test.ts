@@ -1,12 +1,20 @@
 import { describe, it, expect } from "vitest";
-import { greedyDamagePolicy } from "@/domain/combat-lab/engine/ai/policy";
+import { greedyDamagePolicy, valuePolicy } from "@/domain/combat-lab/engine/ai/policy";
 import { createRuntime } from "@/domain/combat-lab/engine/CombatState";
 import { makeSnapshot, makeOffense } from "@/domain/combat-lab/engine/__tests__/engineFixtures";
 import type { Action } from "@/domain/combat-lab/engine/actionEconomy";
 import type { Effect, SaveTestEffect, TestSide } from "@/domain/combat-lab/effects/Effect";
 import { expectedManeuverValue } from "@/domain/combat-lab/engine/ai/policyValue";
 import { createDefaultBuffProfile } from "@/domain/characters/buffs/BuffProfile";
+import { statEffectToProfile } from "@/domain/combat-lab/effects/statBuff";
 import type { ManeuverDefinition } from "@/domain/combat-lab/effects/ManeuverDefinition";
+
+function flatOffense(id: string, bonus: number)
+{
+  const offense = makeOffense(id, 0, 0);
+  offense.damageBonus.bonus = bonus;
+  return offense;
+}
 
 const maneuver = (id: string, effects: Effect[]): ManeuverDefinition => ({
   id, name: id, grade: 1, description: "", price: 1, tags: [],
@@ -31,15 +39,53 @@ describe("greedyDamagePolicy", () => {
   });
 });
 
+
+describe("physical attack damage in the policies", () => {
+  it.each([greedyDamagePolicy, valuePolicy])("values a physical-only buff for eligible basics ($name)", (policy) => {
+    const opponent = createRuntime(makeSnapshot("B"));
+    const effects: Effect[] = [{ type: "stat", mode: "self", duration: 1, physicalDamage: 2 }];
+    const options: Action[] = [{ kind: "pass" }, { kind: "maneuver", maneuver: maneuver("buff", effects) }];
+
+    for (const attackKind of ["melee", "rangedPhysical", "rangedMagic"] as const)
+    {
+      const self = createRuntime(makeSnapshot("A", { attackKind }));
+      const expected = attackKind === "rangedMagic" ? "pass" : "maneuver";
+      expect(policy.chooseAction(self, opponent, options).kind).toBe(expected);
+    }
+  });
+
+  it.each([greedyDamagePolicy, valuePolicy])("only scores the active modifier on physical attack choices ($name)", (policy) => {
+    const opponent = createRuntime(makeSnapshot("B"));
+    const spell: Action = {
+      kind: "spell",
+      spell: { id: "s", name: "Czar", offense: flatOffense("s", 9), costEssence: 0, castTime: "Standardowa" },
+    };
+    const physicalDamage = -2;
+    const profile = statEffectToProfile({ type: "stat", mode: "self", duration: 1, physicalDamage });
+
+    for (const attackKind of ["melee", "rangedPhysical", "rangedMagic"] as const)
+    {
+      const self = createRuntime(makeSnapshot("A", { attackKind, offense: flatOffense("o", 10) }));
+      self.activeBuffs.push({ profile, physicalDamage, modeSlot: "stance", remaining: 1 });
+      const basic: Action = { kind: attackKind === "melee" ? "attack" : "ranged" };
+      const expected = attackKind === "rangedMagic" ? basic : spell;
+      expect(policy.chooseAction(self, opponent, [basic, spell])).toBe(expected);
+
+      self.statuses.push({ status: "stagger", remaining: 1, stacks: 1 });
+      expect(policy.chooseAction(self, opponent, [basic, spell])).toBe(basic);
+    }
+  });
+});
+
 describe("expectedManeuverValue", () => {
   const damage: Effect = { type: "damage", damage: { amount: 0, grade: 0, bonus: 8 }, damageType: "zwyczajne" };
 
   function combatants()
   {
     return {
-      self: createRuntime(makeSnapshot("A", { maxHp: 20, offense: makeOffense("self", 0, 0, 10) })),
+      self: createRuntime(makeSnapshot("A", { maxHp: 20, offense: flatOffense("self", 10) })),
       opponent: createRuntime(makeSnapshot("B", {
-        offense: makeOffense("target", 0, 0, 20),
+        offense: flatOffense("target", 20),
         attributes: { fortitude: { value: 10, grade: 3, bonus: 0, testBonus: 0 } },
       })),
     };
@@ -104,6 +150,36 @@ describe("expectedManeuverValue", () => {
     expect(expectedManeuverValue(self, opponent, [{
       type: "contested", attacker: { ...fortitude, modifier: 30 }, defender: fortitude, onWin: [damage],
     }])).toBe(8);
+  });
+
+
+  it.each([-2, 2])("uses a test-only Fencing modifier of %i when estimating test outcomes", (fencingTest) => {
+    const { self, opponent } = combatants();
+    const fencing: TestSide = { pool: [{ anyOf: [{ group: "attributes", key: "fencing" }] }] };
+    const opposed: Effect = { type: "contested", attacker: fencing, defender: fencing, onWin: [damage] };
+    const save: Effect = { type: "save", pool: fencing, st: 2, who: "self", onFail: [damage] };
+    const opposedBefore = expectedManeuverValue(self, opponent, [opposed]);
+    const saveBefore = expectedManeuverValue(self, opponent, [save]);
+
+    const profile = statEffectToProfile({ type: "stat", mode: "self", duration: 1, fencingTest });
+    self.activeBuffs.push({ profile, remaining: 1 });
+
+    const difference = 8 * fencingTest / 20;
+    expect(expectedManeuverValue(self, opponent, [opposed])).toBeCloseTo(opposedBefore + difference);
+    expect(expectedManeuverValue(self, opponent, [save])).toBeCloseTo(saveBefore - difference);
+  });
+
+
+  it("keeps the general damage delta and scopes the physical delta to the recipient", () => {
+    const { self, opponent } = combatants();
+    const mage = createRuntime(makeSnapshot("M", { attackKind: "rangedMagic" }));
+    const buff: Effect = { type: "stat", mode: "self", duration: 1, damage: 1, physicalDamage: 2 };
+    const penalty: Effect = { type: "stat", mode: "target", duration: 1, damage: -1, physicalDamage: -2 };
+
+    expect(expectedManeuverValue(self, mage, [buff])).toBe(3);
+    expect(expectedManeuverValue(mage, self, [buff])).toBe(1);
+    expect(expectedManeuverValue(self, mage, [penalty])).toBe(1);
+    expect(expectedManeuverValue(mage, opponent, [penalty])).toBe(3);
   });
 
   it("values protection and vulnerability through the caster's matching buff profiles", () => {

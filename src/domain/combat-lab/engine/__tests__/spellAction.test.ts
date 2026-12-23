@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { makeSnapshot, makeOffense } from "@/domain/combat-lab/engine/__tests__/engineFixtures";
 import type { SnapshotSpell } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import { createRuntime } from "@/domain/combat-lab/engine/CombatState";
-import { availableSpells, recordAction, tickSpellCooldowns } from "@/domain/combat-lab/engine/actionEconomy";
+import { availableSpells, recordAction, endRoundLedger } from "@/domain/combat-lab/engine/actionEconomy";
 import { runCombat } from "@/domain/combat-lab/engine/runCombat";
 import { greedyDamagePolicy, basicAttackPolicy } from "@/domain/combat-lab/engine/ai/policy";
 
@@ -29,9 +29,9 @@ describe("spell action economy", () =>
 
     recordAction(rt, { kind: "spell", spell: spell({ cooldown: 0 }) });
     expect(rt.resources.essence).toBe(0);
-    expect(rt.attackedThisTurn).toBe(true);
+    expect(rt.actions).toContainEqual({ kind: "powerAttack" });
 
-    rt.attackedThisTurn = false; // new turn, but no essence left
+    endRoundLedger(rt); // new round, but no essence left
     expect(availableSpells(rt)).toHaveLength(0);
   });
 
@@ -43,12 +43,11 @@ describe("spell action economy", () =>
     expect(availableSpells(rt)).toHaveLength(1);
 
     recordAction(rt, { kind: "spell", spell: s });
-    rt.attackedThisTurn = false;
     expect(availableSpells(rt)).toHaveLength(0); // cooldown 2
 
-    tickSpellCooldowns(rt); // → 1
+    endRoundLedger(rt); // → 1
     expect(availableSpells(rt)).toHaveLength(0);
-    tickSpellCooldowns(rt); // → 0
+    endRoundLedger(rt); // → 0
     expect(availableSpells(rt)).toHaveLength(1);
   });
 

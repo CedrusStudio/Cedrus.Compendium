@@ -26,6 +26,7 @@ import MainCharacterButton from '@/application/personalization/MainCharacterButt
 import { createCharacterCopyHref } from '@/application/characters/add/characterCopyRoute';
 import CharacterBuffsView from '@/application/characters/buffs/CharacterBuffsView';
 import { applyActiveBuffProfile } from '@/domain/characters/buffs/applyBuffProfile';
+import { readWarriorPerks } from '@/domain/characters/combat/warriorPerks';
 import CharacterLoading from '@/application/characters/CharacterLoading';
 
 type CharacterViewProps = 
@@ -40,6 +41,8 @@ export default function CharacterView({ tab }: CharacterViewProps)
 {
   const { character, isPending } = useGetCharacterById();
   const [activeTab, setActiveTab] = useState<CharacterTabs>(tab ?? defaultTab);
+  // Start loading combat on first use and preserve the local fight across tab changes.
+  const [combatOpened, setCombatOpened] = useState(tab === "combat");
     const [selectedStanceId, setSelectedStanceId] = useState<string | undefined>(undefined);
     const [selectedStateId, setSelectedStateId] = useState<string | undefined>(undefined);
   const { deleteCharacter, isPending: isDeleting } = useDeleteCharacterById();
@@ -54,18 +57,24 @@ export default function CharacterView({ tab }: CharacterViewProps)
   if (isPending) return <CharacterLoading />;
   if (!character) return <NotFound subject={displayedText.character} />;
 
-    const effectiveCharacter = applyActiveBuffProfile(character);
+  const effectiveCharacter = applyActiveBuffProfile(character);
+  const warriorPerks = readWarriorPerks(character.perks);
 
   return (
     <div data-slot="character-layout" className='grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[20rem_minmax(0,1fr)]'>
 
         <aside aria-label="Statystyki postaci" className='hidden min-w-0 lg:block'>
-                        <StatisticsView character={effectiveCharacter} />
+                        <StatisticsView character={effectiveCharacter} greaterFencing={warriorPerks.greaterFencing} />
         </aside>
 
         <Tabs 
             value={activeTab}
-            onValueChange={v => { if (isCharacterTab(v)) startTransition(() => setActiveTab(v)); }}
+            onValueChange={v => {
+              if (isCharacterTab(v)) startTransition(() => {
+                if (v === "combat") setCombatOpened(true);
+                setActiveTab(v);
+              });
+            }}
             className='flex min-w-0 w-full max-w-full flex-col'
         >
             <div className='min-w-0 max-w-full'>
@@ -109,14 +118,15 @@ export default function CharacterView({ tab }: CharacterViewProps)
 
                     <DetailsView character={character} />
                     <div className="my-4 lg:hidden">
-                        <StatisticsView character={effectiveCharacter} />
+                        <StatisticsView character={effectiveCharacter} greaterFencing={warriorPerks.greaterFencing} />
                     </div>
                     
                 </TabsContent>
 
-                <TabsContent value="combat">
+                <TabsContent value="combat" forceMount={combatOpened || undefined} className="data-[state=inactive]:hidden">
                     <CombatView
-                      character={effectiveCharacter}
+                      character={character}
+                      weaponFocus={warriorPerks.weaponFocus}
                       selectedStanceId={selectedStanceId}
                       selectedStateId={selectedStateId}
                       onSelectedStanceIdChange={setSelectedStanceId}

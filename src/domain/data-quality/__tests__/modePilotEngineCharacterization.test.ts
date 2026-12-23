@@ -79,20 +79,24 @@ it("adds state damage to the offense, independently of Strength and the stance s
   expect(combined.frames.every(frame => frame.damage === -3 && frame.resistance === 8 && frame.buffs === 2)).toBe(true);
 });
 
-it("characterizes stance exit: old modifiers remain for this turn, then expire", () =>
+it.each([true, false])("replaces a stance before the first attack (opponent first %s)", opponentFirst =>
 {
-  const { frames, log } = fight({ stance: mode("Stance", 5), leaveStance: true });
-  expect(frames[0]).toEqual({ resistance: 8, damage: -5, buffs: 1, stance: "Neutral" });
-  expect(frames.slice(1).every(frame => frame.resistance === 0 && frame.damage === 0 && frame.buffs === 0)).toBe(true);
+  const { frames, log } = fight({ stance: mode("Stance", 5), leaveStance: true, opponentFirst });
+  expect(frames).toEqual(Array.from({ length: 4 }, () => ({ resistance: 0, damage: 0, buffs: 0, stance: "Neutral" })));
   const attacks = log.events.filter(event => event.kind === "attack" && event.actorId === "B");
-  expect(attacks.map(event => event.kind === "attack" ? event.resistance : null)).toEqual([8, 0, 0, 0]);
+  expect(attacks.map(event => event.kind === "attack" ? event.resistance : null)).toEqual([0, 0, 0, 0]);
 });
 
-it("characterizes initiative timing: initial bonuses wait for the wearer's own turn", () =>
+it.each([1, 2, 4, 6, 8, 11].map((resistance, index) => ({ resistance, grade: index + 1 })))("covers both initiatives with rank $grade from round start", ({ grade, resistance }) =>
 {
-  const { log } = fight({ stance: mode("Stance", 5), leaveStance: true, opponentFirst: true });
-  const incoming = log.events.filter(event => event.kind === "attack" && event.actorId === "B");
-  expect(incoming.map(event => event.kind === "attack" ? event.resistance : null)).toEqual([0, 8, 0, 0]);
+  for (const opponentFirst of [true, false])
+  {
+    const { log } = fight({ stance: mode("Stance", grade), opponentFirst });
+    const incoming = log.events.filter(event => event.kind === "attack" && event.actorId === "B");
+    expect(incoming.map(event => event.kind === "attack" ? event.dealt : null)).toEqual(Array(4).fill(30 - resistance));
+    const neutral = fight({ opponentFirst }).log.events.filter(event => event.kind === "attack" && event.actorId === "B");
+    expect(neutral.map(event => event.kind === "attack" ? event.dealt : null)).toEqual(Array(4).fill(30));
+  }
 });
 
 it("characterizes damage scope: a direct damage effect does not receive the offense-stat bonus", () =>

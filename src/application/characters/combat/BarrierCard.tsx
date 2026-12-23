@@ -13,13 +13,21 @@ import { DispatchSetInput, setIf } from '@/common/global/resolveSetState';
 type BarrierCardProps = 
 {
   health: Health;
+  barrierIncrease?: number;
+  onBarrierIncreaseChange?: React.Dispatch<React.SetStateAction<number>>;
+  damageTaken?: number;
+  onDamageTakenChange?: React.Dispatch<React.SetStateAction<number>>;
 };
 
 export default function BarrierCard(input: BarrierCardProps)
 {
-  const [barrierIncrease, setBarrierIncrease] = useState<number>(0);
+  const [localIncrease, setLocalIncrease] = useState<number>(0);
+  const barrierIncrease = input.barrierIncrease ?? localIncrease;
+  const setBarrierIncrease = input.onBarrierIncreaseChange ?? setLocalIncrease;
   const [barrierIncreaseChangeAmount, setBarrierIncreaseChangeAmount] = useState<number>(1);
-  const [damageTaken, setDamageTaken] = useState<number>(0);
+  const [localDamage, setLocalDamage] = useState<number>(0);
+  const damageTaken = input.damageTaken ?? localDamage;
+  const setDamageTaken = input.onDamageTakenChange ?? setLocalDamage;
   const [damageTakenChangeAmount, setDamageTakenChangeAmount] = useState<number>(1);
 
   function setBarrierIncreaseIfPositive(dispatchInput: DispatchSetInput<number>) 
@@ -37,7 +45,7 @@ export default function BarrierCard(input: BarrierCardProps)
 
       <div className='flex flex-row place-content-center place-items-center'>
 
-          <Field value={input.health.barrier + barrierIncrease - damageTaken} className='gap-x-0' valueClassName='mx-2'>
+          <Field value={Math.max(0, input.health.barrier + barrierIncrease - damageTaken)} className='gap-x-0' valueClassName='mx-2'>
             <Field.Value />
             <Field.Info>
               <CurrentBarrierInfoContent totalBarrier={input.health.barrier} damageTaken={damageTaken} barrierIncrease={barrierIncrease} />

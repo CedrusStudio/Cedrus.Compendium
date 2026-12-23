@@ -2,8 +2,8 @@
  * Synergy Analyzer: how much each element of a build contributes to winning,
  * by ablation — run the full build, then re-run with one element removed and
  * measure the drop in win rate against a fixed opponent. A large positive
- * contribution = the element is pulling its weight; near zero (or negative) =
- * a candidate to cut or rework.
+ * contribution describes this duel and policy. Missing models are reported
+ * separately and receive no numeric contribution.
  *
  * Ablates MANEUVERS, SPELLS and the active STANCE/STATE — everything the picker
  * lets you choose per run. Talents/buff profiles are baked into the snapshot's
@@ -13,6 +13,8 @@
  * Pure domain, built on `runSimulation`; deterministic.
  */
 
+import { maneuverOmission, modeOmission, ruleNotes } from "../engine/ruleCoverage";
+import type { RuleNote } from "@/domain/characters/combat/complexRules";
 import type { CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { ActionPolicy } from "@/domain/combat-lab/engine/ai/policy";
 import { duelParticipants } from "@/domain/combat-lab/engine/participants";
@@ -32,6 +34,8 @@ export type SynergyReport =
 {
   baselineWinRate: number;
   elements: SynergyElement[];
+  subjectNotes: RuleNote[];
+  opponentNotes: RuleNote[];
   count: number;
 };
 
@@ -45,7 +49,7 @@ export type SynergyOptions =
 };
 
 /**
- * `onProgress(done, total)` fires after each run (total = maneuvers + 1 baseline).
+ * Progress covers the baseline and only elements with an executable model.
  */
 export function computeSynergy(
   subject: CombatantSnapshot,
@@ -55,19 +59,20 @@ export function computeSynergy(
 ): SynergyReport
 {
   ({ a: subject, b: opponent } = duelParticipants(subject, opponent));
+  const maneuvers = subject.maneuvers.filter(m => !maneuverOmission(m, subject));
   const modes = ([["stance", subject.stance], ["state", subject.state]] as const)
-    .filter((entry): entry is readonly ["stance" | "state", NonNullable<CombatantSnapshot["stance"]>] => entry[1] !== undefined);
+    .filter((entry): entry is readonly ["stance" | "state", NonNullable<CombatantSnapshot["stance"]>] => entry[1] !== undefined && !modeOmission(entry[1]));
 
-  const total = subject.maneuvers.length + subject.spells.length + modes.length + 1;
+  const total = maneuvers.length + subject.spells.length + modes.length + 1;
   let done = 0;
 
   const baselineWinRate = subjectWinRate(subject, opponent, options);
   done += 1;
   onProgress?.(done, total);
 
-  const elements: SynergyElement[] = subject.maneuvers.map((maneuver, index) =>
+  const elements: SynergyElement[] = maneuvers.map(maneuver =>
   {
-    const without: CombatantSnapshot = { ...subject, maneuvers: subject.maneuvers.filter((_, k) => k !== index) };
+    const without: CombatantSnapshot = { ...subject, maneuvers: subject.maneuvers.filter(m => m !== maneuver) };
     const withoutWinRate = subjectWinRate(without, opponent, options);
     done += 1;
     onProgress?.(done, total);
@@ -85,12 +90,13 @@ export function computeSynergy(
     elements.push({ id: spell.id, name: spell.name, withoutWinRate, contribution: baselineWinRate - withoutWinRate });
   }
 
-  // Ablate the stance and the state: they are picked per run exactly like the
-  // rest of the build, and a stance that contributes nothing is worth knowing
-  // about — the whole point of authoring their effects.
+  // Remove a stance from the switch list too, otherwise a policy can restore it immediately.
   for (const [slot, mode] of modes)
   {
-    const without: CombatantSnapshot = { ...subject, [slot]: undefined };
+    const without: CombatantSnapshot = {
+      ...subject, [slot]: undefined,
+      stanceOptions: slot === "stance" ? subject.stanceOptions?.filter(s => s.name !== mode.name) : subject.stanceOptions,
+    };
     const withoutWinRate = subjectWinRate(without, opponent, options);
     done += 1;
     onProgress?.(done, total);
@@ -103,7 +109,7 @@ export function computeSynergy(
   }
 
   elements.sort((a, b) => b.contribution - a.contribution || a.name.localeCompare(b.name));
-  return { baselineWinRate, elements, count: options.count };
+  return { baselineWinRate, elements, count: options.count, subjectNotes: ruleNotes(subject, opponent), opponentNotes: ruleNotes(opponent, subject) };
 }
 
 function subjectWinRate(subject: CombatantSnapshot, opponent: CombatantSnapshot, options: SynergyOptions): number

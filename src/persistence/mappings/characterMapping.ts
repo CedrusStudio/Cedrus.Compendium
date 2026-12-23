@@ -22,12 +22,15 @@ import { CopyCreateCharacterDto } from '@/persistence/schemas/characters/copyCha
 import { toRace } from '@/persistence/mappings/raceMapping';
 import { BuffsDto } from '@/persistence/schemas/characters/buffs/buffsSchema';
 import { membershipSnapshot, referencedPowerSpecifications } from '@/domain/characters/characterMembership';
+import { summarizeDuelMembership } from '@/persistence/mappings/duelMembership';
 
-export type CharacterWithRelations = Prisma.CharacterGetPayload<{ include: CharacterIncludeAllRelations }>;
+export type CharacterWithRelations = Prisma.CharacterGetPayload<{ include: CharacterIncludeAllRelations }>
+  & Pick<Character, 'duelMembership'>;
 export type CharacterWithoutRelations = Prisma.CharacterGetPayload<null>;
 
 export function toCharacter(characterPersistenceModel: CharacterWithRelations): Character
 {
+  const duelMembership = characterPersistenceModel.duelMembership ?? summarizeDuelMembership(characterPersistenceModel);
   return {
     ...toEntity(characterPersistenceModel),
     shortName: characterPersistenceModel.shortName,
@@ -35,6 +38,7 @@ export function toCharacter(characterPersistenceModel: CharacterWithRelations): 
     tags: characterPersistenceModel.tags,
     apiKeys: characterPersistenceModel.apiKeys,
     membershipSnapshot: membershipSnapshot(characterPersistenceModel),
+    ...(duelMembership && { duelMembership }),
     race: characterPersistenceModel.race ? toRace(characterPersistenceModel.race) : undefined,
 
     characteristics: characterPersistenceModel.characteristics,

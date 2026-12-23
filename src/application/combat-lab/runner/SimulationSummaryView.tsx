@@ -42,7 +42,7 @@ export function SimulationSummaryView({ summary, nameA, nameB, idA, idB }: Simul
         <Stat label="Najczęstszy manewr" value={summary.mostUsedManeuver ?? "—"} />
       </CardContent>
       <CardContent>
-        <OutcomeBreakdown summary={summary} />
+        <OutcomeBreakdown summary={summary} sides={[{ id: idA, name: nameA }, { id: idB, name: nameB }]} />
         {hasDistinctSides && <ManeuverBreakdown uses={summary.maneuverUses} />}
       </CardContent>
     </Card>

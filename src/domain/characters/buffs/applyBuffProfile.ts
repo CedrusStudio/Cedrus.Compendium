@@ -25,21 +25,25 @@ export function getActiveOtherModifierProfiles(character: Character): BuffProfil
   return resolveActiveProfiles(character.otherModifierProfiles, character.activeOtherModifierProfileIds);
 }
 
+export type ActiveModifierProfile = {
+  source: "buff" | "stance" | "state" | "other";
+  profile: BuffProfile;
+};
+
+export function getActiveModifierProfiles(character: Character): ActiveModifierProfile[]
+{
+  const active: ActiveModifierProfile[] = [
+    ...getActiveBuffProfiles(character).map(profile => ({ source: "buff" as const, profile })),
+    ...getActiveStanceModifierProfiles(character).map(profile => ({ source: "stance" as const, profile })),
+    ...getActiveStateModifierProfiles(character).map(profile => ({ source: "state" as const, profile })),
+    ...getActiveOtherModifierProfiles(character).map(profile => ({ source: "other" as const, profile })),
+  ];
+  return [...new Map(active.map(entry => [entry.profile.id, entry])).values()];
+}
+
 export function applyActiveBuffProfile(character: Character): Character
 {
-  const activeProfiles = dedupeProfilesById([
-    ...getActiveBuffProfiles(character),
-    ...getActiveStanceModifierProfiles(character),
-    ...getActiveStateModifierProfiles(character),
-    ...getActiveOtherModifierProfiles(character),
-  ]);
-
-  if (activeProfiles.length === 0)
-  {
-    return character;
-  }
-
-  return applyBuffProfiles(character, activeProfiles);
+  return applyBuffProfiles(character, getActiveModifierProfiles(character).map(entry => entry.profile));
 }
 
 export function applyBuffProfiles(character: Character, buffProfiles: BuffProfile[]): Character
@@ -172,9 +176,4 @@ function resolveActiveProfiles(profiles: BuffProfile[], activeProfileIds: string
   }
 
   return profiles.filter(profile => activeProfileIds.includes(profile.id));
-}
-
-function dedupeProfilesById(profiles: BuffProfile[]): BuffProfile[]
-{
-  return [...new Map(profiles.map(profile => [profile.id, profile])).values()];
 }

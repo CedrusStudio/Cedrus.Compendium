@@ -1,6 +1,6 @@
 import { Character } from "@/domain/characters/Character";
 import { Power, PowerSpecification } from "@/domain/characters/combat/Power";
-import { toCriticalRangeString, toOffenseString } from "@/domain/characters/combat/Offense";
+import { toCriticalRangeString, toDamageOffenseString, toOffenseString } from "@/domain/characters/combat/Offense";
 import { usePowerRolls } from '@/application/characters/combat/usePowerRolls';
 import { displayedText } from "@/common/translations";
 import { useState, Activity, SetStateAction, Dispatch } from "react";
@@ -66,7 +66,7 @@ export default function CharacterPowersBattleView({ character, initiallyHideAdva
   if (!offense) return null;
 
   const attackString = toOffenseString(offense.spellOffense);
-  const damageString = toOffenseString(offense.spellDamage, true);
+  const damageString = toDamageOffenseString(offense.spellDamage, true);
   const criticalString = `${toCriticalRangeString(offense.spellOffense)}, ${offense.spellOffense.critical.power >= 0 ? "+" : ""}${offense.spellOffense.critical.power}`;
 
   const simpleCombat = (

@@ -15,6 +15,10 @@ import { Badge } from '@/ui/badge';
 type HealthCardProps = 
 {
   health: Health;
+  healthIncrease?: number;
+  onHealthIncreaseChange?: React.Dispatch<React.SetStateAction<number>>;
+  damageTaken?: number;
+  onDamageTakenChange?: React.Dispatch<React.SetStateAction<number>>;
   constitution: Statistic;
   fortitude: Statistic;
 };
@@ -22,9 +26,13 @@ type HealthCardProps =
 export default function HealthCard(input: HealthCardProps)
 {
   const totalHealth = calculateTotalHealth(input.health, input.constitution, input.fortitude);
-  const [healthIncrease, setHealthIncrease] = useState<number>(0);
+  const [localIncrease, setLocalIncrease] = useState<number>(0);
+  const healthIncrease = input.healthIncrease ?? localIncrease;
+  const setHealthIncrease = input.onHealthIncreaseChange ?? setLocalIncrease;
   const [healthIncreaseChangeAmount, setHealthIncreaseChangeAmount] = useState<number>(1);
-  const [damageTaken, setDamageTaken] = useState<number>(0);
+  const [localDamage, setLocalDamage] = useState<number>(0);
+  const damageTaken = input.damageTaken ?? localDamage;
+  const setDamageTaken = input.onDamageTakenChange ?? setLocalDamage;
   const [damageTakenChangeAmount, setDamageTakenChangeAmount] = useState<number>(1);
 
   function setHealthIncreaseIfPositive(dispatchInput: DispatchSetInput<number>) 

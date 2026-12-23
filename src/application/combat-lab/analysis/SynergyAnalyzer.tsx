@@ -3,13 +3,13 @@
 /**
  * Synergy Analyzer UI: pick a subject build + an opponent, run the ablation in a
  * worker, and see each maneuver's contribution to the subject's win rate
- * (baseline − without). Positive = pulling its weight; near zero / negative =
- * candidate to cut.
+ * (baseline − without). Unmodeled entries remain outside the ranking.
  */
 
 import { useState } from "react";
 import { toast } from "sonner";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, ReferenceLine } from "recharts";
+import { CoverageList } from "../report/RuleCoverage";
 import { CombatantPicker } from "@/application/combat-lab/builder/CombatantPicker";
 import { buildSnapshotFromSelection, type CombatantSelection } from "@/application/combat-lab/builder/combatantSelection";
 import { useCharacterById } from "@/application/combat-lab/hooks/useCharacterById";
@@ -19,18 +19,15 @@ import { Button } from "@/common/components/ui/button";
 import { Input } from "@/common/components/ui/input";
 import { Label } from "@/common/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/common/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/common/components/ui/select";
-
-type PolicyName = "value" | "greedyDamage" | "basicAttack";
-const POLICY_LABELS: Record<PolicyName, string> = { value: "Wartościująca", greedyDamage: "Zachłanna", basicAttack: "Podstawowy atak" };
+import { PolicySelect } from "@/application/combat-lab/builder/PolicySelect";
 
 export function SynergyAnalyzer()
 {
   const [subjectSel, setSubjectSel] = useState<CombatantSelection | null>(null);
   const [opponentSel, setOpponentSel] = useState<CombatantSelection | null>(null);
   const [count, setCount] = useState(500);
-  const [subjectPolicy, setSubjectPolicy] = useState<PolicyName>("value");
-  const [opponentPolicy, setOpponentPolicy] = useState<PolicyName>("value");
+  const [subjectPolicy, setSubjectPolicy] = useState("value");
+  const [opponentPolicy, setOpponentPolicy] = useState("value");
 
   const { character: subjectChar } = useCharacterById(subjectSel?.characterId);
   const { character: opponentChar } = useCharacterById(opponentSel?.characterId);
@@ -87,12 +84,14 @@ export function SynergyAnalyzer()
 
       {report && (
         <>
+          <CoverageList notes={report.subjectNotes} title="Zakres symulacji · badana postać" />
+          <CoverageList notes={report.opponentNotes} title="Zakres symulacji · przeciwnik" />
           <Card>
-            <CardHeader><CardTitle className="text-base">Wkład manewrów w Win Rate (pkt proc.)</CardTitle></CardHeader>
+            <CardHeader><CardTitle className="text-base">Wpływ na odsetek zwycięstw (pkt proc.)</CardTitle></CardHeader>
             <CardContent>
               <p className="mb-2 text-sm text-muted-foreground">Bazowy Win Rate: {(report.baselineWinRate * 100).toFixed(1)}% ({report.count} walk / wariant)</p>
               {chartData.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Badana postać nie ma manewrów do analizy.</p>
+                <p className="text-sm text-muted-foreground">Brak elementów z działającym modelem do porównania.</p>
               ) : (
                 <ResponsiveContainer width="100%" height={260}>
                   <BarChart data={chartData} margin={{ top: 8, right: 8, bottom: 8, left: 0 }}>
@@ -115,7 +114,7 @@ export function SynergyAnalyzer()
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b text-left text-xs text-muted-foreground">
-                      <th className="p-2">Manewr</th>
+                      <th className="p-2">Element</th>
                       <th className="p-2 text-right">Wkład (pp)</th>
                       <th className="p-2 text-right">Win Rate bez niego</th>
                     </tr>
@@ -135,21 +134,6 @@ export function SynergyAnalyzer()
           )}
         </>
       )}
-    </div>
-  );
-}
-
-function PolicySelect({ label, value, onChange }: { label: string; value: PolicyName; onChange: (v: PolicyName) => void })
-{
-  return (
-    <div className="flex flex-col gap-1">
-      <Label className="text-xs text-muted-foreground">{label}</Label>
-      <Select value={value} onValueChange={v => onChange(v as PolicyName)}>
-        <SelectTrigger className="w-48"><SelectValue /></SelectTrigger>
-        <SelectContent>
-          {(Object.keys(POLICY_LABELS) as PolicyName[]).map(p => <SelectItem key={p} value={p}>{POLICY_LABELS[p]}</SelectItem>)}
-        </SelectContent>
-      </Select>
     </div>
   );
 }

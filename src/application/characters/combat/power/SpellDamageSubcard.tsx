@@ -1,4 +1,4 @@
-import { toOffenseString } from '@/domain/characters/combat/Offense';
+import { toDamageOffenseString } from '@/domain/characters/combat/Offense';
 import { SpellDamage } from '@/domain/characters/combat/Power';
 import { Badge } from '@/ui/badge';
 import VerticalChangeButtons from '@/common/components/buttons/VerticalChangeButtons';
@@ -22,7 +22,7 @@ type SpellDamageSubcardProps =
 export default function SpellDamageSubcard(input: SpellDamageSubcardProps)
 {
   return (
-    <Subcard name={input.name} className='min-w-50' callback={input.resetCallback} childrenInfo={<span>{toOffenseString(input.baseSpellDamage)}</span> } > 
+    <Subcard name={input.name} className='min-w-50' callback={input.resetCallback} childrenInfo={<span>{toDamageOffenseString(input.baseSpellDamage)}</span> } >
       <SpellDamageView 
         spellDamage={input.spellDamage} 
         rolls={input.rolls} 
@@ -66,7 +66,7 @@ function SpellDamageView({ spellDamage, rolls, onReroll, setAmount, setGrade, se
       <div className='flex place-items-center'>
         <VerticalChangeButtons setValue={setAmount} />
           <Badge className="h-5 min-w-5 rounded-full px-1 font-mono tabular-nums bg-green-500">
-            {toOffenseString(spellDamage)}
+            {toDamageOffenseString(spellDamage)}
           </Badge>
         <VerticalChangeButtons setValue={setGrade} />
         <VerticalChangeButtons setValue={setBonus} />

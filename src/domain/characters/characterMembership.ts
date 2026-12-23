@@ -34,6 +34,18 @@ export type CharacterMembershipSnapshot = EquipmentMembership & {
 export const membershipKinds = ['maneuvers', 'perks', 'stances', 'states'] as const;
 export type MembershipKind = typeof membershipKinds[number];
 
+/** Read-only counts computed while the direct IDs and loaded catalog rows are available. */
+export type DuelMembership = Partial<Record<MembershipKind, {
+  resolved: number;
+  unresolved: number;
+  /** Extra occurrences of an identical ID on the character card. */
+  duplicates: number;
+  reverseChecked: number;
+  directWithoutReverse: number;
+  /** Loaded catalog rows that are missing from the card's direct links. */
+  outsideDirect: number;
+}>>;
+
 export const compendiumMembershipKinds = [...membershipKinds, ...equipmentKinds] as const;
 export type CompendiumMembershipKind = typeof compendiumMembershipKinds[number];
 

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { effectsAuthoringSchema } from "@/domain/combat-lab/effects/effectAuthoringSchema";
 
 export const DATA_CHANGE_BATCH_LIMIT = 20;
-export const contentCollections = ["Maneuver", "Stance", "State"] as const;
+export const contentCollections = ["Maneuver", "Stance", "State", "Perk"] as const;
 export type ContentCollection = typeof contentCollections[number];
 const hashSchema = z.string().regex(/^[a-f0-9]{64}$/);
 const revisionSchema = z.string().regex(/^[a-f0-9]{40}$/);
@@ -25,6 +25,11 @@ const proposalSchema = z.strictObject({
   simulatable: z.boolean().nullable().optional(),
   unsupportedReason: z.string().max(500).nullable().optional(),
 }).refine(value => Object.keys(value).length > 0, "A nonempty proposed patch is required.");
+
+export function isDescriptionOnlyPatch(patch: z.infer<typeof proposalSchema>): patch is { description: string }
+{
+  return Object.keys(patch).length === 1 && typeof patch.description === "string" && Object.hasOwn(patch, "description");
+}
 
 const approvalSchema = z.strictObject({
   reviewer: z.string(),
@@ -157,7 +162,13 @@ export function prepareDataChangeSet(input: unknown): PreparedChangeSet
     if (contentHash({ content: row.before, context: row.context }) !== row.expectedHash) block("Expected hash does not match the reviewed before values.");
 
     const patch = { ...row.proposed };
-    if (row.changeKind === "editorial")
+    if (row.collection === "Perk")
+    {
+      if (row.changeKind !== "editorial" || row.reviewState !== "ready") block("Perk changes require a ready editorial review.");
+      if (!isDescriptionOnlyPatch(patch) || !patch.description.trim()) block("Perk changes require a description-only patch with nonblank text.");
+      if (row.before.effects !== null || row.before.simulatable !== null || row.before.unsupportedReason !== null) block("Perk does not support simulation fields.");
+    }
+    else if (row.changeKind === "editorial")
     {
       if (Object.keys(patch).some(key => key !== "description")) block("Editorial changes may only update description.");
       if (row.reviewState !== "ready") block("Editorial changes require ready state.");

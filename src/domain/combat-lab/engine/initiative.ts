@@ -19,6 +19,19 @@ export function orderDuel(a: CombatantRuntime, b: CombatantRuntime, rng: Rng, lo
 {
   a.initiativeRoll = roll(a, rng);
   b.initiativeRoll = roll(b, rng);
+  return orderByInitiative(a, b, rng, log);
+}
+
+export function standUp(actor: CombatantRuntime, rng: Rng, log: CombatLogBuilder): void
+{
+  actor.prone = false;
+  actor.initiativeRoll = roll(actor, rng);
+  log.push({ kind: "standUp", actorId: actor.snapshot.id, initiative: actor.initiativeRoll });
+}
+
+/** Re-evaluate only the order after getting up. The standing opponent keeps the original roll. */
+export function orderByInitiative(a: CombatantRuntime, b: CombatantRuntime, rng: Rng, log: CombatLogBuilder): CombatantRuntime[]
+{
   let left = a.initiativeRoll;
   let right = b.initiativeRoll;
   const rollsA: number[] = [];

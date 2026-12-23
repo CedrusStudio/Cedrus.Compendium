@@ -3,6 +3,8 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import type { Defense } from '@/domain/characters/combat/Defense';
+import { createDefaultBuffProfile } from '@/domain/characters/buffs/BuffProfile';
+import { applyDefenseBuff } from '@/domain/characters/buffs/applyBuffProfile';
 
 const selectOneOfSpy = vi.fn();
 
@@ -127,6 +129,82 @@ function createDefense(overrides: Partial<Defense> = {}): Defense
 }
 
 describe('DefenseCard', () => {
+  it('applies P15 through a shared pool and spends fresh protection next round', async () => {
+    const user = userEvent.setup();
+    const onApplyDamage = vi.fn();
+    const defenses = [createDefense({ resistance: 0, protection: 12, block: 0, parry: 0, dodge: 0, bonus: 0 })];
+    const { rerender } = render(<DefenseCard defenses={defenses} round={1} onApplyDamage={onApplyDamage} />);
+    const damage = screen.getByRole('spinbutton', { name: 'Obrażenia przed redukcją' });
+    const apply = screen.getByRole('button', { name: 'Rozlicz trafienie' });
+
+    await user.clear(damage);
+    await user.type(damage, '10');
+    await user.click(apply);
+    await user.clear(damage);
+    await user.type(damage, '21');
+    await user.click(apply);
+    expect(onApplyDamage.mock.calls).toEqual([[0, false], [19, false]]);
+
+    rerender(<DefenseCard defenses={defenses} round={2} onApplyDamage={onApplyDamage} />);
+    await user.click(apply);
+    expect(onApplyDamage).toHaveBeenLastCalledWith(9, false);
+  });
+
+  it('applies the critical bonus cap and status changes with the current round pool', async () => {
+    const user = userEvent.setup();
+    const onApplyDamage = vi.fn();
+    const defenses = [createDefense({ resistance: 0, protection: 0, block: 0, parry: 7, dodge: 0, bonus: 0 })];
+    const { rerender } = render(<DefenseCard defenses={defenses} round={1} staggered onApplyDamage={onApplyDamage} />);
+    await user.click(screen.getByText('Redukcja obrażeń krytycznych'));
+    for (const [label, amount] of [
+      ['Obrażenia przed redukcją', '10'],
+      ['Premia z krytyków wliczona w obrażenia', '2'],
+      ['Redukcja krytyków', '3'],
+    ])
+    {
+      const field = screen.getByRole('spinbutton', { name: label });
+      await user.clear(field);
+      await user.type(field, amount);
+    }
+    const apply = screen.getByRole('button', { name: 'Rozlicz trafienie' });
+    await user.click(apply);
+    expect(onApplyDamage).toHaveBeenLastCalledWith(5, false);
+
+    rerender(<DefenseCard defenses={defenses} round={1} disabledGuards onApplyDamage={onApplyDamage} />);
+    await user.click(apply);
+    expect(onApplyDamage).toHaveBeenLastCalledWith(10, false);
+
+    rerender(<DefenseCard defenses={defenses} round={1} onApplyDamage={onApplyDamage} />);
+    await user.click(apply);
+    expect(onApplyDamage).toHaveBeenLastCalledWith(6, false);
+  });
+
+  it('shows the saved defense, its stance modifier and the actual incoming-hit spending', async () => {
+    const user = userEvent.setup();
+    const base = createDefense({ resistance: 2, parry: 3, protection: 0, block: 0, dodge: 0, bonus: 0 });
+    const modifier = createDefaultBuffProfile();
+    modifier.defense.parry = 2;
+    modifier.defense.resistance = 1;
+    modifier.defense.bonus = 1;
+    render(<DefenseCard
+      baseDefenses={[base]}
+      defenses={[applyDefenseBuff(base, modifier.defense)]}
+      profileSources={[{ profile: modifier, label: 'Postawa Wojmistrza 1', lifetime: 'do zmiany postawy' }]}
+      round={1}
+    />);
+
+    await user.click(screen.getByText('Rozbicie obrony'));
+    expect(screen.getByText(/Profil zapisany .*odporność 2.*parowanie 3/)).toBeVisible();
+    expect(screen.getByText(/Postawa Wojmistrza 1 · parowanie \+2 · premia ogólna \+1 · odporność \+1/)).toBeVisible();
+
+    const raw = screen.getByRole('spinbutton', { name: 'Obrażenia przed redukcją' });
+    await user.clear(raw);
+    await user.type(raw, '12');
+    await user.click(screen.getByRole('button', { name: 'Rozlicz trafienie' }));
+    expect(screen.getByRole('status')).toHaveTextContent('Wejściowe 12 − redukcja krytyków 0 − odporność 3 − redukcja 6 (parowanie 5) = 3');
+    expect(screen.getByText(/dostępna redukcja 0/)).toBeVisible();
+  });
+
   it('renders nothing when there are no defenses', () => {
     const { container } = render(<DefenseCard defenses={[]} />);
 

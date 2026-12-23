@@ -6,11 +6,13 @@
  * mobility) plus a ranking table. Static + instant — no simulation needed.
  */
 
+import { DesignerPanel, type DesignerRoster } from "./designer/DesignerPanel";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { X } from "lucide-react";
 import { RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Legend, Tooltip, ResponsiveContainer } from "recharts";
 import { CombatantPicker } from "@/application/combat-lab/builder/CombatantPicker";
+import { captureRoster } from "./designer/roster";
 import { buildSnapshotFromSelection, type CombatantSelection } from "@/application/combat-lab/builder/combatantSelection";
 import { useCharactersByIds } from "@/application/combat-lab/hooks/useCharactersByIds";
 import { computeBalanceReport, BALANCE_DIMENSIONS, type BalanceDimension } from "@/domain/combat-lab/analysis/balance";
@@ -30,6 +32,7 @@ const COLORS = ["#3b82f6", "#ef4444", "#10b981", "#a855f7", "#f59e0b", "#06b6d4"
 
 export function BalanceAnalyzer()
 {
+  const [designer, setDesigner] = useState<DesignerRoster>();
   const [roster, setRoster] = useState<CombatantSelection[]>([]);
   const [draft, setDraft] = useState<CombatantSelection | null>(null);
 
@@ -54,15 +57,16 @@ export function BalanceAnalyzer()
     });
   }, [report]);
 
-  const addDraft = () =>
+  if (designer) return <DesignerPanel roster={designer} onBack={() => setDesigner(undefined)} />;
+
+  const addDraft = (selection: CombatantSelection) =>
   {
-    if (!draft) return;
-    if (roster.some(r => r.characterId === draft.characterId))
+    if (roster.some(r => r.characterId === selection.characterId))
     {
       toast.error("Ta postać jest już w rosterze.");
       return;
     }
-    setRoster(prev => [...prev, draft]);
+    setRoster(prev => [...prev, selection]);
     setDraft(null);
   };
 
@@ -85,10 +89,13 @@ export function BalanceAnalyzer()
               ))}
             </ul>
           )}
-          <div className="flex flex-wrap items-start gap-3">
-            <CombatantPicker title="Dodaj postać" value={draft} onChange={setDraft} />
-            <Button variant="outline" disabled={!draft} onClick={addDraft} className="mt-8">Dodaj do rosteru</Button>
-          </div>
+          <CombatantPicker title="Dodaj postać" value={draft} onChange={setDraft}
+            addAction={{ label: "Dodaj do rosteru", onAdd: addDraft }} />
+          {allLoaded && roster.length > 1 && <Button variant="outline" className="w-fit max-w-full" onClick={() =>
+            setDesigner({
+              source: "roster", ...captureRoster(roster, byId),
+              count: 128, policy: "balanced",
+            })}>Porównaj w Projektancie</Button>}
         </CardContent>
       </Card>
 

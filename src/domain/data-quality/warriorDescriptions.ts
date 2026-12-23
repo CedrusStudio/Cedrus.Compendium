@@ -111,6 +111,21 @@ export function reviewDescription(input: DescriptionInput): {
   const changes: string[] = [];
   // Compare a normalized view to tolerate export spacing. Keep unmatched source intact.
   const source = input.description.trim().replace(/\s+/g, " ");
+  // Owner-reviewed W3 scope applies to these ranks only. Preserve the generic
+  // review questions for any other family or changed source wording.
+  if (input.kind === "Perk" && Number.isInteger(input.grade) && input.grade > 0)
+  {
+    if (input.name === "Większy Fechtunek" && input.grade <= 12 && source === `Bazowy Fechtunek +${input.grade}.`)
+      return { proposal, changes, questions: [], effectNotes: [] };
+    if (input.name === "Skupienie na Broni" && input.grade <= 3 && source === `+${input.grade} dmg/kość broni.`)
+    {
+      return {
+        proposal: `Obrażenia +${input.grade} za każdą rzuconą kość broni w ataku fizycznym. Liczą się obie bronie, także dystansowe, oraz kości widmowe. Premia nie obejmuje dodatkowych kości obrażeń ani zaklęć.`,
+        changes: ["Rozwinięto skrót i podano zakres kości potwierdzony przez właściciela zasad."],
+        questions: [], effectNotes: [],
+      };
+    }
+  }
   const rewrite = rewrites.find(({ source: pattern }) => pattern.test(source));
   if (rewrite)
   {

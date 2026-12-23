@@ -173,9 +173,31 @@ test('M03 validation, rejected draft and single successful retry at a short heig
   })).toBe(true);
   await page.screenshot({ path: testInfo.outputPath('rejected-draft.png') });
   await expect(description).toHaveValue(text);
-  const response = page.waitForResponse(item => item.url().endsWith('/details') && item.ok());
-  await save.click();
-  await response;
+  const editorUrl = new URL(page.url());
+  // Reloading during the post-save refresh can trigger a competing Next.js navigation.
+  const [saveResponse, refreshResponse] = await Promise.all([
+    page.waitForResponse(response =>
+      new URL(response.url()).pathname === `/api/characters/${characterId}/details`
+      && response.request().method() === 'PUT'),
+    page.waitForResponse(response => {
+      const request = response.request();
+      const url = new URL(request.url());
+      const headers = request.headers();
+      return url.origin === editorUrl.origin
+        && url.pathname === editorUrl.pathname
+        && url.searchParams.get('tab') === editorUrl.searchParams.get('tab')
+        && headers.rsc === '1'
+        && !headers['next-router-prefetch']
+        && !headers['next-router-segment-prefetch'];
+    }),
+    save.click(),
+  ]);
+  expect(saveResponse.status()).toBe(200);
+  expect(refreshResponse.status()).toBe(200);
+  // Chromium may stop consuming the RSC stream after the shell (ERR_ABORTED).
+  // WebKit needs the completed response before starting the hard navigation.
+  if (browserName === 'webkit') expect(await refreshResponse.finished()).toBeNull();
+  await expect(save).toBeEnabled();
   await page.reload();
   await expect(description).toHaveValue(text);
   expect(requests).toEqual(['PUT', 'PUT']);

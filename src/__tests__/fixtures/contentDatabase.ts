@@ -1,10 +1,11 @@
 import type { ContentDatabase, ContentStore } from "@/application/data-quality/dataChangeService";
+import type { ContentCollection } from "@/domain/data-quality/dataChangeSet";
 import { reviewRecords } from "./dataChangeSet";
 
 /** Models transaction rollback only. Real MongoDB race acceptance is separate. */
-export function memoryContentDatabase(initial = reviewRecords())
+export function memoryContentDatabase(initial = reviewRecords(), collection: ContentCollection = "Maneuver")
 {
-  const records = new Map(initial.map(record => [`Maneuver/${record.id}`, structuredClone(record)]));
+  const records = new Map(initial.map(record => [`${collection}/${record.id}`, structuredClone(record)]));
   const writes: { key: string; patch: unknown }[] = [];
   let transactions = 0;
   let failAtWrite = 0;

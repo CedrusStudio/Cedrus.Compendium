@@ -32,6 +32,7 @@ node scripts/run-e2e.mjs --project=phone-320 --grep "mobile search"
 - Karta i wszystkie formularze edycji, zachowanie wartości po resize, wybór postaci i przypisanie/odpięcie atutu, tworzenie z propozycji AI.
 - Zapis danych postaci i odczyt po odświeżeniu; ponowienie po błędzie przypisania, zachowanie wyboru postaci i filtra „Tylko posiadane” po odświeżeniu. Dane testowe spełniają reguły tagów formularza (małe litery, bez spacji).
 - Filtry z szybkimi tagami: na telefonie po przewinięciu nagłówek znika z widoku. Dodatkowo popover kategorii i akcja „tylko” bez hover.
+- [Kontrola profili S2](warrior-s2.spec.ts) sprawdza wybór strzału, tarczy i ciężkiej zbroi oraz przeniesienie deklaracji do Projektanta. [Przewodnik](../docs/warrior-profiles.md) opisuje znaczenie ostrzeżeń.
 - Wszystkie dostępne widoki Combat Lab. Test po nawigacji czeka na wbudowane pozycje i otwiera każdą wykrytą pozycję. Osobne scenariusze obejmują prawdziwy worker symulacji, zapis wyniku i raport, a także panel długich wymagań, bitwę i preset.
 - Mobilny podgląd A4 oraz PDF bez paska narzędzi. PDF jest sprawdzany w Chromium.
 

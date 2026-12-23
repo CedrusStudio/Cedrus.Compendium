@@ -26,10 +26,8 @@ export type MechanicalRequirement =
   | { kind: "minStat"; stat: string; value: number };
 
 /**
- * Action cost, derived from the maneuver's `castTime` (the existing action
- * economy in Castable.ts) plus any optional resource cost. We do NOT introduce
- * a numeric "AP" — `castTime` + `CASTABLE_COMBINATION_PROFILES` remain the
- * source of truth for what fits in a turn.
+ * CombatActions.ts uses the maneuver's castTime to charge the shared round
+ * budget. Optional resource costs are tracked separately.
  */
 export type ActionCost =
 {
@@ -40,6 +38,12 @@ export type ActionCost =
 export type ManeuverDefinition = Maneuver &
 {
   effects: Effect[];
+  /** Reviewed snapshot-only rule. A raw catalog row cannot enable it directly. */
+  warrior?: "revenge" | "guard" | "zeal" | "echo" | "preciseStrike"
+    | "suddenCover" | "piercingStrike" | "secretGuard" | "sweepingStrike"
+    | "knightlyMove" | "steelClad" | "shieldAttack" | "tailTuck" | "boxerGuard"
+    | "sureBlow" | "sureShot" | "steadyShot" | "relentlessBlows" | "feint" | "trickKick" | "cleave" | "cunningMove"
+    | import("../engine/profileRules").ProfileRule;
   hardRequirements: MechanicalRequirement[];
   cost: ActionCost;
 };
@@ -47,19 +51,20 @@ export type ManeuverDefinition = Maneuver &
 /**
  * Lift a `Maneuver` into a `ManeuverDefinition`, deriving `cost` from its
  * `castTime`. Authored `effects` flow straight through; a maneuver explicitly
- * marked `simulatable === false` is lifted with NO effects so the engine keeps
- * it in the action economy but it never produces a mechanical result (and the
- * policies never pick it). Legacy maneuvers with no authored effects also get
- * an empty list — the same "present but inert" behaviour as before.
+ * marked `simulatable === false` is retained for coverage reporting but excluded
+ * from legal actions. Legacy maneuvers with no authored effects also get an
+ * empty list.
  */
 export function toManeuverDefinition(maneuver: Maneuver): ManeuverDefinition
 {
   const effects = maneuver.simulatable === false ? [] : (maneuver.effects ?? []);
 
-  return {
+  const definition: ManeuverDefinition = {
     ...maneuver,
     effects,
     hardRequirements: [],
     cost: { castTime: maneuver.castTime },
   };
+  delete definition.warrior;
+  return definition;
 }

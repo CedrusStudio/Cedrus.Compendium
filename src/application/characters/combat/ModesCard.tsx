@@ -17,9 +17,11 @@ type ModesCardProps =
 {
   name: string;
   modes: Mode[];
+  excluded?: string[];
   selectedModeId?: string;
   onSelectedModeIdChange?: (modeId: string | undefined) => void;
   linkedProfiles?: LinkedModeProfile[];
+  disabled?: boolean;
   /** Ids of modes that have a linked wzmocnienie — surfaced as a badge in the list. */
   linkedModeIds?: string[];
 };
@@ -35,7 +37,7 @@ type LinkedModeProfile =
 
 const NONE_SELECTED_MODE = '__none__';
 
-export default function ModesCard({ name, modes, selectedModeId, onSelectedModeIdChange, linkedProfiles = [] }: ModesCardProps)
+export default function ModesCard({ name, modes, excluded, selectedModeId, onSelectedModeIdChange, linkedProfiles = [], disabled = false }: ModesCardProps)
 {
   const [internalSelectedModeId, setInternalSelectedModeId] = useState<string | undefined>(undefined);
   const resolvedSelectedModeId = selectedModeId ?? internalSelectedModeId;
@@ -43,6 +45,7 @@ export default function ModesCard({ name, modes, selectedModeId, onSelectedModeI
 
   const handleSelectedModeChange = (value: string) =>
   {
+    if (disabled) return;
     const nextSelectedModeId = value === NONE_SELECTED_MODE ? undefined : value;
 
     if (onSelectedModeIdChange)
@@ -62,9 +65,9 @@ export default function ModesCard({ name, modes, selectedModeId, onSelectedModeI
       contentClassName='flex flex-col place-content-start place-items-center gap-y-4 flex-1'
     >
 
-        <Select value={resolvedSelectedModeId ?? NONE_SELECTED_MODE} onValueChange={handleSelectedModeChange}>
+        <Select value={resolvedSelectedModeId ?? NONE_SELECTED_MODE} onValueChange={handleSelectedModeChange} disabled={disabled}>
           
-          <SelectTrigger className="w-fit capitalize">
+          <SelectTrigger className="w-fit capitalize" aria-label={name}>
             <SelectValue />
           </SelectTrigger>
 
@@ -72,7 +75,7 @@ export default function ModesCard({ name, modes, selectedModeId, onSelectedModeI
             <SelectItem value={NONE_SELECTED_MODE}>{displayedText.none}</SelectItem>
             {
               modes.map(mode => (
-                <SelectItem key={mode.id} value={mode.id}>
+                <SelectItem key={mode.id} value={mode.id} disabled={excluded?.includes(mode.id)}>
                   <Label htmlFor={mode.id} className="flex items-center gap-3" >
                     <div className="flex items-start text-start gap-2">
                       <Field value={mode.grade} className="gap-1">
@@ -116,10 +119,10 @@ export default function ModesCard({ name, modes, selectedModeId, onSelectedModeI
                           </span>
 
                           <div className="flex items-center gap-1">
-                            <Button type="button" size="icon" variant="outline" className="h-7 w-7" onClick={profile.onApply} disabled={profile.isActive} aria-label={displayedText.applyBuff} title={displayedText.applyBuff}>
+                            <Button type="button" size="icon" variant="outline" className="h-7 w-7" onClick={profile.onApply} disabled={disabled || profile.isActive} aria-label={displayedText.applyBuff} title={displayedText.applyBuff}>
                               <Plus className="h-4 w-4" />
                             </Button>
-                            <Button type="button" size="icon" variant="ghost" className="h-7 w-7 text-muted-foreground" onClick={profile.onWithdraw} disabled={!profile.isActive} aria-label={displayedText.withdrawBuff} title={displayedText.withdrawBuff}>
+                            <Button type="button" size="icon" variant="ghost" className="h-7 w-7 text-muted-foreground" onClick={profile.onWithdraw} disabled={disabled || !profile.isActive} aria-label={displayedText.withdrawBuff} title={displayedText.withdrawBuff}>
                               <X className="h-4 w-4" />
                             </Button>
                           </div>

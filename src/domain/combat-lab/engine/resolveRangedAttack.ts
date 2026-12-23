@@ -11,47 +11,72 @@
  *
  * Distance ST comes from the rulebook table (Blisko 3 / Normalny 5 / Daleki 8 /
  * Skraj 12); it is passed in (Scenario Builder will own real positioning).
- * Pure + deterministic (injected rng).
+ * Randomness is injected. Only damage on a hit can spend the optional round ledger.
  */
 
+import type { WarriorDiceDetails, WarriorDiceModifiers } from "./warriorDice";
 import type { CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
-import { selectDefaultOffense, selectDefaultDefense } from "@/domain/combat-lab/engine/CombatantSnapshot";
-import type { Offense } from "@/domain/characters/combat/Offense";
+import type { FocusContribution } from "@/domain/characters/combat/warriorPerks";
+import { focusContribution, selectDefaultOffense } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { DamageType, RollModifierEffect } from "@/domain/combat-lab/effects/Effect";
-import { applyImmunity, rollOffenseWithModifiers, stripCritical } from "@/domain/combat-lab/engine/rollOffense";
-import { reduceDamage } from "@/domain/combat-lab/engine/damage";
-import { effectiveOffense, effectiveDefense, effectivePrecision, effectiveReflex } from "@/domain/combat-lab/engine/buffs";
-import type { BuffProfile } from "@/domain/characters/buffs/BuffProfile";
-import { roll } from "@/domain/characters/combat/Offense";
-import { getStatisticTotalTestValue } from "@/domain/characters/statistics/Statistic";
+import { prepareDamageDice, rollOffenseWithModifiers } from "@/domain/combat-lab/engine/rollOffense";
+import { resolveDamageReduction, type RoundDefense } from "@/domain/combat-lab/engine/damage";
+import { effectiveOffense, defenseForHit } from "@/domain/combat-lab/engine/buffs";
+import { roll, applyStaggerToOffense, stripCritical } from "@/domain/characters/combat/Offense";
+import { applyCriticalDamageReduction } from "@/domain/characters/combat/DefenseResolution";
+import type { ReductionBreakdown } from "./resolveAttack";
 import type { RandomSource } from "@/domain/combat-lab/rng/Rng";
+
+import {
+  averageShotTests, modifyShotWeapons, prepareRangedHitTest, shotDamageBonus,
+  type RangedHitTestOptions, type ShotManeuver, type WarriorShotDetails,
+} from "./warriorShots";
+
+export { canUseShotManeuver, prepareRangedHitTest, rangedHitChance, type ShotManeuver } from "./warriorShots";
+
+export type ShotTestDetails =
+{
+  maneuver: ShotManeuver;
+  precisionGrade: number;
+  precisionBonus: number;
+  /** Complete test results, including the precision bonus on each roll. */
+  rolls: [number] | [number, number];
+};
 
 export type RangedAttackResolution =
 {
   hit: boolean;
   attackRoll: number;
   st: number;
+  stWithoutCover?: number;
+  shotTest?: ShotTestDetails;
+  warriorShot?: WarriorShotDetails;
   raw: number;
   reduced: number;
   dealt: number;
   critical: boolean;
+  weaponFocus?: FocusContribution;
+  warriorDice?: WarriorDiceDetails;
+  breakdown?: ReductionBreakdown;
 };
 
-export type RangedAttackOptions =
+export type RangedAttackOptions = RangedHitTestOptions &
 {
-  /** ST of the shooting distance (rulebook: Blisko 3 / Normalny 5 / …). */
-  distanceST: number;
   /** Damage category on hit. */
   category: DamageType;
   /** Attacker staggered → one fewer weapon die. */
   attackerStaggered?: boolean;
-  /** Active buff/debuff profiles on the attacker / defender. */
-  attackerBuffs?: BuffProfile[];
-  defenderBuffs?: BuffProfile[];
+  defenderStaggered?: boolean;
+  disabledGuards?: boolean;
+  /** Optional ledger shared by all damage sources against this defender this round. */
+  defenseSpent?: RoundDefense;
   /** Roll modifiers (T2b) applied to the DAMAGE roll on a hit. */
   rollMods?: RollModifierEffect[];
-  /** Override the attacker's offense (e.g. a spell's resolved offense) instead of the default weapon. */
-  offenseOverride?: Offense;
+  legacyW16?: boolean;
+  warriorDice?: WarriorDiceModifiers;
+  /** A flat modifier on this physical hit, applied once before defense. */
+  damageDelta?: number;
+  temporaryReductionCapacity?: number;
   /** Attacker's crits are suppressed this attack ("nie można zadać krytyka"). */
   suppressCrit?: boolean;
 };
@@ -68,36 +93,62 @@ export function resolveRangedAttack(
   const baseOffense = options.offenseOverride ?? selectDefaultOffense(attacker);
   if (!baseOffense) return { ...MISS };
 
-  // To-hit: precyzja test vs max(refleks obrońcy, ST odległości). Active buffs
-  // raise the attacker's precyzja and the defender's refleks.
-  const precision = effectivePrecision(attacker.precision, options.attackerBuffs ?? []);
-  const reflex = effectiveReflex(defender.reflex, options.defenderBuffs ?? []);
-  const attackRoll = roll(precision.grade, random) + getStatisticTotalTestValue(precision);
-  const reflexST = getStatisticTotalTestValue(reflex);
-  const st = Math.max(reflexST, options.distanceST);
+  const { precisionGrade, precisionBonus, st, stWithoutCover, cover, shotManeuver, warriorShot, modifiers } =
+    prepareRangedHitTest(attacker, defender, options);
+  const first = roll(precisionGrade, random) + precisionBonus;
+  const second = shotManeuver === "steadyShot" ? roll(precisionGrade, random) + precisionBonus : undefined;
+  const attackRoll = second === undefined ? first : averageShotTests(first, second);
+  const shotTest: ShotTestDetails | undefined = shotManeuver && {
+    maneuver: shotManeuver, precisionGrade, precisionBonus, rolls: second === undefined ? [first] : [first, second],
+  };
+  const test = { attackRoll, st, ...(cover && { stWithoutCover }), ...(shotTest && { shotTest }) };
 
   if (attackRoll <= st)
   {
-    return { ...MISS, attackRoll, st };
+    return { ...MISS, ...test };
   }
 
-  const buffedOffense = effectiveOffense(baseOffense, options.attackerBuffs ?? []);
-  const offense = options.suppressCrit ? stripCritical(buffedOffense) : buffedOffense;
-  const rawDefense = selectDefaultDefense(defender);
-  const defense = rawDefense ? effectiveDefense(rawDefense, options.defenderBuffs ?? []) : undefined;
-  const diceToRemove = (defense?.immunity ?? 0) + (options.attackerStaggered ? 1 : 0);
-  const rolledOffense = diceToRemove > 0 ? applyImmunity(offense, diceToRemove) : offense;
-  const rolled = rollOffenseWithModifiers(rolledOffense, random, options.rollMods ?? []);
-  const dealt = reduceDamage(rolled.total, defense, options.category);
+  const attackerBuffs = options.attackerBuffs ?? [];
+  const buffedOffense = modifyShotWeapons(effectiveOffense(baseOffense, attackerBuffs), modifiers);
+  const physical = !options.offenseOverride && attacker.attackKind !== "rangedMagic";
+  const offense = physical && options.attackerStaggered ? applyStaggerToOffense(buffedOffense)
+    : options.suppressCrit ? stripCritical(buffedOffense) : buffedOffense;
+  const defense = defenseForHit(defender, options.defenderBuffs ?? [], !!options.defenderStaggered, options.disabledGuards);
+  const { offense: rolledOffense, removedDice, survivors } = prepareDamageDice(
+    offense, defense?.immunity ?? 0, options.rollMods ?? [], false, options.legacyW16,
+  );
+  const warriorDice = options.warriorDice?.sureBlow ? { ...options.warriorDice, sureBlow: undefined } : options.warriorDice;
+  const rolled = rollOffenseWithModifiers(rolledOffense, random, survivors, [], undefined, physical ? warriorDice : undefined);
+  const damageBonus = shotDamageBonus(modifiers, attackRoll - st, attacker, attackerBuffs);
+  const damageDelta = (options.damageDelta ?? 0) + damageBonus;
+  const raw = physical && damageDelta ? Math.max(0, rolled.total + damageDelta) : rolled.total;
+  const weaponAdjustments = rolled.weaponDice > 0;
+  const criticalAdjustments = weaponAdjustments && !options.attackerStaggered && !options.suppressCrit;
+  const shotDetails: WarriorShotDetails | undefined = warriorShot && {
+    ...warriorShot,
+    ...(damageBonus && { damageBonus }),
+    ...(weaponAdjustments && modifiers?.weaponGradeBonus && { weaponGradeBonus: modifiers.weaponGradeBonus }),
+    ...(criticalAdjustments && modifiers?.criticalPowerBonus && { criticalPowerBonus: modifiers.criticalPowerBonus }),
+    ...(criticalAdjustments && modifiers?.criticalRangeBonus && { criticalRangeBonus: modifiers.criticalRangeBonus }),
+  };
+  const afterCritical = applyCriticalDamageReduction(raw, rolled.criticalBonus, defender.criticalReduction ?? 0);
+  const { dealt, resistance, reduction, temporaryReduction } = resolveDamageReduction(
+    afterCritical, defense, options.category, options.defenseSpent, options.temporaryReductionCapacity,
+  );
 
   return {
     hit: true,
-    attackRoll,
-    st,
-    raw: rolled.total,
-    reduced: rolled.total - dealt,
+    ...test,
+    raw,
+    reduced: raw - dealt,
+    ...(rolled.warriorDice && { warriorDice: rolled.warriorDice }),
+    ...(shotDetails && { warriorShot: shotDetails }),
     dealt,
     critical: rolled.critical,
+    breakdown: { resistance, reduction, immunityDice: removedDice,
+      ...(afterCritical < raw && { criticalReduction: raw - afterCritical }),
+      ...(temporaryReduction && { temporaryReduction }) },
+    weaponFocus: options.offenseOverride ? undefined : focusContribution(attacker, baseOffense.id, rolled.weaponDice),
   };
 }
 

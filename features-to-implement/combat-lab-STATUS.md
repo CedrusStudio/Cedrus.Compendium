@@ -4,6 +4,9 @@ Aktualne prace i brakujące potwierdzenia odbioru są na
 [roadmapie Compendium](../ROADMAP.md#otwarte-prace). Do nowej symulacji,
 analizatorów i zapisanych biegów prowadzi `/combat-lab`.
 
+- [Plan W11–W16](warriors-w11-w16.md) określa kolejne prace.
+  [Rejestr rozstrzygnięć W1–W13](../docs/warrior-rulings.md) prowadzi od reguły
+  do jej źródła, ograniczeń i testów. W razie zmiany zasad zacznij od rejestru.
 - [Domena Combat Lab](../src/domain/combat-lab/) zawiera deterministyczny silnik,
   model efektów, replay i analizy. Korzysta z domeny postaci.
 - [Widoki](../src/application/combat-lab/runner/CombatLabTabs.tsx) definiują
@@ -12,6 +15,84 @@ analizatorów i zapisanych biegów prowadzi `/combat-lab`.
   w katalogu [workerów](../src/application/combat-lab/worker/).
 - [API symulacji](../src/app/api/combat-lab/simulations/) i
   [warstwa zapisu](../src/persistence/combat-lab/) obsługują zapisane biegi.
+- [Runda wojownika](../docs/warrior-round.md) opisuje obsługę akcji i obrony,
+  odtwarzanie wyników oraz [zakres symulacji](../docs/warrior-round.md#complex-rules-and-coverage).
+  [Przegląd katalogu offline](../scripts/README.md#offline-warrior-catalog-review-w1)
+  służy do sprawdzania opisów i efektów każdej rangi.
+- [Porównanie postaw III rangi](../docs/warrior-balance.md) przedstawia wyniki
+  pojedynku W6 przy dwóch wartościach pancerza i granice wnioskowania.
+- [Obrażenia z manewru](../docs/warrior-sources.md) pokazują, kiedy premia
+  wchodzi do ciosu, jak zadeklarować użycie szponów i jak podział trafienia
+  zmienia skuteczność obrony.
+- [Manewry W8](../docs/warrior-maneuvers.md) obejmują Odwet, Gardę, Zapał
+  Wojownika, Echo Ciosu i Precyzyjny Cios.
+  [Porównanie opisów](../scripts/README.md#warrior-maneuver-review-w8)
+  tworzy propozycje offline. Katalog zachowuje pierwotne dane.
+- [Manewry W9](../docs/warrior-tactics.md) obejmują Nagłą Zasłonę, Tajną
+  Gardę i Przebijające Uderzenie w pojedynku. Zamaszysty Cios ma osobną
+  zakładkę do rozliczenia jednego rzutu na 2–4 cele. W9 wprowadził `duel-8`.
+  [Przegląd W9](../scripts/README.md#warrior-tactics-review-w9) wymaga opcji `--w9`.
+- [Manewry W10](../docs/warrior-equipment.md) obejmują Rycerski Ruch,
+  Zakutego W Stal, Atak Tarczą, Podkulenie Ogona i Gardę Pięściarza.
+  Lab zachowuje wpisane premie Walki Wręcz. Sprawdź deklaracje profili
+  i warunki Defensywnej Walki Wręcz. W10 wprowadził `duel-9`.
+  [Przegląd W10](../scripts/README.md#equipment-review-w10) wymaga opcji `--w10`.
+- [W11](../docs/warrior-rulings.md) wprowadza `duel-10` i odtwarza zgodne
+  zapisy od `duel-6` do `duel-9`. Po oszołomieniu przez reakcję przepada
+  nierozliczona część manewru. Profil pięści zachowuje wpisane premie,
+  pomija bazowe kości obrażeń i wyłącza doliczanie Skupienia na Broni.
+  Gdy brakuje Zachowania Równowagi, w obronie można porównać założone
+  k6 bez premii z trzema wariantami. Wybór pozostaje w zapisanej walce.
+- [W12](../docs/warrior-combinations.md) dodaje 14 rang w ośmiu rodzinach.
+  Wybierz strategię skryptowaną i wpisz `Finta, Podstępne Kopnięcie` dla
+  postaci znającej oba manewry. Sprawdź dwa testy i jeden cios w powtórce.
+  Przy fizycznym strzale porównaj skuteczność obu manewrów celowania
+  przy różnych ST. [Przegląd opisów W12](../scripts/README.md#additional-warrior-maneuver-review-w12)
+  tworzy propozycje offline.
+- [W13](../docs/warrior-modes.md) rozdziela wpisane sumy, profile i efekty wybrane
+  w symulacji. Sprawdź zmianę postawy, niezależny stan i wygaśnięcie premii
+  w powtórce. Riposta i Stalowy Opór wymagają wyniku właściwego testu przeciw
+  konkretnemu przeciwnikowi. Na karcie gracz rozlicza atuty warunkowe ręcznie.
+- [W14](../docs/warrior-decisions.md) dodaje pięć strategii taktycznych i krok
+  „Wstrzymaj reakcję” w sekwencji prowadzącego. W dzienniku wybierz „Tylko
+  decyzje”, aby odróżnić rezygnację od braku legalnej reakcji. Raport pokazuje
+  strategie i przykładowe decyzje. Profil „Defensywna (plugin)” zachowuje
+  dotychczasowe działanie.
+  [Lokalna próba katalogu](../docs/catalog-rehearsal.md) obejmuje manewry, postawy, stany, atuty i powiązania kart.
+  [Druga próba](../docs/catalog-qualification.md) dodaje 16 mapowań manewrów i osobny opis efektów atutów.
+  [Zapis do bazy](../docs/catalog-migration.md) nadal wymaga decyzji właściciela.
+  [Próba 54 profili](../docs/warrior-profile-study.md) obejmuje 42 dodatkowe rangi,
+  przeładowanie kuszy i wybór rodzaju ataku. Zapisane wartości kart pozostają bez zmian.
+  [Nieuchwytność i Instynktowny Atak](../docs/warrior-priority.md) działają w nowych walkach.
+  [Podział kości Dualisty](../docs/warrior-data.md) pozostaje w kopii do przeglądu.
+  Nowe symulacje używają `duel-19`. Lab odtwarza zgodne zapisy od `duel-6` do
+  `duel-18`. W seriach skryptowanych do `duel-12` nie zapisano pozycji sekwencji
+  dla poszczególnych walk. Ograniczenia opisuje [zgodność zapisów](../docs/warrior-decisions.md#replay-boundary).
+- [Projektant W15](../docs/warrior-designer.md) otwiera przykłady, kopie postaci
+  z widoków Matchupy i Balans oraz parę z obliczonej macierzy. Porównaj archetypy,
+  obrażenia, ochronę lub dwa manewry o tej samej cenie. Wybierz słupek, aby znaleźć
+  pierwszą różnicę w walce. Pobierz lokalny plik z notatką przed zmianą widoku.
+  „Odtwórz z pliku” przelicza wyniki bez zapisywania postaci i symulacji w bazie.
+  [Panel](../src/application/combat-lab/analysis/designer/DesignerPanel.tsx)
+  przekazuje obliczenia do [workera](../src/application/combat-lab/worker/comparison.worker.ts).
+  [Porównanie](../src/domain/combat-lab/analysis/designer/study.ts) używa
+  obecnej wersji walki bez zmiany struktury zapisanych biegów.
+- [Kwalifikacja W16](../docs/warrior-qualification.md) oddziela reguły
+  automatyczne od częściowych i ręcznych. Projektant sprawdza kompletność
+  profili i odtwarza porównania od `duel-13` do `duel-19` według zapisanej wersji.
+  Próba zmiany i wycofania opisów odbyła się wyłącznie w izolacji.
+- [Przegląd W17](../docs/warrior-ability-review.md) obejmuje przypisania,
+  pominięte reguły i przejście ze zdolności do zdarzenia w walce.
+  Projektant osobno liczy deklaracje, zmianę puli obrony, koszt i efekt.
+  Podgląd korekt powiązań działa na lokalnym eksporcie.
+- [W18](../docs/warrior-prices.md) porównuje dostępność dwóch manewrów
+  z walką bez obu. Projektant pokazuje zysk i wynik po zamianie miejsc.
+  [Mapa weryfikacji W1–W18](../docs/warrior-verification.md) oddziela
+  kontrolę pojedynków od decyzji o danych, cenach i wdrożeniu.
+- [Przegląd V1–V4](../docs/warrior-validation.md) obejmuje reguły, dane,
+  opisy i porównania strategii. [Stabilizacja S1–S4](../docs/warrior-stabilization.md)
+  odpowiada na jego ustalenia w granicach pojedynku. Walka grupowa, ruch
+  i zasięg pozostają poza obecnym zakresem.
 - [Kontrole deweloperskie](../docs/development.md#verification) opisują dobór
   testów. [Testy przeglądarkowe](../e2e/README.md) obejmują analizatory po
   nawigacji i rzeczywisty worker z kontrolowanym API.
@@ -80,12 +161,12 @@ Szczegóły decyzji zachowano w [planie implementacji](combat-simulator-implemen
 ## Świadome ograniczenia (future, nie bugi)
 
 - **Silnik 1v1** — walka grupowa / NvN (Scenario „Oblężenie") przybliżona parametrami; pełne NvN wymaga silnika wielopostaciowego.
-- **Redukcja jako malejąca pula per runda** + odporność na 6 źródeł — istotne dopiero przy wielu źródłach (walka grupowa).
+- **Obrona w rundzie** — redukcja zużywa się do końca rundy. Odporność działa na pierwszych sześć kwalifikujących się źródeł, także w pojedynku.
 - **Test trafienia** modelowany dla dystansu; zwarcie bez testu (zgodnie z podręcznikiem).
 - **Statystyki per-event** (krytyki/uniki/armor efficiency) wymagają wzbogacenia `RawResult` o liczniki.
 - **Reguły dynamiczne** w Rules Validator (nieskończone combo z tras) — na razie tylko statyczne.
 - **Plugin System (MVP)** — statyczne rejestry w repo; dynamiczne/zewnętrzne pluginy (sandboxing) oraz rozszerzalne kategorie obrażeń/statusy poza MVP.
-- **Kategorie obrażeń / statusy** — zamknięte (5 kategorii z podręcznika); redukcja na obrażenia krytyczne do dodania.
+- **Kategorie obrażeń i statusy** — zamknięty zestaw. Redukcja obrażeń krytycznych pomniejsza wyłącznie premię z krytyka.
 
 ---
 

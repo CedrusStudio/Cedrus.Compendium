@@ -1,0 +1,461 @@
+import { flattenEffects, type Effect } from "../effects/Effect";
+import type { ManeuverDefinition } from "../effects/ManeuverDefinition";
+import { canApplyStatEffect } from "../effects/statBuff";
+import { usesClaws } from "../engine/graspingClaws";
+import { isReactiveManeuver } from "../engine/actionEconomy";
+import type { DecisionEvent } from "../engine/ai/decisionTrace";
+import type { CombatEvent } from "../engine/CombatLog";
+import { selectDefaultOffense, type CombatantSnapshot } from "../engine/CombatantSnapshot";
+import type { AbilityObservation, AbilityObservationKind } from "./abilityEvidence";
+
+type Warrior = NonNullable<ManeuverDefinition["warrior"]>;
+type Frame = {
+  source: CombatantSnapshot;
+  targetId: string;
+  maneuver: ManeuverDefinition;
+  index: number;
+  effects: Effect[];
+  resolutionSeen?: boolean;
+  pendingHit?: number;
+};
+
+type RelentlessSpan = { frame?: Frame; contestIndex: number; untilRound: number };
+type RelentlessWindow = { targetId: string; spans: RelentlessSpan[] };
+
+type RecordObservation = (actorId: string, maneuverId: string, observation: AbilityObservation) => void;
+
+function one<T>(values: readonly T[]): T | undefined
+{
+  return values.length === 1 ? values[0] : undefined;
+}
+
+function sequencePhase(maneuver: ManeuverDefinition): DecisionEvent["phase"]
+{
+  if (maneuver.warrior === "trickKick") return "beforeMelee";
+  if (maneuver.warrior === "preciseStrike") return "reroll";
+  return isReactiveManeuver(maneuver) ? "reaction" : "maneuver";
+}
+
+function unavailableStep(event: DecisionEvent, participant?: CombatantSnapshot): ManeuverDefinition | undefined
+{
+  if (event.policy !== "scripted" || !event.declined) return;
+  // Older decision records contain a scripted name in the reason, without
+  // an ID, grade or individual eligibility trace. Require an exact unique name.
+  const reason = event.reason;
+  const name = reason.match(/^Krok \d+ z \d+ · (.+)\. Manewr niedostępny, pomiń krok\.$/)?.[1]
+    ?? reason.match(/(?:^| )Pominięty krok · (.+)\. Brak dostępnego manewru w tej fazie\.$/)?.[1]
+    ?? reason.match(/(?:^| )Pominięty krok · (.+)\.$/)?.[1];
+  if (!name) return;
+  return one((participant?.maneuvers ?? []).filter(maneuver => maneuver.name === name && sequencePhase(maneuver) === event.phase));
+}
+
+type EffectOutcome = [kind: AbilityObservationKind, detail: string];
+
+/** Read an effect receipt inside a known action and check its shape against that action. */
+function authoredOutcome(event: CombatEvent, frame: Frame, previousHp: number | undefined): EffectOutcome | undefined
+{
+  const actorId = frame.source.id;
+  const { targetId, effects } = frame;
+  if (("sourceId" in event && event.sourceId !== undefined && event.sourceId !== actorId) ||
+    ("targetId" in event && event.targetId !== actorId && event.targetId !== targetId)) return;
+  switch (event.kind)
+  {
+    case "damage":
+      if (effects.some(e => e.type === "damage" && e.damageType === event.damageType))
+        return [event.amount !== 0 ? "effect" : "limited", event.kind];
+      break;
+    case "heal":
+      if (event.targetId === actorId && effects.some(e => e.type === "heal"))
+        return [event.amount > 0 && previousHp !== undefined && event.remainingHp > previousHp ? "effect" : "limited", event.kind];
+      break;
+    case "control":
+      if (effects.some(e => e.type === "control" && e.control === event.control && e.duration === event.duration))
+        return ["effect", event.kind];
+      break;
+    case "statusApplied":
+      if (effects.some(e => e.type === "status" && e.status === event.status && e.duration === event.duration))
+        return ["effect", event.kind];
+      break;
+    case "chanceRolled":
+      if (effects.some(e => e.type === "chance" && e.chance === event.chance))
+        return [event.passed ? "active" : "failed", event.kind];
+      break;
+    case "contestedTest":
+      if (!event.warriorContest && !event.shieldAttack && !event.piercing && effects.some(e => e.type === "contested"))
+        return [event.win ? "active" : "failed", event.kind];
+      break;
+    case "saveTest":
+      if (!event.shieldAttack && effects.some(e => e.type === "save" && event.targetId === (e.who === "self" ? actorId : targetId)))
+        return [event.failed ? "active" : "failed", event.kind];
+      break;
+    case "buff":
+      if (event.targetId === actorId && event.mode === "buff" && event.duration === 0 &&
+        effects.some(e => e.type === "roll" && event.profileId === "roll:" + e.modifier))
+        return ["limited", "roll-queued"];
+      if (effects.some(e => e.type === "stat" && e.duration === event.duration &&
+        canApplyStatEffect(e, frame.source.usesShield) && event.profileId.startsWith("stat:" + e.mode + ":")))
+        return ["effect", event.kind];
+      if (effects.some(e => e.type === event.mode && e.duration === event.duration && e.profile.profileId === event.profileId)
+        && frame.source.buffProfiles.some(profile => profile.id === event.profileId))
+        return ["effect", event.kind];
+      break;
+    case "multiplier":
+      if (effects.some(e => e.type === "multiplier" && e.duration === event.duration &&
+        e.factor === event.factor && e.target === event.multiplierTarget))
+        return [event.factor === 1 ? "limited" : "effect", event.kind];
+      break;
+    case "resource":
+      if (effects.some(e => e.type === "resource" && e.resource === event.resource && e.delta === event.delta &&
+        event.targetId === (e.delta >= 0 ? actorId : targetId)))
+        return [event.resource === "essence" && event.delta > 0 ? "effect" : "limited", event.kind];
+      break;
+    case "stanceRank":
+      if (event.actorId === actorId && effects.some(e => e.type === "stanceRank" && e.delta === event.delta &&
+        e.duration === event.duration && (e.target ?? "stance") === event.target))
+        return [event.delta && event.duration > 0 ? "active" : "limited", "rank-queued"];
+      break;
+  }
+}
+
+function disablesActor(event: CombatEvent, id: string): boolean
+{
+  return (event.kind === "statusApplied" && event.targetId === id && (event.status === "stagger" || event.status === "stun")) ||
+    (event.kind === "control" && event.targetId === id && event.control === "stun");
+}
+
+/** Follow declaration and reaction windows while preserving explicit owner IDs. */
+export function maneuverEvidenceReader(
+  participants: ReadonlyMap<string, CombatantSnapshot>, lethalDamage: ReadonlyMap<number, string>, record: RecordObservation,
+)
+{
+  let primary: Frame | undefined;
+  let reaction: Frame | undefined;
+  let lastReactionIndex: number | undefined;
+  let shieldSave: Frame | undefined;
+  let queuedAddition: { frame: Frame; index: number } | undefined;
+  let queuedRolls = 0;
+  let interrupted: number | undefined;
+  let reactingToManeuver = false;
+  let round = 0;
+  const pending = new Map<Warrior, Frame>();
+  const relentless = new Map<string, RelentlessWindow>();
+  const hp = new Map<string, number>();
+  const guardCosts = new Map<string, { frame: Frame; amount: number }[]>();
+
+  function observe(frame: Frame, eventIndex: number, kind: AbilityObservationKind, detail: string, relatedEventIndex = frame.index): void
+  {
+    record(frame.source.id, frame.maneuver.id, { eventIndex, kind, detail,
+      ...(relatedEventIndex !== eventIndex && { relatedEventIndex }) });
+  }
+
+  function trackGuard(frame: Frame, kind: "guard" | "boxerGuard", amount: number | undefined): void
+  {
+    if (!amount || frame.maneuver.warrior !== kind) return;
+    const key = JSON.stringify([frame.source.id, kind]);
+    const costs = guardCosts.get(key) ?? [];
+    costs.push({ frame, amount });
+    guardCosts.set(key, costs);
+  }
+
+  function consumeGuard(
+    actorId: string, kind: "guard" | "boxerGuard", amount: number | undefined, index: number, hit: boolean,
+  ): void
+  {
+    if (!amount) return;
+    const key = JSON.stringify([actorId, kind]);
+    const costs = guardCosts.get(key);
+    guardCosts.delete(key);
+    if (!costs?.length || costs.reduce((total, cost) => total + cost.amount, 0) !== amount) return;
+    for (const { frame } of costs)
+      observe(frame, index, "cost", hit ? "guard-attack-cost" : "guard-cost-consumed");
+  }
+
+  function closeAction(): void
+  {
+    reactingToManeuver = false;
+    primary = undefined;
+    reaction = undefined;
+    lastReactionIndex = undefined;
+    interrupted = undefined;
+  }
+
+  function flush(eventIndex: number, detail: string, endTurn = false): void
+  {
+    for (const frame of pending.values())
+    {
+      if (frame.resolutionSeen || frame.maneuver.warrior === "tailTuck") continue;
+      if (interrupted !== undefined) observe(frame, interrupted, "interrupted", "reaction-interruption");
+      else observe(frame, eventIndex, "limited", detail);
+    }
+    if (interrupted !== undefined && queuedAddition && !queuedAddition.frame.resolutionSeen)
+      observe(queuedAddition.frame, interrupted, "interrupted", "reaction-interruption");
+    pending.clear();
+    closeAction();
+    queuedRolls = 0;
+    queuedAddition = undefined;
+    if (endTurn) shieldSave = undefined;
+  }
+
+  return (event: CombatEvent, index: number): void => {
+    const previousHp = event.kind === "heal" ? hp.get(event.targetId) : undefined;
+    if ("remainingHp" in event) hp.set(event.targetId, event.remainingHp);
+    switch (event.kind)
+    {
+      case "roundStart":
+        round = event.round;
+        for (const [actorId, window] of relentless)
+        {
+          window.spans = window.spans.filter(span => span.untilRound > round);
+          if (!window.spans.length) relentless.delete(actorId);
+        }
+        flush(index, "no-resolved-attack", true);
+        return;
+      case "combatStart":
+        for (const { id, maxHp } of event.combatants) hp.set(id, maxHp);
+        flush(index, "no-resolved-attack", true);
+        return;
+      case "turnStart":
+      case "turnEnd":
+      case "combatEnd":
+        flush(index, "no-resolved-attack", true);
+        return;
+      case "pass":
+        if (event.reason === "attackForbidden" && primary?.source.id === event.actorId)
+        {
+          if (queuedAddition?.frame.source.id === event.actorId)
+            observe(queuedAddition.frame, index, "interrupted", "attack-forbidden");
+          for (const frame of pending.values())
+            if (!frame.resolutionSeen && frame.maneuver.warrior !== "tailTuck")
+            {
+              observe(frame, index, "interrupted", "attack-forbidden");
+              frame.resolutionSeen = true;
+            }
+        }
+        flush(index, "no-resolved-attack");
+        return;
+      case "decision":
+      {
+        const maneuver = unavailableStep(event, participants.get(event.actorId));
+        if (maneuver) record(event.actorId, maneuver.id, { eventIndex: index, kind: "limited", detail: "scripted-unavailable" });
+        // A reaction choice begins its own short effect window. An attack
+        // choice ends the prior maneuver's immediate effects.
+        reaction = undefined;
+        reactingToManeuver = event.phase === "reaction" && event.threat?.source === "maneuver";
+        if (event.phase === "attack" || event.phase === "beforeMelee" || event.phase === "reroll") primary = undefined;
+        return;
+      }
+      case "maneuver":
+      case "reaction":
+      {
+        const source = participants.get(event.actorId);
+        const maneuver = one((source?.maneuvers ?? []).filter(m => m.id === event.maneuverId));
+        if (event.kind === "reaction")
+        {
+          reaction = undefined;
+          lastReactionIndex = index;
+        }
+        else
+        {
+          primary = undefined;
+          reaction = undefined;
+        }
+        if (!source || !maneuver || maneuver.name !== event.maneuverName) return;
+        const frame: Frame = { source, targetId: event.targetId, maneuver, index, effects: flattenEffects(maneuver.effects) };
+        if (event.kind === "maneuver")
+        {
+          primary = frame;
+          observe(frame, index, "declared", event.kind);
+          if (maneuver.warrior) pending.set(maneuver.warrior, frame);
+          if (event.reductionChange)
+            observe(frame, index, event.reductionChange > 0 ? "capacity" : "cost", "declaration-reduction");
+          if (event.tailBlock !== undefined)
+            observe(frame, index, event.tailBlock > 0 ? "capacity" : "limited", "tail-block-capacity");
+        }
+        else
+        {
+          reaction = frame;
+          observe(frame, index, "reactive", event.kind);
+          const receipts = {
+            "elusiveness-dodge-capacity": event.elusiveness?.dodge,
+            "power-reduction-capacity": event.powerReduction,
+            "awareness-immunity": event.awareness ? 1 : undefined,
+            "cunning-reduction-capacity": event.cunningReduction,
+            "boxer-parry-capacity": event.boxerParry,
+            "cover-block-capacity": event.coverBlock,
+            "secret-parry-capacity": event.secretParry,
+            "guard-parry-capacity": event.guardParry,
+          };
+          for (const [detail, amount] of Object.entries(receipts))
+            if (amount !== undefined) observe(frame, index, amount > 0 ? "capacity" : "limited", detail);
+          if (event.steelCost !== undefined)
+            observe(frame, index, event.steelCost > 0 ? "cost" : "limited", "steel-protection-cost");
+          trackGuard(frame, "guard", event.guardParry);
+          trackGuard(frame, "boxerGuard", event.boxerParry);
+        }
+        return;
+      }
+      case "attack":
+      case "rangedAttack":
+      {
+        const { actorId, targetId } = event;
+        function report(warrior: Warrior, kind: AbilityObservationKind = "effect", detail: string = warrior): Frame | undefined
+        {
+          const frame = pending.get(warrior);
+          if (!frame || frame.source.id !== actorId || frame.targetId !== targetId) return;
+          frame.resolutionSeen = true;
+          observe(frame, index, kind, detail);
+          return frame;
+        }
+        const dice = event.warriorDice;
+        if (dice?.echo) report("echo", dice.echo.kept !== dice.echo.faces[0] ? "effect" : "limited");
+        if (dice?.zeal) report("zeal", dice.zeal.bonus > 0 ? "effect" : "limited");
+        if (dice?.preciseStrike)
+          report("preciseStrike", dice.preciseStrike.rerolls.some(roll => roll.kept !== roll.before) ? "effect" : "limited");
+        if (dice?.instinctiveAttack) report("instinctiveAttack");
+        if (dice?.sureBlow)
+          report("sureBlow", dice.sureBlow.kept !== dice.sureBlow.face || dice.sureBlow.criticalSuppressed ? "effect" : "limited");
+        if (event.revenge !== undefined) report("revenge", event.revenge > 0 ? "effect" : "limited");
+        const hit = event.kind === "attack" || event.hit;
+        consumeGuard(actorId, "guard", event.guardPenalty, index, hit);
+        consumeGuard(actorId, "boxerGuard", event.boxerPenalty, index, hit);
+        if (event.kind === "attack")
+        {
+          if (event.attributeHit) report(event.attributeHit.kind, event.attributeHit.damage ? "effect" : "limited");
+          if (event.meleeManeuver)
+            report(event.meleeManeuver.kind, event.immunityDice || event.staggered ? "limited" : "effect");
+          if (event.cleaveBonus !== undefined) report("cleave", event.cleaveBonus !== 0 ? "effect" : "limited");
+          if (event.knightWeapon !== undefined)
+            report("knightlyMove", event.immunityDice === 0 && !event.staggered ? "effect" : "limited");
+          if (event.piercingBonus !== undefined && event.piercingBonus !== 0) report("piercingStrike");
+          if (event.shieldBonus !== undefined && event.shieldBonus !== 0) shieldSave = report("shieldAttack");
+          for (const warrior of ["feint", "trickKick", "heavyBlow", "shatter"] as const)
+          {
+            const frame = pending.get(warrior);
+            const testIndex = frame?.pendingHit;
+            if (frame && testIndex !== undefined && frame.source.id === actorId && frame.targetId === targetId &&
+              interrupted === undefined && (lastReactionIndex === undefined || lastReactionIndex < testIndex) &&
+              !event.staggered && selectDefaultOffense(frame.source))
+            {
+              frame.resolutionSeen = true;
+              observe(frame, index, event.raw > 0 ? "effect" : "limited",
+                event.raw > 0 ? "contest-hit" : "contest-clamped", testIndex);
+            }
+          }
+          const ongoing = relentless.get(actorId);
+          const span = ongoing?.targetId === targetId ? ongoing.spans[0] : undefined;
+          if (event.relentlessBonus && span?.frame && span.untilRound > round)
+            observe(span.frame, index, event.raw > 0 ? "effect" : "limited", "relentless-hit", span.contestIndex);
+          const addition = queuedAddition?.frame;
+          if (queuedRolls === 1 && addition && event.claws && addition.source.id === actorId && addition.targetId === targetId &&
+            addition.effects.some(usesClaws))
+          {
+            observe(addition, index, event.claws.own + event.claws.opponent > 0 ? "effect" : "limited", "claws-profile-dice");
+            addition.resolutionSeen = true;
+          }
+          // A single, plain melee addition is used by the next matching hit
+          // when there is no intervening reaction, stagger or removed die.
+          // The roll's share of final HP loss is not present in the receipt.
+          if (queuedRolls === 1 && addition && addition.source.id === event.actorId && addition.targetId === event.targetId &&
+            !addition.resolutionSeen && lastReactionIndex === undefined && !event.staggered && event.immunityDice === 0 && selectDefaultOffense(addition.source))
+          {
+            observe(addition, index, "effect", "melee-addition", queuedAddition!.index);
+            addition.resolutionSeen = true;
+          }
+        }
+        if (event.kind === "rangedAttack" && event.shotTest)
+        {
+          const shot = event.warriorShot;
+          const resolved = !shot || shot.maneuver === "preciseShot" || shot.maneuver === "excellentShot" ||
+            shot.maneuver === "scatterShot" || shot.damageBonus || shot.weaponGradeBonus ||
+            shot.criticalPowerBonus || shot.criticalRangeBonus;
+          report(event.shotTest.maneuver, !event.hit ? "failed" : resolved ? "effect" : "limited",
+            !event.hit ? "shot-missed" : resolved ? "shot-test" : "shot-no-adjustment");
+        }
+        flush(index, "no-effect-receipt");
+        return;
+      }
+      case "spellCast":
+        if (interrupted !== undefined) flush(index, "no-effect-receipt");
+        else
+        {
+          // A separate spell closes the reaction window. Physical maneuver
+          // markers remain pending until an eligible hit or the turn boundary.
+          closeAction();
+          queuedRolls = event.retainedMeleeRolls ?? 0;
+          if (!queuedRolls || queuedAddition?.frame.source.id !== event.actorId || queuedAddition.frame.targetId !== event.targetId)
+            queuedAddition = undefined;
+        }
+        return;
+    }
+
+    if (event.kind === "contestedTest" && !event.modeSource)
+    {
+      const warrior = event.warriorContest?.kind ?? (event.shieldAttack ? "shieldAttack" : event.piercing ? "piercingStrike" : undefined);
+      const declaration = warrior && pending.get(warrior);
+      const frame = declaration && declaration.source.id === event.sourceId && declaration.targetId === event.targetId
+        ? declaration : undefined;
+      const duration = event.warriorContest?.duration ?? 0;
+      if (warrior === "relentlessBlows" && event.win && duration > 0)
+      {
+        const previous = relentless.get(event.sourceId);
+        const spans = previous?.targetId === event.targetId ? previous.spans : [];
+        const untilRound = round + duration;
+        const previousEnd = spans.at(-1)?.untilRound ?? round;
+        const extended = untilRound > previousEnd;
+        // An equal-duration win leaves the prior source in place. A refresh
+        // earns coverage only for the rounds beyond what was already active.
+        if (extended) spans.push({ frame, contestIndex: index, untilRound });
+        relentless.set(event.sourceId, { targetId: event.targetId, spans });
+        if (frame) observe(frame, index, "active", extended ? "relentless-duration" : "relentless-kept");
+      }
+      else if (frame)
+        observe(frame, index, event.win ? "active" : "failed", "warrior-contest");
+      if (frame)
+      {
+        const queuesHit = (warrior === "feint" || warrior === "trickKick" || warrior === "heavyBlow" || warrior === "shatter") && event.win && (event.warriorContest?.damage ?? 0) > 0;
+        frame.pendingHit = queuesHit ? index : undefined;
+        frame.resolutionSeen = !queuesHit;
+      }
+    }
+    if (event.kind === "saveTest" && event.shieldAttack && shieldSave?.source.id === event.sourceId &&
+      shieldSave?.targetId === event.targetId)
+    {
+      if (shieldSave) observe(shieldSave, index, event.failed ? "effect" : "failed", "shield-knockdown");
+      shieldSave = undefined;
+    }
+
+    if (event.kind === "buff" && event.profileId.startsWith("roll:")) queuedRolls++;
+
+    // Mode events and later status ticks have separate provenance.
+    if (event.modeSource) return;
+    if (reaction && "sourceId" in event && event.sourceId === reaction.source.id &&
+      (disablesActor(event, reaction.targetId) || lethalDamage.get(index) === reaction.targetId))
+    {
+      interrupted = index;
+      if (reactingToManeuver && primary?.source.id === reaction.targetId && primary.effects.some(effect => effect.type === "damage"))
+        observe(primary, index, "interrupted", "reaction-interruption");
+    }
+    if (reaction && "sourceId" in event && event.sourceId !== undefined && event.sourceId !== reaction.source.id)
+      reaction = undefined;
+
+    const frames = [primary, reaction].filter((frame): frame is Frame => !!frame);
+    if (frames.length > 1 && (!("sourceId" in event) || event.sourceId === undefined)) return;
+    const matches = frames.flatMap(frame => {
+      const outcome = authoredOutcome(event, frame, previousHp);
+      return outcome ? [{ frame, outcome }] : [];
+    });
+    const match = one(matches);
+    if (match)
+      observe(match.frame, index, ...match.outcome);
+    if (event.kind === "buff" && event.profileId.startsWith("roll:"))
+    {
+      if (match?.frame === primary && primary && event.profileId === "roll:meleeDamage")
+      {
+        const plain = one(primary.maneuver.effects);
+        if (plain?.type === "roll" && plain.modifier === "meleeDamage" &&
+          (usesClaws(plain) || (plain.bonus ?? 0) > 0 || (plain.grade ?? 0) > 0))
+          queuedAddition = { frame: primary, index };
+      }
+    }
+  };
+}

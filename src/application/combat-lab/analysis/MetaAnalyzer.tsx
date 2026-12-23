@@ -22,17 +22,14 @@ import { Button } from "@/common/components/ui/button";
 import { Input } from "@/common/components/ui/input";
 import { Label } from "@/common/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/common/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/common/components/ui/select";
-
-type PolicyName = "value" | "greedyDamage" | "basicAttack";
-const POLICY_LABELS: Record<PolicyName, string> = { value: "Wartościująca", greedyDamage: "Zachłanna", basicAttack: "Podstawowy atak" };
+import { PolicySelect } from "@/application/combat-lab/builder/PolicySelect";
 
 export function MetaAnalyzer()
 {
   const [roster, setRoster] = useState<CombatantSelection[]>([]);
   const [draft, setDraft] = useState<CombatantSelection | null>(null);
   const [count, setCount] = useState(300);
-  const [policy, setPolicy] = useState<PolicyName>("value");
+  const [policy, setPolicy] = useState("value");
 
   const { byId } = useCharactersByIds(useMemo(() => roster.map(r => r.characterId), [roster]));
   const { run, isRunning, progress, report } = useMeta();
@@ -95,15 +92,7 @@ export function MetaAnalyzer()
             <Label className="text-xs text-muted-foreground">Walk na parę</Label>
             <Input type="number" className="w-32" value={count} onChange={e => setCount(Math.max(1, Number(e.target.value) || 0))} />
           </div>
-          <div className="flex flex-col gap-1">
-            <Label className="text-xs text-muted-foreground">Strategia (wszyscy)</Label>
-            <Select value={policy} onValueChange={v => setPolicy(v as PolicyName)}>
-              <SelectTrigger className="w-48"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {(Object.keys(POLICY_LABELS) as PolicyName[]).map(p => <SelectItem key={p} value={p}>{POLICY_LABELS[p]}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
+          <PolicySelect label="Strategia (wszyscy)" value={policy} onChange={setPolicy} />
           <Button onClick={handleRun} disabled={!allLoaded || isRunning}>{isRunning ? "Liczę…" : "Analizuj metę"}</Button>
           {isRunning && progress && progress.total > 0 && (
             <span className="text-sm text-muted-foreground">{progress.completed} / {progress.total} par</span>

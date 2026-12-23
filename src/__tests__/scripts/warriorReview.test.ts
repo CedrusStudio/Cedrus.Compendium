@@ -77,7 +77,7 @@ describe("offline warrior review", () => {
       expect.objectContaining({ id: "c", scope: "linked", mapping: "unsupported" }),
       expect.objectContaining({ id: "d", scope: "candidate", mapping: "invalid" }),
       expect.objectContaining({ kind: "Stance", grade: 0, scope: "other", users: 0 }),
-      expect.objectContaining({ kind: "Perk", id: "s", scope: "warrior", mapping: "not-modeled" }),
+      expect.objectContaining({ kind: "Perk", id: "s", scope: "warrior", mapping: "not-modeled", perkAudit: expect.objectContaining({ stage: "manual" }) }),
       expect.objectContaining({ id: "e", scope: "linked" }),
       expect.objectContaining({ id: "t", scope: "linked" }),
     ]));

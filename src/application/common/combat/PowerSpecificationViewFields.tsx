@@ -1,7 +1,7 @@
 "use client";
 
 import { Badge } from '@/common/components/ui/badge';
-import { toCriticalRangeString, toOffenseString } from '@/domain/characters/combat/Offense';
+import { toCriticalRangeString, toDamageOffenseString, toOffenseString } from '@/domain/characters/combat/Offense';
 import { PowerOffense, type PowerSpecification } from '@/domain/characters/combat/Power';
 import TagsView from '@/common/components/tags/TagsView';
 import { costIcon } from '@/common/icons';
@@ -96,7 +96,7 @@ type PowerOffenseRowProps =
 function PowerOffenseRow({ offense, index }: PowerOffenseRowProps)
 {
   const attackString = toOffenseString(offense.spellOffense);
-  const damageString = toOffenseString(offense.spellDamage, false);
+  const damageString = toDamageOffenseString(offense.spellDamage, false);
   const criticalString = `${toCriticalRangeString(offense.spellOffense)}, ${offense.spellOffense.critical.power >= 0 ? "+" : ""}${offense.spellOffense.critical.power}`;
 
   return (

@@ -6,6 +6,8 @@
  * `SnapshotMode` carrying every rank's effects so a rank-up can swap variants.
  */
 
+import { selectMode } from "@/domain/combat-lab/engine/selectMode";
+import { StanceVariant } from "./StanceVariant";
 import { useState } from "react";
 import { useModeFamilies, type ModeKind } from "@/application/combat-lab/hooks/useModeFamilies";
 import type { SnapshotMode } from "@/domain/combat-lab/engine/CombatantSnapshot";
@@ -34,7 +36,7 @@ export function ModeSelector({ kind, value, onChange, ownModes }: { kind: ModeKi
   const shownFamilies = onlyOwn && hasOwn ? families.filter(f => ownByName.has(f.name)) : families;
 
   const toMode = (family: ModeFamily, grade: number): SnapshotMode =>
-    ({ name: family.name, baseGrade: grade, variantsByGrade: family.variantsByGrade, tags: family.tags });
+    selectMode(kind, family, grade);
 
   const current = value ? families.find(f => f.name === value.name) : undefined;
 
@@ -42,6 +44,8 @@ export function ModeSelector({ kind, value, onChange, ownModes }: { kind: ModeKi
     <div className="flex flex-col gap-1.5">
       <Label className="text-xs text-muted-foreground">{KIND_LABEL[kind]} (na symulację)</Label>
 
+      {value && ownModes && !ownModes.some(mode => mode.name === value.name && mode.grade === value.baseGrade) &&
+        <p className="text-xs text-muted-foreground">Wariant symulacji. Tej rangi nie ma na liście karty.</p>}
       {value ? (
         <div className="flex items-center gap-2">
           {/* Rank is shown by the "ranga N" select below; only annotate it inline
@@ -53,7 +57,7 @@ export function ModeSelector({ kind, value, onChange, ownModes }: { kind: ModeKi
             )}
           </span>
           {current && current.grades.length > 1 && (
-            <Select value={String(value.baseGrade)} onValueChange={(g) => onChange(toMode(current, Number(g)))}>
+            <Select value={String(value.baseGrade)} onValueChange={(g) => onChange(selectMode(kind, current, Number(g), value.warlordChoice))}>
               <SelectTrigger className="h-8 w-24"><SelectValue /></SelectTrigger>
               <SelectContent>{current.grades.map(g => <SelectItem key={g} value={String(g)}>ranga {g}</SelectItem>)}</SelectContent>
             </Select>
@@ -67,7 +71,7 @@ export function ModeSelector({ kind, value, onChange, ownModes }: { kind: ModeKi
           {hasOwn && (
             <label className="flex items-center gap-2 text-xs text-muted-foreground">
               <Checkbox checked={onlyOwn} onCheckedChange={(c) => setOnlyOwn(c === true)} />
-              Tylko z karty postaci
+              Tylko rodziny z karty postaci
             </label>
           )}
           <Input placeholder={`Szukaj: ${KIND_LABEL[kind].toLowerCase()}…`} value={search} onChange={e => setSearch(e.target.value)} className="h-8" />
@@ -94,6 +98,7 @@ export function ModeSelector({ kind, value, onChange, ownModes }: { kind: ModeKi
           )}
         </>
       )}
+      {value && kind === "stance" && <StanceVariant mode={value} onChange={onChange} />}
     </div>
   );
 }

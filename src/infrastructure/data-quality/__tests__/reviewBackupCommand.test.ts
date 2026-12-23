@@ -11,19 +11,19 @@ import { readReviewBackup, requireWriteBackup } from "../reviewBackup";
 import { dataChangeFailure, parseDataChangeOptions, runDataChangeCommand } from "../runDataChangeCommand";
 
 const directories: string[] = [];
-function setup()
+function setup(collection: "Maneuver" | "Perk" = "Maneuver", sourceRecords = reviewRecords())
 {
   const directory = mkdtempSync(join(tmpdir(), "cedrus-data-change-test-"));
   directories.push(directory);
   const bundle = join(directory, "review.json");
-  writeFileSync(bundle, JSON.stringify(approvedReview()));
-  function backup(name: string, records = reviewRecords())
+  writeFileSync(bundle, JSON.stringify(approvedReview(sourceRecords, collection)));
+  function backup(name: string, records = sourceRecords)
   {
     const folder = join(directory, name);
     mkdirSync(folder);
-    const collections = Prisma.dmmf.datamodel.models.map(({ name: model }) => ({ model, count: model === "Maneuver" ? records.length : 0 }));
+    const collections = Prisma.dmmf.datamodel.models.map(({ name: model }) => ({ model, count: model === collection ? records.length : 0 }));
     writeFileSync(join(folder, "_manifest.json"), JSON.stringify({ createdAt: "2026-11-15T19:00:00.000Z", totalDocuments: records.length, collections }));
-    for (const { model } of collections) writeFileSync(join(folder, `${model}.json`), JSON.stringify(model === "Maneuver" ? records : []));
+    for (const { model } of collections) writeFileSync(join(folder, `${model}.json`), JSON.stringify(model === collection ? records : []));
     return folder;
   }
   return { directory, bundle, backup };
@@ -89,21 +89,43 @@ it("blocks an unreviewed batch and oversized input before database access", asyn
   expect(connect).not.toHaveBeenCalled();
 });
 
-it("plans live without mutations, applies once, then rolls back using a fresh after backup", async () =>
+it.each(["Maneuver", "Perk"] as const)("plans offline and through a mock store, then applies and rolls back %s", async collection =>
 {
-  const { directory, bundle, backup } = setup();
-  const memory = memoryContentDatabase();
+  const records = reviewRecords();
+  if (collection === "Perk")
+  {
+    for (const record of records)
+    {
+      delete record.effects;
+      delete record.simulatable;
+      delete record.unsupportedReason;
+      delete record.castTime;
+      delete record.cooldown;
+      record.characterIds = ["private-relation"];
+      record.replaces = ["Prerequisite perk"];
+    }
+  }
+  const { directory, bundle, backup } = setup(collection, records);
+  const memory = memoryContentDatabase(records, collection);
   const close = vi.fn(async () => {});
   const connect = vi.fn(async () => ({ database: memory.database, targetHash: databaseTargetHash("mongodb://localhost/test"), close }));
   expect(await runDataChangeCommand([`--bundle=${bundle}`], connect)).toMatchObject({ status: "ready" });
   expect(memory.writes).toEqual([]);
-  const apply = [`--bundle=${bundle}`, "--apply", `--backup=${backup("before")}`, `--journal=${join(directory, "journal")}`];
+  const before = backup("before");
+  expect(await runDataChangeCommand([`--bundle=${bundle}`, `--from-backup=${before}`], connect)).toMatchObject({ status: "ready", source: "offline-backup" });
+  expect(connect).toHaveBeenCalledTimes(1);
+  const apply = [`--bundle=${bundle}`, "--apply", `--backup=${before}`, `--journal=${join(directory, "journal")}`];
   expect(await runDataChangeCommand(apply, connect)).toMatchObject({ status: "applied" });
   expect(await runDataChangeCommand(apply, connect)).toMatchObject({ status: "already_applied" });
   expect(memory.writes).toHaveLength(2);
   const after = backup("after", [...memory.records.values()]);
+  if (collection === "Perk")
+  {
+    const stale = [...memory.records.values()].map(record => ({ ...record, replaces: [] }));
+    await expect(requireWriteBackup(readReviewBackup(backup("stale-context", stale)), prepareDataChangeSet(approvedReview(records, collection)), "rollback")).rejects.toThrow("after");
+  }
   expect(await runDataChangeCommand([`--bundle=${bundle}`, "--rollback", `--backup=${after}`, `--journal=${join(directory, "journal")}`], connect)).toMatchObject({ status: "rolled_back" });
-  expect([...memory.records.values()]).toEqual(reviewRecords());
+  expect([...memory.records.values()]).toEqual(records);
   expect(close).toHaveBeenCalledTimes(4);
 });
 

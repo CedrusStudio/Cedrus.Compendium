@@ -69,7 +69,8 @@ describe("computeSynergy()", () => {
 
   it("ablates spells too and credits a strong spell", () => {
     const subject = {
-      ...makeSnapshot("caster", { offense: makeOffense("so", 1, 3, 0), initiativeValue: 5, maxHp: 45 }),
+      // The spell can be used once per fight. Isolate damage synergy from an unlucky miss.
+      ...makeSnapshot("caster", { offense: makeOffense("so", 1, 3, 0), initiativeValue: 5, maxHp: 45, precisionValue: 20 }),
       spells: [{ id: "fb", name: "Fireball", offense: makeOffense("fb-off", 4, 8, 12), costEssence: 0, castTime: "Standardowa" as const, cooldown: 0 }],
       startingResources: { essence: 1000 },
     };
@@ -79,6 +80,20 @@ describe("computeSynergy()", () => {
     const fireball = report.elements.find(e => e.id === "fb");
     expect(fireball).toBeDefined();
     expect(fireball!.contribution).toBeGreaterThan(0);
+  });
+
+  it("separates unavailable rules from a measured zero and does not schedule fake comparisons", () => {
+    const group = { ...damageManeuver("Stadne Wycie", 10), effects: [], simulatable: false, unsupportedReason: "Brak stada" };
+    const manual = { ...damageManeuver("unmapped", 1), effects: [] };
+    const subject = { ...makeSnapshot("s", { maneuvers: [group, manual, damageManeuver("real", 0)] }),
+      stance: { name: "Ściana z tarcz", baseGrade: 3, variantsByGrade: { 3: [] } } };
+    const steps: number[][] = [];
+    const result = computeSynergy(subject, makeSnapshot("o", { maneuvers: [manual] }), { count: 5 },
+      (done, total) => steps.push([done, total]));
+    expect(result.elements).toMatchObject([{ id: "real", contribution: 0 }]);
+    expect(result.subjectNotes.map(n => n.name)).toEqual(["Stadne Wycie", "unmapped", "Ściana z tarcz"]);
+    expect(result.opponentNotes).toMatchObject([{ name: "unmapped", support: "manual" }]);
+    expect(steps).toEqual([[1, 2], [2, 2]]);
   });
 
   it("is deterministic", () => {

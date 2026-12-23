@@ -16,7 +16,11 @@ Tabela triażu, szacunki i propozycje modelu w §2–4 oraz §7–8 dotyczą teg
 
 Każdy manewr po analizie trafia do jednego z trzech stanów — a **„niesymulowalny" jest pełnoprawnym, docelowym wynikiem**, nie porażką:
 
-1. **Zmapowany** — ma `effects[]`; działa w symulacji.
+W [W8](../docs/warrior-maneuvers.md) Combat Lab rozpoznaje też 12 sprawdzonych
+rang z pustym `effects[]` przy tworzeniu nowego pojedynku. Stan katalogu
+i zakres symulacji sprawdzaj osobno.
+
+1. **Zmapowany** — ma `effects[]` i ocenioną zgodność z zasadami. Przy porównywaniu pojedynków sprawdź [zakres symulacji](../docs/warrior-round.md#complex-rules-and-coverage). W5 i [W7](../docs/warrior-sources.md) pomijają wybrane błędne mapowania także wtedy, gdy katalog zawiera efekty.
 2. **Do zmapowania** — rozpoznany, mechanika jasna, ale wymaga typu efektu, którego jeszcze nie zbudowano (klasa B/C z planu edytora). Czeka w kolejce.
 3. **Niesymulowalny** — `simulatable = false` + `unsupportedReason`. Świadomie poza symulacją, bo mechanika wychodzi poza model walki 1‑na‑1 (podsystemy: choroby/trucizny, esencja, many, cooldowny cudzych manewrów, środowisko/pozycja, wierzchowce, narracja).
 
@@ -83,7 +87,9 @@ Z próbek widać cztery poziomy specyficzności — i granicę, za którą odpus
    [walidacją efektów](../scripts/README.md#effect-authoring-validation). Do
    zmiany partii przygotuj i zatwierdź pakiet zmian z ID, rangą i skrótami
    wartości zgodnie z [procedurą zapisu partii](../scripts/README.md#guarded-content-change-sets).
-4. Po zatwierdzonej partii sprawdź liczbę rekordów zmapowanych, w kolejce i
+4. Zapisany efekt może wymagać pominięcia w pojedynku. Sprawdź również
+   [zakres działania](../docs/warrior-ability-review.md#inspect-a-character) w wybranym profilu.
+   Po zatwierdzonej partii sprawdź liczbę rekordów zmapowanych, w kolejce i
    niesymulowalnych. Raportuj pokrycie według rekordów i unikalnych nazw
    poleceniem `npm run maneuver-coverage` opisanym w
    [diagnostyce](../scripts/README.md#diagnostyka).

@@ -7,53 +7,32 @@
  *   - The damage CATEGORY (`DamageType`) selects which reduction layers apply:
  *     zwyczajne→full, blokowane→block, bezpośrednie→direct. śmiertelne /
  *     nieuchronne ignore resistance and reduction entirely.
- *   - Odporność (`resistance`) is subtracted FIRST, per source. Excess → redukcja.
- *   - Redukcja is the ordered sum from `calculateSelectedReduction`. Excess →
- *     barrier, then hp.
+ *   - Odporność (`resistance`) is subtracted first, for the first six eligible
+ *     sources in a round. Excess goes to the remaining reduction layers.
+ *   - Redukcja is spent in layer order. Excess goes to barrier, then HP.
  *   - śmiertelne additionally bypasses the barrier (np. trucizna).
  *   - Niewrażliwość (`immunity`) is NOT handled here: it removes attacker dice
  *     at attack-composition time (see rollOffense / resolveAttack).
  * All floored at 0.
  *
- * 1v1 note (per rulebook clarification): resistance and reduction behave the
- * same for a single source — both are flat subtractions. The per-round depleting
- * ("zrywalna") reduction pool only matters with multiple sources (deferred to
- * Scenario Builder / walka grupowa).
+ * A single-source calculation can omit the round ledger.
  */
 
 import type { Defense } from "@/domain/characters/combat/Defense";
-import { calculateSelectedReduction, type ReductionType } from "@/domain/characters/combat/Defense";
+import { resolveDamageReduction, type RoundDefense } from "@/domain/characters/combat/DefenseResolution";
+import { splitHealthDamage } from "@/domain/characters/combat/Health";
 import type { CombatantRuntime } from "@/domain/combat-lab/engine/CombatState";
 import type { DamageType } from "@/domain/combat-lab/effects/Effect";
 
-/** Map a damage category to the reduction layers it must pass through. */
-export function reductionModeFor(damageType: DamageType): ReductionType
-{
-  switch (damageType)
-  {
-    case "zwyczajne":
-      return "full";
-    case "blokowane":
-      return "block";
-    case "bezpośrednie":
-      return "direct";
-    // śmiertelne / nieuchronne never reach here (they bypass reduction).
-    default:
-      return "direct";
-  }
-}
-
-/** śmiertelne + nieuchronne ignore resistance and reduction. */
-export function bypassesDefense(damageType: DamageType): boolean
-{
-  return damageType === "śmiertelne" || damageType === "nieuchronne";
-}
-
-/** Only śmiertelne bypasses the barrier pool. */
-export function bypassesBarrier(damageType: DamageType): boolean
-{
-  return damageType === "śmiertelne";
-}
+export {
+  bypassesBarrier,
+  bypassesDefense,
+  createRoundDefense,
+  halveGuards,
+  reductionModeFor,
+  resolveDamageReduction,
+  type RoundDefense,
+} from "@/domain/characters/combat/DefenseResolution";
 
 /**
  * Apply damage multipliers (procent / mnożnik) to a post-reduction amount. Each
@@ -74,55 +53,30 @@ export function applyDamageMultipliers(
   return Math.max(0, value);
 }
 
-/**
- * Halve the active guard layers (block/parry/dodge, floored) — the defensive
- * side of Oszołomienie (stagger). Armor/unique reduction and resistance are
- * unaffected. Returns a copy; the input is not mutated.
- */
-export function halveGuards(defense: Defense): Defense
+/** Reduce one source of damage. Supplying a ledger consumes the current round's defense. */
+export function reduceDamage(
+  raw: number,
+  defense: Defense | undefined,
+  damageType: DamageType,
+  defenseSpent?: RoundDefense,
+): number
 {
-  return {
-    ...defense,
-    block: Math.floor(defense.block / 2),
-    parry: Math.floor(defense.parry / 2),
-    dodge: Math.floor(defense.dodge / 2),
-  };
-}
-
-/**
- * Reduce a raw damage number by a defender's defense following the rulebook
- * order (resistance first, then category-selected reduction). Pure.
- */
-export function reduceDamage(raw: number, defense: Defense | undefined, damageType: DamageType): number
-{
-  if (raw <= 0) return 0;
-  if (bypassesDefense(damageType) || !defense) return Math.max(0, Math.round(raw));
-
-  // 1) Odporność — absorbed first, per source.
-  const afterResistance = raw - Math.max(0, defense.resistance);
-  if (afterResistance <= 0) return 0;
-
-  // 2) Redukcja — ordered layers selected by the damage category.
-  const reduction = calculateSelectedReduction(defense, reductionModeFor(damageType));
-  return Math.max(0, Math.round(afterResistance - reduction));
+  return resolveDamageReduction(raw, defense, damageType, defenseSpent).dealt;
 }
 
 /**
  * Subtract damage from a runtime, consuming the barrier pool first (unless
  * bypassed), then hp. Mutates the runtime and returns the hp remaining.
  */
-export function dealDamage(runtime: CombatantRuntime, amount: number, bypassBarrier = false): number
+export function dealDamage(runtime: CombatantRuntime, amount: number, bypassBarrier = false, sourceId?: string): number
 {
-  let remaining = Math.max(0, Math.round(amount));
-
-  if (!bypassBarrier && runtime.barrier > 0 && remaining > 0)
-  {
-    const absorbed = Math.min(runtime.barrier, remaining);
-    runtime.barrier -= absorbed;
-    remaining -= absorbed;
-  }
-
-  runtime.currentHp -= remaining;
+  const damage = splitHealthDamage(amount, runtime.barrier, bypassBarrier);
+  runtime.barrier -= damage.barrierLoss;
+  runtime.currentHp -= damage.hpLoss;
+  // Only an actual wound can unlock Odwet. A second wound refreshes the same opportunity.
+  if (damage.hpLoss > 0 && sourceId && sourceId !== runtime.snapshot.id &&
+    runtime.snapshot.maneuvers.some(m => m.warrior === "revenge"))
+    (runtime.hurtBy ??= new Set<string>()).add(sourceId);
   return runtime.currentHp;
 }
 
@@ -130,5 +84,6 @@ export function dealDamage(runtime: CombatantRuntime, amount: number, bypassBarr
 export function healDamage(runtime: CombatantRuntime, amount: number): number
 {
   runtime.currentHp = Math.min(runtime.snapshot.maxHp, runtime.currentHp + Math.max(0, Math.round(amount)));
+  if (runtime.currentHp > 0) runtime.roundsDowned = 0;
   return runtime.currentHp;
 }

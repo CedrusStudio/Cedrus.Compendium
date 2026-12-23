@@ -11,6 +11,8 @@ import { useQuery } from "@tanstack/react-query";
 import combatLabClient, { type SavedSimulationDto } from "@/infrastructure/clients/combatLabClient";
 import { useApiKey } from "@/common/hooks/useApiKey";
 import { canReplay, reproduceFight } from "@/domain/combat-lab/persistence/reproduceFight";
+import { StrategySummary } from "../report/StrategySummary";
+import { RuleCoverage } from "../report/RuleCoverage";
 import { SimulationSummaryView } from "@/application/combat-lab/runner/SimulationSummaryView";
 import { CombatReplay } from "@/application/combat-lab/replay/CombatReplay";
 import { Card, CardContent, CardHeader, CardTitle } from "@/common/components/ui/card";
@@ -61,6 +63,10 @@ export function SavedRunView({ id }: { id: string })
         </Button>
       </div>
 
+      <StrategySummary configuration={configuration} />
+
+      <RuleCoverage snapshot={configuration.a} opponent={configuration.b} />
+      <RuleCoverage snapshot={configuration.b} opponent={configuration.a} />
       <SimulationSummaryView
         summary={result}
         nameA={configuration.a.name}
@@ -70,7 +76,12 @@ export function SavedRunView({ id }: { id: string })
       />
 
       {!canReplay(configuration) ? (
-        <p role="status">Wynik historyczny. Brak zgodnej wersji reguł lub odrębnych identyfikatorów stron. Wyświetlamy zachowane podsumowanie bez ponownego symulowania walki.</p>
+        <p role="status" className="text-sm [overflow-wrap:anywhere]">
+          Wynik historyczny{configuration.rulesVersion ? " · " + configuration.rulesVersion : ""}.
+          {" "}{configuration.rulesVersion === "duel-2"
+            ? "Ta wersja zachowuje podsumowanie. Odtworzenie pojedynczych walk wymaga silnika z oryginalnymi regułami."
+            : "Brak zgodnej wersji reguł lub odrębnych identyfikatorów stron. Wyświetlamy zapisane podsumowanie."}
+        </p>
       ) : (
         <Card>
           <CardHeader><CardTitle className="text-base">Podgląd pojedynczej walki</CardTitle></CardHeader>
@@ -79,7 +90,7 @@ export function SavedRunView({ id }: { id: string })
               <Label className="text-xs text-muted-foreground">Seed (0 – {configuration.count - 1})</Label>
               <Input type="number" className="w-32" value={seed} onChange={e => setSeed(Number(e.target.value) || 0)} />
             </div>
-            {replayLog ? <CombatReplay log={replayLog} /> : <p role="alert">Nie udało się odtworzyć walki z zapisanych danych.</p>}
+            {replayLog ? <CombatReplay log={replayLog} configuration={configuration} /> : <p role="alert">Nie udało się odtworzyć walki z zapisanych danych.</p>}
           </CardContent>
         </Card>
       )}

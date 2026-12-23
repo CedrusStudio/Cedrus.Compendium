@@ -8,6 +8,8 @@
  * the active record. A `ModeFamily` bundles a name's variants keyed by grade.
  */
 
+import { projectWarriorMode, type ModeSlot } from "./warriorModes";
+import { reviewedWarlord } from "@/domain/characters/combat/warlord";
 import type { Mode } from "@/domain/characters/combat/Mode";
 import type { Effect } from "@/domain/combat-lab/effects/Effect";
 
@@ -24,6 +26,7 @@ export type ModeFamily =
   variantsByGrade: Record<number, Effect[]>;
   /** Sorted list of the grades that exist (ascending). */
   grades: number[];
+  warlordGrades?: number[];
   /** Union of the tags across the family's records — read by tag bans (Amok). */
   tags: string[];
 };
@@ -45,19 +48,31 @@ export function toModeDefinition(mode: Mode): ModeDefinition
  * (empty for unsupported / unauthored). Higher grades overwrite lower ones only
  * if a name/grade pair repeats (last write wins; libraries have one per pair).
  */
-export function groupModeFamilies(modes: Mode[]): ModeFamily[]
+export function groupModeFamilies(modes: Mode[], slot?: ModeSlot): ModeFamily[]
 {
   const byName = new Map<string, Record<number, Effect[]>>();
   // Tags are collected across the whole family: a ban targets the NAME (Amok
   // forbids defensive stances), and ranks of one stance share their character
   // even when a single record was tagged sloppily.
   const tagsByName = new Map<string, Set<string>>();
+  const reviewed: number[] = [];
 
   for (const mode of modes)
   {
     const def = toModeDefinition(mode);
     const variants = byName.get(mode.name) ?? {};
-    variants[mode.grade] = def.effects;
+    if (mode.name === "Postawa Wojmistrza")
+    {
+      if (mode.grade in variants)
+      {
+        const index = reviewed.indexOf(mode.grade);
+        if (index >= 0) reviewed.splice(index, 1);
+      }
+      else if (mode.simulatable !== false && reviewedWarlord(mode)) reviewed.push(mode.grade);
+    }
+    const projected = slot && projectWarriorMode(slot, mode);
+    // Duplicate library ranks must not silently decide a reviewed projection by result order.
+    variants[mode.grade] = slot && mode.grade in variants ? [] : projected ?? def.effects;
     byName.set(mode.name, variants);
 
     const tags = tagsByName.get(mode.name) ?? new Set<string>();
@@ -70,6 +85,7 @@ export function groupModeFamilies(modes: Mode[]): ModeFamily[]
     variantsByGrade,
     grades: Object.keys(variantsByGrade).map(Number).sort((a, b) => a - b),
     tags: [...(tagsByName.get(name) ?? [])],
+    ...(name === "Postawa Wojmistrza" && { warlordGrades: reviewed }),
   }));
 }
 
@@ -85,11 +101,12 @@ export function groupModeFamilies(modes: Mode[]): ModeFamily[]
  */
 export function variantEffectsAt(family: Pick<ModeFamily, "variantsByGrade" | "grades">, grade: number): Effect[]
 {
-  if (family.grades.length === 0) return [];
-  const exact = family.variantsByGrade[grade];
-  if (exact) return exact;
-  // Clamp: highest grade ≤ requested, else the lowest that exists.
-  const atOrBelow = family.grades.filter(g => g <= grade);
-  const chosen = atOrBelow.length > 0 ? atOrBelow[atOrBelow.length - 1]! : family.grades[0]!;
-  return family.variantsByGrade[chosen] ?? [];
+  const selected = variantGradeAt(family.grades, grade);
+  return selected === undefined ? [] : family.variantsByGrade[selected] ?? [];
+}
+
+/** Use the highest authored grade at or below the requested one, or the lowest authored grade. */
+export function variantGradeAt(grades: readonly number[], requested: number): number | undefined
+{
+  return grades.findLast(grade => grade <= requested) ?? grades[0];
 }

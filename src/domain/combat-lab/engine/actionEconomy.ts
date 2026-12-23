@@ -1,57 +1,89 @@
-/**
- * Thin adapter over the EXISTING action economy in characters/Castable.ts.
- * The engine does not reinvent action points — it asks `canUseCastable` which
- * maneuvers still fit the turn (respecting cast-time combination profiles,
- * once-per-turn, and cooldowns), and records used castables in the same
- * `(Castable | "end")[]` shape that function expects.
- */
-
-import { canUseCastable } from "@/domain/characters/Castable";
+import { canUseCombatAction, type CombatAction } from "@/domain/characters/combat/CombatActions";
 import type { ManeuverDefinition } from "@/domain/combat-lab/effects/ManeuverDefinition";
-import type { ForbiddenActionKind } from "@/domain/combat-lab/effects/Effect";
-import type { SnapshotMode, SnapshotSpell } from "@/domain/combat-lab/engine/CombatantSnapshot";
+import type { DamageType, ForbiddenActionKind } from "@/domain/combat-lab/effects/Effect";
+import { canTradeArmor, knightWeapon } from "./warriorTactics";
+import { bypassesDefense } from "@/domain/characters/combat/DefenseResolution";
+import { canChooseSureBlow, estimatedInstinctiveAttackGain } from "./sureBlow";
+import { isAttributeBlow, powerParryValue } from "./attributeBlows";
+import { canUseWarriorMelee, isWarriorMelee } from "./warriorMelee";
+import { isWarriorShot } from "./warriorShots";
+import { canUseShotManeuver } from "./resolveRangedAttack";
+import { canUseRelentlessBlows, cunningValue } from "./warriorContests";
+import { effectiveOffense, effectivePrecision, effectiveSkills } from "./buffs";
+import { martialValue } from "./unarmed";
+import { selectDefaultOffense, type SnapshotMode, type SnapshotSpell } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { CombatantRuntime } from "@/domain/combat-lab/engine/CombatState";
-import { canAct, isStaggered } from "@/domain/combat-lab/engine/CombatState";
+import { activeBuffProfiles, canAct, isStaggered, modeApplies } from "@/domain/combat-lab/engine/CombatState";
+import { matchesTagBan, includesAttack } from "../effects/warriorModes";
 
 export type Action =
   | { kind: "attack" }
   | { kind: "ranged" }
   | { kind: "maneuver"; maneuver: ManeuverDefinition }
   | { kind: "spell"; spell: SnapshotSpell }
-  /**
-   * Switching stance. A MOVE-like action per the rulebook: it costs neither the
-   * attack nor the maneuver budget, so it goes nowhere near `canUseCastable`.
-   * Its only limits are the timing rule in `runCombat` (once per turn, before
-   * the attack XOR after it) and having somewhere to switch to.
-   */
+  /** Stance declarations at round start cost no attack or maneuver. */
   | { kind: "stanceChange"; stance: SnapshotMode }
   | { kind: "pass" };
 
-/**
- * A maneuver is REACTIVE if it's an instant/over-instant cast time
- * (Natychmiastowa / Nadnatychmiastowa) — the rulebook allows those in response
- * to an opponent's attack, so they are NOT spent proactively in one's own turn.
- * Standardowa / Pełnorundowa maneuvers are proactive.
- */
-export function isReactiveManeuver(maneuver: ManeuverDefinition): boolean
+export function actionCost(runtime: CombatantRuntime, action: Exclude<Action, { kind: "stanceChange" | "pass" }>): CombatAction
 {
-  return maneuver.castTime === "Natychmiastowa" || maneuver.castTime === "Nadnatychmiastowa";
+  if (action.kind === "maneuver" || action.kind === "spell")
+  {
+    const { id, cooldown, castTime } = action.kind === "maneuver" ? action.maneuver : action.spell;
+    return { kind: action.kind, id, castTime, cooldown };
+  }
+  return { kind: action.kind === "ranged" && runtime.snapshot.attackKind === "rangedMagic" ? "powerAttack" : "attack" };
 }
 
-/**
- * Proactive maneuvers usable right now (Standardowa / Pełnorundowa), governed by
- * `canUseCastable`. Used in the pre-attack phase of a turn — a maneuver may buff
- * or add damage BEFORE the attack, so maneuvers resolve first. Reactive
- * (instant) maneuvers are excluded here; they are reserved for responses.
- */
-export function availableProactiveManeuvers(runtime: CombatantRuntime): Action[]
+function canManeuver(runtime: CombatantRuntime, maneuver: ManeuverDefinition): boolean
 {
-  if (isStaggered(runtime) || isActionForbidden(runtime, "maneuvers")) return [];
+  return maneuver.simulatable !== false && (maneuver.effects.length > 0 || !!maneuver.warrior)
+    && canUseCombatAction(actionCost(runtime, { kind: "maneuver", maneuver }), runtime.actions)
+    && !isTagForbidden(runtime, maneuver.tags, "maneuvers")
+    && (runtime.legacyW13 || !isActionForbidden(runtime, "attack") ||
+      !includesAttack(maneuver.effects, runtime.legacyW16, runtime.legacyTargetPenalties));
+}
+
+export function isReactiveManeuver(maneuver: ManeuverDefinition): boolean
+{
+  return maneuver.warrior !== "preciseStrike" && maneuver.warrior !== "trickKick" &&
+    (maneuver.castTime === "Natychmiastowa" || maneuver.castTime === "Nadnatychmiastowa");
+}
+
+export function availableProactiveManeuvers(runtime: CombatantRuntime, opponent?: CombatantRuntime): Action[]
+{
+  if (!canAct(runtime) || isStaggered(runtime) || isActionForbidden(runtime, "maneuvers")) return [];
 
   const actions: Action[] = [];
   for (const maneuver of runtime.snapshot.maneuvers)
   {
-    if (!isReactiveManeuver(maneuver) && canUseCastable(maneuver, runtime.usedCastables) && !isTagForbidden(runtime, maneuver.tags, "maneuvers"))
+    if (maneuver.warrior)
+    {
+      if (isReactiveManeuver(maneuver) || maneuver.warrior === "preciseStrike" || maneuver.warrior === "sweepingStrike") continue;
+      if ((maneuver.warrior === "shieldAttack" || maneuver.warrior === "tailTuck") && runtime.snapshot.usesShield !== true) continue;
+      if ((maneuver.warrior === "piercingStrike" || maneuver.warrior === "shieldAttack") && runtime.snapshot.attackKind !== "melee") continue;
+      if (maneuver.warrior === "knightlyMove" && !knightWeapon(runtime)) continue;
+      if (!hasPhysicalAttack(runtime)) continue;
+      const marker = maneuver.warrior;
+      if (isAttributeBlow(marker) && runtime.snapshot.attackKind !== "melee") continue;
+      if (isWarriorMelee(marker) && !canUseWarriorMelee(runtime, marker)) continue;
+      if (marker === "sureShot" || marker === "steadyShot" || isWarriorShot(marker))
+      {
+        if (runtime.snapshot.attackKind !== "rangedPhysical" ||
+          !canUseShotManeuver(marker, effectivePrecision(runtime.snapshot.precision, activeBuffProfiles(runtime, "rangedPhysical")).grade, maneuver.grade))
+          continue;
+      }
+      if ((marker === "sureBlow" || marker === "cleave" || marker === "feint" || marker === "trickKick")
+        && runtime.snapshot.attackKind !== "melee") continue;
+      if (marker === "relentlessBlows" && (!opponent || !canUseRelentlessBlows(runtime, opponent))) continue;
+      if (marker === "sureBlow" && !canChooseSureBlow(runtime, opponent)) continue;
+      if (marker === "instinctiveAttack" && estimatedInstinctiveAttackGain(runtime, opponent, maneuver.grade) === undefined) continue;
+      if ((marker === "echo" || marker === "zeal") && !hasDamageDie(runtime)) continue;
+      if (maneuver.warrior === "revenge" && (!opponent || !runtime.hurtBy?.has(opponent.snapshot.id))) continue;
+    }
+    if (runtime.snapshot.attackKind !== "melee"
+      && maneuver.effects.some(e => e.type === "roll" && e.modifier === "meleeDamage")) continue;
+    if (!isReactiveManeuver(maneuver) && canManeuver(runtime, maneuver))
     {
       actions.push({ kind: "maneuver", maneuver });
     }
@@ -59,10 +91,37 @@ export function availableProactiveManeuvers(runtime: CombatantRuntime): Action[]
   return actions;
 }
 
+// Eligibility at declaration. A later reaction may still remove the chosen die.
+function hasDamageDie(runtime: CombatantRuntime): boolean
+{
+  if (runtime.rollMods.some(m => m.modifier === "extraDie" ||
+    (runtime.snapshot.attackKind === "melee" && m.modifier === "meleeDamage" && m.grade))) return true;
+  const base = selectDefaultOffense(runtime.snapshot);
+  if (!base) return false;
+  const current = effectiveOffense(base, activeBuffProfiles(runtime, runtime.snapshot.attackKind));
+  return [current.leadingWeapon, current.secondaryWeapon, current.damageBonus, current.additionalDamageBonus]
+    .some(pool => pool && pool.amount > 0 && pool.grade > 0);
+}
+
+function hasPhysicalAttack(runtime: CombatantRuntime): boolean
+{
+  return runtime.snapshot.attackKind !== "rangedMagic" && runtime.snapshot.offenses.length > 0
+    && !!availableAttack(runtime);
+}
+
+/** Offered to the attacker, never to the defender as a reaction. Charge only an actual reroll. */
+export function availableRerolls(runtime: CombatantRuntime): Extract<Action, { kind: "maneuver" }>[]
+{
+  if (!hasPhysicalAttack(runtime) || isStaggered(runtime) || isActionForbidden(runtime, "maneuvers")) return [];
+  return runtime.snapshot.maneuvers
+    .filter(m => m.warrior === "preciseStrike" && canManeuver(runtime, m))
+    .map(maneuver => ({ kind: "maneuver", maneuver }));
+}
+
 /** Whether a `forbidAction` ban currently locks this kind of action. */
 export function isActionForbidden(runtime: CombatantRuntime, action: ForbiddenActionKind): boolean
 {
-  return runtime.forbiddenActions.some(ban => ban.action === action);
+  return runtime.forbiddenActions.some(ban => ban.action === action && modeApplies(runtime, ban));
 }
 
 /**
@@ -76,19 +135,13 @@ export function isTagForbidden(runtime: CombatantRuntime, tags: string[] | undef
 {
   if (!tags || tags.length === 0 || runtime.forbiddenTags.length === 0) return false;
 
-  const owned = new Set(tags.map(tag => tag.trim().toLowerCase()));
-
-  return runtime.forbiddenTags.some(ban =>
-    (ban.scope === "all" || ban.scope === scope) && owned.has(ban.tag.trim().toLowerCase()));
+  return runtime.forbiddenTags.some(ban => modeApplies(runtime, ban) && matchesTagBan(tags, ban, scope));
 }
 
-/**
- * Reactive maneuvers usable right now (Natychmiastowa / Nadnatychmiastowa),
- * governed by `canUseCastable` (cooldown, once-per-turn, cast-time profile).
- * These are the maneuvers a combatant may use in RESPONSE to an opponent's
- * attack (see the reaction hook in runCombat). An incapacitated or staggered combatant can't.
- */
-export function availableReactiveManeuvers(runtime: CombatantRuntime): Action[]
+/** A direct damage effect is not necessarily a shot. The reflex bonus requires a physical ranged attack. */
+export type ReactionWindow = DamageType | "shot";
+
+export function availableReactiveManeuvers(runtime: CombatantRuntime, window?: ReactionWindow, unarmed = false): Action[]
 {
   // Zakaz manewrów obejmuje też reakcje — „nie można używać manewrów" nie ma
   // wyjątku dla natychmiastowych, a to one są zwykle najcenniejsze.
@@ -97,7 +150,21 @@ export function availableReactiveManeuvers(runtime: CombatantRuntime): Action[]
   const actions: Action[] = [];
   for (const maneuver of runtime.snapshot.maneuvers)
   {
-    if (isReactiveManeuver(maneuver) && canUseCastable(maneuver, runtime.usedCastables) && !isTagForbidden(runtime, maneuver.tags, "maneuvers"))
+    if (maneuver.warrior === "boxerGuard" && (!unarmed || window !== "zwyczajne" ||
+      martialValue(effectiveSkills(runtime.snapshot.skills, activeBuffProfiles(runtime)).attributes.martialArt) <= 0)) continue;
+    if (maneuver.warrior === "elusiveness" && window && window !== "zwyczajne") continue;
+    if (maneuver.warrior === "powerParry" &&
+      (powerParryValue(runtime) <= 0 || (window && window !== "shot" && bypassesDefense(window)))) continue;
+    if (maneuver.warrior === "cunningMove" &&
+      (cunningValue(runtime) <= 0 || (window && window !== "shot" && bypassesDefense(window)))) continue;
+    if (maneuver.warrior === "steelClad" && !canTradeArmor(runtime)) continue;
+    if (maneuver.warrior === "suddenCover")
+    {
+      if (runtime.snapshot.usesShield !== true) continue;
+      if (window && window !== "shot" && window !== "zwyczajne" && window !== "blokowane") continue;
+    }
+    if ((maneuver.warrior === "guard" || maneuver.warrior === "secretGuard") && window && window !== "zwyczajne") continue;
+    if (isReactiveManeuver(maneuver) && canManeuver(runtime, maneuver))
     {
       actions.push({ kind: "maneuver", maneuver });
     }
@@ -105,26 +172,20 @@ export function availableReactiveManeuvers(runtime: CombatantRuntime): Action[]
   return actions;
 }
 
-/**
- * Castable damage spells available right now. A spell is cast INSTEAD of the
- * basic attack (rulebook: it occupies the attack action), so it's only offered
- * when the attack hasn't been spent. Gated by essence cost and per-spell
- * cooldown. Essence does not regenerate, so the pool only shrinks.
- */
 type SpellAction = Extract<Action, { kind: "spell" }>;
 
 export function availableSpells(runtime: CombatantRuntime): SpellAction[]
 {
-  if (runtime.attackedThisTurn || isActionForbidden(runtime, "spells")) return [];
-
+  if (!canAct(runtime) || isActionForbidden(runtime, "spells") || isActionForbidden(runtime, "attack")) return [];
   const actions: SpellAction[] = [];
   for (const spell of runtime.snapshot.spells)
   {
-    const onCooldown = (runtime.spellCooldowns[spell.id] ?? 0) > 0;
-    if (!onCooldown && runtime.resources.essence >= spell.costEssence)
-    {
-      actions.push({ kind: "spell", spell });
-    }
+    // A standard Lab spell includes a power attack. The sheet may register
+    // both parts separately, but the Lab must not roll that attack twice.
+    if (spell.castTime === "Standardowa" && !canUseCombatAction({ kind: "powerAttack" }, runtime.actions)) continue;
+    const action = { kind: "spell", spell } as const;
+    if (runtime.resources.essence >= spell.costEssence && canUseCombatAction(actionCost(runtime, action), runtime.actions))
+      actions.push(action);
   }
   return actions;
 }
@@ -135,96 +196,53 @@ export function availableSpells(runtime: CombatantRuntime): SpellAction[]
  * more than one stance, which is the honest default: a fighter who brought a
  * single stance has nothing to change to.
  *
- * The timing rule (once per turn, before the attack XOR after it) is NOT checked
- * here — `runCombat` owns it, because only the turn knows which window it is in.
+ * Round preparation offers this choice once, before either combatant acts.
  * A staggered combatant cannot move, so it cannot change stance either.
  */
 export function availableStanceChanges(runtime: CombatantRuntime): Action[]
 {
-  if (isStaggered(runtime) || isActionForbidden(runtime, "stanceChange")) return [];
+  if (!canAct(runtime) || isStaggered(runtime) || isActionForbidden(runtime, "stanceChange")) return [];
 
   const repertoire = runtime.snapshot.stanceOptions ?? [];
   const current = runtime.activeStance?.mode.name;
 
   return repertoire
-    .filter((stance) => stance.name !== current && !isTagForbidden(runtime, stance.tags, "stances"))
+    .filter((stance) => stance.review?.support !== "manual" && stance.name !== current && !isTagForbidden(runtime, stance.tags, "stances"))
     .map((stance): Action => ({ kind: "stanceChange", stance }));
 }
 
-/**
- * Every action the combatant may legally take right now (excluding "pass").
- *
- * The basic attack is a SEPARATE action from maneuvers (rulebook): it is granted
- * once per turn independently of `canUseCastable`, so a combatant can attack AND
- * spend its full maneuver budget in the same turn. Maneuvers alone are governed
- * by `canUseCastable` against `usedCastables` (which no longer contains the
- * attack). Movement is a third independent action, not yet modelled in 1v1.
- */
-export function availableActions(runtime: CombatantRuntime): Action[]
+export function availableAttack(runtime: CombatantRuntime): Extract<Action, { kind: "attack" | "ranged" }> | undefined
 {
-  const actions: Action[] = [];
-
-  if (!runtime.attackedThisTurn)
-  {
-    // Basic attack is melee or ranged depending on the combatant's attackKind.
-    actions.push(runtime.snapshot.attackKind === "melee" ? { kind: "attack" } : { kind: "ranged" });
-  }
-
-  // Oszołomienie blocks all maneuvers — only the basic attack remains.
-  if (!isStaggered(runtime))
-  {
-    for (const maneuver of runtime.snapshot.maneuvers)
-    {
-      if (canUseCastable(maneuver, runtime.usedCastables))
-      {
-        actions.push({ kind: "maneuver", maneuver });
-      }
-    }
-  }
-
-  return actions;
+  if (!canAct(runtime) || isActionForbidden(runtime, "attack")) return;
+  if (runtime.snapshot.attackKind === "rangedPhysical" && runtime.reloadTurns) return;
+  const action = runtime.snapshot.attackKind === "melee" ? { kind: "attack" } as const : { kind: "ranged" } as const;
+  if (canUseCombatAction(actionCost(runtime, action), runtime.actions)) return action;
 }
 
-/**
- * Record that an action was taken. The attack flips a per-turn flag (it is NOT
- * pushed onto the maneuver ledger); maneuvers are appended to `usedCastables`.
- */
+export function availableActions(runtime: CombatantRuntime, opponent?: CombatantRuntime): Action[]
+{
+  const attack = availableAttack(runtime);
+  return [...(attack ? [attack] : []), ...availableProactiveManeuvers(runtime, opponent),
+    ...availableReactiveManeuvers(runtime), ...availableSpells(runtime)];
+}
+
 export function recordAction(runtime: CombatantRuntime, action: Action): void
 {
-  if (action.kind === "attack" || action.kind === "ranged")
+  if (action.kind === "ranged" && runtime.snapshot.attackKind === "rangedPhysical" && runtime.snapshot.reloadAfterShot)
+    runtime.reloadTurns = 2;
+  if (action.kind === "pass" || action.kind === "stanceChange") return;
+  runtime.actions.push(actionCost(runtime, action));
+  if (action.kind === "spell")
   {
-    runtime.attackedThisTurn = true;
-  }
-  else if (action.kind === "spell")
-  {
-    // A spell is cast in place of the basic attack: it spends the attack action,
-    // costs essence (no regen), and goes on its cooldown.
-    runtime.attackedThisTurn = true;
     runtime.resources.essence -= action.spell.costEssence;
-    if (action.spell.cooldown && action.spell.cooldown > 0)
-    {
-      runtime.spellCooldowns[action.spell.id] = action.spell.cooldown;
-    }
-  }
-  else if (action.kind === "maneuver")
-  {
-    runtime.usedCastables.push(action.maneuver);
+    // The damage spell resolves its own power attack, not a second attack roll.
+    if (action.spell.castTime === "Standardowa") runtime.actions.push({ kind: "powerAttack" });
   }
 }
 
-/** Decrement per-spell cooldowns at the start of a combatant's turn. */
-export function tickSpellCooldowns(runtime: CombatantRuntime): void
+/** A reaction in either turn consumes the same round's allowance. */
+export function endRoundLedger(runtime: CombatantRuntime): void
 {
-  for (const id of Object.keys(runtime.spellCooldowns))
-  {
-    if (runtime.spellCooldowns[id]! > 0) runtime.spellCooldowns[id]! -= 1;
-  }
-}
-
-/** Mark the end of a combatant's turn: close the maneuver ledger and re-arm the attack. */
-export function endTurnLedger(runtime: CombatantRuntime): void
-{
-  runtime.usedCastables.push("end");
-  runtime.attackedThisTurn = false;
-  runtime.rollMods = []; // roll modifiers not consumed by an attack expire at turn end
+  runtime.actions.push("end");
+  runtime.rollMods = [];
 }

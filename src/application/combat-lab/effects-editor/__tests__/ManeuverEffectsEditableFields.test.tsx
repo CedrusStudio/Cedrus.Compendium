@@ -32,6 +32,36 @@ it('renders legacy defaults and updates the description when an effect is author
   expect(screen.getByText('(Standardowa). Zadaje 4 obrażeń zwyczajnych.')).toBeVisible();
 });
 
+
+it('authors a Fencing test penalty separately from Fencing and parry', async () => {
+  const effects = [{ type: 'stat', mode: 'self', duration: 1, parry: 2 }];
+  const save = renderManeuver({ effects });
+  const testModifier = within(screen.getByText('testy Fechtunku').parentElement!).getByRole('spinbutton');
+
+  fireEvent.change(testModifier, { target: { value: '-2' } });
+  expect(screen.getByText(/parowanie \+2, testy Fechtunku -2/)).toBeVisible();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Zapisz' }));
+  await waitFor(() => expect(save).toHaveBeenLastCalledWith({
+    effects: [{ ...effects[0], fencingTest: -2 }],
+  }));
+});
+
+
+it('authors a physical attack damage modifier separately from general damage', async () => {
+  const effects = [{ type: 'stat', mode: 'self', duration: 1, damage: 1 }];
+  const save = renderManeuver({ effects });
+  const modifier = within(screen.getByText('obrażenia ataku fizycznego').parentElement!).getByRole('spinbutton');
+
+  fireEvent.change(modifier, { target: { value: '-3' } });
+  expect(screen.getByText(/obrażenia \+1, obrażenia ataku fizycznego -3/)).toBeVisible();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Zapisz' }));
+  await waitFor(() => expect(save).toHaveBeenLastCalledWith({
+    effects: [{ ...effects[0], physicalDamage: -3 }],
+  }));
+});
+
 it('keeps the authored maneuver while moving between all simulation states', async () => {
   const user = userEvent.setup();
   const maneuver = {

@@ -94,7 +94,7 @@ export const defaultPower: Omit<Power, "id"> =
 
 export const defaultPowerOffense: PowerOffense =
 {
-  spellOffense: CreateWeaponOffense(),
+  spellOffense: CreateWeaponOffense(0),
   spellDamage: CreateDamageOffense(),
   description: 'Nowy opis ofensywy mocy.',
   cost: 20
@@ -102,7 +102,7 @@ export const defaultPowerOffense: PowerOffense =
 
 export const CreateDefaultPowerOffense = (): PowerOffense => 
 ({
-  spellOffense: CreateWeaponOffense(),
+  spellOffense: CreateWeaponOffense(0),
   spellDamage: { ...CreateDamageOffense(), amount: 0, grade: 1, bonus: 1 },
   description: 'Nowy opis ofensywy mocy.',
   cost: 20
@@ -182,7 +182,6 @@ const evaluateFormula = (formula: string, x: number): number =>
   try
   {
     const normalized = normalizeFormula(formula);
-    // eslint-disable-next-line no-new-func
     const result = new Function('x', `"use strict"; return (${normalized})`)(x);
     return typeof result === 'number' && isFinite(result) ? result : 0;
   }

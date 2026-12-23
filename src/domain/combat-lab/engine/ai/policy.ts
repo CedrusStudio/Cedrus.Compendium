@@ -5,23 +5,50 @@
  * choice affects balance (v1.0, "dominujące strategie").
  */
 
-import type { CombatantRuntime } from "@/domain/combat-lab/engine/CombatState";
-import type { Action } from "@/domain/combat-lab/engine/actionEconomy";
+import { warriorScore } from "../warriorRuntime";
+import { estimatedEffects } from "../graspingClaws";
+import { modeApplies, toActiveMode, type CombatantRuntime } from "@/domain/combat-lab/engine/CombatState";
+import { activeModeEffects, refreshModeRank } from "../modeLifecycle";
+import { createSequencePolicy } from "./sequencePolicy";
+import type { Action, ReactionWindow } from "@/domain/combat-lab/engine/actionEconomy";
 import { selectDefaultOffense, type SnapshotMode } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import { expectedOffenseDamage, expectedEffectDamage } from "@/domain/combat-lab/engine/ai/expectedDamage";
-import { expectedManeuverValue } from "@/domain/combat-lab/engine/ai/policyValue";
-import { statEffectToProfile } from "@/domain/combat-lab/effects/statBuff";
+import { expectedManeuverValue, expectedStatProfile } from "@/domain/combat-lab/engine/ai/policyValue";
+import { canCoverChangeShot } from "./suddenCover";
 import { applyOffenseBuff } from "@/domain/characters/buffs/applyBuffProfile";
+import { canApplyStatEffect } from "@/domain/combat-lab/effects/statBuff";
 import type { Effect } from "@/domain/combat-lab/effects/Effect";
+import type { ShotManeuver } from "../resolveRangedAttack";
+
+/** Public declaration and remaining legal opportunities. No rolls or future policy decisions. */
+export type AttackThreat = Readonly<{
+  window: ReactionWindow;
+  source: "maneuver" | "attack" | "spell";
+  expectedDamage: number;
+  possibleFollowUp: number;
+  controlRisk: boolean;
+}>;
+
+export type PolicyDecision = { action: Action; reason: string; alternative?: string };
+
+export type ActionContext =
+  | { readonly kind: "reaction"; readonly threat: AttackThreat }
+  | { readonly kind: "shotReaction"; readonly threat?: AttackThreat; readonly distanceST: number; readonly shotManeuver?: ShotManeuver; readonly shotGrade?: number }
+  | { readonly kind: "maneuverChoice"; readonly distanceST: number; readonly deferred?: string }
+  | { readonly kind: "beforeMelee" };
 
 export interface ActionPolicy
 {
   readonly name: string;
+  /** Allocate the sequence cursor per side and fight, including in a worker batch. */
+  forFight?(legacy: boolean): ActionPolicy;
+  skipUnavailable?(actor: CombatantRuntime, phase: "reaction" | "maneuver"): string | undefined;
+  decide?(self: CombatantRuntime, opponent: CombatantRuntime, available: Action[], context?: ActionContext): PolicyDecision;
   /**
    * Choose one action from `available` (never empty — callers pass at least a
    * "pass" fallback). Must be deterministic given identical inputs.
    */
-  chooseAction(self: CombatantRuntime, opponent: CombatantRuntime, available: Action[]): Action;
+  chooseAction(self: CombatantRuntime, opponent: CombatantRuntime, available: Action[], context?: ActionContext): Action;
 }
 
 /** Pick the highest-scoring action; stable on ties (keeps the first / a "pass"). */
@@ -54,8 +81,10 @@ function selfOffenseGain(self: CombatantRuntime, effects: Effect[]): number
   let gain = 0;
   for (const effect of effects)
   {
-    const profile = effect.type === "stat" && effect.mode === "self"
-      ? statEffectToProfile(effect)
+    if (effect.type === "roll" && effect.modifier === "meleeDamage" && self.snapshot.attackKind === "melee")
+      gain += effect.grade ? effect.grade + 0.5 : effect.bonus ?? 0;
+    const profile = effect.type === "stat" && effect.mode === "self" && canApplyStatEffect(effect, self.snapshot.usesShield)
+      ? expectedStatProfile(effect, self)
       : effect.type === "buff"
         ? self.snapshot.buffProfiles.find(p => p.id === effect.profile.profileId)
         : undefined;
@@ -68,11 +97,16 @@ function selfOffenseGain(self: CombatantRuntime, effects: Effect[]): number
  * What switching stance is worth: the candidate's effects minus the ones the
  * combatant already gets from the stance it is standing in. A swap is only
  * chosen when it beats staying put, because "pass" scores 0 — so a fighter
- * never fidgets between equivalent stances, which would burn the movement and
- * churn the log for nothing.
+ * never fidgets between equivalent stances at round start.
  */
-function stanceChangeScore(self: CombatantRuntime, stance: SnapshotMode, value: (effects: Effect[]) => number): number
+export function stanceChangeScore(self: CombatantRuntime, stance: SnapshotMode, value: (effects: Effect[]) => number): number
 {
+  if (!self.legacyW13)
+  {
+    const candidate = toActiveMode(stance)!;
+    refreshModeRank(self, candidate, "stance");
+    return value(activeModeEffects(candidate)) - value(activeModeEffects(self.activeStance));
+  }
   const candidate = stance.variantsByGrade[stance.baseGrade] ?? [];
 
   const active = self.activeStance;
@@ -82,17 +116,28 @@ function stanceChangeScore(self: CombatantRuntime, stance: SnapshotMode, value: 
   return value(candidate) - value(current);
 }
 
-function damageScore(self: CombatantRuntime, _opponent: CombatantRuntime, action: Action): number
+function basicAttackDamage(self: CombatantRuntime): number
 {
-  if (action.kind === "attack" || action.kind === "ranged")
-  {
-    const offense = selectDefaultOffense(self.snapshot);
-    return offense ? expectedOffenseDamage(offense) : 0;
-  }
+  const offense = selectDefaultOffense(self.snapshot);
+  if (!offense) return 0;
+
+  const physicalDamage = self.snapshot.attackKind === "rangedMagic"
+    ? 0
+    : self.activeBuffs
+      .filter(buff => modeApplies(self, buff))
+      .reduce((sum, buff) => sum + (buff.physicalDamage ?? 0), 0);
+  return expectedOffenseDamage(offense) + physicalDamage;
+}
+
+export function damageScore(self: CombatantRuntime, opponent: CombatantRuntime, action: Action, distanceST?: number): number
+{
+  if (action.kind === "attack" || action.kind === "ranged") return basicAttackDamage(self);
   if (action.kind === "maneuver")
   {
+    if (action.maneuver.warrior) return warriorScore(self, opponent, action.maneuver, false, distanceST);
     // Direct damage PLUS the extra attack damage from any self-buffs it applies.
-    return expectedEffectDamage(action.maneuver.effects) + selfOffenseGain(self, action.maneuver.effects);
+    const effects = estimatedEffects(self, opponent, action.maneuver.effects);
+    return expectedEffectDamage(effects) + selfOffenseGain(self, effects);
   }
   if (action.kind === "spell")
   {
@@ -107,16 +152,13 @@ function damageScore(self: CombatantRuntime, _opponent: CombatantRuntime, action
   return 0;
 }
 
-function valueScore(self: CombatantRuntime, opponent: CombatantRuntime, action: Action): number
+export function valueScore(self: CombatantRuntime, opponent: CombatantRuntime, action: Action, distanceST?: number): number
 {
-  if (action.kind === "attack" || action.kind === "ranged")
-  {
-    const offense = selectDefaultOffense(self.snapshot);
-    return offense ? expectedOffenseDamage(offense) : 0;
-  }
+  if (action.kind === "attack" || action.kind === "ranged") return basicAttackDamage(self);
   if (action.kind === "maneuver")
   {
-    return expectedManeuverValue(self, opponent, action.maneuver.effects);
+    if (action.maneuver.warrior) return warriorScore(self, opponent, action.maneuver, true, distanceST);
+    return expectedManeuverValue(self, opponent, estimatedEffects(self, opponent, action.maneuver.effects));
   }
   if (action.kind === "spell")
   {
@@ -136,9 +178,20 @@ function valueScore(self: CombatantRuntime, opponent: CombatantRuntime, action: 
 export const greedyDamagePolicy: ActionPolicy =
 {
   name: "greedyDamage",
+  chooseAction(self, opponent, available, context)
+  {
+    return argmax(self, opponent, available, (actor, target, action) =>
+      damageScore(actor, target, action, context?.kind === "maneuverChoice" ? context.distanceST : undefined));
+  },
+};
+
+/** Preserve historical decisions when reproducing duel-8 fights. */
+export const legacyValuePolicy: ActionPolicy =
+{
+  name: "value",
   chooseAction(self, opponent, available)
   {
-    return argmax(self, opponent, available, damageScore);
+    return argmax(self, opponent, available, valueScore);
   },
 };
 
@@ -151,9 +204,14 @@ export const greedyDamagePolicy: ActionPolicy =
 export const valuePolicy: ActionPolicy =
 {
   name: "value",
-  chooseAction(self, opponent, available)
+  chooseAction(self, opponent, available, context)
   {
-    return argmax(self, opponent, available, valueScore);
+    return argmax(self, opponent, available, (defender, attacker, action) =>
+    {
+      if (context?.kind === "shotReaction" && action.kind === "maneuver" && action.maneuver.warrior === "suddenCover"
+        && !canCoverChangeShot(defender, attacker, context.distanceST, context.shotManeuver, context.shotGrade)) return -Infinity;
+      return valueScore(defender, attacker, action, context?.kind === "maneuverChoice" ? context.distanceST : undefined);
+    });
   },
 };
 
@@ -163,16 +221,29 @@ export const valuePolicy: ActionPolicy =
  */
 export function scriptedPolicy(sequence: string[]): ActionPolicy
 {
+  const steps = [...sequence];
+  return {
+    ...createSequencePolicy(steps),
+    forFight: legacy => legacy ? historicalSequence(steps) : createSequencePolicy(steps),
+  };
+}
+
+/** Through duel-12 the cursor advanced even when another kind of action was offered. */
+function historicalSequence(sequence: string[]): ActionPolicy
+{
   let step = 0;
   return {
     name: "scripted",
-    chooseAction(_self, _opponent, available)
+    chooseAction(_self, _opponent, available, context)
     {
       if (sequence.length > 0)
       {
         const wanted = sequence[step % sequence.length]!;
-        step++;
         const match = available.find(a => a.kind === "maneuver" && a.maneuver.name === wanted);
+        // Keep the scripted entry until its own window. A declined extra slot consumes no step.
+        if (context?.kind === "maneuverChoice" && wanted === context.deferred) return { kind: "pass" };
+        if (context?.kind === "beforeMelee" && !match) return { kind: "pass" };
+        step++;
         if (match) return match;
       }
       return available.find(a => a.kind === "attack") ?? available[0]!;

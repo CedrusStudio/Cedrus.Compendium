@@ -20,11 +20,8 @@ import type { TuningStats } from "@/domain/combat-lab/tuning/parameters";
 import { Input } from "@/common/components/ui/input";
 import { Label } from "@/common/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/common/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/common/components/ui/select";
+import { PolicySelect } from "@/application/combat-lab/builder/PolicySelect";
 import { Button } from "@/common/components/ui/button";
-
-type PolicyName = "value" | "greedyDamage" | "basicAttack";
-const POLICY_LABELS: Record<PolicyName, string> = { value: "Wartościująca", greedyDamage: "Zachłanna", basicAttack: "Podstawowy atak" };
 
 const OFFENSE_FIELDS: { key: keyof ParameterOverrides; label: string }[] = [
   { key: "damageBonus", label: "Bonus obrażeń" },
@@ -46,8 +43,8 @@ export function ParameterTuning()
   const [subjectSel, setSubjectSel] = useState<CombatantSelection | null>(null);
   const [opponentSel, setOpponentSel] = useState<CombatantSelection | null>(null);
   const [count, setCount] = useState(400);
-  const [subjectPolicy, setSubjectPolicy] = useState<PolicyName>("value");
-  const [opponentPolicy, setOpponentPolicy] = useState<PolicyName>("value");
+  const [subjectPolicy, setSubjectPolicy] = useState("value");
+  const [opponentPolicy, setOpponentPolicy] = useState("value");
   const [overrides, setOverrides] = useState<ParameterOverrides>(NO_OVERRIDES);
 
   const { character: subjectChar } = useCharacterById(subjectSel?.characterId);
@@ -172,21 +169,6 @@ function NumberField({ label, value, onChange }: { label: string; value: number;
     <div className="flex flex-col gap-1">
       <Label className="text-xs text-muted-foreground">{label}</Label>
       <Input type="number" value={value} onChange={e => onChange(Number(e.target.value) || 0)} />
-    </div>
-  );
-}
-
-function PolicySelect({ label, value, onChange }: { label: string; value: PolicyName; onChange: (v: PolicyName) => void })
-{
-  return (
-    <div className="flex flex-col gap-1">
-      <Label className="text-xs text-muted-foreground">{label}</Label>
-      <Select value={value} onValueChange={v => onChange(v as PolicyName)}>
-        <SelectTrigger className="w-48"><SelectValue /></SelectTrigger>
-        <SelectContent>
-          {(Object.keys(POLICY_LABELS) as PolicyName[]).map(p => <SelectItem key={p} value={p}>{POLICY_LABELS[p]}</SelectItem>)}
-        </SelectContent>
-      </Select>
     </div>
   );
 }

@@ -46,7 +46,7 @@ export const lifestealPlugin: CombatLabPlugin = {
       apply(effect, source, target, ctx)
       {
         const amount = amountOf(effect.data);
-        const remainingHp = dealDamage(target, amount);
+        const remainingHp = dealDamage(target, amount, false, source.snapshot.id);
         ctx.log.push({ kind: "damage", sourceId: source.snapshot.id, targetId: target.snapshot.id, amount, damageType: "nieuchronne", remainingHp });
 
         const heal = Math.round(amount * fractionOf(effect.data));

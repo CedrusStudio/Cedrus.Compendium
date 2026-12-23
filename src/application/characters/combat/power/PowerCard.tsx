@@ -8,7 +8,7 @@ import { Power, Spell, type PowerSpecification } from "@/domain/characters/comba
 import { Field } from '@/common/components/fields';
 import { getBadgeVariant, getCastTimeColors } from '@/common/colors';
 import { battleIcon, cooldownIcon, costIcon, nextIcon, removePreviousIcon, resetIcon } from '@/common/icons';
-import { canUseSpell, EndTurn, type CastTime } from '@/domain/characters/Castable';
+import { EndTurn, type CastTime } from '@/domain/characters/Castable';
 import { useMemo, useState } from 'react';
 import InfoContentWithTags from '@/common/components/tags/InfoContentWithTags';
 import { useQuery } from '@tanstack/react-query';
@@ -17,7 +17,7 @@ import PowerRollsCard from '@/application/characters/combat/power/PowerRollsCard
 import ChangeButtons from '@/common/components/buttons/ChangeButtons';
 import { Label } from '@/ui/label';
 import { gainIcon, lossIcon } from '@/common/icons';
-import { DispatchSetInput, setIf } from '@/common/global/resolveSetState';
+import { DispatchSetInput, resolveSetState } from '@/common/global/resolveSetState';
 import PowerOffenseSelector from '@/application/characters/combat/power/PowerOffenseSelector';
 import TagsView from '@/common/components/tags/TagsView';
 import { cn } from '@/lib/utils';
@@ -25,6 +25,7 @@ import CastableSearchFilters from '@/application/characters/combat/CastableSearc
 import { filterCastables, getAvailableCastableTags } from '@/application/characters/combat/castableFilters';
 import { calculateSpellCost, formatSpellCost } from '@/domain/characters/combat/SpellCost';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/common/components/ui/collapsible';
+import { useCombatRound } from '@/application/characters/combat/CombatRound';
 import { ChevronDown } from 'lucide-react';
 
 type PowerCardProps =
@@ -42,7 +43,6 @@ type UsedPowerOffense =
 type UsedSpellAction =
 {
   entryType: "spell";
-  spell: Spell;
   name: string;
   castTime: Spell['castTime'];
   cost: number;
@@ -58,27 +58,6 @@ function isUsedSpellAction(action: UsedPowerAction): action is UsedSpellAction
 function isUsedPowerOffense(action: UsedPowerAction): action is UsedPowerOffense
 {
   return action !== "end" && "entryType" in action && action.entryType === "power-offense";
-}
-
-function toCastableHistory(usedActions: UsedPowerAction[]): (Spell | EndTurn)[]
-{
-  const castableHistory: (Spell | EndTurn)[] = [];
-
-  usedActions.forEach(action =>
-  {
-    if (action === "end")
-    {
-      castableHistory.push(action);
-      return;
-    }
-
-    if (isUsedSpellAction(action))
-    {
-      castableHistory.push(action.spell);
-    }
-  });
-
-  return castableHistory;
 }
 
 function renderUsedActionBadge(usedAction: UsedPowerAction, index: number)
@@ -115,11 +94,22 @@ function renderUsedActionBadge(usedAction: UsedPowerAction, index: number)
 
 export default function PowerCard({ power }: PowerCardProps)
 {
-  const [usedActions, setUsedActions] = useState<UsedPowerAction[]>([]);
-  const [currentEssence, setCurrentEssence] = useState<number>(power.essence);
-  const [essenceIncrease, setEssenceIncrease] = useState<number>(0);
+  const combat = useCombatRound();
+  const usedActions = combat.history.flatMap<UsedPowerAction>(entry =>
+  {
+    if (entry === "end") return ["end"];
+    if (entry.powerId !== power.id || entry.essenceCost === undefined) return [];
+    if (entry.kind === "spell")
+    {
+      return [{ entryType: "spell", name: entry.label, castTime: entry.castTime, cost: entry.essenceCost }];
+    }
+    return [{ entryType: "power-offense", label: entry.label, cost: entry.essenceCost }];
+  });
+  const essenceSpent = usedActions.reduce((total, entry) => total + (entry === "end" ? 0 : entry.cost), 0);
+  const [essenceAdjustments, setEssenceAdjustments] = useState({ resetCount: 0, increase: 0, loss: 0 });
+  const essenceIncrease = essenceAdjustments.resetCount === combat.resetCount ? essenceAdjustments.increase : 0;
+  const essenceLoss = essenceAdjustments.resetCount === combat.resetCount ? essenceAdjustments.loss : 0;
   const [essenceIncreaseChangeAmount, setEssenceIncreaseChangeAmount] = useState<number>(1);
-  const [essenceLoss, setEssenceLoss] = useState<number>(0);
   const [essenceLossChangeAmount, setEssenceLossChangeAmount] = useState<number>(1);
   const [searchInput, setSearchInput] = useState("");
   const [selectedCastTimes, setSelectedCastTimes] = useState<CastTime[]>([]);
@@ -151,7 +141,7 @@ export default function PowerCard({ power }: PowerCardProps)
   const selectedPowerOffense = selectedPowerOffenseIndex >= 0
     ? powerSpecification?.offenses[selectedPowerOffenseIndex]
     : undefined;
-  const availableEssence = currentEssence + essenceIncrease - essenceLoss;
+  const availableEssence = power.essence - essenceSpent + essenceIncrease - essenceLoss;
   const powerDescription = power.description.trim();
   const spellStrength = selectedPowerOffenseIndex >= 0
     ? selectedPowerOffenseIndex + 1
@@ -159,15 +149,9 @@ export default function PowerCard({ power }: PowerCardProps)
 
   const addSpellUse = (spell: Spell, spellCost: number) =>
   {
-    setUsedActions(prev => [...prev,
-    {
-      entryType: 'spell',
-      spell,
-      name: spell.name,
-      castTime: spell.castTime,
-      cost: spellCost,
-    }]);
-  }
+    if (availableEssence < spellCost) return;
+    combat.useAction({ ...spell, kind: "spell", label: spell.name, powerId: power.id, essenceCost: spellCost });
+  };
 
   const addSelectedPowerOffenseUse = (index: number) =>
   {
@@ -184,53 +168,24 @@ export default function PowerCard({ power }: PowerCardProps)
       return;
     }
 
-    setUsedActions(prev => [...prev,
-    {
-      entryType: "power-offense",
+    combat.useAction({
+      kind: "powerAttack",
       label: `${power.name} ${offenseIndex + 1}`,
-      cost: offense.cost,
-    }]);
-
-    reduceEssence(offense.cost);
-  }
-
-  const removeLastUsage = () =>
-  {
-    const lastAction = usedActions[usedActions.length - 1];
-
-    if (lastAction && lastAction !== "end")
-    {
-      setCurrentEssence(prev => Math.min(power.essence, prev + lastAction.cost));
-    }
-
-    setUsedActions(prev => prev.slice(0, -1));
-  }
-
-  const endTurn = () =>
-  {
-    setUsedActions(prev => [...prev, "end"]);
-  }
-
-  const reduceEssence = (cost: number) =>
-  {
-    setCurrentEssence(prev => Math.max(0, prev - cost));
-  }
-
-  const resetEssence = () =>
-  {
-    setCurrentEssence(power.essence);
-    setEssenceIncrease(0);
-    setEssenceLoss(0);
-  }
+      powerId: power.id,
+      essenceCost: offense.cost,
+    });
+  };
 
   function setEssenceIncreaseIfPositive(dispatchInput: DispatchSetInput<number>) 
   {
-    setIf(newValue => newValue >= 0, (value) => setEssenceIncrease(value), dispatchInput, essenceIncrease);
+    const increase = resolveSetState(dispatchInput, essenceIncrease);
+    if (increase >= 0) setEssenceAdjustments({ resetCount: combat.resetCount, increase, loss: essenceLoss });
   }
 
   function setEssenceLossIfPositive(dispatchInput: DispatchSetInput<number>) 
   {
-    setIf(newValue => newValue >= 0, (value) => setEssenceLoss(value), dispatchInput, essenceLoss);
+    const loss = resolveSetState(dispatchInput, essenceLoss);
+    if (loss >= 0) setEssenceAdjustments({ resetCount: combat.resetCount, increase: essenceIncrease, loss });
   }
 
   return (
@@ -301,7 +256,7 @@ export default function PowerCard({ power }: PowerCardProps)
                 selectedIndex={selectedOffenseIndex}
                 onSelectIndex={setSelectedOffenseIndex}
                 onUseSelectedOffense={addSelectedPowerOffenseUse}
-                isUseDisabled={!selectedPowerOffense || availableEssence < selectedPowerOffense.cost}
+                isUseDisabled={!selectedPowerOffense || availableEssence < selectedPowerOffense.cost || !combat.canUse({ kind: "powerAttack" })}
                 useButtonLabel={selectedPowerOffense ? `Use ${power.name} ${selectedPowerOffenseIndex + 1}` : undefined}
               />
             )
@@ -359,7 +314,7 @@ export default function PowerCard({ power }: PowerCardProps)
             }
 
             {
-              filteredSpells.map(spell => <SpellView key={spell.id} spell={spell} spellStrength={spellStrength} addSpellUse={addSpellUse} usedActions={usedActions} reduceEssence={reduceEssence} availableEssence={availableEssence} />)
+              filteredSpells.map(spell => <SpellView key={spell.id} spell={spell} spellStrength={spellStrength} addSpellUse={addSpellUse} canUse={combat.canUse({ ...spell, kind: "spell" })} availableEssence={availableEssence} />)
             }
 
             {
@@ -370,8 +325,8 @@ export default function PowerCard({ power }: PowerCardProps)
               )
             }
 
-            <MediumUsedActionsView usedActions={usedActions} removeLastUsage={removeLastUsage} setUsedActions={setUsedActions} endTurn={endTurn} resetEssence={resetEssence} />
-            <SmallUsedActionsView usedActions={usedActions} removeLastUsage={removeLastUsage} setUsedActions={setUsedActions} endTurn={endTurn} resetEssence={resetEssence} />
+            {!combat.shared && <MediumUsedActionsView usedActions={usedActions} removeLastUsage={combat.undo} reset={combat.reset} endTurn={combat.next} />}
+            {!combat.shared && <SmallUsedActionsView usedActions={usedActions} removeLastUsage={combat.undo} reset={combat.reset} endTurn={combat.next} />}
 
           </CollapsibleContent>
         </Collapsible>
@@ -423,12 +378,11 @@ type UsedActionsViewProps =
 {
   usedActions: UsedPowerAction[];
   removeLastUsage: () => void;
-  setUsedActions: (usedActions: UsedPowerAction[]) => void;
+  reset: () => void;
   endTurn: () => void;
-  resetEssence: () => void;
 }
 
-function SmallUsedActionsView({ usedActions, removeLastUsage, setUsedActions, endTurn, resetEssence }: UsedActionsViewProps)
+function SmallUsedActionsView({ usedActions, removeLastUsage, reset, endTurn }: UsedActionsViewProps)
 {
   return (
     <div className="lg:grid-cols-13 col-span-full lg:hidden">
@@ -440,7 +394,7 @@ function SmallUsedActionsView({ usedActions, removeLastUsage, setUsedActions, en
       </div>
 
       <div className="flex gap-4 justify-center items-center">
-        <Button variant="default" className='flex-1 lg:flex-0' onClick={() => { setUsedActions([]); resetEssence(); }} aria-label="Reset power usage" title="Reset power usage">
+        <Button variant="default" className='flex-1 lg:flex-0' onClick={reset} aria-label="Reset power usage" title="Reset power usage">
           {resetIcon()}
         </Button>
 
@@ -456,12 +410,12 @@ function SmallUsedActionsView({ usedActions, removeLastUsage, setUsedActions, en
   );
 }
 
-function MediumUsedActionsView({ usedActions, removeLastUsage, setUsedActions, endTurn, resetEssence }: UsedActionsViewProps)
+function MediumUsedActionsView({ usedActions, removeLastUsage, reset, endTurn }: UsedActionsViewProps)
 {
   return (
     <div className="hidden lg:grid grid-cols-13 items-center justify-center gap-3 mt-3 pt-4 border-t border-border/40 col-span-full">
 
-      <Button variant="default" className='col-span-1' onClick={() => { setUsedActions([]); resetEssence(); }} aria-label="Reset power usage" title="Reset power usage">
+      <Button variant="default" className='col-span-1' onClick={reset} aria-label="Reset power usage" title="Reset power usage">
         {resetIcon()}
       </Button>
 
@@ -489,34 +443,15 @@ type SpellViewProps =
   spell: Spell;
   spellStrength: number;
   addSpellUse: (spell: Spell, spellCost: number) => void;
-  usedActions: UsedPowerAction[];
-  reduceEssence: (cost: number) => void;
+  canUse: boolean;
   availableEssence: number;
 }
 
-function SpellView({ spell, spellStrength, addSpellUse, usedActions, reduceEssence, availableEssence }: SpellViewProps) 
+function SpellView({ spell, spellStrength, addSpellUse, canUse, availableEssence }: SpellViewProps)
 {
   const calculatedSpellCost = calculateSpellCost(spell.cost, spellStrength);
   const formattedSpellCost = formatSpellCost(spell.cost);
-  const canAffordSpell = availableEssence >= calculatedSpellCost;
-
-  const canUseCurrentSpell = (spellToUse: Spell, currentUsedActions: UsedPowerAction[]) =>
-  {
-    return canUseSpell(spellToUse, toCastableHistory(currentUsedActions)) && canAffordSpell;
-  };
-
-  const handleUseSpell = (spell: Spell) =>
-  {
-    if (!canUseCurrentSpell(spell, usedActions))
-    {
-      return;
-    }
-
-    addSpellUse(spell, calculatedSpellCost);
-    reduceEssence(calculatedSpellCost);
-  };
-
-  const isSpellDisabled = !canUseCurrentSpell(spell, usedActions);
+  const isSpellDisabled = !canUse || availableEssence < calculatedSpellCost;
 
   return (
     <div className='flex m-1 p-1 w-full h-full'>
@@ -532,7 +467,7 @@ function SpellView({ spell, spellStrength, addSpellUse, usedActions, reduceEssen
       </div>
 
       <div className='flex items-center justify-center'>
-        <Button type="button" variant="ghost" className="h-full gap-0 p-0" onClick={() => handleUseSpell(spell)} disabled={isSpellDisabled} aria-label={`Use ${spell.name}`} title={`Use ${spell.name}`}>
+        <Button type="button" variant="ghost" className="h-full gap-0 p-0" onClick={() => addSpellUse(spell, calculatedSpellCost)} disabled={isSpellDisabled} aria-label={`Use ${spell.name}`} title={`Use ${spell.name}`}>
           <Badge className='flex p-2 w-15 h-full items-center justify-center rounded-r-none' variant="cost" title={formattedSpellCost}>
             <span className="scale-100">{costIcon}</span>
             <span>{calculatedSpellCost}</span>

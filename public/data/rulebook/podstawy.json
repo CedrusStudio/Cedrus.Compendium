@@ -165,7 +165,7 @@
             {
               "type": "paragraph",
               "id": "paragraph-2",
-              "content": "Postać oszołomiona traci możliwość wykonywania wszelkiego rodzaju manewrów oraz jest niezdolna do używania postaw oraz połowę parowania, uników i blokowania oraz 1 kość broni. Dodatkowo zamienia kości broni w kości obrażeń."
+              "content": "Postać oszołomiona nie wykonuje manewrów i nie korzysta z postawy. Zachowuje niezależny stan. Ma połowę parowania, uników i blokowania, zaokrąglając każdą wartość w dół. Przed zastosowaniem Niewrażliwości atakujący wybiera i traci jedną kość broni, nawet widmową. Pozostałe kości zachowują premie, ale nie dają krytyków. Oszołomienie na jedną turę trwa do końca najbliższej własnej tury celu, również gdy właśnie ona trwa."
             }
           ]
         },
@@ -177,7 +177,7 @@
             {
               "type": "paragraph",
               "id": "paragraph-4",
-              "content": "Postać jest nieprzytomna."
+              "content": "Postać ogłuszona jest nieprzytomna. Nie wykonuje akcji ani reakcji, nie korzysta z postawy, parowania, uników i blokowania. Zachowuje niezależny stan i bierną ochronę. Ogłuszenie na jedną turę trwa do końca najbliższej własnej tury celu, również gdy właśnie ona trwa."
             }
           ]
         },
@@ -376,7 +376,7 @@
           ]
         }
       ],
-      "lastModified": "2025-11-11T09:57:04.631Z"
+      "lastModified": "2026-12-23T08:50:27.756Z"
     },
     {
       "id": "section-podstawy-punkty-umiejetnosci",
@@ -760,17 +760,17 @@
         {
           "type": "paragraph",
           "id": "paragraph-1",
-          "content": "**Runda** składa się z **tur**, w których postacie wykonują swoje **akcje** zgodnie z ustaloną inicjatywą. W swojej turze postać może wykonać jedną akcję **standardową**, jedną akcję **natychmiastową** fizyczną, jedną akcję **natychmiastową** magiczną i jedną akcję **nadnatychmiastową** lub jedną akcję **całorundową** i jedną akcję **nadnatychmiastową**."
+          "content": "**Runda** składa się z **tur** rozgrywanych zgodnie z inicjatywą. Na początku rundy każda postać odnawia całą pulę akcji. W rundzie możesz wykonać po jednej akcji standardowej, natychmiastowej fizycznej, natychmiastowej magicznej i nadnatychmiastowej albo jedną akcję całorundową i jedną nadnatychmiastową. Nie zamieniasz akcji na inne rodzaje."
         },
         {
           "type": "paragraph",
           "id": "paragraph-2",
-          "content": "W akcji standardowej można przykładowo wykonać atak z manewrem, zaatakować mocą wraz z zaklęciami. W akcji standardowej możesz jednocześnie wykonywać działania i poruszać się, chyba że działanie jest sprzeczne z jednoczesnym poruszaniem się."
+          "content": "W jednej akcji standardowej możesz wykonać atak bronią ze standardowym manewrem albo atak mocą ze standardowym zaklęciem. Możesz przy tym się poruszać, o ile działanie na to pozwala. Akcja całorundowa wyklucza oba zestawy."
         },
         {
           "type": "paragraph",
           "id": "paragraph-3",
-          "content": "W akcji natychmiastowej fizycznej zazwyczaj stosuje się manewry obronne, w akcji natychmiastowej magicznej zwykle jest to zaklęcie obronne. Czasami akcją natychmiastową może być dodatkowe działanie ofensywne. W tej akcji można jednocześnie coś powiedzieć chyba, że podejmowana akcja jest sprzeczna z jednoczesnym mówieniem. Można jednocześnie wykonać akcję natychmiastową fizyczną i magiczną - na przykład fizyczny unik i wzniesienie bariery."
+          "content": "Z tej samej puli korzystasz przed swoją turą, w jej trakcie i po niej. Na przykład reakcja fizyczna przed własną turą zużywa akcję natychmiastową fizyczną na tę rundę. Nadal możesz jednocześnie użyć reakcji magicznej, np. wznieść barierę. Akcja natychmiastowa może też być ofensywna. Możesz przy tym mówić, jeżeli działanie na to pozwala."
         },
         {
           "type": "paragraph",
@@ -779,7 +779,7 @@
         }
       ],
       "subsections": [],
-      "lastModified": "2025-11-11T09:57:04.634Z"
+      "lastModified": "2026-12-23T08:50:27.756Z"
     },
     {
       "id": "section-podstawy-testy",

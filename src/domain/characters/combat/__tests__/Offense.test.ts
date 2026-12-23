@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { mockRandomSequence, restoreRandom } from '@/__tests__/setup';
 import {
   roll,
+  toDamageOffenseString,
   toOffenseString,
   toCriticalRangeString,
   calculateCriticalDamage,
@@ -49,7 +50,21 @@ describe('Offense - Dice Rolling and Damage Calculations', () => {
   // `amount > 1` (see "fix: small visual fixes (#63)", 4791032, which added
   // this intentionally) — e.g. "2(k10+3)" rather than "2k10+3". For amount
   // === 1 there's nothing to disambiguate, so no parentheses are added.
+  describe('toDamageOffenseString()', () => {
+    it('places a single damage bonus after the entire dice pool', () => {
+      expect(toDamageOffenseString({ amount: 2, grade: 5, bonus: 3, isPhantom: false })).toBe('2k10+3');
+      expect(toDamageOffenseString({ amount: 2, grade: 5, bonus: -3, isPhantom: true }, true)).toBe('+2k10w-3');
+    });
+
+    it('retains the flat bonus when there are no dice', () => {
+      expect(toDamageOffenseString({ amount: 0, grade: 5, bonus: 3, isPhantom: false }, true)).toBe('+3');
+    });
+  });
+
   describe('toOffenseString()', () => {
+    it('omits the per-die bonus when a weapon has no dice', () => {
+      expect(toOffenseString({ amount: 0, grade: 5, bonus: 3, isPhantom: false, critical: { range: 0, power: 2 } })).toBe('');
+    });
     it('should format offense with dice and positive bonus', () => {
       expect(toOffenseString({ amount: 2, grade: 5, bonus: 3, isPhantom: false })).toBe('2(k10+3)');
     });

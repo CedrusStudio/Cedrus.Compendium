@@ -7,7 +7,7 @@ function row(override: Partial<ReviewRow> = {}): ReviewRow {
   return {
     kind: 'Stance', id: 'rank-two', name: 'Łuk', grade: 2,
     description: 'Oryginalny opis', proposal: 'Krótszy opis',
-    changes: [], questions: [], effectNotes: [], familyNotes: [],
+    changes: [], questions: [], effectNotes: [], familyNotes: [], complexRules: [],
     scope: 'warrior', scopeReasons: [], users: 2, warriors: 2,
     mapping: 'present', effectsJson: '{"value":2}', metadata: [], source: 'synthetic',
     ...override,
@@ -69,6 +69,56 @@ describe('warrior catalog offline review', () => {
     select(page, 'verify', 'no')
     expect(page.querySelectorAll('article')).toHaveLength(0)
     expect(page.querySelector('#family')?.textContent).toContain('Brak rodzin')
+  })
+
+  it('keeps the perk audit independent of simulation status and safely renders its notes', () => {
+    const page = open([
+      row({ name: 'Straż' }),
+      row({ kind: 'Perk', name: 'Riposta', mapping: 'not-modeled', perkAudit: { stage: 'event', note: '<b>Warunek</b>' } }),
+      row({ kind: 'Perk', name: 'Inny', mapping: 'not-modeled', perkAudit: { stage: 'manual', note: 'Do oceny' } }),
+    ])
+    select(page, 'perkStage', 'event')
+    expect(page.querySelector('#family h2')?.textContent).toBe('Riposta')
+    expect(page.querySelector('article')?.textContent).toContain('<b>Warunek</b>')
+    expect(page.querySelector('article b')).toBeNull()
+    select(page, 'mapping', 'present')
+    expect(page.querySelectorAll('article')).toHaveLength(0)
+    select(page, 'perkStage', '')
+    expect(page.querySelector('#family h2')?.textContent).toBe('Straż')
+  })
+
+  it('combines rule area, coverage status and stored effect filters while preserving family ranks', () => {
+    const page = open([
+      row({
+        name: 'Stadne Wycie', grade: 1, mapping: 'incomplete',
+        complexRules: [{ area: 'group', status: 'manual', reason: '<b>Skład stada</b>', impact: 'Sprawdź wspólny limit.' }],
+      }),
+      row({
+        name: 'Stadne Wycie', grade: 2, mapping: 'missing',
+        complexRules: [{ area: 'group', status: 'manual', reason: 'Skład stada', impact: 'Sprawdź wspólny limit.' }],
+      }),
+      row({
+        name: 'Podpora', mapping: 'incomplete',
+        complexRules: [
+          { area: 'group', status: 'candidate', reason: 'Sojusznicy', impact: 'Sprawdź zasięg.' },
+          { area: 'variant', status: 'manual', reason: 'Wybór', impact: 'Sprawdź moment deklaracji.' },
+        ],
+      }),
+    ])
+    select(page, 'complexArea', 'group')
+    select(page, 'complexStatus', 'manual')
+    select(page, 'mapping', 'incomplete')
+    expect(page.querySelector('#result')?.textContent).toBe('Rodziny: 1 · pasujące wpisy: 1')
+    expect(page.querySelector('#family h2')?.textContent).toBe('Stadne Wycie')
+    expect(page.querySelectorAll('article')).toHaveLength(2)
+    expect(page.querySelector('article[data-match=true]')?.textContent).toContain('<b>Skład stada</b>')
+    expect(page.querySelector('article b')).toBeNull()
+    expect(page.querySelector('article[data-match=true]')?.textContent).toContain('Niepełny zapis')
+    expect(page.querySelector('article[data-match=false]')?.textContent).toContain('Brak zapisu')
+    expect(page.querySelector('main')?.textContent).toContain('Pojedynek nie pozwala ocenić siły reguł grupowych')
+    expect(page.querySelector('main')?.textContent).toContain('Brak obsługi oznacza lukę w ocenie skuteczności')
+    select(page, 'complexStatus', 'candidate')
+    expect(page.querySelector('#family h2')?.textContent).toBe('Podpora')
   })
 
   it('paginates families and displays a selected result', () => {

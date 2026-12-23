@@ -10,6 +10,8 @@ import { buildRequirementSearchPipeline } from '@/persistence/requirementSearchP
 import { characterVisibilityWhere, isCharacterVisible, canUseMineOnlyVisibility, CharacterVisibilityWhere } from '@/persistence/characterVisibility';
 
 import { includeAllRelations } from '@/infrastructure/searchQueries/characters/allCharacterRelations';
+import { summarizeDuelMembership } from '@/persistence/mappings/duelMembership';
+import { membershipKinds } from '@/domain/characters/characterMembership';
 
 const CHARACTER_ENTITY = 'character';
 const characterRelations = Object.keys(includeAllRelations);
@@ -107,7 +109,11 @@ export async function searchEntityById<TMappedResult>(id: string, payload: Searc
 
   if (!apiKeysWasRequested) delete result.apiKeys;
 
-  return characterSearchRow(result) as unknown as TMappedResult[];
+  const row = characterSearchRow(result);
+  const duelMembership = membershipKinds.every(kind => findByIdInput.include?.[kind] === true)
+    ? summarizeDuelMembership(result) : undefined;
+  if (duelMembership) row.duelMembership = duelMembership;
+  return row as unknown as TMappedResult[];
 }
 
 type FindByIdInput =

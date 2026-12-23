@@ -1,7 +1,7 @@
 import { ulid } from "ulid";
 import { Health } from "@/domain/characters/combat/Health";
 import { CreateDefaultDefense, Defense } from "@/domain/characters/combat/Defense";
-import { CreateDefaultOffense, Offense } from "@/domain/characters/combat/Offense";
+import { CreateDefaultOffense, CreateWeaponOffense, Offense } from "@/domain/characters/combat/Offense";
 import { Characteristics } from "@/domain/characters/statistics/Characteristics";
 import { Attributes } from "@/domain/characters/statistics/Attributes";
 import { CreateDefaultTalent, Talent } from "@/domain/characters/Talent";
@@ -15,7 +15,7 @@ import { BuffProfile } from "@/domain/characters/buffs/BuffProfile";
 import { Tag } from "@/domain/Tag";
 import { Entity } from "@/domain/Entity";
 import { Race } from "@/domain/Race";
-import type { CharacterMembershipSnapshot } from './characterMembership';
+import type { CharacterMembershipSnapshot, DuelMembership } from './characterMembership';
 
 export type Character = Entity &
 {
@@ -30,6 +30,7 @@ export type Character = Entity &
    */
   apiKeys?: string[];
   membershipSnapshot?: CharacterMembershipSnapshot;
+  duelMembership?: DuelMembership;
 
   characteristics: Characteristics;
   attributes: Attributes;
@@ -120,15 +121,8 @@ const emptyCharacter: Character =
         style: "Jednoręczny",
         offense: 
         {
+          ...CreateWeaponOffense(),
           amount: defaultWeaponDiceAmount,
-          grade: defaultDiceGrade,
-          bonus: 0,
-          isPhantom: false,
-          critical: 
-          {
-            power: 0,
-            range: 0
-          }
         },
         damageBonus: 
         {

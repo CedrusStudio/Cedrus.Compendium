@@ -6,13 +6,15 @@
  * character sheet stay consistent.
  */
 
+import { isUnarmedAttack, martialValue, parryAdjustment } from "./unarmed";
 import type { Offense } from "@/domain/characters/combat/Offense";
 import type { Defense } from "@/domain/characters/combat/Defense";
 import type { Statistic } from "@/domain/characters/statistics/Statistic";
-import type { BuffProfile } from "@/domain/characters/buffs/BuffProfile";
+import { createDefaultDefenseBuff, type BuffProfile } from "@/domain/characters/buffs/BuffProfile";
 import type { Attributes } from "@/domain/characters/statistics/Attributes";
 import type { Characteristics } from "@/domain/characters/statistics/Characteristics";
-import type { CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
+import { disableGuards, halveGuards } from "@/domain/characters/combat/DefenseResolution";
+import { selectDefaultDefense, type CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import { applyOffenseBuff, applyDefenseBuff, applyStatisticBuff } from "@/domain/characters/buffs/applyBuffProfile";
 
 /** Offense with every active buff/debuff profile's offense part applied. */
@@ -27,6 +29,35 @@ export function effectiveDefense(defense: Defense, profiles: BuffProfile[]): Def
 {
   if (profiles.length === 0) return defense;
   return profiles.reduce((current, profile) => applyDefenseBuff(current, profile.defense), defense);
+}
+
+export function unarmedParryAdjustment(snapshot: CombatantSnapshot, profiles: BuffProfile[], incomingUnarmed: boolean): number
+{
+  if (!snapshot.unarmedOffenseId) return 0;
+  const stat = effectiveSkills(snapshot.skills, profiles).attributes.martialArt;
+  return parryAdjustment(snapshot, stat, incomingUnarmed);
+}
+
+/** Additional damage only when the selected profile excludes Walka Wręcz. */
+export function unarmedDamageAdjustment(snapshot: CombatantSnapshot, profiles: BuffProfile[]): number
+{
+  if (!snapshot.addMartialDamage || !isUnarmedAttack(snapshot)) return 0;
+  return martialValue(effectiveSkills(snapshot.skills, profiles).attributes.martialArt);
+}
+
+/** A combatant without a stored defense still benefits from a defense grant.
+ * Every incoming damage path applies the same layers and stagger rule. */
+export function defenseForHit(snapshot: CombatantSnapshot, profiles: BuffProfile[], staggered: boolean, disabledGuards = false, prone = false, incomingUnarmed = false): Defense | undefined
+{
+  const base = selectDefaultDefense(snapshot);
+  const adjustment = unarmedParryAdjustment(snapshot, profiles, incomingUnarmed);
+  if (!base && !profiles.length && !adjustment) return undefined;
+  const current = effectiveDefense(base ?? { id: "", name: "", ...createDefaultDefenseBuff() }, profiles);
+  const defense = adjustment ? { ...current, parry: current.parry + adjustment } : current;
+  if (disabledGuards) return disableGuards(defense);
+  const guards = staggered ? halveGuards(defense) : defense;
+  if (!prone) return guards;
+  return { ...guards, parry: Math.floor(guards.parry / 2), dodge: Math.floor(guards.dodge / 2) };
 }
 
 /** Precyzja with active profiles' precision buffs applied (ranged to-hit). */

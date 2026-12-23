@@ -6,7 +6,11 @@ it("keeps transaction routing and preserves MongoDB null, empty effects and omit
 {
   const delegate = () => ({ findUnique: vi.fn(async () => ({ id: "synthetic" })), update: vi.fn(async () => ({})) });
   const tx = { maneuver: delegate(), stance: delegate(), state: delegate() };
-  const transaction = vi.fn(async (work: (client: typeof tx) => Promise<unknown>, _options: { timeout: number }) => work(tx));
+  const transaction = vi.fn(async (work: (client: typeof tx) => Promise<unknown>, options: { timeout: number }) =>
+  {
+    expect(options).toEqual({ timeout: 10_000 });
+    return work(tx);
+  });
   const database = prismaContentDatabase({ $transaction: transaction } as unknown as PrismaClient);
   await database.transaction(async store =>
   {
@@ -19,7 +23,6 @@ it("keeps transaction routing and preserves MongoDB null, empty effects and omit
     }
   });
   expect(transaction).toHaveBeenCalledOnce();
-  expect(transaction.mock.calls[0][1]).toEqual({ timeout: 10_000 });
   for (const model of Object.values(tx))
   {
     expect(model.findUnique).toHaveBeenCalledWith({ where: { id: "synthetic" } });
@@ -36,4 +39,23 @@ it("propagates a transaction write conflict without automatic retries", async ()
   const database = prismaContentDatabase({ $transaction: transaction } as unknown as PrismaClient);
   await expect(database.transaction(async () => undefined)).rejects.toBe(failure);
   expect(transaction).toHaveBeenCalledOnce();
+});
+
+it("routes Perk reads and accepts only description writes, including the original rollback text", async () =>
+{
+  const perk = { findUnique: vi.fn(async () => ({ id: "synthetic" })), update: vi.fn(async () => ({})) };
+  const transaction = async (work: (client: { perk: typeof perk }) => Promise<unknown>) => work({ perk });
+  const database = prismaContentDatabase({ $transaction: transaction } as unknown as PrismaClient);
+  await database.transaction(async store =>
+  {
+    await store.read("Perk", "synthetic");
+    await store.write("Perk", "synthetic", { description: "Editorial" });
+    await store.write("Perk", "synthetic", { description: "" });
+    await expect(store.write("Perk", "synthetic", { description: "Original", effects: null })).rejects.toThrow("description-only");
+  });
+  expect(perk.findUnique).toHaveBeenCalledWith({ where: { id: "synthetic" } });
+  expect(perk.update.mock.calls).toEqual([
+    [{ where: { id: "synthetic" }, data: { description: "Editorial" } }],
+    [{ where: { id: "synthetic" }, data: { description: "" } }],
+  ]);
 });
