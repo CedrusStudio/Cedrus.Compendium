@@ -23,7 +23,8 @@ zwycięstwa przed dalszą oceną cen.
 
 1. [Stabilizacja S1–S4](docs/warrior-stabilization.md) obejmuje rozliczenie
    ciosu, powtórki, sprawdzanie profili, rozpoznawanie opisów i ponowną
-   weryfikację wyników. Przed oceną balansu potwierdź używaną broń,
+   weryfikację wyników. Obie powtórki dały zgodne wyniki. Kod jest gotowy
+   do wspólnego przeglądu. Przed oceną balansu potwierdź używaną broń,
    rodzaj ataku i premie na kartach z porównania.
 2. Rozpatrz osobno [propozycje opisów](docs/warrior-qualification.md)
    oraz [powiązania kart](docs/warrior-ability-review.md). Zmiana tekstu

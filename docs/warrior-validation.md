@@ -1,5 +1,7 @@
 # Warrior verification V1–V4
 
+For the follow-up to these historical findings, see [S1–S4](warrior-stabilization.md).
+
 ## Review scope
 
 Freeze the W1–W18 candidate at `77f6584`. Compare with the integration
@@ -150,13 +152,12 @@ attack, the remaining target after a shield hit, reroll choice,
 unarmed conditions and independent Finta and kick bonuses first.
 
 All 47 original and W16 description pairs retained their projection.
-All 36 proposed new wordings failed the current strict recognition
-check, including three group ranks with a specific manual explanation.
-Keep the current descriptions and all pending approvals. Add each
-reviewed wording to the [rule matcher](../src/domain/combat-lab/engine/warriorManeuvers.ts)
-alongside the previous one, test near misses, and verify identical
-projection before preparing a replacement batch. Preserve requirements,
-price, cooldown, action and existing assignments.
+All 36 proposed new wordings failed the strict recognition check in V2, including three group ranks with a specific manual explanation.
+The [S3 check](warrior-stabilization.md) now covers the replacement
+wordings alongside the historical alternatives and rejects changes in
+meaning outside the reviewed wording. Requirements, price, cooldown,
+action and existing assignments remain unchanged. Preserve both the
+earlier drafts and the new proposals until the owner reviews them.
 
 ## V3 results
 

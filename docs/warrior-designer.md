@@ -25,6 +25,11 @@ several strategies and rivals.
 
 ## Replay checks in W16
 
+W16 added validation on import. [Profile review](warrior-profiles.md)
+shows declarations and card warnings when working from a roster. Review
+notes from the card stay in the application. The receipt carries the
+effective combat profile.
+
 [S1](warrior-stabilization.md) applies the import limits before running a
 study, including the replacement profile. Designer imports frozen comparisons
 from `duel-13`, `duel-14` and `duel-15`. Both arms

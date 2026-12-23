@@ -22,6 +22,9 @@ W18 candidate and records a separate strategy and equipment study. Use the
 [profile review panel](warrior-profiles.md) to check those assumptions when
 preparing a new duel.
 
+[S1–S4](warrior-stabilization.md) records the fixes, the repeated
+measurements and the remaining conditions for deployment.
+
 ## Checks for local closure
 
 1. Use the [development checks](development.md#verification) for the changed
