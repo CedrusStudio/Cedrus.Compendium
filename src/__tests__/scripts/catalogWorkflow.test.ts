@@ -12,13 +12,16 @@ describe("local catalog rehearsal", () =>
   it("partitions pending drafts without granting either approval", () =>
   {
     const records = Array.from({ length: 25 }, (_, i) => ({ ...field, id: field.id.slice(0, -2) + String(i).padStart(2, "0") }));
-    const batches = contentDrafts("Perk", records, source, sourceRevision);
+    const engineRevision = "b".repeat(40);
+    const batches = contentDrafts("Perk", records, source, engineRevision);
     expect(batches.map(batch => batch.rows.length)).toEqual([20, 5]);
     for (const batch of batches)
     {
+      expect(batch.source.sourceRevision).toBe(sourceRevision);
       expect(() => prepareDataChangeSet(batch)).toThrow();
       for (const row of batch.rows)
       {
+        expect(row.verification).toMatchObject({ schemaRevision: engineRevision, engineRevision });
         expect(row.proposed).toEqual({ description: "Parowanie +1." });
         expect(row.review.content.decision).toBe("pending");
         expect(row.review.application.decision).toBe("pending");
@@ -31,12 +34,12 @@ describe("local catalog rehearsal", () =>
   {
     const mapping = { ...field, simulatable: true, effects: [], unsupportedReason: null };
     const effect = { type: "stat", mode: "self", parry: 1, duration: 1, roundEnd: true };
-    const draft = (patch: Record<string, unknown>) => draftRow("Maneuver", mapping, patch, sourceRevision, sourceRevision);
+    const draft = (patch: Record<string, unknown>) => draftRow("Maneuver", mapping, patch, sourceRevision);
     expect(draft({ effects: [effect] }).proposed).toEqual({ effects: [effect], simulatable: true, unsupportedReason: null });
     expect(() => draft({ effects: [effect], simulatable: false })).toThrow();
     expect(() => draft({ effects: [{ ...effect, unknownField: 1 }] })).toThrow();
     expect(() => draft({ effects: [] })).toThrow();
-    expect(() => draftRow("Perk", field, { effects: [] }, sourceRevision, sourceRevision)).toThrow();
+    expect(() => draftRow("Perk", field, { effects: [] }, sourceRevision)).toThrow();
   });
 
   it("only journals changed fields and restores order without exposing unrelated card values", () =>

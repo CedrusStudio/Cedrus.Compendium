@@ -82,6 +82,9 @@ test('W13 makes the timing rulings accessible in the handbook', async ({ page })
   for (const [slug, phrase] of [
     ['postawy', 'Przy awansie z I na II'], ['stany', 'Nie wraca automatycznie'],
     ['manewry', 'Chybienie zużywa premię'],
+    ['manewry', 'Przy użyciu w rundzie 2 premia działa do końca rundy 4'],
+    ['manewry', 'odejmij 2 od obrażeń każdego własnego trafionego ataku fizycznego'],
+    ['postawy', 'Przy 6 dostępnych punktach możesz wejść w rangę I, ale nie II'],
   ]) {
     await page.goto('/rulebook/system-walki/' + slug);
     await expect(page.getByText(phrase!).first()).toBeVisible();

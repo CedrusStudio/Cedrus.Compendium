@@ -410,7 +410,8 @@ from a clean commit. Point the archive at the W18 primary directory
 containing the original `inputs.json`, `shortlist.json` and
 `remaining.json` from the archived `duel-14` study. All three digests
 must match. [S4](../docs/warrior-stabilization.md) reruns the same design
-under `duel-15`. The output distinguishes source and execution rules.
+under `duel-15`. The [local catalog review](../docs/catalog-rehearsal.md)
+repeats it under `duel-16`. The output distinguishes source and execution rules.
 Keep the archive unchanged even after repeating the price study. Select a fresh private
 destination outside the input directory. No database or API is used.
 

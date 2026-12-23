@@ -7,6 +7,17 @@ changes, update its chapter, the relevant row here, its example and its test
 in the same change. A different simulation result also needs a replay decision.
 Keep the original catalog description and any proposal separately reviewable.
 
+## Local catalog review
+
+Use the [catalog rulings](catalog-rehearsal.md#rulings-for-this-copy) for
+defense timing, dodge pools, Raptowny Uskok, Eteryczność, Szuler,
+Fortyfikacja and the three perk clarifications. The combat chapter includes
+examples of round counting and stance costs. [Maneuver tests](../src/__tests__/scripts/catalogManeuvers.test.ts)
+check the activation window, spell exclusion and the claw declaration.
+[Mode tests](../src/__tests__/scripts/catalogModes.test.ts) keep the full-cost
+entry check manual. Review the [two assignment decisions](catalog-links.md#character-assignments)
+separately from combat effects.
+
 ## Where a rule applies
 
 The character sheet records choices, totals and damage entered by the player.

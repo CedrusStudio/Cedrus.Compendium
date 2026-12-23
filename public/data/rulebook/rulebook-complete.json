@@ -2659,6 +2659,26 @@
             },
             {
               "type": "paragraph",
+              "id": "paragraph-catalog-defense",
+              "content": "Gdy manewr zmienia własną obronę o stałą wartość i nie podaje czasu działania, zastosuj zmianę od użycia do końca bieżącej rundy. Przy reakcji uwzględnij już atak, który ją wywołał. Dotyczy to m.in. Pomniejszej Parady, Wysokiej Zasłony i Hityny."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-catalog-ethereal",
+              "content": "**Eteryczność I–III** zwiększa odporność o 1, 2 lub 3 do końca rundy. Na IV i V randze zyskujesz +3 odpowiednio na 2 lub 3 rundy. Licz rundę użycia jako pierwszą. Ponowne użycie odświeża efekt bez kumulacji."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-catalog-dodge",
+              "content": "**Błyskawiczny I–III** zwiększa pulę uników o 1, 2 lub 3 do końca rundy. **Wyostrzenie Zmysłów Zwierza I–III** dodaje tyle samo na 3 rundy, wliczając bieżącą. Ponowne użycie Wyostrzenia odświeża efekt bez kumulacji. Przy użyciu w rundzie 2 premia działa do końca rundy 4."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-catalog-sidestep",
+              "content": "**Raptowny Uskok I–III** dodaje 2, 3 lub 4 do puli uników. Od użycia do końca tej rundy odejmij 2 od obrażeń każdego własnego trafionego ataku fizycznego. Przy dwóch broniach odejmij 2 tylko raz za cały cios. Kara nie obejmuje czarów."
+            },
+            {
+              "type": "paragraph",
               "id": "paragraph-3",
               "content": "**Lewy Sierpowy** dodaje 1k2 obrażeń, a **Prawy Sierpowy** dodaje 2 obrażenia do najbliższego ciosu wręcz w tej turze. Niewykorzystany dodatek przepada. Od deklaracji do końca rundy zmniejsz parowanie odpowiednio o 1 lub 2, nawet przy chybieniu."
             },
@@ -2809,6 +2829,16 @@
           "type": "paragraph",
           "id": "paragraph-w13-1",
           "content": "**Postawa Ofensywna I–VI** dodaje 1, 2, 4, 6, 8 lub 11 obrażeń raz do trafionego ataku fizycznego. Zmniejsz łączną dostępną redukcję o rangę postawy, do minimum zera. Przy 10 dostępnych punktach i randze III pozostaje 7, nawet jeśli premia ogólna wynosi zero. Odporność pozostaje bez zmian."
+        },
+        {
+          "type": "paragraph",
+          "id": "paragraph-catalog-gambler",
+          "content": "**Postawa Szulera II–IV** dodaje odpowiednio 1, 2 lub 3 obrażenia raz na trafiony atak fizyczny. Premia nie obejmuje czarów. Zmiany Fortelu i Refleksu zależą od rangi postawy."
+        },
+        {
+          "type": "paragraph",
+          "id": "paragraph-catalog-fortress",
+          "content": "**Postawa Fortyfikacji I–IV** zamienia 4, 8, 12 lub 16 punktów redukcji na tyle samo odporności. Aby wejść w daną rangę, musisz mieć całą wymaganą pulę. Przy 6 dostępnych punktach możesz wejść w rangę I, ale nie II. W postawie nie wolno atakować ani odpoczywać."
         },
         {
           "type": "paragraph",

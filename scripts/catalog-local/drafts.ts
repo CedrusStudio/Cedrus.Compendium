@@ -24,7 +24,7 @@ function patchOf(model: ContentCollection, row: RecordData): RecordData
 const pending = { reviewer: "", decision: "pending" as const, evidence: "" };
 
 export function draftRow(
-  model: ContentCollection, record: RecordData, patch: RecordData, revision: string, engineRevision: string,
+  model: ContentCollection, record: RecordData, patch: RecordData, engineRevision: string,
 ): DataChangeRow
 {
   const { content, context, hash } = reviewSnapshot(record);
@@ -52,7 +52,7 @@ export function draftRow(
     reviewState: "unassessed", issues: [],
     mechanics: { summary: String(patch.description ?? content.description), unknowns: [] },
     review: { content: { ...pending }, application: { ...pending }, acceptedRule: "" },
-    verification: { schemaRevision: revision, engineRevision, checks: [
+    verification: { schemaRevision: engineRevision, engineRevision, checks: [
       { name: "local shape", kind: "schema", result: "PASS", evidence: "Checked against review schema and effect authoring rules." },
       ...(!editorial ? [{ name: "individual adjudication", kind: "engine" as const, result: "NOT_RUN" as const,
         evidence: "A local rehearsal does not qualify every rank for application." }] : []),
@@ -73,7 +73,7 @@ export function contentDrafts(model: ContentCollection, records: RecordData[], s
     const twice = { ...updated, ...patchOf(model, structuredClone(updated)) };
     if (canonicalJson(twice) !== canonicalJson(updated))
       throw new Error(`Unstable rewrite: ${model} ${record.name} ${record.grade}`);
-    rows.push(draftRow(model, record, patch, source.sourceRevision, engineRevision));
+    rows.push(draftRow(model, record, patch, engineRevision));
   }
   const batches: DataChangeSet[] = [];
   for (let i = 0; i < rows.length; i += DATA_CHANGE_BATCH_LIMIT)

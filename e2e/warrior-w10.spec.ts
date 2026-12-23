@@ -118,8 +118,14 @@ test('W10 carries an explicit weapon, heavy armor and unarmed offense into the w
 
   await page.getByRole('combobox', { name: 'Strategia A', exact: true }).click();
   await page.getByRole('option', { name: 'Skryptowana (sekwencja manewrów)', exact: true }).click();
-  await page.getByPlaceholder('Manewry po przecinku…').fill(knightManeuvers.map(m => m.name).join(', '));
+  await expect(page.getByRole('listbox')).toHaveCount(0);
+  const sequence = page.getByRole('textbox', { name: 'Strategia A · Sekwencja manewrów' });
+  const script = knightManeuvers.map(m => m.name).join(', ');
+  await sequence.click();
+  await sequence.fill(script);
+  await expect(sequence).toHaveValue(script);
   await page.getByRole('spinbutton', { name: 'Liczba walk', exact: true }).fill('1');
+  await expect(sequence).toHaveValue(script);
   await page.getByRole('button', { name: 'Uruchom symulację', exact: true }).click();
   await expect(page.getByText('Wyniki (1 walk)', { exact: true })).toBeVisible({ timeout: 30_000 });
   await expectWarriorReplay(page);
