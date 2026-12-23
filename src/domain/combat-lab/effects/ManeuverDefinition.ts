@@ -41,7 +41,8 @@ export type ManeuverDefinition = Maneuver &
   /** Reviewed snapshot-only rule. A raw catalog row cannot enable it directly. */
   warrior?: "revenge" | "guard" | "zeal" | "echo" | "preciseStrike"
     | "suddenCover" | "piercingStrike" | "secretGuard" | "sweepingStrike"
-    | "knightlyMove" | "steelClad" | "shieldAttack" | "tailTuck" | "boxerGuard";
+    | "knightlyMove" | "steelClad" | "shieldAttack" | "tailTuck" | "boxerGuard"
+    | "sureBlow" | "sureShot" | "steadyShot" | "relentlessBlows" | "feint" | "trickKick" | "cleave" | "cunningMove";
   hardRequirements: MechanicalRequirement[];
   cost: ActionCost;
 };

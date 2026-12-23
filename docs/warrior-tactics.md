@@ -101,7 +101,8 @@ a price change or a general win rate.
 ## Replay compatibility
 
 W9 introduced `duel-8`. [W10](warrior-equipment.md#replay-compatibility)
-introduced `duel-9`. [W11](warrior-rulings.md) uses `duel-10` for new runs.
+introduced `duel-9`. [W11](warrior-rulings.md) introduced `duel-10`.
+[W12](warrior-combinations.md) uses `duel-11` for new runs.
 [Replay](../src/domain/combat-lab/persistence/reproduceFight.ts)
 requires two distinct participants. A frozen `duel-6` snapshot accepts no
 warrior markers. A `duel-7` snapshot can include the five W8 markers.

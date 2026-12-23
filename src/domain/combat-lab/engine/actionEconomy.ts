@@ -2,7 +2,11 @@ import { canUseCombatAction, type CombatAction } from "@/domain/characters/comba
 import type { ManeuverDefinition } from "@/domain/combat-lab/effects/ManeuverDefinition";
 import type { DamageType, ForbiddenActionKind } from "@/domain/combat-lab/effects/Effect";
 import { canTradeArmor, knightWeapon } from "./warriorTactics";
-import { effectiveOffense, effectiveSkills } from "./buffs";
+import { bypassesDefense } from "@/domain/characters/combat/DefenseResolution";
+import { canChooseSureBlow } from "./sureBlow";
+import { canUseShotManeuver } from "./resolveRangedAttack";
+import { canUseRelentlessBlows, cunningValue } from "./warriorContests";
+import { effectiveOffense, effectivePrecision, effectiveSkills } from "./buffs";
 import { martialValue } from "./unarmed";
 import { selectDefaultOffense, type SnapshotMode, type SnapshotSpell } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { CombatantRuntime } from "@/domain/combat-lab/engine/CombatState";
@@ -36,7 +40,7 @@ function canManeuver(runtime: CombatantRuntime, maneuver: ManeuverDefinition): b
 
 export function isReactiveManeuver(maneuver: ManeuverDefinition): boolean
 {
-  return maneuver.warrior !== "preciseStrike" &&
+  return maneuver.warrior !== "preciseStrike" && maneuver.warrior !== "trickKick" &&
     (maneuver.castTime === "Natychmiastowa" || maneuver.castTime === "Nadnatychmiastowa");
 }
 
@@ -54,7 +58,18 @@ export function availableProactiveManeuvers(runtime: CombatantRuntime, opponent?
       if ((maneuver.warrior === "piercingStrike" || maneuver.warrior === "shieldAttack") && runtime.snapshot.attackKind !== "melee") continue;
       if (maneuver.warrior === "knightlyMove" && !knightWeapon(runtime)) continue;
       if (!hasPhysicalAttack(runtime)) continue;
-      if ((maneuver.warrior === "echo" || maneuver.warrior === "zeal") && !hasDamageDie(runtime)) continue;
+      const marker = maneuver.warrior;
+      if (marker === "sureShot" || marker === "steadyShot")
+      {
+        if (runtime.snapshot.attackKind !== "rangedPhysical" ||
+          !canUseShotManeuver(marker, effectivePrecision(runtime.snapshot.precision, activeBuffProfiles(runtime, "rangedPhysical")).grade))
+          continue;
+      }
+      if ((marker === "sureBlow" || marker === "cleave" || marker === "feint" || marker === "trickKick")
+        && runtime.snapshot.attackKind !== "melee") continue;
+      if (marker === "relentlessBlows" && (!opponent || !canUseRelentlessBlows(runtime, opponent))) continue;
+      if (marker === "sureBlow" && !canChooseSureBlow(runtime, opponent)) continue;
+      if ((marker === "echo" || marker === "zeal") && !hasDamageDie(runtime)) continue;
       if (maneuver.warrior === "revenge" && (!opponent || !runtime.hurtBy?.has(opponent.snapshot.id))) continue;
     }
     if (runtime.snapshot.attackKind !== "melee"
@@ -131,6 +146,8 @@ export function availableReactiveManeuvers(runtime: CombatantRuntime, window?: R
   {
     if (maneuver.warrior === "boxerGuard" && (!unarmed || window !== "zwyczajne" ||
       martialValue(effectiveSkills(runtime.snapshot.skills, activeBuffProfiles(runtime)).attributes.martialArt) <= 0)) continue;
+    if (maneuver.warrior === "cunningMove" &&
+      (cunningValue(runtime) <= 0 || (window && window !== "shot" && bypassesDefense(window)))) continue;
     if (maneuver.warrior === "steelClad" && !canTradeArmor(runtime)) continue;
     if (maneuver.warrior === "suddenCover")
     {

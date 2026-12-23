@@ -5,7 +5,7 @@ import { parseArgs } from "node:util";
 import { z } from "zod";
 import { allowedCastTimes } from "@/domain/characters/Castable";
 import {
-  prepareWarriorManeuver, warriorManeuverReviews, w9WarriorManeuverReviews, w10WarriorManeuverReviews,
+  prepareWarriorManeuver, warriorManeuverReviews, w9WarriorManeuverReviews, w10WarriorManeuverReviews, w12WarriorManeuverReviews,
 } from "@/domain/combat-lab/engine/warriorManeuvers";
 import { requirementsSchema } from "@/persistence/schemas/requirementSchema";
 
@@ -13,6 +13,7 @@ const reviewBatches = {
   w1: { reviews: warriorManeuverReviews, inventory: "five maneuver families against W1" },
   w9: { reviews: w9WarriorManeuverReviews, inventory: "four W9 maneuver families against the W1 export" },
   w10: { reviews: w10WarriorManeuverReviews, inventory: "five W10 maneuver families against the W1 export" },
+  w12: { reviews: w12WarriorManeuverReviews, inventory: "eight W12 maneuver families against the W1 export" },
 };
 
 const identitySchema = z.object({
@@ -85,13 +86,13 @@ try
   const { values, tokens } = parseArgs({
     options: {
       "from-backup": { type: "string" }, "source-revision": { type: "string" }, out: { type: "string" },
-      w9: { type: "boolean" }, w10: { type: "boolean" },
+      w9: { type: "boolean" }, w10: { type: "boolean" }, w12: { type: "boolean" },
     },
     tokens: true,
   });
-  if (values.w9 && values.w10) throw new Error("Select one review batch.");
-  if (values.w9) batch = "w9";
-  if (values.w10) batch = "w10";
+  const selectedBatches = (["w9", "w10", "w12"] as const).filter(key => values[key]);
+  if (selectedBatches.length > 1) throw new Error("Select one review batch.");
+  batch = selectedBatches.at(0) ?? "w1";
   if (tokens.length !== (batch === "w1" ? 3 : 4) || !values["from-backup"] || !values["source-revision"] || !values.out)
     throw new Error("Incomplete arguments.");
   const { reviews } = reviewBatches[batch];

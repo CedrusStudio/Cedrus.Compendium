@@ -39,6 +39,13 @@ talentów. Przed oceną siły Ataku Tarczą sprawdź wariant z talentem i bez ni
 Brakujące odwołania wymagają ustalenia źródeł. Zmiany w katalogu, odbiór
 na sesji z graczami i wdrożenie pozostają otwarte.
 
+[W12](docs/warrior-combinations.md) dodaje 14 rang w ośmiu rodzinach,
+w tym łączenie Finty z Podstępnym Kopnięciem oraz dwa sposoby celowania.
+Na tym samym profilu co w W10 liczba kwalifikujących się przypisań
+wzrosła z 210 do 240 bez tarczy, a z 277 do 307 przy obu deklaracjach
+wyposażenia i przeciwniku bez broni. [W13](features-to-implement/warriors-w11-w16.md#w13)
+obejmuje teraz postawy, stany i atuty.
+
 ### Pozostałe prace produktowe
 
 | Pozycja | Gdzie | Skala |

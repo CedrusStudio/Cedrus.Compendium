@@ -5,11 +5,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
-  warriorManeuverReviews, w9WarriorManeuverReviews, w10WarriorManeuverReviews,
+  warriorManeuverReviews, w9WarriorManeuverReviews, w10WarriorManeuverReviews, w12WarriorManeuverReviews,
 } from "@/domain/combat-lab/engine/warriorManeuvers";
 
 const revision = "a".repeat(40);
-const batches = { w1: warriorManeuverReviews, w9: w9WarriorManeuverReviews, w10: w10WarriorManeuverReviews };
+const batches = {
+  w1: warriorManeuverReviews, w9: w9WarriorManeuverReviews, w10: w10WarriorManeuverReviews, w12: w12WarriorManeuverReviews,
+};
 type Batch = keyof typeof batches;
 
 function fixture(batch: Batch)
@@ -123,7 +125,7 @@ describe("offline warrior maneuver review command", () =>
     expect(existsSync(output)).toBe(false);
   });
 
-  it.each(["w1", "w9", "w10"] as const)("protects the output and source paths for %s", batch =>
+  it.each(["w1", "w9", "w10", "w12"] as const)("protects the output and source paths for %s", batch =>
   {
     const { input, output, inside, run } = createFixture(batch);
     const files = readdirSync(input);
@@ -135,15 +137,19 @@ describe("offline warrior maneuver review command", () =>
     expect(readdirSync(input)).toEqual(files);
   });
 
-  it.each(["--w9", "--w10"])("rejects --w10 combined with %s", extraFlag =>
+  it.each([
+    ["w10", "--w9"], ["w10", "--w10"], ["w12", "--w9"], ["w12", "--w10"], ["w12", "--w12"],
+  ] as const)("rejects --%s combined with %s", (batch, extraFlag) =>
   {
-    const { output, run } = createFixture("w10");
+    const { output, run } = createFixture(batch);
     expect(run(output, [extraFlag]).status).toBe(1);
     expect(existsSync(output)).toBe(false);
   });
 });
 
-describe.each([{ batch: "w9", count: 10 }, { batch: "w10", count: 11 }] as const)("$batch offline warrior maneuver review", ({ batch, count }) =>
+describe.each([
+  { batch: "w9", count: 10 }, { batch: "w10", count: 11 }, { batch: "w12", count: 14 },
+] as const)("$batch offline warrior maneuver review", ({ batch, count }) =>
 {
   it("selects just the requested ranks from the full source inventory", () =>
   {
@@ -179,7 +185,11 @@ describe.each([{ batch: "w9", count: 10 }, { batch: "w10", count: 11 }] as const
       if (change === "description") first.description = "Inny skutek. private-description";
       if (change === "action time") first.castTime = "Nadnatychmiastowa";
       if (change === "cooldown") first.cooldown += 1;
-      if (change === "requirements") first.structuredRequirements = [];
+      if (change === "requirements")
+      {
+        const withRequirement = rows.find(row => row.structuredRequirements?.length);
+        withRequirement!.structuredRequirements = [];
+      }
       if (change === "duplicate rank") rows.push({ ...first, id: "another-id" });
       if (change === "extra rank") rows.push({ ...first, id: "another-id", grade: 4 });
       if (change === "missing rank") rows.pop();

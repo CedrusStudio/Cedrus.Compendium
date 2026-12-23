@@ -16,8 +16,12 @@ import { canCoverChangeShot } from "./suddenCover";
 import { applyOffenseBuff } from "@/domain/characters/buffs/applyBuffProfile";
 import { canApplyStatEffect } from "@/domain/combat-lab/effects/statBuff";
 import type { Effect } from "@/domain/combat-lab/effects/Effect";
+import type { ShotManeuver } from "../resolveRangedAttack";
 
-export type ActionContext = { readonly kind: "shotReaction"; readonly distanceST: number };
+export type ActionContext =
+  | { readonly kind: "shotReaction"; readonly distanceST: number; readonly shotManeuver?: ShotManeuver }
+  | { readonly kind: "maneuverChoice"; readonly distanceST: number; readonly deferred?: string }
+  | { readonly kind: "beforeMelee" };
 
 export interface ActionPolicy
 {
@@ -101,12 +105,12 @@ function basicAttackDamage(self: CombatantRuntime): number
   return expectedOffenseDamage(offense) + physicalDamage;
 }
 
-function damageScore(self: CombatantRuntime, opponent: CombatantRuntime, action: Action): number
+function damageScore(self: CombatantRuntime, opponent: CombatantRuntime, action: Action, distanceST?: number): number
 {
   if (action.kind === "attack" || action.kind === "ranged") return basicAttackDamage(self);
   if (action.kind === "maneuver")
   {
-    if (action.maneuver.warrior) return warriorScore(self, opponent, action.maneuver, false);
+    if (action.maneuver.warrior) return warriorScore(self, opponent, action.maneuver, false, distanceST);
     // Direct damage PLUS the extra attack damage from any self-buffs it applies.
     const effects = estimatedEffects(self, opponent, action.maneuver.effects);
     return expectedEffectDamage(effects) + selfOffenseGain(self, effects);
@@ -124,12 +128,12 @@ function damageScore(self: CombatantRuntime, opponent: CombatantRuntime, action:
   return 0;
 }
 
-function valueScore(self: CombatantRuntime, opponent: CombatantRuntime, action: Action): number
+function valueScore(self: CombatantRuntime, opponent: CombatantRuntime, action: Action, distanceST?: number): number
 {
   if (action.kind === "attack" || action.kind === "ranged") return basicAttackDamage(self);
   if (action.kind === "maneuver")
   {
-    if (action.maneuver.warrior) return warriorScore(self, opponent, action.maneuver, true);
+    if (action.maneuver.warrior) return warriorScore(self, opponent, action.maneuver, true, distanceST);
     return expectedManeuverValue(self, opponent, estimatedEffects(self, opponent, action.maneuver.effects));
   }
   if (action.kind === "spell")
@@ -150,9 +154,10 @@ function valueScore(self: CombatantRuntime, opponent: CombatantRuntime, action: 
 export const greedyDamagePolicy: ActionPolicy =
 {
   name: "greedyDamage",
-  chooseAction(self, opponent, available)
+  chooseAction(self, opponent, available, context)
   {
-    return argmax(self, opponent, available, damageScore);
+    return argmax(self, opponent, available, (actor, target, action) =>
+      damageScore(actor, target, action, context?.kind === "maneuverChoice" ? context.distanceST : undefined));
   },
 };
 
@@ -180,8 +185,8 @@ export const valuePolicy: ActionPolicy =
     return argmax(self, opponent, available, (defender, attacker, action) =>
     {
       if (context?.kind === "shotReaction" && action.kind === "maneuver" && action.maneuver.warrior === "suddenCover"
-        && !canCoverChangeShot(defender, attacker, context.distanceST)) return -Infinity;
-      return valueScore(defender, attacker, action);
+        && !canCoverChangeShot(defender, attacker, context.distanceST, context.shotManeuver)) return -Infinity;
+      return valueScore(defender, attacker, action, context?.kind === "maneuverChoice" ? context.distanceST : undefined);
     });
   },
 };
@@ -195,13 +200,16 @@ export function scriptedPolicy(sequence: string[]): ActionPolicy
   let step = 0;
   return {
     name: "scripted",
-    chooseAction(_self, _opponent, available)
+    chooseAction(_self, _opponent, available, context)
     {
       if (sequence.length > 0)
       {
         const wanted = sequence[step % sequence.length]!;
-        step++;
         const match = available.find(a => a.kind === "maneuver" && a.maneuver.name === wanted);
+        // Keep the scripted entry until its own window. A declined extra slot consumes no step.
+        if (context?.kind === "maneuverChoice" && wanted === context.deferred) return { kind: "pass" };
+        if (context?.kind === "beforeMelee" && !match) return { kind: "pass" };
+        step++;
         if (match) return match;
       }
       return available.find(a => a.kind === "attack") ?? available[0]!;

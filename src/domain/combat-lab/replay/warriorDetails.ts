@@ -18,6 +18,17 @@ function dieLabel(die: { pool: WarriorDicePool; index: number; grade: number }):
 
 export function warriorDetails(event: CombatEvent): string
 {
+  if (event.kind === "contestedTest" && event.warriorContest)
+  {
+    const { kind, modifier, defense, damage, duration } = event.warriorContest;
+    const label = { feint: "Finta", trickKick: "Podstępne Kopnięcie", relentlessBlows: "Ustawiczne Ciosy" }[kind];
+    const against = { artifice: "Fortelowi", fencing: "Fechtunkowi", martialArt: "Walce Wręcz" }[defense];
+    const skill = kind === "relentlessBlows" ? "Walka Wręcz" : "Fortel";
+    const result = duration ? `+1 obr. przez ${duration} r. z bieżącą` : `+${damage} obr. do ciosu`;
+    return ` · ${label} · ${skill}${modifier ? " +" + modifier : ""} przeciw ${against} · ${result}`;
+  }
+  if (event.kind === "reaction" && event.cunningReduction !== undefined)
+    return ` · Fortel +${event.cunningReduction} do puli redukcji ogólnej do końca rundy`;
   if (event.kind === "contestedTest" && event.shieldAttack)
   {
     const { modifier, defense, damage } = event.shieldAttack;
@@ -70,7 +81,19 @@ export function warriorDetails(event: CombatEvent): string
   if (event.revenge) parts.push(`Odwet +${event.revenge} obr.`);
   if (event.guardPenalty)
     parts.push(event.kind === "rangedAttack" && !event.hit ? "Garda · kara zużyta przy chybieniu" : `Garda −${event.guardPenalty} obr.`);
-  const { echo, preciseStrike, zeal } = event.warriorDice ?? {};
+  if (event.kind === "rangedAttack" && event.shotTest)
+  {
+    const { maneuver, rolls, precisionBonus, precisionGrade } = event.shotTest;
+    const test = `k${2 * precisionGrade} ${precisionBonus < 0 ? "−" : "+"} ${Math.abs(precisionBonus)}`;
+    parts.push(maneuver === "steadyShot"
+      ? `Stabilny Strzał · ${test} · ${rolls.join(" i ")} → średnia w górę ${event.attackRoll}`
+      : `Pewny Strzał · Precyzja ${test} → ${event.attackRoll}`);
+  }
+  if (event.kind === "attack" && event.cleaveBonus !== undefined)
+    parts.push(`Rozpłatanie · 10% z ${event.raw - event.cleaveBonus} → +${event.cleaveBonus} obr.`);
+  if (event.kind === "attack" && event.relentlessBonus)
+    parts.push(`Ustawiczne Ciosy · +${event.relentlessBonus} obr. w ten cel`);
+  const { echo, preciseStrike, zeal, sureBlow } = event.warriorDice ?? {};
   if (echo) parts.push(`Echo Ciosu · ${dieLabel(echo)} · ${echo.faces.join(" i ")} → ${echo.kept}`);
   if (preciseStrike)
   {
@@ -78,6 +101,8 @@ export function warriorDetails(event: CombatEvent): string
       `${dieLabel(die)} · ${die.before} → ${die.after}, zostaje ${die.kept}`);
     parts.push(`Precyzyjny Cios (ranga ${preciseStrike.rank}) · ${rolls.join(" / ")}`);
   }
+  if (sureBlow)
+    parts.push(`Pewny Cios · ${dieLabel(sureBlow)} · ${sureBlow.face} → ${sureBlow.kept}${sureBlow.criticalSuppressed ? ", bez krytyka tej kości" : ""}`);
   if (zeal) parts.push(`Zapał Wojownika · ${zeal.dice} ${zeal.dice === 1 ? "kość" : "kości"} → +${zeal.bonus}`);
   return parts.length ? " · " + parts.join(" · ") : "";
 }

@@ -21,7 +21,7 @@ import {
 } from "@/domain/characters/combat/Offense";
 import { followUpStrikeDamageGrade, followUpStrikeTrigger, type FollowUpStrikeRoll } from "@/domain/characters/combat/followUpStrike";
 import type { DamageSpec, RollModifierEffect } from "@/domain/combat-lab/effects/Effect";
-import { rollWarriorAttack, type WarriorDiceDetails, type WarriorDiceModifiers } from "@/domain/combat-lab/engine/warriorDice";
+import { expectedSureBlowGain, rollWarriorAttack, type WarriorDiceDetails, type WarriorDiceModifiers } from "@/domain/combat-lab/engine/warriorDice";
 import type { RandomSource } from "@/domain/combat-lab/rng/Rng";
 
 export { applyStaggerToOffense, stripCritical } from "@/domain/characters/combat/Offense";
@@ -136,16 +136,32 @@ type ModifiedOffenseRoll = Pick<OffenseRollBreakdown, "total" | "critical" | "cr
   warriorDice?: WarriorDiceDetails;
 };
 
+function prepareMeleeDamage(offense: Offense, immunity: number, mods: readonly RollModifierEffect[])
+{
+  const additions = mods.flatMap(mod => mod.modifier === "meleeDamage"
+    ? [{ amount: mod.grade ? 1 : 0, grade: mod.grade ?? 0, bonus: mod.bonus ?? 0, isPhantom: false }]
+    : []);
+  return { ...removeDice(offense, immunity, additions), additions };
+}
+
+export function expectedMeleeSureBlowGain(
+  offense: Offense, immunity: number, mods: readonly RollModifierEffect[],
+): number | undefined
+{
+  const effective = prepareMeleeDamage(offense, immunity, mods);
+  return expectedSureBlowGain(effective.offense, effective.additions, mods);
+}
+
 export function rollMeleeDamage(
   offense: Offense, immunity: number, random: RandomSource, mods: RollModifierEffect[], followUpStrikeRank?: number,
   warriorDice?: WarriorDiceModifiers,
 ): ModifiedOffenseRoll & { removedDice: number }
 {
-  const additions = mods.flatMap(mod => mod.modifier === "meleeDamage"
-    ? [{ amount: mod.grade ? 1 : 0, grade: mod.grade ?? 0, bonus: mod.bonus ?? 0, isPhantom: false }]
-    : []);
-  const effective = removeDice(offense, immunity, additions);
-  return { ...rollOffenseWithModifiers(effective.offense, random, mods, additions, followUpStrikeRank, warriorDice), removedDice: effective.removedDice };
+  const effective = prepareMeleeDamage(offense, immunity, mods);
+  return {
+    ...rollOffenseWithModifiers(effective.offense, random, mods, effective.additions, followUpStrikeRank, warriorDice),
+    removedDice: effective.removedDice,
+  };
 }
 
 /**
@@ -165,7 +181,7 @@ export function rollOffenseWithModifiers(
   warriorDice?: WarriorDiceModifiers,
 ): ModifiedOffenseRoll
 {
-  if (warriorDice?.echo || warriorDice?.preciseStrike || warriorDice?.zeal)
+  if (warriorDice?.echo || warriorDice?.preciseStrike || warriorDice?.zeal || warriorDice?.sureBlow)
     return rollWarriorAttack(offense, random, rollMods, additions, followUpStrikeRank, warriorDice);
   const hasAdvantage = rollMods.some(m => m.modifier === "advantage");
   const hasDisadvantage = rollMods.some(m => m.modifier === "disadvantage");

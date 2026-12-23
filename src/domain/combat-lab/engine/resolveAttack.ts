@@ -52,6 +52,7 @@ export type AttackResolution =
   advantageDie?: AdvantagePool;
   martialDamage?: number;
   martialParry?: number;
+  cleaveBonus?: number;
 };
 
 export type AttackModifiers =
@@ -64,6 +65,7 @@ export type AttackModifiers =
   defenderProne?: boolean;
   defenderIncapacitated?: boolean;
   knightWeapon?: WeaponSlot;
+  cleave?: boolean;
   /** Active buff/debuff profiles on the attacker (raise the offense). */
   attackerBuffs?: BuffProfile[];
   /** Active buff/debuff profiles on the defender (raise/lower the defense). */
@@ -79,6 +81,29 @@ export type AttackModifiers =
   suppressCrit?: boolean;
 };
 
+/** Build the weapon and damage pools before the defender's immunity is applied. */
+export function prepareMeleeOffense(
+  attacker: CombatantSnapshot, defender: CombatantSnapshot | undefined,
+  modifiers: Pick<AttackModifiers, "attackerBuffs" | "knightWeapon" | "defenderIncapacitated" | "defenderProne" | "attackerStaggered" | "suppressCrit">,
+)
+{
+  const baseOffense = selectDefaultOffense(attacker);
+  if (!baseOffense) return undefined;
+
+  let buffedOffense = effectiveOffense(baseOffense, modifiers.attackerBuffs ?? []);
+  if (modifiers.knightWeapon) buffedOffense = withProfileDie(buffedOffense, modifiers.knightWeapon);
+  const unarmed = isUnarmedAttack(attacker);
+  const advantageDie = attacker.attackKind === "melee" && !unarmed &&
+    ((defender && isUnarmedAttack(defender)) || modifiers.defenderIncapacitated)
+    ? armedAdvantage(buffedOffense, attacker.unarmedAdvantage) : undefined;
+  if (advantageDie) buffedOffense = withProfileDie(buffedOffense, advantageDie);
+  const proneWeapon = modifiers.defenderProne ? extraWeapon(buffedOffense) : undefined;
+  if (proneWeapon) buffedOffense = withProfileDie(buffedOffense, proneWeapon);
+  const offense = modifiers.attackerStaggered ? applyStaggerToOffense(buffedOffense)
+    : modifiers.suppressCrit ? stripCritical(buffedOffense) : buffedOffense;
+  return { baseOffense, offense, unarmed, advantageDie, proneWeapon };
+}
+
 /**
  * Roll `attacker`'s default offense against `defender`'s default defense (melee,
  * "zwyczajne" damage). Stagger modifiers adjust dice / guards per rulebook.
@@ -90,25 +115,11 @@ export function resolveAttack(
   modifiers: AttackModifiers = {},
 ): AttackResolution
 {
-  const baseOffense = selectDefaultOffense(attacker);
-
-  if (!baseOffense)
-  {
+  const prepared = prepareMeleeOffense(attacker, defender, modifiers);
+  if (!prepared)
     return { raw: 0, reduced: 0, dealt: 0, critical: false, breakdown: { resistance: 0, reduction: 0, immunityDice: 0 } };
-  }
 
-  // Active buffs raise the attacker's offense (e.g. a self-buff maneuver used
-  // earlier this turn) and adjust the defender's defense.
-  let buffedOffense = effectiveOffense(baseOffense, modifiers.attackerBuffs ?? []);
-  if (modifiers.knightWeapon) buffedOffense = withProfileDie(buffedOffense, modifiers.knightWeapon);
-  const unarmed = isUnarmedAttack(attacker);
-  const advantageDie = attacker.attackKind === "melee" && !unarmed && (isUnarmedAttack(defender) || modifiers.defenderIncapacitated)
-    ? armedAdvantage(buffedOffense, attacker.unarmedAdvantage) : undefined;
-  if (advantageDie) buffedOffense = withProfileDie(buffedOffense, advantageDie);
-  const proneWeapon = modifiers.defenderProne ? extraWeapon(buffedOffense) : undefined;
-  if (proneWeapon) buffedOffense = withProfileDie(buffedOffense, proneWeapon);
-  const offense = modifiers.attackerStaggered ? applyStaggerToOffense(buffedOffense)
-    : modifiers.suppressCrit ? stripCritical(buffedOffense) : buffedOffense;
+  const { baseOffense, offense, unarmed, advantageDie, proneWeapon } = prepared;
   const profiles = modifiers.defenderBuffs ?? [];
   const defense = defenseForHit(defender, profiles, !!modifiers.defenderStaggered, modifiers.disabledGuards, modifiers.defenderProne, unarmed);
   const martialParry = !modifiers.disabledGuards && unarmedParryAdjustment(defender, profiles, unarmed);
@@ -117,13 +128,16 @@ export function resolveAttack(
   const followUpStrikeRank = attacker.attackKind === "melee" ? attacker.followUpStrike : undefined;
   const rolled = rollMeleeDamage(offense, defense?.immunity ?? 0, random, modifiers.rollMods ?? [], followUpStrikeRank, modifiers.warriorDice);
   const adjustment = (modifiers.damageDelta ?? 0) + martialDamage;
-  const raw = adjustment ? Math.max(0, rolled.total + adjustment) : rolled.total;
+  const beforeCleave = adjustment || modifiers.cleave ? Math.max(0, rolled.total + adjustment) : rolled.total;
+  const cleaveBonus = modifiers.cleave && attacker.attackKind === "melee" ? Math.floor(beforeCleave / 10) : undefined;
+  const raw = beforeCleave + (cleaveBonus ?? 0);
   const afterCritical = applyCriticalDamageReduction(raw, rolled.criticalBonus, defender.criticalReduction ?? 0);
   const { dealt, resistance, reduction } = resolveDamageReduction(afterCritical, defense, "zwyczajne", modifiers.defenseSpent);
 
   return {
     raw,
     reduced: raw - dealt,
+    ...(cleaveBonus !== undefined && { cleaveBonus }),
     ...(proneWeapon && { proneWeapon }),
     ...(advantageDie && { advantageDie }),
     ...(martialParry && { martialParry }),

@@ -298,6 +298,23 @@ Check the export hash, revision, original fields and `databaseWrites` of zero.
 The [W10 guide](../docs/warrior-equipment.md) distinguishes learning conditions,
 combat declarations and current resource checks. Keep the draft local.
 
+## Additional warrior maneuver review (W12)
+
+Use the [W8 input precautions](#warrior-maneuver-review-w8) with an unused
+destination. The `--w12` option compares the original wording and draft wording
+for fourteen ranks across eight families. Use one batch flag per command.
+
+```powershell
+git rev-parse HEAD
+node --import ./scripts/ts-alias-hooks.mjs scripts/review-warrior-maneuvers.ts --w12 --from-backup=backup/<snapshot> --source-revision=<40-hex-catalog-revision> --out=backup/w12-review-01.json
+if ($LASTEXITCODE) { throw 'Incomplete W12 review' }
+node node_modules/vitest/vitest.mjs run src/__tests__/scripts/warriorManeuverReview.test.ts src/domain/combat-lab/engine/__tests__/warriorManeuvers.test.ts
+```
+
+Check the export hash, source revision, original fields and `databaseWrites`
+of zero. Review the proposals against the [W12 plan](../features-to-implement/warriors-w11-w16.md#w12).
+Keep the draft local.
+
 ## Effect authoring validation
 
 New effect writes from the compendium editor, its maneuver/stance/state APIs and the

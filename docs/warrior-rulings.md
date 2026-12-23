@@ -32,7 +32,7 @@ establish a rule of play. A manual or partially modeled entry stays visible as s
 
 ## W11 decisions
 
-New duels use `duel-10`. Compatible frozen selections from `duel-6` through
+W11 introduced `duel-10`. At that stage frozen selections from `duel-6` through
 `duel-9` keep their previous behavior. The [replay check](../src/domain/combat-lab/persistence/reproduceFight.ts)
 rejects W11-only markers on an earlier version. Rebuild the selection from the
 character to apply current rules.
@@ -49,6 +49,23 @@ Check the [profile and initiative cases](../src/domain/combat-lab/engine/__tests
 [interruption cases](../src/domain/combat-lab/engine/__tests__/warriorRuntime.test.ts),
 [replay tests](../src/domain/combat-lab/persistence/__tests__/warriorReplay.test.ts)
 and [browser journey](../e2e/warrior-w10.spec.ts).
+
+## W12 decisions
+
+[Combinations and physical shots](warrior-combinations.md) covers the eight
+families, sample rolls, comparison conditions and limits of the simulator.
+The [combat chapter](../public/data/rulebook/system-walki.json) carries the
+player-facing rules. New duels use `duel-11`. Compatible older selections
+through `duel-10` cannot contain W12 markers.
+
+| Question | Ruling |
+| --- | --- |
+| Pewny Cios | Choose one surviving melee die before rolling. After rerolls a face at or below its grade uses the grade and disables only that die's critical. Include fists, phantom and additional dice. |
+| Ustawiczne Ciosy | Both fighters must fight unarmed. One extra point per blow against that target for 2, 3 or 4 rounds including the successful contest's round. |
+| Finta and Podstępne Kopnięcie | The defender chooses fencing or artifice before each roll. A win adds the positive margin for Finta or 2 for the kick. The physical immediate kick accompanies the attacker's own melee blow and can share it with Finta. |
+| Rozpłatanie | Take the floor of 10% of the complete melee blow including criticals before defense. |
+| Szczwany Ruch | Positive Fortel including the ordinary bonus, excluding the test bonus. Add to remaining general reduction through round end, starting with this eligible hit, including a shot. |
+| Aiming | Physical shots only. Pewny Strzał trades one Precision die grade above k2 for +1 on the test. Stabilny Strzał rounds the average of two complete tests up. Resolve one hit and one damage roll. |
 
 ## Evidence limits
 

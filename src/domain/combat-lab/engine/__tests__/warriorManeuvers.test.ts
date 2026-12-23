@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { toManeuverDefinition, type ManeuverDefinition } from "../../effects/ManeuverDefinition";
 import { duelManeuver } from "../ruleCoverage";
-import { prepareWarriorManeuver, warriorManeuverReviews, w9WarriorManeuverReviews, w10WarriorManeuverReviews } from "../warriorManeuvers";
+import {
+  prepareWarriorManeuver, warriorManeuverReviews, w9WarriorManeuverReviews, w10WarriorManeuverReviews, w12WarriorManeuverReviews,
+} from "../warriorManeuvers";
 
 const echo = toManeuverDefinition({
   id: "another-catalog-id",
@@ -267,5 +269,82 @@ function w10Definition(review: typeof w10WarriorManeuverReviews[number]): Maneuv
     ...echo, name: review.name, grade: review.grade, description: review.original, castTime: review.castTime,
     cooldown: review.cooldown,
     structuredRequirements: review.structuredRequirements.length ? [...review.structuredRequirements].reverse() : undefined,
+  });
+}
+
+describe("W12 warrior maneuver descriptions", () =>
+{
+  it("covers the fourteen reviewed ranks and snapshot rules", () =>
+  {
+    expect(w12WarriorManeuverReviews.map(({ name, grade, rule }) => [name, grade, rule])).toEqual([
+      ["Pewny Cios", 1, "sureBlow"],
+      ["Pewny Strzał", 1, "sureShot"], ["Stabilny Strzał", 1, "steadyShot"],
+      ["Ustawiczne Ciosy", 1, "relentlessBlows"], ["Ustawiczne Ciosy", 2, "relentlessBlows"], ["Ustawiczne Ciosy", 3, "relentlessBlows"],
+      ["Finta", 1, "feint"], ["Finta", 2, "feint"], ["Finta", 3, "feint"],
+      ["Podstępne Kopnięcie", 1, "trickKick"],
+      ["Rozpłatanie", 1, "cleave"], ["Rozpłatanie", 2, "cleave"], ["Rozpłatanie", 3, "cleave"],
+      ["Szczwany Ruch", 1, "cunningMove"],
+    ]);
+  });
+
+  it.each(w12WarriorManeuverReviews)("projects $name $grade in a new snapshot without changing the catalog", review =>
+  {
+    const source = w12Definition(review);
+    const before = structuredClone(source);
+    const prepared = duelManeuver(source);
+    expect(prepared).toEqual({ ...before, description: review.proposal, warrior: review.rule });
+    expect(duelManeuver({ ...before, description: review.proposal })).toEqual(prepared);
+    expect(duelManeuver(prepared)).toBe(prepared);
+    expect(source).toEqual(before);
+  });
+
+  it.each(w12WarriorManeuverReviews)("quarantines altered $name $grade snapshots", review =>
+  {
+    const source = duelManeuver(w12Definition(review));
+    const drift: Partial<ManeuverDefinition>[] = [
+      { description: review.proposal + " " },
+      { grade: 4 },
+      { cooldown: review.cooldown + 1 },
+      { castTime: "Pełnorundowa", cost: { castTime: "Pełnorundowa" } },
+      { cost: { castTime: "Pełnorundowa" } },
+      { cost: { castTime: review.castTime, essence: 0 } },
+      { hardRequirements: [{ kind: "shield" }] },
+      {
+        structuredRequirements: review.structuredRequirements.length ? [] : [
+          { kind: "ranked", group: "perks", targetKey: "Większy Fortel", value: 1 },
+        ],
+      },
+    ];
+
+    for (const patch of drift)
+    {
+      const altered = { ...source, ...patch };
+      const omitted = duelManeuver(altered);
+      expect(omitted).not.toHaveProperty("warrior");
+      expect(omitted).toMatchObject({
+        description: altered.description, simulatable: false, unsupportedReason: expect.any(String),
+      });
+    }
+  });
+
+  it("keeps explicitly authored effects and rejects a catalog-supplied snapshot marker", () =>
+  {
+    const review = w12WarriorManeuverReviews.find(rank => rank.rule === "cleave")!;
+    const record = {
+      ...w12Definition(review), warrior: review.rule, simulatable: true,
+      effects: [{ type: "roll", modifier: "meleeDamage", bonus: 2 }],
+    } satisfies ManeuverDefinition;
+    const source = toManeuverDefinition(record);
+    expect(source).not.toHaveProperty("warrior");
+    expect(duelManeuver(source)).toBe(source);
+  });
+});
+
+function w12Definition(review: typeof w12WarriorManeuverReviews[number]): ManeuverDefinition
+{
+  return toManeuverDefinition({
+    ...echo, name: review.name, grade: review.grade, description: review.original, castTime: review.castTime,
+    cooldown: review.cooldown,
+    structuredRequirements: review.structuredRequirements.length ? [...review.structuredRequirements] : undefined,
   });
 }

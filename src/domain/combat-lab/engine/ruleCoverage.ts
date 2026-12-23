@@ -1,3 +1,5 @@
+import { createRuntime } from "./CombatState";
+import { canChooseSureBlow } from "./sureBlow";
 import { flattenEffects } from "../effects/Effect";
 import { isUnarmedAttack, martialValue } from "./unarmed";
 import { STEEL_PROTECTION_COST, chooseWeapon } from "./warriorTactics";
@@ -42,6 +44,14 @@ export function maneuverOmission(maneuver: ManeuverDefinition, snapshot?: Combat
     if (snapshot.attackKind !== "melee" || isUnarmedAttack(snapshot) || !offense || !chooseWeapon(offense))
       return "Rycerski Ruch wymaga ciosu wręcz z kością broni.";
   }
+  if (maneuver.warrior === "cunningMove") return;
+  if (snapshot && (maneuver.warrior === "sureShot" || maneuver.warrior === "steadyShot") && snapshot.attackKind !== "rangedPhysical")
+    return "Ten manewr wymaga fizycznego strzału.";
+  if (snapshot && (maneuver.warrior === "feint" || maneuver.warrior === "trickKick" ||
+    maneuver.warrior === "sureBlow" || maneuver.warrior === "cleave") && snapshot.attackKind !== "melee")
+    return "Ten manewr wymaga ciosu wręcz.";
+  if (snapshot && maneuver.warrior === "relentlessBlows" && !isUnarmedAttack(snapshot))
+    return "Ustawiczne Ciosy wymagają walki bez broni po obu stronach.";
   if (snapshot && maneuver.warrior === "piercingStrike" && snapshot.attackKind !== "melee")
     return "Przebijające Uderzenie wymaga ciosu wręcz.";
   if (snapshot && maneuver.warrior && maneuver.warrior !== "guard" && maneuver.warrior !== "secretGuard"
@@ -79,9 +89,26 @@ export function ruleNotes(snapshot: CombatantSnapshot, opponent?: CombatantSnaps
   });
   for (const maneuver of snapshot.maneuvers)
   {
-    const reason = maneuver.warrior === "boxerGuard" && opponent && !isUnarmedAttack(opponent)
+    const reason = maneuver.warrior === "relentlessBlows" && opponent && !isUnarmedAttack(opponent)
+      ? "Ustawiczne Ciosy wymagają także przeciwnika walczącego bez broni."
+      : maneuver.warrior === "boxerGuard" && opponent && !isUnarmedAttack(opponent)
       ? "Garda Pięściarza wymaga ataku bez broni. Sprawdź deklarację przy profilu przeciwnika."
       : maneuverOmission(maneuver, snapshot);
+    if (!reason && maneuver.warrior === "sureBlow" && !canChooseSureBlow(createRuntime(snapshot), opponent && createRuntime(opponent)))
+      notes.push({
+        name: maneuver.name, grade: maneuver.grade, area: "cost", support: "partial",
+        reason: "W profilu początkowym po odjęciach nie ma kości do wyboru. Pewny Cios wymaga co najmniej jednej w chwili deklaracji.",
+      });
+    if (!reason && maneuver.warrior === "sureShot" && snapshot.precision.grade <= 1)
+      notes.push({
+        name: maneuver.name, grade: maneuver.grade, area: "cost", support: "partial",
+        reason: "Pewny Strzał wymaga kości Precyzji powyżej k2 w chwili deklaracji.",
+      });
+    if (!reason && maneuver.warrior === "cunningMove" && martialValue(snapshot.skills.attributes.artifice) <= 0)
+      notes.push({
+        name: maneuver.name, grade: maneuver.grade, area: "cost", support: "partial",
+        reason: "Szczwany Ruch wymaga dodatniego Fortelu z premią, bez modyfikatora testowego.",
+      });
     if (!reason && maneuver.warrior === "boxerGuard" && martialValue(snapshot.skills.attributes.martialArt) <= 0)
       notes.push({
         name: maneuver.name, grade: maneuver.grade, area: "cost", support: "partial",

@@ -5,7 +5,7 @@ Aktualne prace i brakujące potwierdzenia odbioru są na
 analizatorów i zapisanych biegów prowadzi `/combat-lab`.
 
 - [Plan W11–W16](warriors-w11-w16.md) określa kolejne prace.
-  [Rejestr rozstrzygnięć W11](../docs/warrior-rulings.md) prowadzi od reguły
+  [Rejestr rozstrzygnięć W1–W12](../docs/warrior-rulings.md) prowadzi od reguły
   do jej źródła, ograniczeń i testów. W razie zmiany zasad zacznij od rejestru.
 - [Domena Combat Lab](../src/domain/combat-lab/) zawiera deterministyczny silnik,
   model efektów, replay i analizy. Korzysta z domeny postaci.
@@ -43,6 +43,13 @@ analizatorów i zapisanych biegów prowadzi `/combat-lab`.
   pomija bazowe kości obrażeń i wyłącza doliczanie Skupienia na Broni.
   Gdy brakuje Zachowania Równowagi, w obronie można porównać założone
   k6 bez premii z trzema wariantami. Wybór pozostaje w zapisanej walce.
+- [W12](../docs/warrior-combinations.md) dodaje 14 rang w ośmiu rodzinach.
+  Wybierz strategię skryptowaną i wpisz `Finta, Podstępne Kopnięcie` dla
+  postaci znającej oba manewry. Sprawdź dwa testy i jeden cios w powtórce.
+  Przy fizycznym strzale porównaj skuteczność obu manewrów celowania
+  przy różnych ST. [Przegląd opisów W12](../scripts/README.md#additional-warrior-maneuver-review-w12)
+  tworzy propozycje offline. Nowe symulacje używają `duel-11`. Lab odtwarza
+  zgodne zapisy od `duel-6` do `duel-10`.
 - [Kontrole deweloperskie](../docs/development.md#verification) opisują dobór
   testów. [Testy przeglądarkowe](../e2e/README.md) obejmują analizatory po
   nawigacji i rzeczywisty worker z kontrolowanym API.

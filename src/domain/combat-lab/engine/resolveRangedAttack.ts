@@ -30,12 +30,24 @@ import type { ReductionBreakdown } from "./resolveAttack";
 import { getStatisticTotalTestValue } from "@/domain/characters/statistics/Statistic";
 import type { RandomSource } from "@/domain/combat-lab/rng/Rng";
 
+export type ShotManeuver = "sureShot" | "steadyShot";
+
+export type ShotTestDetails =
+{
+  maneuver: ShotManeuver;
+  precisionGrade: number;
+  precisionBonus: number;
+  /** Complete test results, including the precision bonus on each roll. */
+  rolls: [number] | [number, number];
+};
+
 export type RangedAttackResolution =
 {
   hit: boolean;
   attackRoll: number;
   st: number;
   stWithoutCover?: number;
+  shotTest?: ShotTestDetails;
   raw: number;
   reduced: number;
   dealt: number;
@@ -52,6 +64,7 @@ export type RangedAttackOptions =
   /** Damage category on hit. */
   category: DamageType;
   shotReflex?: number;
+  shotManeuver?: ShotManeuver;
   /** Attacker staggered → one fewer weapon die. */
   attackerStaggered?: boolean;
   defenderStaggered?: boolean;
@@ -74,11 +87,16 @@ export type RangedAttackOptions =
 
 const MISS: RangedAttackResolution = { hit: false, attackRoll: 0, st: 0, raw: 0, reduced: 0, dealt: 0, critical: false };
 
-/** Both strategy and resolution evaluate the same threshold before rolling. */
+export function canUseShotManeuver(maneuver: ShotManeuver, precisionGrade: number): boolean
+{
+  return maneuver === "steadyShot" || precisionGrade > 1;
+}
+
+/** Both strategy and resolution evaluate the same test and threshold before rolling. */
 export function prepareRangedHitTest(
   attacker: CombatantSnapshot,
   defender: CombatantSnapshot,
-  options: Pick<RangedAttackOptions, "distanceST" | "shotReflex" | "attackerBuffs" | "defenderBuffs" | "offenseOverride">,
+  options: Pick<RangedAttackOptions, "distanceST" | "shotReflex" | "shotManeuver" | "attackerBuffs" | "defenderBuffs" | "offenseOverride">,
 )
 {
   const precision = effectivePrecision(attacker.precision, options.attackerBuffs ?? []);
@@ -86,13 +104,40 @@ export function prepareRangedHitTest(
   const shot = !options.offenseOverride && attacker.attackKind === "rangedPhysical";
   const reflexST = getStatisticTotalTestValue(reflex);
   const cover = shot ? options.shotReflex ?? 0 : 0;
+  const shotManeuver = shot && options.shotManeuver && canUseShotManeuver(options.shotManeuver, precision.grade)
+    ? options.shotManeuver : undefined;
+  const sureBonus = shotManeuver === "sureShot" ? 1 : 0;
   return {
-    precisionGrade: precision.grade,
-    precisionBonus: getStatisticTotalTestValue(precision),
+    precisionGrade: precision.grade - sureBonus,
+    precisionBonus: getStatisticTotalTestValue(precision) + sureBonus,
+    ...(shotManeuver && { shotManeuver }),
     st: Math.max(reflexST + cover, options.distanceST),
     stWithoutCover: Math.max(reflexST, options.distanceST),
     cover,
   };
+}
+
+function averageShotTests(first: number, second: number): number
+{
+  return Math.ceil((first + second) / 2);
+}
+
+export function rangedHitChance(test: ReturnType<typeof prepareRangedHitTest>, st = test.st): number
+{
+  const { precisionGrade, precisionBonus, shotManeuver } = test;
+  const faces = Math.max(1, precisionGrade * 2);
+  if (shotManeuver !== "steadyShot")
+    return Math.max(0, Math.min(faces, faces - Math.floor(st - precisionBonus))) / faces;
+
+  let hits = 0;
+  for (let first = 1; first <= faces; first++)
+  {
+    for (let second = 1; second <= faces; second++)
+    {
+      if (averageShotTests(first + precisionBonus, second + precisionBonus) > st) hits++;
+    }
+  }
+  return hits / (faces * faces);
 }
 
 export function resolveRangedAttack(
@@ -105,9 +150,14 @@ export function resolveRangedAttack(
   const baseOffense = options.offenseOverride ?? selectDefaultOffense(attacker);
   if (!baseOffense) return { ...MISS };
 
-  const { precisionGrade, precisionBonus, st, stWithoutCover, cover } = prepareRangedHitTest(attacker, defender, options);
-  const attackRoll = roll(precisionGrade, random) + precisionBonus;
-  const test = { attackRoll, st, ...(cover && { stWithoutCover }) };
+  const { precisionGrade, precisionBonus, st, stWithoutCover, cover, shotManeuver } = prepareRangedHitTest(attacker, defender, options);
+  const first = roll(precisionGrade, random) + precisionBonus;
+  const second = shotManeuver === "steadyShot" ? roll(precisionGrade, random) + precisionBonus : undefined;
+  const attackRoll = second === undefined ? first : averageShotTests(first, second);
+  const shotTest: ShotTestDetails | undefined = shotManeuver && {
+    maneuver: shotManeuver, precisionGrade, precisionBonus, rolls: second === undefined ? [first] : [first, second],
+  };
+  const test = { attackRoll, st, ...(cover && { stWithoutCover }), ...(shotTest && { shotTest }) };
 
   if (attackRoll <= st)
   {
@@ -120,8 +170,8 @@ export function resolveRangedAttack(
     : options.suppressCrit ? stripCritical(buffedOffense) : buffedOffense;
   const defense = defenseForHit(defender, options.defenderBuffs ?? [], !!options.defenderStaggered, options.disabledGuards);
   const { offense: rolledOffense, removedDice } = applyImmunityWithCount(offense, defense?.immunity ?? 0);
-  const rolled = rollOffenseWithModifiers(rolledOffense, random, options.rollMods ?? [], [], undefined,
-    physical ? options.warriorDice : undefined);
+  const warriorDice = options.warriorDice?.sureBlow ? { ...options.warriorDice, sureBlow: undefined } : options.warriorDice;
+  const rolled = rollOffenseWithModifiers(rolledOffense, random, options.rollMods ?? [], [], undefined, physical ? warriorDice : undefined);
   const raw = physical && options.damageDelta ? Math.max(0, rolled.total + options.damageDelta) : rolled.total;
   const afterCritical = applyCriticalDamageReduction(raw, rolled.criticalBonus, defender.criticalReduction ?? 0);
   const { dealt, resistance, reduction } = resolveDamageReduction(afterCritical, defense, options.category, options.defenseSpent);

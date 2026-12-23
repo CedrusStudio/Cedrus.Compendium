@@ -11,8 +11,12 @@ import { applyImmunity } from "./rollOffense";
 import { expectedEchoGain, type PreciseStrikeRank, type WarriorDiceDetails, type WarriorDiceModifiers } from "./warriorDice";
 import { expectedShieldAttackBonus } from "./shieldAttack";
 import { expectedTacticGain, STEEL_PROTECTION_COST, tailBlock } from "./warriorTactics";
+import { expectedWarriorContestValue, cunningValue } from "./warriorContests";
 import { expectedPiercingBonus } from "./piercingStrike";
 import { statEffectToProfile } from "../effects/statBuff";
+import { DISTANCE_ST, prepareRangedHitTest, rangedHitChance } from "./resolveRangedAttack";
+import { expectedOffenseDamage } from "./ai/expectedDamage";
+import { estimatedSureBlowGain } from "./sureBlow";
 
 type ManeuverAction = Extract<Action, { kind: "maneuver" }>;
 
@@ -45,8 +49,9 @@ export function prepareStrike(
   const dice: WarriorDiceModifiers = {};
   if (supplement?.warrior === "echo") dice.echo = true;
   if (supplement?.warrior === "zeal") dice.zeal = true;
+  if (supplement?.warrior === "sureBlow" && actor.snapshot.attackKind === "melee") dice.sureBlow = true;
   if (rerolls.length) dice.preciseStrike = chooseReroll;
-  const warriorDice = dice.zeal || dice.echo || dice.preciseStrike ? dice : undefined;
+  const warriorDice = dice.zeal || dice.echo || dice.preciseStrike || dice.sureBlow ? dice : undefined;
   const boxerPenalty = actor.boxerPenalty ?? 0;
   if (!guardPenalty && !boxerPenalty && !revenge && !contestBonus && !warriorDice) return;
   return { selectedReroll: () => reroll, revenge, guardPenalty, boxerPenalty,
@@ -83,8 +88,12 @@ export function finishStrike(
 /** A pre-reaction estimate. The resolved attack uses the surviving dice after the response. */
 export function warriorScore(
   self: CombatantRuntime, opponent: CombatantRuntime, maneuver: ManeuverDefinition, includeDefense: boolean,
+  distanceST: number = DISTANCE_ST.normalny,
 ): number
 {
+  if (maneuver.warrior === "cunningMove") return includeDefense ? cunningValue(self) : 0;
+  if (maneuver.warrior === "relentlessBlows" || maneuver.warrior === "feint" || maneuver.warrior === "trickKick")
+    return expectedWarriorContestValue(self, opponent, maneuver.warrior, maneuver.grade);
   if (maneuver.warrior === "steelClad") return includeDefense ? expectedTacticGain(self, opponent, "steelClad") : 0;
   if (maneuver.warrior === "boxerGuard") return includeDefense && !self.boxerPenalty ? guardValue(self, true) : 0;
   if (maneuver.warrior === "shieldAttack") return expectedShieldAttackBonus(self, opponent, maneuver.grade);
@@ -97,11 +106,23 @@ export function warriorScore(
   if (maneuver.warrior === "piercingStrike") return expectedPiercingBonus(self, opponent, maneuver.grade);
   if (maneuver.warrior === "revenge") return maneuver.grade;
   if (maneuver.warrior === "preciseStrike") return maneuver.grade;
+  if (maneuver.warrior === "sureBlow") return estimatedSureBlowGain(self, opponent) ?? 0;
   const base = selectDefaultOffense(self.snapshot);
   if (!base) return 0;
-  const current = effectiveOffense(base, activeBuffProfiles(self, self.snapshot.attackKind));
-  const guard = defenseForHit(opponent.snapshot, activeBuffProfiles(opponent), isStaggered(opponent));
+  const attackerBuffs = activeBuffProfiles(self, self.snapshot.attackKind);
+  const defenderBuffs = activeBuffProfiles(opponent);
+  const current = effectiveOffense(base, attackerBuffs);
+  const guard = defenseForHit(opponent.snapshot, defenderBuffs, isStaggered(opponent));
   const pools = applyImmunity(current, guard?.immunity ?? 0);
+  if (maneuver.warrior === "sureShot" || maneuver.warrior === "steadyShot")
+  {
+    const options = { distanceST, shotReflex: activeShotReflex(opponent), attackerBuffs, defenderBuffs };
+    const basicTest = prepareRangedHitTest(self.snapshot, opponent.snapshot, options);
+    const maneuverTest = prepareRangedHitTest(self.snapshot, opponent.snapshot, { ...options, shotManeuver: maneuver.warrior });
+    return (rangedHitChance(maneuverTest) - rangedHitChance(basicTest)) * expectedOffenseDamage(pools);
+  }
+  // A pre-roll heuristic. Actual Cleave floors 10% of the complete blow once.
+  if (maneuver.warrior === "cleave") return Math.floor(Math.max(0, expectedOffenseDamage(pools)) / 10);
   const weapons = [pools.leadingWeapon, pools.secondaryWeapon];
   const damage = [pools.damageBonus, pools.additionalDamageBonus];
   if (maneuver.warrior === "zeal")
@@ -135,6 +156,13 @@ export function declareTailTuck(actor: CombatantRuntime, grade: number)
 /** Grow capacity without resetting the amounts already spent in the round. */
 export function declareDefense(actor: CombatantRuntime, maneuver: ManeuverDefinition, incomingUnarmed = false)
 {
+  if (maneuver.warrior === "cunningMove")
+  {
+    const cunningReduction = cunningValue(actor);
+    const profile = statEffectToProfile({ type: "stat", mode: "self", reductionBonus: cunningReduction, duration: 1, roundEnd: true });
+    actor.activeBuffs.push({ profile, remaining: 1, roundEnd: true });
+    return { cunningReduction };
+  }
   if (maneuver.warrior === "steelClad")
   {
     const profile = statEffectToProfile({

@@ -8,7 +8,7 @@ i ograniczeń symulacji. [Status Combat Lab](combat-lab-STATUS.md) opisuje dost�
 | Etap | Stan | Pytanie do rozstrzygnięcia |
 | --- | --- | --- |
 | [W11](#w11) | Zrealizowany lokalnie | Czy podręcznik, karta i Lab tak samo rozliczają uzgodnione sytuacje? |
-| [W12](#w12) | Plan | Które kolejne manewry poszerzą zbiór porównywalnych postaci? |
+| [W12](#w12) | Zrealizowany lokalnie | Które kolejne manewry poszerzą zbiór porównywalnych postaci? |
 | [W13](#w13) | Plan | Z czego pochodzi każdy punkt i kiedy wygasa? |
 | [W14](#w14) | Plan | Czy wynik zależy od postaci czy od wyboru strategii? |
 | [W15](#w15) | Plan | Czy projektant potrafi samodzielnie porównać zmiany i uzasadnić decyzję? |
@@ -65,6 +65,13 @@ i warstwę obrony zwiększaną przez Fortel.
 i proponowanego opisu, przykład legalny, odmowa przy braku warunku i powtórka
 z wynikiem. Niepełne reguły są widocznie pominięte. Raport pokazuje zmianę
 pokrycia na tych samych profilach oraz liczbę różnych kart korzystających ze zmiany.
+
+**Wynik lokalny** — [W12](../docs/warrior-combinations.md) obsługuje
+14 rang wszystkich ośmiu rodzin. W kopii W1 odpowiada to 61 przypisaniom
+na 36 kartach. Na porównywalnym profilu walki wręcz bez tarczy liczba
+kwalifikujących się przypisań wzrosła z 210 do 240 na 598. Warianty strzału
+i walki bez broni mają własne warunki. W czterech scenariuszach strategia
+użyła nowego manewru na 31 z 36 kart. Ceny i dane w bazie pozostały bez zmian.
 
 <a id="w13"></a>
 ## W13 · Postawy, stany i atuty

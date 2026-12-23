@@ -7,8 +7,9 @@ W4 implements the owner's rulings on [combat](../public/data/rulebook/system-wal
 [W8](warrior-maneuvers.md#replay-compatibility) introduced `duel-7`.
 [W9](warrior-tactics.md#replay-compatibility) introduced `duel-8`.
 [W10](warrior-equipment.md) adds the equipment declarations and knockdown rules.
-[W11](warrior-rulings.md) uses `duel-10` for new runs. Replay supports
-compatible frozen `duel-6` through `duel-9` selections with distinct participants.
+[W11](warrior-rulings.md) introduced `duel-10`.
+[W12](warrior-combinations.md) uses `duel-11` for new runs. Replay supports
+compatible frozen `duel-6` through `duel-10` selections with distinct participants.
 Older summaries remain readable. Start a new selection for current rules.
 
 ## Running a fight
@@ -61,7 +62,9 @@ and replaying an existing configuration are different operations.
   counts only weapon dice actually rolled. New physical weapon profiles
   start with critical power one. Existing values, including zero, stay intact.
   Critical reduction only affects the critical contribution.
-- The Lab policy reserves immediate physical maneuvers for reactions.
+- The Lab reserves immediate physical maneuvers for reactions except for
+  [Podstępne Kopnięcie](warrior-combinations.md#reproduce-a-turn), which
+  spends the same slot immediately before the attacker's own melee blow.
   [Precyzyjny Cios](warrior-maneuvers.md#reviewed-rules) spends the
   attacker's over-immediate slot after the damage roll. A damage
   effect from a timed condition or passive mode is outside the separate

@@ -12,6 +12,7 @@ export type WarriorDiceModifiers =
   echo?: true;
   preciseStrike?: PreciseStrikeChoice;
   zeal?: true;
+  sureBlow?: true;
 };
 
 export type WarriorDicePool =
@@ -33,9 +34,11 @@ export type WarriorDiceDetails =
     rerolls: (DieLocation & { before: number; after: number; kept: number })[];
   };
   zeal?: { dice: number; bonus: number };
+  sureBlow?: DieLocation & { face: number; kept: number; criticalSuppressed: boolean };
 };
 
-type OffenseDie = DieLocation & { weapon?: WeaponOffense };
+type OffenseDie = DieLocation & { weapon?: WeaponOffense; sureBlow?: true };
+type DieFaceRule = Pick<OffenseDie, "weapon" | "grade" | "sureBlow">;
 type RolledOffenseDie = OffenseDie & { face: number };
 
 function dieLocation({ pool, index, grade }: OffenseDie): DieLocation
@@ -43,17 +46,27 @@ function dieLocation({ pool, index, grade }: OffenseDie): DieLocation
   return { pool, index, grade };
 }
 
-function criticalDamage({ weapon }: Pick<OffenseDie, "weapon">, face: number): number
+function criticalSuppressed(die: DieFaceRule, face: number): boolean
 {
-  return weapon ? calculateCriticalDamage(weapon, face) : 0;
+  return !!die.sureBlow && !!die.weapon && face <= die.grade;
 }
 
-function damageFromFace(die: Pick<OffenseDie, "weapon">, face: number): number
+function criticalDamage(die: DieFaceRule, face: number): number
 {
-  return face + criticalDamage(die, face);
+  return die.weapon && !criticalSuppressed(die, face) ? calculateCriticalDamage(die.weapon, face) : 0;
 }
 
-function faceDamageValues(die: Pick<OffenseDie, "grade" | "weapon">): number[]
+function damageFace(die: DieFaceRule, face: number): number
+{
+  return die.sureBlow ? Math.max(face, die.grade) : face;
+}
+
+function damageFromFace(die: DieFaceRule, face: number): number
+{
+  return damageFace(die, face) + criticalDamage(die, face);
+}
+
+function faceDamageValues(die: DieFaceRule): number[]
 {
   return Array.from({ length: Math.max(1, die.grade * 2) }, (_, index) => damageFromFace(die, index + 1));
 }
@@ -97,7 +110,7 @@ export function summarizeWarriorBlow(dice: readonly RolledOffenseDie[], flatBonu
   for (const die of dice)
   {
     const critical = criticalDamage(die, die.face);
-    total += die.face + (die.weapon?.bonus ?? 0) + critical;
+    total += damageFace(die, die.face) + (die.weapon?.bonus ?? 0) + critical;
     criticalBonus += Math.max(0, critical);
     if (die.pool === "leadingWeapon") leadingRolls.push([die.face, critical > 0]);
     if (die.pool === "secondaryWeapon") secondaryRolls.push([die.face, critical > 0]);
@@ -126,6 +139,35 @@ export function selectEchoDie(dice: readonly OffenseDie[]): OffenseDie | undefin
     bestGain = gain;
   }
   return best;
+}
+
+function bestSureBlow(dice: readonly OffenseDie[]): { die: OffenseDie; gain: number } | undefined
+{
+  let best: { die: OffenseDie; gain: number } | undefined;
+  for (const die of dice)
+  {
+    if (die.grade <= 0) continue;
+    const modified: OffenseDie = { ...die, sureBlow: true };
+    const gain = faceDamageValues(die).reduce((sum, damage, index) =>
+      sum + damageFromFace(modified, index + 1) - damage, 0) / (die.grade * 2);
+    if (!best || gain > best.gain) best = { die, gain };
+  }
+  return best;
+}
+
+function extraDice(mods: readonly RollModifierEffect[]): OffenseDie[]
+{
+  const dice: OffenseDie[] = [];
+  for (const mod of mods)
+    if (mod.modifier === "extraDie") dice.push({ pool: "extraDie", index: dice.length, grade: Math.max(1, mod.grade ?? 3) });
+  return dice;
+}
+
+export function expectedSureBlowGain(
+  offense: Offense, additions: readonly DamageSpec[], mods: readonly RollModifierEffect[],
+): number | undefined
+{
+  return bestSureBlow([...offenseDice(offense, additions).dice, ...extraDice(mods)])?.gain;
 }
 
 export function rollWarriorBlow(dice: readonly OffenseDie[], echoDie: OffenseDie | undefined, random: RandomSource)
@@ -201,10 +243,11 @@ export function rollWarriorAttack(
 )
 {
   const { dice, flatBonus } = offenseDice(offense, additions);
-  const extra: OffenseDie[] = [];
-  for (const mod of mods)
-    if (mod.modifier === "extraDie") extra.push({ pool: "extraDie", index: extra.length, grade: Math.max(1, mod.grade ?? 3) });
-  const echoDie = rules.echo ? selectEchoDie([...dice, ...extra]) : undefined;
+  const extra = extraDice(mods);
+  const allDice = [...dice, ...extra];
+  const sureDie = rules.sureBlow ? bestSureBlow(allDice)?.die : undefined;
+  if (sureDie) sureDie.sureBlow = true;
+  const echoDie = rules.echo ? selectEchoDie(allDice) : undefined;
   let blow = rollWarriorBlow(dice, echoDie, random);
   const advantage = mods.some(m => m.modifier === "advantage");
   if (advantage || mods.some(m => m.modifier === "disadvantage"))
@@ -232,7 +275,15 @@ export function rollWarriorAttack(
     retained.push(die);
   }
   const zeal = rules.zeal ? zealBonus(retained) : undefined;
+  const guaranteed = retained.find(die => die.sureBlow);
+  const sureBlow = guaranteed && {
+    ...dieLocation(guaranteed),
+    face: guaranteed.face,
+    kept: damageFace(guaranteed, guaranteed.face),
+    criticalSuppressed: criticalSuppressed(guaranteed, guaranteed.face),
+  };
   const details: WarriorDiceDetails = {
+    ...(sureBlow && { sureBlow }),
     ...(echo && { echo }),
     ...(reroll && { preciseStrike: reroll }),
     ...(zeal && { zeal }),
@@ -244,6 +295,6 @@ export function rollWarriorAttack(
     weaponDice: result.leadingRolls.length + result.secondaryRolls.length,
     ...(followUpStrike && { followUpStrike }),
     ...(trigger === "manual" && { followUpStrikePending: true as const }),
-    ...((echo || reroll || zeal) && { warriorDice: details }),
+    ...((echo || reroll || zeal || sureBlow) && { warriorDice: details }),
   };
 }

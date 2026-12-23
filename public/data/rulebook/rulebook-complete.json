@@ -2668,9 +2668,86 @@
               "content": "**Jager I–III** obniża Precyzję tylko w teście trafienia wybranego strzału. Zachowaj podstawowe obrażenia. Przykładowo dla wybranej k10 kara do testu wynosi 3 na I randze, a 5 na II i III randze."
             }
           ]
+        },
+        {
+          "id": "subsection-wybor-kosci-i-premie-do-ciosu",
+          "title": "Wybór kości i premie do ciosu",
+          "anchor": "wybor-kosci-i-premie-do-ciosu",
+          "slug": "wybor-kosci-i-premie-do-ciosu",
+          "category": "system-walki",
+          "content": [
+            {
+              "type": "paragraph",
+              "id": "paragraph-1",
+              "content": "**Pewny Cios** raz na walkę dołączasz do ataku wręcz, także pięścią. Po odjęciu kości, przed rzutem, wybierz jedną kość broni lub obrażeń. Może być widmowa albo dodatkowa. Po przerzutach porównaj jej wynik z rangą kości. Gdy wynik jest równy randze lub niższy, przyjmij rangę i pomiń krytyk tylko tej kości. Na k8 wyniki 1–4 dają 4. Inne kości zachowują swoje krytyki."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-2",
+              "content": "**Ustawiczne Ciosy I–III** wymagają, byście oboje walczyli bez broni. Raz na walkę dołącz do ciosu test Walki Wręcz przeciw Walce Wręcz celu. Po wygranej każdy twój cios bez broni w tego przeciwnika zadaje o 1 obrażenie więcej. Premia obejmuje bieżący cios i trwa łącznie 2, 3 lub 4 rundy, licząc obecną. Przykładowo II ranga użyta w 2. rundzie działa do końca 4. rundy. Przy remisie lub przegranej wykonaj zwykły cios."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-3",
+              "content": "**Rozpłatanie I–III** zwiększa obrażenia ciosu wręcz o 10%. Zsumuj obrażenia obu broni, premie i krytyki, potem oblicz dodatek przed redukcją. Zaokrąglij dodatek w dół. Z 29 obrażeń otrzymujesz 31. Obrońca rozlicza obronę jeden raz. Odnowienie trwa odpowiednio 5, 4 lub 3 rundy."
+            }
+          ]
+        },
+        {
+          "id": "subsection-fortel-w-pojedynku",
+          "title": "Fortel w pojedynku",
+          "anchor": "fortel-w-pojedynku",
+          "slug": "fortel-w-pojedynku",
+          "category": "system-walki",
+          "content": [
+            {
+              "type": "paragraph",
+              "id": "paragraph-1",
+              "content": "**Finta I–III** to manewr standardowy do ciosu wręcz. W teście spornym Fortelu dodaj odpowiednio +1, +3 lub +5. Obrońca przed rzutem wybiera Fechtunek albo Fortel. Po wygranej dodaj całą przewagę do obrażeń ciosu. Odnowienie trwa 3 rundy."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-2",
+              "content": "**Podstępne Kopnięcie** zadeklaruj jako fizyczną akcję natychmiastową przed własnym ciosem wręcz. Wykonaj test Fortelu przeciw Fechtunkowi albo Fortelowi wybranemu przez obrońcę przed rzutem. Wygrana daje +2 obrażenia do tego ciosu. Odnowienie trwa 4 rundy. Po wydaniu tej akcji na reakcję musisz zaczekać do kolejnej rundy."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-3",
+              "content": "Możesz połączyć Fintę z Podstępnym Kopnięciem. Obrońca ma jedną okazję do reakcji. Każdy manewr ma osobny test. Remis lub porażka w jednym nie odbiera premii z drugiego. Przy wygranej Fincie o 3 i wygranym Kopnięciu dodaj łącznie 5 obrażeń do jednego ciosu."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-4",
+              "content": "**Szczwany Ruch** raz na walkę pozwala zareagować na atak objęty redukcją ogólną, także strzał. Wymaga dodatniego Fortelu. Dodaj jego wartość z premią, bez premii do testu, do pozostałej puli redukcji ogólnej. Premia działa od bieżącego ataku do końca rundy. Wydanych punktów nie odzyskujesz."
+            }
+          ]
+        },
+        {
+          "id": "subsection-celowanie-przy-strzale",
+          "title": "Celowanie przy strzale",
+          "anchor": "celowanie-przy-strzale",
+          "slug": "celowanie-przy-strzale",
+          "category": "system-walki",
+          "content": [
+            {
+              "type": "paragraph",
+              "id": "paragraph-1",
+              "content": "**Pewny Strzał** zmniejsza rangę kości testu Precyzji o 1 i dodaje 1 do wyniku tego testu. Na przykład zamiast k8 + 4 rzucasz k6 + 5. Przy k2 nie możesz użyć tego manewru. Kości obrażeń nie zmieniają się."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-2",
+              "content": "**Stabilny Strzał** pozwala wykonać dwa pełne testy Precyzji i użyć ich średniej zaokrąglonej w górę. Wyniki 7 i 10 dają 9. Porównaj tę wartość ze stopniem trudności raz. Po trafieniu rzuć obrażenia raz."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-3",
+              "content": "Oba manewry są standardowe i dotyczą wyłącznie strzałów fizycznych. Każdy odnawia się po 5 rundach. W jednym strzale możesz użyć tylko jednego z nich."
+            }
+          ]
         }
       ],
-      "lastModified": "2026-12-23T09:34:53.077Z"
+      "lastModified": "2026-12-23T09:54:52.994Z"
     },
     {
       "id": "section-system-walki-postawy",
@@ -4324,5 +4401,5 @@
     }
   ],
   "version": "1.0",
-  "lastUpdated": "2026-12-23T09:34:53.189Z"
+  "lastUpdated": "2026-12-23T09:54:53.116Z"
 }

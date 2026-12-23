@@ -117,6 +117,7 @@ export type CombatantRuntime =
   prone?: boolean;
   /** Combatant IDs are duel identities, including mirror matches. */
   hurtBy?: Set<string>;
+  relentlessBlows?: { targetId: string; remaining: number };
   /** Outcome of this combatant's most recent attack (for onCritical / onDamageDealt conditions). */
   lastAttack?: { critical: boolean; dealt: number };
   /** Spendable resource pool (essence), seeded from the snapshot. */
@@ -186,6 +187,12 @@ export function findRuntime(state: CombatState, id: string): CombatantRuntime | 
 export function livingCombatants(state: CombatState): CombatantRuntime[]
 {
   return state.combatants.filter(c => c.alive);
+}
+
+export function suppressCriticals(runtime: CombatantRuntime): boolean
+{
+  return runtime.critSuppressedRemaining > 0 ||
+    runtime.activeBuffs.some(b => (b.modeSlot || b.roundEnd) && b.suppressCrit && modeApplies(runtime, b));
 }
 
 /** A combatant can act while conscious and free from hard control. */

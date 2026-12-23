@@ -4,7 +4,7 @@
  * can reconstruct a log only when the matching rules are available.
  */
 
-import { COMBAT_RULES_VERSION, DUEL_6_RULES_VERSION, DUEL_7_RULES_VERSION, DUEL_8_RULES_VERSION, DUEL_9_RULES_VERSION, type SavedPolicy, type SavedSimulationConfiguration } from "@/domain/combat-lab/persistence/SavedSimulation";
+import { COMBAT_RULES_VERSION, DUEL_6_RULES_VERSION, DUEL_7_RULES_VERSION, DUEL_8_RULES_VERSION, DUEL_9_RULES_VERSION, DUEL_10_RULES_VERSION, type SavedPolicy, type SavedSimulationConfiguration } from "@/domain/combat-lab/persistence/SavedSimulation";
 import type { CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { CombatLog } from "@/domain/combat-lab/engine/CombatLog";
 import { legacyValuePolicy } from "../engine/ai/policy";
@@ -41,9 +41,11 @@ export function isDuel6CompatibleSnapshot(snapshot: CombatantSnapshot): boolean
 const duel7Markers = new Set(["revenge", "guard", "zeal", "echo", "preciseStrike"]);
 const duel8Markers = new Set([...duel7Markers, "suddenCover", "secretGuard", "piercingStrike", "sweepingStrike"]);
 
+const equipmentMarkers = new Set([...duel8Markers, "knightlyMove", "steelClad", "shieldAttack", "tailTuck", "boxerGuard"]);
+
 function compatibleMarkers(snapshot: CombatantSnapshot, markers: ReadonlySet<string>): boolean
 {
-  return legacyIdentity(snapshot) && snapshot.maneuvers.every(m => m != null && typeof m === "object" &&
+  return snapshot.maneuvers.every(m => m != null && typeof m === "object" &&
     (!("warrior" in m) || (m.warrior !== undefined && markers.has(m.warrior))));
 }
 
@@ -55,11 +57,14 @@ export function canReplay(configuration: SavedSimulationConfiguration): boolean
   if (rulesVersion === COMBAT_RULES_VERSION)
     return hasReplayIdentity(a) && hasReplayIdentity(b);
 
-  if (rulesVersion === DUEL_9_RULES_VERSION)
-    return preW11Identity(a) && preW11Identity(b);
+  if (rulesVersion === DUEL_10_RULES_VERSION || rulesVersion === DUEL_9_RULES_VERSION)
+  {
+    const identity = rulesVersion === DUEL_10_RULES_VERSION ? hasReplayIdentity : preW11Identity;
+    return identity(a) && identity(b) && compatibleMarkers(a, equipmentMarkers) && compatibleMarkers(b, equipmentMarkers);
+  }
 
   const markers = rulesVersion === DUEL_7_RULES_VERSION ? duel7Markers : rulesVersion === DUEL_8_RULES_VERSION ? duel8Markers : undefined;
-  if (markers) return compatibleMarkers(a, markers) && compatibleMarkers(b, markers);
+  if (markers) return legacyIdentity(a) && legacyIdentity(b) && compatibleMarkers(a, markers) && compatibleMarkers(b, markers);
 
   return rulesVersion === DUEL_6_RULES_VERSION && isDuel6CompatibleSnapshot(a) && isDuel6CompatibleSnapshot(b);
 }
@@ -71,7 +76,7 @@ export function canReplay(configuration: SavedSimulationConfiguration): boolean
 export function reproduceFight(configuration: SavedSimulationConfiguration, seed: number): CombatLog
 {
   if (!canReplay(configuration)) throw new Error("Simulation requires a matching rules version and distinct participants.");
-  const preW11 = configuration.rulesVersion !== COMBAT_RULES_VERSION;
+  const preW11 = configuration.rulesVersion !== COMBAT_RULES_VERSION && configuration.rulesVersion !== DUEL_10_RULES_VERSION;
   const preW10 = preW11 && configuration.rulesVersion !== DUEL_9_RULES_VERSION;
   // A pre-W10 strategy spent Sudden Cover even when it could not affect a shot.
   const strategy = (policy?: SavedPolicy) => preW10 && policy?.name === "value"

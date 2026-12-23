@@ -67,7 +67,7 @@ export function hasForcedTest(snapshot: CombatantSnapshot, stat: ForcedTestStat)
 
   const melee = snapshot.attackKind === "melee" && snapshot.offenses.length > 0;
   if (snapshot.maneuvers.some(maneuver => maneuver.simulatable !== false &&
-    ((stat === "fencing" && maneuver.warrior === "piercingStrike" && melee) ||
+    ((stat === "fencing" && melee && (maneuver.warrior === "piercingStrike" || maneuver.warrior === "feint" || maneuver.warrior === "trickKick")) ||
       (stat === "strength" && maneuver.warrior === "shieldAttack" && melee && snapshot.usesShield === true) ||
       includesTest(maneuver.effects)))) return true;
   return [snapshot.stance, snapshot.state, ...(snapshot.stanceOptions ?? [])].some(mode =>

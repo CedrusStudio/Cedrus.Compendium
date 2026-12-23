@@ -14,7 +14,7 @@ import type { CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnap
 import type { CombatLog, CombatEndReason } from "@/domain/combat-lab/engine/CombatLog";
 import { CombatLogBuilder } from "@/domain/combat-lab/engine/CombatLog";
 import type { CombatState, CombatantRuntime } from "@/domain/combat-lab/engine/CombatState";
-import { createRuntime, canAct, isStaggered, activeBuffProfiles, modeApplies, tickForbiddenActions, tickForbiddenTags } from "@/domain/combat-lab/engine/CombatState";
+import { createRuntime, canAct, isStaggered, activeBuffProfiles, suppressCriticals, tickForbiddenActions, tickForbiddenTags } from "@/domain/combat-lab/engine/CombatState";
 import { createRng } from "@/domain/combat-lab/rng/Rng";
 import { orderDuel, orderByInitiative, standUp } from "./initiative";
 import { duelParticipants } from "./participants";
@@ -26,8 +26,10 @@ import { defenseTrace } from "./defenseTrace";
 import { dealDamage, resolveDamageReduction, bypassesBarrier, applyDamageMultipliers } from "@/domain/combat-lab/engine/damage";
 import { applyEffects } from "@/domain/combat-lab/engine/applyEffect";
 import type { ManeuverDefinition } from "../effects/ManeuverDefinition";
-import { resolvePiercingStrike } from "./piercingStrike";
-import { resolveShieldAttack, resolveShieldAttackKnockdown } from "./shieldAttack";
+import { declareKick, resolveBlowAdditions } from "./warriorBlow";
+import { tickRelentlessBlows } from "./warriorContests";
+import type { ShotManeuver } from "./resolveRangedAttack";
+import { resolveShieldAttackKnockdown } from "./shieldAttack";
 import { isUnarmedAttack } from "./unarmed";
 import { knightWeapon } from "./warriorTactics";
 import { activeShotReflex, declareDefense, declareTailTuck, finishStrike, prepareStrike } from "./warriorRuntime";
@@ -104,7 +106,11 @@ export function runCombat(
       reorder = false;
     }
     if (round > 1)
-      for (const actor of order) endRoundLedger(actor);
+      for (const actor of order)
+      {
+        endRoundLedger(actor);
+        tickRelentlessBlows(actor);
+      }
     beginRoundModes(runtimeA, runtimeB, policies, { random, log });
 
     for (const actor of order)
@@ -179,10 +185,14 @@ function takeTurn(
   let supplement: ManeuverDefinition | undefined;
   const rollModsBeforeManeuver = actor.rollMods.length;
   let maneuverRollCount = 0;
-  const maneuvers = availableProactiveManeuvers(actor, opponent);
+  const proactive = availableProactiveManeuvers(actor, opponent);
+  const kick = proactive.find(a => a.kind === "maneuver" && a.maneuver.warrior === "trickKick");
+  const maneuvers = kick ? proactive.filter(a => a.kind !== "maneuver" || a.maneuver.warrior !== "trickKick") : proactive;
   if (maneuvers.length && maxActionsPerTurn > 0)
   {
-    const pick = policy.chooseAction(actor, opponent, [{ kind: "pass" }, ...maneuvers]);
+    const pick = policy.chooseAction(actor, opponent, [{ kind: "pass" }, ...maneuvers], {
+      kind: "maneuverChoice", distanceST: rules.distanceST, deferred: kick?.kind === "maneuver" ? kick.maneuver.name : undefined,
+    });
     if (pick.kind === "maneuver" && maneuvers.some(a => a.kind === "maneuver" && a.maneuver === pick.maneuver))
     {
       const { maneuver } = pick;
@@ -230,8 +240,11 @@ function takeTurn(
       && (a.kind !== "spell" || (pick.kind === "spell" && pick.spell === a.spell))) ?? options[0]!;
     const window: ReactionWindow = chosen.kind === "attack" ? "zwyczajne"
       : chosen.kind === "ranged" && actor.snapshot.attackKind === "rangedPhysical" ? "shot" : "blokowane";
+    const immediate = kick && chosen.kind === "attack" ? declareKick(actor, opponent, policy, log) : undefined;
+    const shot = chosen.kind === "ranged" && (supplement?.warrior === "sureShot" || supplement?.warrior === "steadyShot")
+      ? supplement.warrior : undefined;
     reactToAttack(opponent, actor, policies, random, log, window, rules.distanceST,
-      chosen.kind === "attack" && isUnarmedAttack(actor.snapshot));
+      chosen.kind === "attack" && isUnarmedAttack(actor.snapshot), shot);
     if (!canAct(actor) || !opponent.alive) return;
     const legal = chosen.kind === "spell"
       ? availableSpells(actor).some(a => a.spell === chosen.spell)
@@ -244,7 +257,10 @@ function takeTurn(
       supplement = undefined;
       actor.rollMods.splice(rollModsBeforeManeuver, maneuverRollCount);
     }
-    executeAttack(actor, opponent, chosen, random, log, rules, policy, supplement);
+    if ((supplement?.warrior === "sureBlow" || supplement?.warrior === "sureShot" || supplement?.warrior === "steadyShot")
+      && (isActionForbidden(actor, "maneuvers") || isTagForbidden(actor, supplement.tags, "maneuvers")))
+      supplement = undefined;
+    executeAttack(actor, opponent, chosen, random, log, rules, policy, supplement, immediate);
     maneuverRollCount = 0;
     recordAction(actor, chosen);
     checkLethalHealthForBoth(actor, opponent, log);
@@ -263,31 +279,29 @@ function executeAttack(
   rules: TurnRules,
   policy: ActionPolicy,
   supplement?: ManeuverDefinition,
+  kick?: ManeuverDefinition,
 ): void
 {
   const { distanceST } = rules;
   const before = { ...opponent.defenseSpent };
   const barrier = opponent.barrier;
   const staggered = isStaggered(actor);
-  const suppressCrit = actor.critSuppressedRemaining > 0 || actor.activeBuffs.some(b => (b.modeSlot || b.roundEnd) && b.suppressCrit && modeApplies(actor, b));
-  // A reaction may cancel the pending contest while leaving the underlying weapon attack legal.
-  const pending = action.kind === "attack" && supplement && !staggered &&
-    !isActionForbidden(actor, "maneuvers") && !isTagForbidden(actor, supplement.tags, "maneuvers") ? supplement : undefined;
-  const piercingBonus = pending?.warrior === "piercingStrike"
-    ? resolvePiercingStrike(actor, opponent, pending.grade, random, log) : undefined;
-  const shield = pending?.warrior === "shieldAttack"
-    ? resolveShieldAttack(actor, opponent, pending.grade, random, log) : undefined;
+  const suppressCrit = suppressCriticals(actor);
+  const additions = action.kind === "attack"
+    ? resolveBlowAdditions(actor, opponent, supplement, kick, random, log) : undefined;
   const strike = action.kind === "spell" || actor.snapshot.attackKind === "rangedMagic"
-    ? undefined : prepareStrike(actor, opponent, policy, supplement, piercingBonus ?? shield?.damage);
-  if (action.kind === "attack")
+    ? undefined : prepareStrike(actor, opponent, policy, supplement, additions?.damage);
+  if (action.kind === "attack" && additions)
   {
+    const { marker, piercingBonus, shield, relentlessBonus } = additions;
     // The defender has reacted. Read current immunity and stagger before the single hit.
     const claws = actor.rollMods.some(usesClaws) ? clawsDice(actor, opponent) : undefined;
     const rollMods = claws ? actor.rollMods.map(mod => usesClaws(mod)
       ? { ...mod, bonus: claws.own + claws.opponent } : mod) : actor.rollMods;
-    const weapon = pending?.warrior === "knightlyMove" ? knightWeapon(actor) : undefined;
+    const weapon = marker === "knightlyMove" ? knightWeapon(actor) : undefined;
     const result = resolveAttack(actor.snapshot, opponent.snapshot, random, {
       knightWeapon: weapon,
+      cleave: marker === "cleave",
       defenderProne: opponent.prone,
       defenderIncapacitated: !rules.legacyDuel && !canAct(opponent),
       attackerStaggered: staggered,
@@ -309,6 +323,8 @@ function executeAttack(
       kind: "attack", castTime: "Standardowa",
       ...effects,
       ...(piercingBonus !== undefined && { piercingBonus }),
+      ...(relentlessBonus && { relentlessBonus }),
+      ...(result.cleaveBonus !== undefined && { cleaveBonus: result.cleaveBonus }),
       ...(shield && { shieldBonus: shield.damage }),
       ...(weapon && { knightWeapon: weapon }),
       ...(result.proneWeapon && { proneWeapon: result.proneWeapon }),
@@ -345,6 +361,7 @@ function executeAttack(
     const result = resolveRangedAttack(actor.snapshot, opponent.snapshot, random, {
       distanceST,
       category: rangedCategory(kind),
+      shotManeuver: supplement?.warrior === "sureShot" || supplement?.warrior === "steadyShot" ? supplement.warrior : undefined,
       shotReflex: activeShotReflex(opponent),
       disabledGuards: !canAct(opponent),
       defenderStaggered: isStaggered(opponent),
@@ -364,6 +381,7 @@ function executeAttack(
     log.push({
       kind: "rangedAttack", castTime: "Standardowa",
       ...(result.stWithoutCover !== undefined && { stWithoutCover: result.stWithoutCover }),
+      ...(result.shotTest && { shotTest: result.shotTest }),
       ...effects,
       ...(staggered && kind === "rangedPhysical" && { staggered }),
       ...(result.breakdown && {
@@ -438,6 +456,7 @@ function reactToAttack(
   window: ReactionWindow,
   distanceST: number = DISTANCE_ST.normalny,
   unarmed = false,
+  shotManeuver?: ShotManeuver,
 ): void
 {
   // A reaction never opens another reaction window. One immediate and
@@ -448,7 +467,7 @@ function reactToAttack(
     const reactive = availableReactiveManeuvers(defender, window, unarmed);
     if (!reactive.length) return;
     const choice = policy.chooseAction(defender, attacker, [{ kind: "pass" }, ...reactive],
-      window === "shot" ? { kind: "shotReaction", distanceST } : undefined);
+      window === "shot" ? { kind: "shotReaction", distanceST, shotManeuver } : undefined);
     if (choice.kind !== "maneuver" || !reactive.some(a => a.kind === "maneuver" && a.maneuver === choice.maneuver)) return;
     const { maneuver } = choice;
     recordAction(defender, choice);
