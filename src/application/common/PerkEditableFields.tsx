@@ -7,6 +7,7 @@ import FormTagsInput from '@/common/components/inputs/FormTagsInput';
 import RequirementListField from "@/application/common/requirements/RequirementListField";
 import { Perk } from "@/domain/characters/Perk";
 import { RequirementEntityType } from "@/common/hooks/useEntityRequirements";
+import CatalogDescriptionWarnings from "@/application/common/CatalogDescriptionWarnings";
 
 type PerkEditableFieldsProps =
 {
@@ -47,6 +48,7 @@ export default function PerkEditableFields({ pathPrefix = "", entityType }: Perk
                 inputPlaceholder={displayedText.changeDescription} 
                 inputClassName='w-80' 
             />
+            <CatalogDescriptionWarnings pathPrefix={pathPrefix} entityType={entityType} />
         </div>
 
         <FormTagsInput<Perk> path={`${pathPrefix}tags` as FieldPath<Perk>} entityType={entityType} />

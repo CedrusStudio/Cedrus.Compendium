@@ -7,6 +7,8 @@ import { parseArgs } from "node:util";
 import { z } from "zod";
 import { canonicalJson, contentHash, dataChangeSetSchema, reviewSnapshot } from "@/domain/data-quality/dataChangeSet";
 import { loadPlugins } from "@/domain/combat-lab/plugins/loadPlugins";
+import { w9WarriorManeuverReviews, w10WarriorManeuverReviews, w12WarriorManeuverReviews } from "@/domain/combat-lab/engine/warriorManeuvers";
+import { shortOncePerFightDescription } from "@/domain/combat-lab/engine/warriorManeuverDescriptions";
 import { profileRanks, priorityRanks } from "@/domain/combat-lab/engine/profileRanks";
 import { backupManifestFile } from "@/infrastructure/data-quality/backupSnapshot";
 import { checkWarriors } from "../catalog-local/checkWarriors";
@@ -173,7 +175,11 @@ function run()
     throw new Error("The reviewed profile inventories have changed.");
   const wave = reviewDescriptions(original.data, local.data, profileRanks);
   const priorities = reviewDescriptions(original.data, local.data, priorityRanks);
-  const descriptions = [...wave, ...priorities];
+  const older = [...w9WarriorManeuverReviews, ...w10WarriorManeuverReviews, ...w12WarriorManeuverReviews]
+    .filter(rank => shortOncePerFightDescription(rank.rule, rank.grade));
+  const descriptions = [...wave, ...priorities, ...reviewDescriptions(original.data, local.data, older)];
+  const shortened = descriptions.filter(row => shortOncePerFightDescription(row.marker, row.grade));
+  if (older.length !== 11 || shortened.length !== 15) throw new Error("Once-per-fight inventory changed.");
   const triage = triageRemaining(local.data.get("Character")!, prior.decisions,
     new Set(wave.map(row => row.id)), new Set(priorities.map(row => row.id)));
   if (triage.warriors !== 54 || triage.summary.ranks !== 66 || triage.summary.families !== 46 ||
@@ -192,8 +198,11 @@ function run()
   const descriptionsHash = saveJson(join(out, "diff.json"), descriptions);
   const rulesHash = saveJson(join(out, "duel-rules.json"), rules);
   const timingHash = saveJson(join(out, "timing.json"), timings);
+  const candidate = auditDescriptions(result.full);
+  if (candidate.some(report => report.headers || report.once))
+    throw new Error("Review generated headers and repeated one-use limits before completing this candidate.");
   const auditHash = saveJson(join(out, "description-audit.json"), {
-    original: auditDescriptions(original.data), candidate: auditDescriptions(result.full),
+    original: auditDescriptions(original.data), candidate,
   });
   const triageHash = saveJson(join(out, "triage.json"), triage);
   const contentOrder = writeBatches(join(catalog, "pending"), result.pending);
@@ -238,6 +247,7 @@ function run()
   const complete = {
     code, qualifiedRevision: qualification.revision, approval: "pending", databaseWrites: 0,
     profileRanks: wave.length, priorityRanks: priorities.length, duelRules: rules.length,
+    shortened: shortened.length,
     changedActions: result.deltaJournal.filter(row => "castTime" in row.after).length,
     changedDescriptions: result.deltaJournal.filter(row => "description" in row.after).length,
     triage: { warriors: triage.warriors, ...triage.summary }, warriorCheck: warriors.summary,

@@ -2,7 +2,7 @@ import type { CastTime } from "@/domain/characters/Castable";
 import type { RankedRequirement, Requirement } from "@/domain/requirements/Requirement";
 import { requirementsEqual } from "@/domain/requirements/applyStructuredRequirement";
 import type { ManeuverDefinition } from "../effects/ManeuverDefinition";
-import { revisedWarriorManeuverDescription } from "./warriorManeuverDescriptions";
+import { revisedWarriorManeuverDescription, shortOncePerFightDescription } from "./warriorManeuverDescriptions";
 import { priorityRanks, profileRanks } from "./profileRanks";
 
 export type WarriorManeuverReview = Readonly<{
@@ -274,6 +274,10 @@ function matchReviewedDescription(description: string, review: WarriorManeuverRe
   const revised = revisedWarriorManeuverDescription(review.rule, review.grade);
   if (revised && text === normalizeDescription(revised))
     return { description: revised, requirements: review.revisedLearningRequirements ?? review.structuredRequirements };
+
+  const short = shortOncePerFightDescription(review.rule, review.grade);
+  if (short && text === normalizeDescription(short))
+    return { description: short, requirements: review.structuredRequirements };
 }
 
 /** Project an unassessed catalog rank when creating a new duel snapshot. */

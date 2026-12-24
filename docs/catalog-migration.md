@@ -3,15 +3,16 @@
 **Status on December 24, 2026** — local rehearsal only. The [qualification](catalog-qualification.md)
 had 76 pending content batches. The [consolidated review](catalog-review.md)
 has 77 pending batches for 1,494 content changes and retains the 486 link
-changes. Its three delta batches apply only to the qualified copy. Never
+changes. Its four M2.1 delta batches apply only to the qualified copy. Never
 append them to the consolidated batches. The [Dualista patch](warrior-data.md)
 is a separate offline proposal, outside both plans. No production
 write, review sign-off or deployment is authorized by this document.
 The sidecar perk file is private review evidence. Do not import it into Prisma.
 
-**M2 hold.** Keep the pre-M2 bundles as historical evidence. The new
-[offline candidate](catalog-m2.md) supersedes four exclusions and corrects
-two action types. Both generations have 77 bundles. Check the revision,
+**Production hold.** Keep the earlier bundles as historical evidence.
+The [M2.1 candidate](catalog-review.md#description-cleanup) preserves the
+four dedicated rules and two action corrections from M2. It also removes
+15 repeated use limits. All three consolidated generations have 77 bundles. Check the revision,
 evidence and file hashes in the root receipt. Before a data window,
 rehearse the full candidate on a disposable database, including a repeat
 and rollback, validate a native restore and complete both reviews.
@@ -145,6 +146,26 @@ blindly or reset a journal to force a write.
    reconcile with the reviewed plan and use the separately tested recovery
    process if necessary. A completed rollback requires a new review before
    reapplication.
+
+## Compare M3 phase exports
+
+Set `$candidate` to the clean M2.1 review root and `$snapshots` to the
+private directory containing four independent observations from the same
+isolated database. Keep any local access aliases stable. Run from the
+candidate checkout with the installed dependencies.
+
+```powershell
+node --import ./scripts/ts-alias-hooks.mjs scripts/catalog-review/verifyRehearsal.ts --candidate "$candidate" --baseline "$snapshots/baseline" --applied "$snapshots/candidate" --rollback "$snapshots/logical-rollback" --restored "$snapshots/native-restore"
+if ($LASTEXITCODE) { throw 'Unexpected M3 observations' }
+```
+
+The verifier hashes the candidate journal against the root receipt and
+reconstructs the expected applied view from the observed baseline. It
+compares all application collections by immutable ID and preserves array
+order. It checks both the logical rollback and the separately restored
+export against the baseline. Verify the source, target ownership, actual
+operation receipts and native storage independently. Comparing JSON
+cannot establish these facts.
 
 ## Local evidence
 

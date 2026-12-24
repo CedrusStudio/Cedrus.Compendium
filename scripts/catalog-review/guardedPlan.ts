@@ -6,6 +6,7 @@ import { timingCorrections } from "@/domain/data-quality/timingChange";
 import { duelRuleInputs, duelRulePatch } from "@/domain/data-quality/duelRuleChange";
 import { restoredRanks } from "@/domain/combat-lab/engine/restoredManeuvers";
 import { duelManeuver } from "@/domain/combat-lab/engine/ruleCoverage";
+import { revisedWarriorManeuverDescription, shortOncePerFightDescription } from "@/domain/combat-lab/engine/warriorManeuverDescriptions";
 import type { WarriorManeuverReview } from "@/domain/combat-lab/engine/warriorManeuvers";
 import { checkMembershipChange, draftRow, type Change, type RecordData, type Source } from "../catalog-local/drafts";
 import { readCatalogManeuver } from "../catalog-local/maneuvers";
@@ -163,11 +164,18 @@ export function reviewDescriptions(
         before.name !== review.name || before.grade !== review.grade)
       throw new Error("Reviewed rank missing, duplicated or changed identity: " + review.name + " " + review.grade + ".");
     ids.add(id);
-    const after = { ...current, description: review.proposal };
+    const short = shortOncePerFightDescription(review.rule, review.grade);
+    const proposedDescription = short ?? review.proposal;
+    const after = { ...current, description: proposedDescription };
     const sourceProjection = reviewedProjection(before);
     const currentProjection = reviewedProjection(current);
+    const earlier = short && revisedWarriorManeuverDescription(review.rule, review.grade);
+    if (short && (before.cooldown !== 0 || current.cooldown !== 0 ||
+        (earlier && current.description !== earlier) || /raz na walkę/iu.test(short)))
+      throw new Error("Unverified once-per-fight wording or cooldown: " + review.name + ".");
     if (sourceProjection.marker !== review.rule || sourceProjection.unsupported || sourceProjection.description !== review.proposal
-      || !equal(sourceProjection, currentProjection) || !equal(currentProjection, reviewedProjection(after)))
+      || !equal({ ...sourceProjection, description: earlier ?? review.proposal }, currentProjection)
+      || !equal({ ...sourceProjection, description: proposedDescription }, reviewedProjection(after)))
       throw new Error("Description changes the executable projection of " + review.name + " " + review.grade + ".");
     const sourceContent = reviewSnapshot(before);
     const currentContent = reviewSnapshot(current);
@@ -178,7 +186,7 @@ export function reviewDescriptions(
       throw new Error("Projection inputs outside description changed: " + review.name + " " + review.grade + ".");
     return {
       id, name: review.name, grade: review.grade, marker: review.rule,
-      originalDescription, qualifiedDescription, proposedDescription: review.proposal,
+      originalDescription, qualifiedDescription, proposedDescription,
       originalHash: sourceContent.hash, qualifiedHash: currentContent.hash, proposedHash: afterContent.hash,
     };
   });

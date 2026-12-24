@@ -7,7 +7,31 @@ each case the original export, qualified rehearsal and proposed text resolve
 to the same current engine rule. Those 46 description patches preserve prices,
 timing, requirements, existing effect lists and relationships. [M2](catalog-m2.md)
 also carries four dedicated duel rules and three separate timing reviews.
-The earlier 77-batch view from #147 remains historical evidence.
+The earlier 77-batch views from #147 and M2 remain historical evidence.
+
+## Description cleanup
+
+M2.1 shortens exactly 15 zero-cooldown descriptions. Four already belong
+to the profile and priority changes above. Eleven earlier descriptions
+change within their existing rows. The [rank-specific text](../src/domain/combat-lab/engine/warriorManeuverDescriptions.ts)
+covers Nagła Zasłona I–III, Ustawiczne Ciosy I–III and rank I of Nieuchwytność,
+Pewny Cios, Szczwany Ruch, Tajna Garda, Siłowa Parada, Rycerski Ruch,
+Zakuty W Stal, Surowa Siła and Uderzenie Jastrzębia. The zero cooldown
+continues to enforce one use per fight. The trigger, target and duration
+remain part of the authored rule.
+
+Every prior wording keeps its original recognition checks. Shortened forms
+require the same action, zero cooldown and reviewed context. Compare the
+chosen rule, effects, action costs, availability and serialized replay before
+accepting a new form. The 15-rank test includes a positive use of each rank.
+
+The [shared detector](../src/domain/characters/catalogDescriptionMetadata.ts)
+powers the editor and offline scan. It warns about a pasted header or direct
+claims that repeat or contradict the price, action or cooldown. It never
+edits the draft or blocks saving. The 2,213-record M2.1 scan has zero
+recognized headers, direct repetitions or contradictions. The 33 broader
+references include other abilities, timing of expenditure and variable
+prices. Keep those rules. The scan does not prove semantic equivalence.
 
 ## Rehearse from the verified exports
 
@@ -57,8 +81,8 @@ On input or source drift, use a fresh destination after resolving the difference
   order. The consolidated and delta paths produce the same prospective view.
 
 The verified rehearsal yields 77 consolidated batches with 1,494 content
-rows and 486 existing link rows. The M2 delta has 53 rows in three batches,
-including 52 changed descriptions, two action changes and four removals of
+rows and 486 existing link rows. The M2.1 delta has 64 rows in four batches,
+including 63 changed descriptions, two action changes and four removals of
 earlier exclusions. These counts overlap. Both content and application decisions remain pending. The
 [controlled migration and recovery procedure](catalog-migration.md) governs
 any later database operation and its authorization. Keep evidence, exports
@@ -67,7 +91,7 @@ and journals in private ignored storage.
 ## Checks
 
 ```powershell
-node node_modules/vitest/vitest.mjs run src/__tests__/scripts/catalogReview.test.ts src/__tests__/scripts/catalogM2.test.ts
+node node_modules/vitest/vitest.mjs run src/__tests__/scripts/catalogReview.test.ts src/__tests__/scripts/catalogM2.test.ts src/__tests__/scripts/catalogM21.test.ts
 ```
 
 The focused checks cover overlapping patch fields, exact source guards,

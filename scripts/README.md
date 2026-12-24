@@ -643,7 +643,10 @@ and [MongoDB write-conflict semantics](https://www.mongodb.com/docs/manual/core/
 The credential-free database identity and reviewed/parsed bundle hash select a journal
 directory. A flushed intent contains the original bundle and parsed after values **before**
 the transaction starts. Attempts, failures and completion receipts are retained; state-file
-replacement follows commit. If commit or receipt outcome is uncertain, preserve everything
+replacement follows commit. The journal checks paired starts and completion receipts,
+including the ordered before and after fingerprints. A missing or outdated state file
+cannot cancel a valid completion. An unresolved database outcome allows verification
+of the same direction only, without another write. If commit or receipt outcome is uncertain, preserve everything
 and re-run a plan. A retry against matching after values returns `already_applied` without
 another write. A completed journal cannot silently reapply after its result has changed.
 

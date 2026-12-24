@@ -68,6 +68,9 @@ analizatorów i zapisanych biegów prowadzi `/combat-lab`.
   [Próba M2](../docs/catalog-m2.md) obejmuje reguły czterech manewrów,
   dwie korekty typu akcji i przegląd powtórzeń w opisach. W katalogu
   osobno widać status Lab. Szczegóły odmienne od opisu można rozwinąć.
+  [M2.1](../docs/catalog-review.md#description-cleanup) zachowuje starsze
+  wersje 15 opisów i skraca nowe. Formularz ostrzega o powielaniu danych
+  i rozbieżnościach bez zmiany wpisanego tekstu.
   [Cztery manewry M1](../docs/catalog-m1.md) działają w nowych walkach `duel-20`. Lab odtwarza zgodne zapisy od `duel-6` do
   `duel-19`. W seriach skryptowanych do `duel-12` nie zapisano pozycji sekwencji
   dla poszczególnych walk. Ograniczenia opisuje [zgodność zapisów](../docs/warrior-decisions.md#replay-boundary).

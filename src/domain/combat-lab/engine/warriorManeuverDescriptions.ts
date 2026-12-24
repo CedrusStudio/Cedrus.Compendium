@@ -72,3 +72,32 @@ export function revisedWarriorManeuverDescription(rule: Rule, grade: number): st
   const description = revisedDescriptions[rule];
   return typeof description === "function" ? description(grade) : description;
 }
+
+/** Catalog wording when the zero cooldown is already shown next to the rule. */
+const oncePerFightDescriptions: Partial<Record<Rule, readonly string[]>> = {
+  suddenCover: [1, 2, 3].map(grade => "Gdy używasz tarczy, możesz zareagować na atak, który można zablokować, lub na fizyczny strzał."
+    + ` Od tego ataku do końca rundy dodaj +${grade} do bloku tarczy i +1 do Refleksu przeciw fizycznym strzałom.`
+    + " Strzału fizycznego nie blokujesz. Test Precyzji strzelca musi przekroczyć zarówno ST odległości, jak i Refleks z premią."),
+  relentlessBlows: [2, 3, 4].map(rounds => "Przy ciosie bez broni przeciw przeciwnikowi walczącemu bez broni wykonaj test sporny Walki Wręcz przeciw Walce Wręcz celu."
+    + ` Tylko wygrana daje +1 do obrażeń bieżącego i kolejnych własnych ciosów bez broni przeciw temu samemu celowi, gdy on także walczy bez broni. Premia trwa ${rounds} rundy łącznie z bieżącą.`),
+  elusiveness: ["W reakcji na atak objęty unikiem dodaj do puli uników aktualną Zręczność z premią, bez modyfikatora testowego."
+    + " Premia działa od tego ataku do końca trzeciej własnej tury, licząc trwającą własną turę."],
+  sureBlow: ["Przy ciosie wręcz, także bez broni, wybierz przed rzutem jedną kość broni lub obrażeń pozostałą po oszołomieniu i Niewrażliwości, także widmową lub dodatkową."
+    + " Jeśli po przerzutach wynik jest równy randze kości lub niższy, przyjmij jej rangę i pomiń krytyk tylko z tej kości."],
+  cunningMove: ["W reakcji na atak objęty redukcją ogólną, także fizyczny strzał, oblicz aktualny Fortel z premią, bez premii do testu."
+    + " Jeśli suma jest dodatnia, dodaj ją do pozostałej puli redukcji ogólnej od bieżącego ataku do końca rundy."],
+  secretGuard: ["W reakcji na atak, który można parować, podwój całe aktualne parowanie z premiami od tego ataku do końca rundy."
+    + " Jeśli leżysz, przed podwojeniem podziel parowanie przez dwa i zaokrąglij w dół. Po podwojeniu odejmij parowanie wydane w tej rundzie."],
+  powerParry: ["W reakcji na atak objęty redukcją dodaj dodatnią Siłę z premią, bez modyfikatora testowego, do puli redukcji ogólnej od tego ataku do końca rundy."],
+  knightlyMove: ["Wybierz jedną broń użytą w najbliższym ciosie wręcz. Przed rozliczeniem Niewrażliwości dodaj do ciosu kość tej broni z jej premiami, zasadami krytyka i właściwością widmową, jeśli ją ma."],
+  steelClad: ["Zareaguj na atak, jeśli nosisz ciężką zbroję i masz co najmniej 10 niewykorzystanych punktów ochrony pancerza."
+    + " Od tego ataku do końca rundy zmniejsz tę pulę o 10 i zwiększ Niewrażliwość o 1."],
+  rawStrength: ["Jedną trzecią Siły z premią, bez modyfikatora testowego, zaokrąglij w dół bez minimum."
+    + " Dodaj wynik do obrażeń jednego ciosu wręcz i do własnej puli redukcji od deklaracji do końca rundy."],
+  hawkStrike: ["Dodaj bazowy Fechtunek bez premii do obrażeń jednego ciosu wręcz."],
+};
+
+export function shortOncePerFightDescription(rule: Rule, grade: number): string | undefined
+{
+  return oncePerFightDescriptions[rule]?.[grade - 1];
+}

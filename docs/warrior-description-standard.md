@@ -6,7 +6,7 @@ Use the cast-time and cooldown fields once per catalog row. A standalone
 summary may include a header. An inline preview describes the effect only
 and keeps its duration. A stance or state has no implied standard action.
 Keep thresholds and changes to other abilities' cooldowns. Treat the
-[description scan](catalog-m2.md) as a review queue. Changing recognized
+[description scan](catalog-review.md#description-cleanup) as a review queue. Changing recognized
 wording requires a compatibility check on both the old and new inputs.
 
 | Term | Editorial meaning |
@@ -55,7 +55,8 @@ Effect notes are prompts for review of stored mappings. They compare selected re
 A fresh duel uses the [reviewed family and rank](../src/domain/combat-lab/engine/warriorManeuvers.ts)
 and checks activation time, cooldown, action cost and applicable requirements before
 projecting the rule. Authored effects and explicit assessments take precedence.
-The matcher accepts the original description, the W16 proposal and the
+For the 15 revised zero-cooldown ranks the matcher also accepts the exact
+M2.1 forms. The matcher accepts the original description, the W16 proposal and the
 [post-V2 wording](../src/domain/combat-lab/engine/warriorManeuverDescriptions.ts)
 for each revised rank. It normalizes Unicode composition, whitespace and the
 typographic minus before a number. Other textual changes require another review.

@@ -1,7 +1,8 @@
 # M2 catalog candidate and duplicate description review
 
-December 24, 2026. **Pending review, offline only.** Reproduce with the
-[guarded review command](catalog-review.md#rehearse-from-the-verified-exports).
+December 24, 2026. **Historical M2 results at `58ead59`.** The current
+[guarded review command](catalog-review.md#rehearse-from-the-verified-exports)
+builds M2.1. Use the original commit to reproduce the figures below.
 Keep the original December 23 export, qualification, pre-M2 rehearsal and
 all earlier journals. Do not select a generation by its batch count.
 
@@ -88,30 +89,11 @@ generic effects by default and one requires claws. Another 94 maneuvers
 use dedicated rules. The old mode preview would also have assigned
 a false standard action to 59 stances and eight states in M2.
 
-## Next cleanup before a data window
+## M2.1 follow-up
 
-1. Review the 15 zero-cooldown proposals that also say “raz na walkę”.
-   These are Nagła Zasłona I–III, Ustawiczne Ciosy I–III, Nieuchwytność,
-   Pewny Cios, Szczwany Ruch, Tajna Garda, Siłowa Parada, Rycerski Ruch,
-   Zakuty W Stal, Surowa Siła and Uderzenie Jastrzębia, each remaining
-   family at rank I. The original export had zero such matches. The Lab
-   timing label already avoids repeating this phrase in inline text.
-2. Prepare explicit shorter wording per rank. Preserve the old accepted
-   forms, exact triggers, targets and durations. Both profile and warrior
-   matchers use reviewed text as a guard. A bulk text replacement could
-   silently disable those rules. Require identical rule projections,
-   availability, action costs and replay results for both forms before
-   replacing a pending description. Rerun the scan and regenerate all
-   affected hashes, batches and inverses.
-3. At authoring time warn about a copied header or a conflicting action.
-   Keep the preview separate from the saved description. Review cases
-   about another ability or variable cost by hand. Check the list,
-   editor, character view and Designer on narrow and desktop screens.
-4. **M3** rehearses the complete reviewed set on a disposable database.
-   Check repeat application, conflicts, rollback, restore time, access,
-   cards and duels. Require a fresh export, both reviews and separate
-   owner authorization before any production operation. See
-   [migration and recovery](catalog-migration.md).
+The [current review](catalog-review.md#description-cleanup) removes the
+15 repeated limits while preserving the original and M2 inputs. See
+[migration and recovery](catalog-migration.md) for the rehearsal boundary.
 
 ## Verification
 
