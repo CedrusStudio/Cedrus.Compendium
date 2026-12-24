@@ -73,9 +73,12 @@ analizatorów i zapisanych biegów prowadzi `/combat-lab`.
   i rozbieżnościach bez zmiany wpisanego tekstu.
   [Próba M3](../docs/catalog-m3.md) potwierdziła zgodność wyników 11 448
   walk z M2 oraz cofnięcie zmian i odtworzenie bazy w izolacji. Odbiór
-  właścicielski pozostaje otwarty.
-  [Cztery manewry M1](../docs/catalog-m1.md) działają w nowych walkach `duel-20`. Lab odtwarza zgodne zapisy od `duel-6` do
-  `duel-19`. W seriach skryptowanych do `duel-12` nie zapisano pozycji sekwencji
+  [M4](../docs/catalog-m4.md) obejmuje także skrócenie opisów,
+  [cztery reakcje](../docs/warrior-rulings.md#m4-defensive-reactions) oraz
+  zachowanie kolejności przypisań z karty w nowych walkach.
+  [Cztery manewry M1](../docs/catalog-m1.md) działają w nowych walkach `duel-21`
+  z [korektą Inicjatywy](../docs/warrior-rulings.md#m4-initiative). Lab odtwarza zgodne zapisy od `duel-6` do
+  `duel-20`. W seriach skryptowanych do `duel-12` nie zapisano pozycji sekwencji
   dla poszczególnych walk. Ograniczenia opisuje [zgodność zapisów](../docs/warrior-decisions.md#replay-boundary).
 - [Projektant W15](../docs/warrior-designer.md) otwiera przykłady, kopie postaci
   z widoków Matchupy i Balans oraz parę z obliczonej macierzy. Porównaj archetypy,
@@ -88,7 +91,7 @@ analizatorów i zapisanych biegów prowadzi `/combat-lab`.
   obecnej wersji walki bez zmiany struktury zapisanych biegów.
 - [Kwalifikacja W16](../docs/warrior-qualification.md) oddziela reguły
   automatyczne od częściowych i ręcznych. Projektant sprawdza kompletność
-  profili i odtwarza porównania od `duel-13` do `duel-20` według zapisanej wersji.
+  profili i odtwarza porównania od `duel-13` do `duel-21` według zapisanej wersji.
   Próba zmiany i wycofania opisów odbyła się wyłącznie w izolacji.
 - [Przegląd W17](../docs/warrior-ability-review.md) obejmuje przypisania,
   pominięte reguły i przejście ze zdolności do zdarzenia w walce.

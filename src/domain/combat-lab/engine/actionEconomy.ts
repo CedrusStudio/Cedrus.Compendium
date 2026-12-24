@@ -143,7 +143,18 @@ export function isTagForbidden(runtime: CombatantRuntime, tags: string[] | undef
 /** A direct damage effect is not necessarily a shot. The reflex bonus requires a physical ranged attack. */
 export type ReactionWindow = DamageType | "shot";
 
-export function availableReactiveManeuvers(runtime: CombatantRuntime, window?: ReactionWindow, unarmed = false, attackRoll = false): Action[]
+/** These defenses may be declared early even if this hit does not use their layer. */
+export function reactionDefenseApplies(maneuver: ManeuverDefinition, window: ReactionWindow): boolean
+{
+  if (maneuver.warrior === "elusiveness" || maneuver.warrior === "secretGuard") return window === "zwyczajne";
+  if (maneuver.warrior === "powerParry" || maneuver.warrior === "cunningMove")
+    return window === "shot" || !bypassesDefense(window);
+  return true;
+}
+
+export function availableReactiveManeuvers(
+  runtime: CombatantRuntime, window?: ReactionWindow, unarmed = false, attackRoll = false, legacyReactionWindows = false,
+): Action[]
 {
   // Zakaz manewrów obejmuje też reakcje — „nie można używać manewrów" nie ma
   // wyjątku dla natychmiastowych, a to one są zwykle najcenniejsze.
@@ -156,18 +167,16 @@ export function availableReactiveManeuvers(runtime: CombatantRuntime, window?: R
     if (maneuver.warrior === "vampireBarrier" && window && window !== "shot" && bypassesBarrier(window)) continue;
     if (maneuver.warrior === "boxerGuard" && (!unarmed || window !== "zwyczajne" ||
       martialValue(effectiveSkills(runtime.snapshot.skills, activeBuffProfiles(runtime)).attributes.martialArt) <= 0)) continue;
-    if (maneuver.warrior === "elusiveness" && window && window !== "zwyczajne") continue;
-    if (maneuver.warrior === "powerParry" &&
-      (powerParryValue(runtime) <= 0 || (window && window !== "shot" && bypassesDefense(window)))) continue;
-    if (maneuver.warrior === "cunningMove" &&
-      (cunningValue(runtime) <= 0 || (window && window !== "shot" && bypassesDefense(window)))) continue;
+    if (legacyReactionWindows && window && !reactionDefenseApplies(maneuver, window)) continue;
+    if (maneuver.warrior === "powerParry" && powerParryValue(runtime) <= 0) continue;
+    if (maneuver.warrior === "cunningMove" && cunningValue(runtime) <= 0) continue;
     if (maneuver.warrior === "steelClad" && !canTradeArmor(runtime)) continue;
     if (maneuver.warrior === "suddenCover")
     {
       if (runtime.snapshot.usesShield !== true) continue;
       if (window && window !== "shot" && window !== "zwyczajne" && window !== "blokowane") continue;
     }
-    if ((maneuver.warrior === "guard" || maneuver.warrior === "secretGuard") && window && window !== "zwyczajne") continue;
+    if (maneuver.warrior === "guard" && window && window !== "zwyczajne") continue;
     if (isReactiveManeuver(maneuver) && canManeuver(runtime, maneuver))
     {
       actions.push({ kind: "maneuver", maneuver });

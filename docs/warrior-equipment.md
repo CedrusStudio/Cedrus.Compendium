@@ -89,6 +89,7 @@ At the start of combat and after standing, use the Initiative die on the card
 (normally k6) plus value, bonus and test modifier. The new order starts next
 round. The standing opponent keeps its roll. A tie-break changes only the
 order within the tied group. It leaves the established totals intact.
+Use the [unmodified tie-break](warrior-rulings.md#m4-initiative).
 
 ## Simulator choices and limits
 
@@ -125,9 +126,9 @@ W10 introduced `duel-9`. [W11](warrior-rulings.md) introduced `duel-10`.
 [W14](warrior-decisions.md#replay-boundary) introduced `duel-13`.
 [W16](warrior-rulings.md#w16-qualification) introduced `duel-14`.
 [S1](warrior-stabilization.md) introduced `duel-15`.
-[New runs](warrior-profile-study.md#storage-and-replay) use `duel-20`.
+[New runs](warrior-profile-study.md#storage-and-replay) use `duel-21`.
 [Replay](../src/domain/combat-lab/persistence/reproduceFight.ts) accepts
-compatible frozen `duel-6` through `duel-19` snapshots. It preserves their
+compatible frozen `duel-6` through `duel-20` snapshots. It preserves their
 previous interruption behavior and the pre-W10 shot strategy and incapacity
 rules where applicable. W11 comparison and omission markers require at least
 `duel-10`. Rebuild from the card to apply the new rules. Check the

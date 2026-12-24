@@ -39,6 +39,8 @@ k10 establishes no default. Rank I subtracts die rank minus 2 for the
 selected phantom die. Ranks II and III subtract half the chosen die's
 maximum, with maximum die sizes k20 and k30 respectively. [Rulebook](../public/data/rulebook/system-walki.json).
 
+This withdrawal records the earlier wording. See the [M4 ruling](warrior-rulings.md#m4-initiative) for a new roll.
+
 Mocne Rozpostarcie Skrzydeł I gains 2 resistance through the end of the
 current round. Subtract 1 from the established initiative for the rest
 of the fight and use the new order starting next round. The former effect

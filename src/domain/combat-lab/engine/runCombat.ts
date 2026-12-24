@@ -44,7 +44,7 @@ import { canApplyClawRoll, clawsDice, usesClaws } from "./graspingClaws";
 import { applyModeEffects, beginRoundModes, turnModeEffects } from "./roundModes";
 import { syncStanceSuspension } from "./modeLifecycle";
 import { beginOpponentPerkTurn, consumeSteelResistance, endOpponentPerkTurn, riposteAgainst } from "./opponentMemory";
-import { availableProactiveManeuvers, availableReactiveManeuvers, isReactiveManeuver, availableSpells, isActionForbidden, isTagForbidden, availableAttack, recordAction, endRoundLedger, type Action, type ReactionWindow } from "@/domain/combat-lab/engine/actionEconomy";
+import { availableProactiveManeuvers, availableReactiveManeuvers, reactionDefenseApplies, isReactiveManeuver, availableSpells, isActionForbidden, isTagForbidden, availableAttack, recordAction, endRoundLedger, type Action, type ReactionWindow } from "@/domain/combat-lab/engine/actionEconomy";
 import { basicAttackPolicy, greedyDamagePolicy, type ActionPolicy } from "@/domain/combat-lab/engine/ai/policy";
 import { rollDamageSpec } from "@/domain/combat-lab/engine/rollOffense";
 
@@ -76,9 +76,13 @@ export type CombatOptions =
   legacyS1?: boolean;
   /** Through duel-16 an attack ban missed maneuvers that only lowered an opponent's stats. */
   legacyTargetPenalties?: boolean;
+  /** Through duel-20, ties used card initiative and Wing Spread penalized fresh rolls. */
+  legacyInitiative?: boolean;
+  /** Through duel-20, some reactions required their defense layer on the triggering hit. */
+  legacyReactionWindows?: boolean;
 };
 
-type TurnRules = { distanceST: number; legacyDuel: boolean; legacyManeuverInterruptions: boolean };
+type TurnRules = { distanceST: number; legacyDuel: boolean; legacyManeuverInterruptions: boolean; legacyInitiative: boolean; legacyReactionWindows: boolean };
 
 export function runCombat(
   snapshotA: CombatantSnapshot,
@@ -90,6 +94,8 @@ export function runCombat(
   const maxActionsPerTurn = options.maxActionsPerTurn ?? 12;
   const rules = {
     distanceST: options.distanceST ?? DISTANCE_ST.normalny,
+    legacyInitiative: !!options.legacyInitiative,
+    legacyReactionWindows: !!options.legacyReactionWindows,
     legacyDuel: !!options.legacyDuel,
     legacyManeuverInterruptions: !!options.legacyDuel || !!options.legacyManeuverInterruptions,
   };
@@ -117,7 +123,7 @@ export function runCombat(
     combatants: state.combatants.map(c => ({ id: c.snapshot.id, name: c.snapshot.name, maxHp: c.snapshot.maxHp })),
   });
 
-  let order = orderDuel(runtimeA, runtimeB, rng, log);
+  let order = orderDuel(runtimeA, runtimeB, rng, log, rules.legacyInitiative);
   let reorder = false;
 
   let endReason: CombatEndReason = "timeout";
@@ -128,7 +134,7 @@ export function runCombat(
     log.push({ kind: "roundStart", round });
     if (reorder)
     {
-      order = orderByInitiative(runtimeA, runtimeB, rng, log);
+      order = orderByInitiative(runtimeA, runtimeB, rng, log, rules.legacyInitiative);
       reorder = false;
     }
     if (round > 1)
@@ -236,7 +242,7 @@ function takeTurn(
       log.push({
         ...(addition && { reductionChange: addition.reduction }),
         ...(maneuver.warrior === "tailTuck" && declareTailTuck(actor, maneuver.grade)),
-        ...(maneuver.warrior === "wingSpread" && { wingSpread: declareWingSpread(actor) }),
+        ...(maneuver.warrior === "wingSpread" && { wingSpread: declareWingSpread(actor, rules.legacyInitiative) }),
         kind: "maneuver", actorId: actor.snapshot.id, targetId: opponent.snapshot.id,
         maneuverId: maneuver.id, maneuverName: maneuver.name, castTime: maneuver.castTime, cooldown: maneuver.cooldown,
       });
@@ -246,7 +252,7 @@ function takeTurn(
         beforeDamage(source, target, category, damage)
         {
           if (!canAct(source) || isStaggered(source)) return false;
-          reactToAttack(target, source, policies, random, log, category, { kind: "maneuver", maneuver, damage }, rules.distanceST);
+          reactToAttack(target, source, policies, random, log, category, { kind: "maneuver", maneuver, damage }, rules);
           return canAct(source) && !isStaggered(source) && target.alive && !isActionForbidden(source, "maneuvers");
         },
         onDamage: target => checkLethalHealth(target, log),
@@ -282,7 +288,7 @@ function takeTurn(
     const shot = chosen.kind === "ranged" && (supplement?.warrior === "sureShot" || supplement?.warrior === "steadyShot" || isWarriorShot(supplement?.warrior))
       ? supplement.warrior : undefined;
     const aegisActive = reactToAttack(opponent, actor, policies, random, log, window,
-      { kind: "attack", action: chosen, supplement, last: i + 1 >= maxActionsPerTurn }, rules.distanceST,
+      { kind: "attack", action: chosen, supplement, last: i + 1 >= maxActionsPerTurn }, rules,
       chosen.kind === "attack" && isUnarmedAttack(actor.snapshot), shot);
     if (!canAct(actor) || !opponent.alive) return;
     const legal = chosen.kind === "spell"
@@ -543,7 +549,7 @@ function reactToAttack(
   log: CombatLogBuilder,
   window: ReactionWindow,
   declaration: Declaration,
-  distanceST: number,
+  { distanceST, legacyReactionWindows }: TurnRules,
   unarmed = false,
   shotManeuver?: ShotManeuver,
 ): boolean
@@ -554,14 +560,15 @@ function reactToAttack(
   let aegisActive = false;
   for (let i = 0; i < 2; i++)
   {
-    const reactive = availableReactiveManeuvers(defender, window, unarmed, declaration.kind === "attack");
+    const reactive = availableReactiveManeuvers(defender, window, unarmed, declaration.kind === "attack", legacyReactionWindows);
     if (!reactive.length)
     {
       if (i === 0 && policy.decide && defender.snapshot.maneuvers.some(isReactiveManeuver))
         explainBlockedReaction(defender, attacker, policy, declaredThreat(attacker, defender, window, declaration, distanceST), log);
       break;
     }
-    const threat = policy.decide ? declaredThreat(attacker, defender, window, declaration, distanceST) : undefined;
+    const bypassesReaction = reactive.some(action => action.kind === "maneuver" && !reactionDefenseApplies(action.maneuver, window));
+    const threat = policy.decide || bypassesReaction ? declaredThreat(attacker, defender, window, declaration, distanceST) : undefined;
     const shotGrade = shotManeuver && declaration.kind === "attack" ? declaration.supplement?.grade : undefined;
     // Keep the older estimates for fights without either restored defense.
     const magicAttack = threat && window === "blokowane" && declaration.kind === "attack" && (aegisActive ||

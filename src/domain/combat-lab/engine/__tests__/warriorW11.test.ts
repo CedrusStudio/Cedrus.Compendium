@@ -270,7 +270,7 @@ describe("W11 initiative after a shield knockdown", () =>
     {
       title: "breaks a tie without overwriting either established total",
       seed: 9, initial: [{ id: "defender", roll: 9 }, { id: "attacker", roll: 4 }],
-      reordered: [{ id: "defender", roll: 4, tieBreaks: [7, 10] }, { id: "attacker", roll: 4, tieBreaks: [7, 4] }],
+      reordered: [{ id: "attacker", roll: 4, tieBreaks: [5] }, { id: "defender", roll: 4, tieBreaks: [4] }],
       stoodUp: 4, nextRound: 3,
     },
   ])("$title", ({ seed, initial, reordered, stoodUp, nextRound }) =>
@@ -282,8 +282,7 @@ describe("W11 initiative after a shield knockdown", () =>
     ]);
     expect(events.filter(event => event.kind === "initiative").map(event => event.order)).toEqual([initial, reordered]);
     expect(events.filter(event => event.kind === "turnStart" && event.round === nextRound)).toEqual([
-      { kind: "turnStart", actorId: defender.id, round: nextRound },
-      { kind: "turnStart", actorId: attacker.id, round: nextRound },
+      ...reordered.map(({ id }) => ({ kind: "turnStart", actorId: id, round: nextRound })),
     ]);
   });
 });

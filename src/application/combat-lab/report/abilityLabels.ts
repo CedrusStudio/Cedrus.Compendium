@@ -37,7 +37,7 @@ const reasons = new Map([
 const receiptDetails = new Map([
   ["snake-move-critical", "Rozliczono wyższą siłę i szansę krytyka dla kości broni w tym ataku."],
   ["wing-spread-resistance", "Zwiększono odporność do końca rundy."],
-  ["wing-spread-initiative", "Obniżono ustaloną inicjatywę do końca walki. Nowa kolejność obowiązuje od następnej rundy."],
+  ["wing-spread-initiative", "Obniżono ustalony wynik inicjatywy. Nowa kolejność obowiązuje od następnej rundy."],
   ["vampire-barrier-capacity", "Dodano tymczasowe PŻ do końca rundy."],
   ["vampire-barrier-spent", "Tymczasowe PŻ pochłonęły obrażenia."],
   ["devil-aegis-immunity", "Zwiększono Niewrażliwość na jeden atak."],

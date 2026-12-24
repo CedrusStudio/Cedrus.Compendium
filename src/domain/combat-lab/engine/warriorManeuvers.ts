@@ -2,7 +2,7 @@ import type { CastTime } from "@/domain/characters/Castable";
 import type { RankedRequirement, Requirement } from "@/domain/requirements/Requirement";
 import { requirementsEqual } from "@/domain/requirements/applyStructuredRequirement";
 import type { ManeuverDefinition } from "../effects/ManeuverDefinition";
-import { revisedWarriorManeuverDescription, shortOncePerFightDescription } from "./warriorManeuverDescriptions";
+import { previousShortDescription, revisedWarriorManeuverDescription, shortOncePerFightDescription } from "./warriorManeuverDescriptions";
 import { priorityRanks, profileRanks } from "./profileRanks";
 
 export type WarriorManeuverReview = Readonly<{
@@ -278,7 +278,8 @@ function matchReviewedDescription(description: string, review: WarriorManeuverRe
     return { description: revised, requirements: review.revisedLearningRequirements ?? review.structuredRequirements };
 
   const short = shortOncePerFightDescription(review.rule, review.grade);
-  if (short && text === normalizeDescription(short))
+  const previous = previousShortDescription(review.rule, review.grade);
+  if (short && (text === normalizeDescription(short) || (previous && text === normalizeDescription(previous))))
     return { description: short, requirements: review.structuredRequirements };
 }
 

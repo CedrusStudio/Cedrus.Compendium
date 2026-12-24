@@ -1,5 +1,8 @@
 # Guarded warrior catalog review
 
+The current command builds the [M4 owner revision](catalog-m4.md).
+For the exact M2.1 wording use the [M3 commit](catalog-m3.md#what-was-tested).
+
 The offline review carries the verified December 23 qualification forward. It
 adds the 42 [profile study](warrior-profile-study.md) descriptions and four
 priority descriptions for Nieuchwytność I and Instynktowny Atak I–III. In
@@ -20,7 +23,9 @@ Zakuty W Stal, Surowa Siła and Uderzenie Jastrzębia. The zero cooldown
 continues to enforce one use per fight. The trigger, target and duration
 remain part of the authored rule.
 
-Every prior wording keeps its original recognition checks. Shortened forms
+The old Wing Spread claim about a new Initiative roll was corrected in
+M4. Keep that claim only in archived inputs. For unchanged mechanics,
+earlier wording retains its original recognition checks. Shortened forms
 require the same action, zero cooldown and reviewed context. Compare the
 chosen rule, effects, action costs, availability and serialized replay before
 accepting a new form. The 15-rank test includes a positive use of each rank.

@@ -10,6 +10,9 @@ batches would disable four rules. Do not apply them as an M1 migration.
 
 ## Rules in duel-20
 
+These are historical replay rules. For new selections see the
+[M4 initiative correction](warrior-rulings.md#m4-initiative).
+
 | Rank I | Rule | Example or limit |
 | --- | --- | --- |
 | Wężowy Ruch | Add 1 to critical range and power on both weapons for the attached physical attack. | Include phantom weapon dice, exclude damage dice and spells. A miss consumes the declaration. |

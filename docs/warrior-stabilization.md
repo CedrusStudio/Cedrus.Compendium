@@ -8,7 +8,7 @@ changes. [The roadmap](../ROADMAP.md#otwarte-prace) tracks owner decisions.
 
 ## S1 · Fight and replay
 
-S1 introduced `duel-15`. [New fights](warrior-profile-study.md#storage-and-replay) use `duel-20`. When choosing a reaction against an unarmed
+S1 introduced `duel-15`. [New fights](warrior-profile-study.md#storage-and-replay) use `duel-21`. When choosing a reaction against an unarmed
 attacker, include the selected Walka Wręcz damage adjustment, including
 active modifiers, only when that profile needs it. A spell between the
 declaration and the physical hit must leave the hit's pending extra rolls

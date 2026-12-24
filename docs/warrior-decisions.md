@@ -133,9 +133,9 @@ rules, or balance across real warrior cards.
 
 ## Replay boundary
 
-[New runs](warrior-profile-study.md#storage-and-replay) use `duel-20`. The [replay adapter](../src/domain/combat-lab/persistence/reproduceFight.ts)
+[New runs](warrior-profile-study.md#storage-and-replay) use `duel-21`. The [replay adapter](../src/domain/combat-lab/persistence/reproduceFight.ts)
 retains the historical single-fight paths for compatible `duel-6` through
-`duel-19` inputs. Scripted batches through `duel-12` could carry a cursor across
+`duel-20` inputs. Scripted batches through `duel-12` could carry a cursor across
 seeds. The old saved configuration has no per-fight cursor. A historical
 summary alone cannot guarantee a matching reconstruction of a later scripted
 fight in that batch. Keep the original result and create a fresh run for

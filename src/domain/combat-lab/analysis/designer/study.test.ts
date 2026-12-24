@@ -9,7 +9,7 @@ import { makeOffense, makeSnapshot } from "../../engine/__tests__/engineFixtures
 import { restoredRanks } from "../../engine/restoredManeuvers";
 import { duelManeuver } from "../../engine/ruleCoverage";
 import { toManeuverDefinition } from "../../effects/ManeuverDefinition";
-import { DUEL_19_RULES_VERSION } from "../../persistence/SavedSimulation";
+import { COMBAT_RULES_VERSION, DUEL_20_RULES_VERSION, DUEL_19_RULES_VERSION } from "../../persistence/SavedSimulation";
 
 const [subject, opponent, replacement] = designerExamples();
 const [first, second] = subject.maneuvers;
@@ -92,7 +92,7 @@ describe("paired design studies", () =>
       change: { kind: "maneuvers", firstId: aegis.id, secondId: alternative.id },
     };
 
-    const original = runStudy(input);
+    const original = runStudy(input, DUEL_20_RULES_VERSION);
     const text = exportStudy({ study: original, note: "" });
     const copy = replayStudy(text);
     expect(copy.study.baseline.rulesVersion).toBe("duel-20");
@@ -119,7 +119,28 @@ describe("paired design studies", () =>
     expect(() => replayStudy(JSON.stringify(olderReceipt))).toThrow("Paired comparison requires supported Designer rules");
   });
 
-  it.each(["duel-13", "duel-14", "duel-15", "duel-16", "duel-17", "duel-18", "duel-19", "duel-20"])("keeps %s receipts frozen and accepts the nested amount of a healing effect", version =>
+  it("replays the frozen Wing Spread initiative in a duel-20 Designer receipt", () =>
+  {
+    const rank = restoredRanks.find(entry => entry.rule === "wingSpread")!;
+    const wings = duelManeuver(toManeuverDefinition({
+      id: "designer-wings", name: rank.name, grade: rank.grade, description: rank.original, price: 3,
+      castTime: rank.castTime, cooldown: rank.cooldown, tags: [...rank.tags],
+      simulatable: true, effects: [rank.legacyEffect],
+    }));
+    const defender = makeSnapshot("defender", { initiativeValue: 20, maneuvers: [wings] });
+    const study = runStudy({
+      ...common, subject: defender, source: "roster", policyA: "tacticalDefense", policyB: "basicAttack",
+      seedStart: 1, count: 1, maxRounds: 1, change: changes[0],
+    }, DUEL_20_RULES_VERSION);
+    const text = exportStudy({ study, note: "" });
+    const copy = replayStudy(text);
+    expect(exportStudy(copy)).toBe(text);
+    const { baseline } = reproducePairedFight(copy.study.baseline, copy.study.variant, 1);
+    const declaration = baseline.events.find(event => event.kind === "maneuver" && event.wingSpread);
+    expect(declaration?.kind === "maneuver" && declaration.wingSpread).toEqual({ resistance: 2, initiativeDelta: -1 });
+  });
+
+  it.each(["duel-13", "duel-14", "duel-15", "duel-16", "duel-17", "duel-18", "duel-19", DUEL_20_RULES_VERSION, COMBAT_RULES_VERSION])("keeps %s receipts frozen and accepts the nested amount of a healing effect", version =>
   {
     const healer = structuredClone(subject);
     healer.maneuvers[0].effects = [{ type: "heal", amount: { amount: 1, grade: 3, bonus: 2 } }];

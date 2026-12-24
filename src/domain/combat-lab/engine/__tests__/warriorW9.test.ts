@@ -104,12 +104,12 @@ describe("W9 defensive windows", () =>
     expect(defender.defenseSpent.parry).toBe(16);
   });
 
-  it("keeps the parry and shield windows distinct and shares one immediate slot", () =>
+  it("keeps shield conditions and shares one immediate slot with Secret Guard", () =>
   {
     const defender = createRuntime({ ...actor, maneuvers: [secret, cover] });
     for (const type of ["shot", "blokowane"] as const)
-      expect(availableReactiveManeuvers(defender, type)).toEqual([{ kind: "maneuver", maneuver: cover }]);
-    expect(availableReactiveManeuvers(defender, "bezpośrednie")).toEqual([]);
+      expect(availableReactiveManeuvers(defender, type)).toEqual([{ kind: "maneuver", maneuver: secret }, { kind: "maneuver", maneuver: cover }]);
+    expect(availableReactiveManeuvers(defender, "bezpośrednie")).toEqual([{ kind: "maneuver", maneuver: secret }]);
     expect(availableReactiveManeuvers(defender, "zwyczajne")).toHaveLength(2);
     recordAction(defender, { kind: "maneuver", maneuver: cover });
     expect(availableReactiveManeuvers(defender, "zwyczajne")).toHaveLength(0);

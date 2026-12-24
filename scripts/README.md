@@ -426,7 +426,8 @@ node --import ./scripts/ts-alias-hooks.mjs scripts/warrior-balance/runQualified.
 ```
 
 The [runner](warrior-balance/runQualified.ts) checks the exact source digest
-and `duel-19`, creates 54 Designer comparisons, checks replay and writes
+and the archived input rules, creates 54 Designer comparisons under the pinned
+`duel-20` rules, checks replay and writes
 the ordered matrix, screening panel, shortlist and confirmations.
 Validate all five SHA-256 digests in `complete.json`. Treat a partial output
 directory as incomplete. The [profile study](../docs/warrior-profile-study.md)
@@ -442,7 +443,8 @@ containing the original `inputs.json`, `shortlist.json` and
 must match. [S4](../docs/warrior-stabilization.md) reruns the same design
 under `duel-15`. The [local catalog review](../docs/catalog-rehearsal.md)
 repeated it under `duel-16` and the [qualification](../docs/catalog-qualification.md)
-under `duel-17`. The current runner uses `duel-19`. The output distinguishes source and execution rules.
+under `duel-17`. This historical runner retains `duel-20` rules for comparison. The [M4 review](../docs/catalog-m4.md)
+uses `duel-21` for fresh fights. The output distinguishes source and execution rules.
 Keep the archive unchanged even after repeating the price study. Select a fresh private
 destination outside the input directory. No database or API is used.
 

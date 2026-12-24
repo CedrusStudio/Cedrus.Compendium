@@ -55,8 +55,9 @@ export function warriorDetails(event: CombatEvent): string
     return ` · blok +${event.tailBlock} do końca rundy`;
   if (event.kind === "maneuver" && event.wingSpread)
   {
-    const { resistance, initiativeDelta } = event.wingSpread;
-    return ` · odporność +${resistance} do końca rundy · ustalona inicjatywa ${initiativeDelta} do końca walki, kolejność od następnej rundy`;
+    const { resistance, initiativeDelta, resetsOnStandUp } = event.wingSpread;
+    const duration = resetsOnStandUp ? "do nowego rzutu po wstaniu" : "do końca walki";
+    return ` · odporność +${resistance} do końca rundy · ustalona inicjatywa ${initiativeDelta} ${duration}, kolejność od następnej rundy`;
   }
   if (event.kind === "reaction" && event.vampireBarrier)
   {

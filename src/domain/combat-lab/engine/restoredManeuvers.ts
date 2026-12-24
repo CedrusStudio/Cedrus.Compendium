@@ -27,7 +27,7 @@ export const restoredRanks: readonly RestoredRank[] = [
     name: "Mocne Rozpostarcie Skrzydeł", grade: 1, rule: "wingSpread", castTime: "Standardowa", cooldown: 3,
     tags: ["potwory", "zwierzęta", "defensywa"], legacyEffect: { ...legacy, resistance: 2 },
     original: "Dodaje 2 odporności ale -1 inicjatywy.",
-    proposal: "Dodaj 2 do odporności do końca bieżącej rundy. Każde użycie odejmuje 1 od ustalonej Inicjatywy do końca walki, także po ponownym rzucie. Zmień kolejność od następnej rundy.",
+    proposal: "Dodaj 2 do odporności do końca rundy. Obniż bieżącą Inicjatywę o 1.",
   },
   {
     name: "Bariera Wampiryzmu", grade: 1, rule: "vampireBarrier", castTime: "Natychmiastowa", cooldown: 4,
@@ -40,7 +40,8 @@ export const restoredRanks: readonly RestoredRank[] = [
     name: "Diabelska Egida", grade: 1, rule: "devilAegis", castTime: "Natychmiastowa", cooldown: 1,
     tags: ["diabelskie", "defensywa"], legacyEffect: { ...legacy, immunity: 1 },
     original: "Dodaje 1 niewrażliwości na jeden atak. 10e.",
-    proposal: "Zapłać 10 esencji ze wspólnej puli z czarami w chwili reakcji. Dodaj 1 do Niewrażliwości tylko przeciw temu atakowi. Chybienie nie zwraca kosztu.",
+    previousProposal: "Zapłać 10 esencji ze wspólnej puli z czarami w chwili reakcji. Dodaj 1 do Niewrażliwości tylko przeciw temu atakowi. Chybienie nie zwraca kosztu.",
+    proposal: "Za 10 esencji zwiększ Niewrażliwość o 1 przeciw temu atakowi.",
   },
 ];
 

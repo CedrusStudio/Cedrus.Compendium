@@ -88,7 +88,7 @@ Snapshot collection files share storage through hard links. Use the
 [read-only comparison](catalog-migration.md#compare-m3-phase-exports) with
 the recorded revision, the candidate directory and the run's snapshots.
 
-1. **M4 — owner preview.** Compare original and proposed data on isolated
+1. **[M4 — owner preview](catalog-m4.md).** Compare original and proposed data on isolated
    copies with the same app version. Check the bestiary, restricted access,
    the 15 texts, the two timing corrections, the four restored rules,
    representative duels and saved replays. Record any unexpected difference

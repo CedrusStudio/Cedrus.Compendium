@@ -115,7 +115,12 @@ function describeBaseEvent(event: CombatEvent, nameOf: NameLookup): string
     case "standUp":
       return `${nameOf(event.actorId)} wstaje po obaleniu. Nowa inicjatywa od kolejnej rundy: ${event.initiative}`;
     case "initiative":
-      return `Inicjatywa: ${event.order.map(o => `${nameOf(o.id)} (${[o.roll, ...(o.tieBreaks ?? [])].join(" → ")})`).join(", ")}`;
+      return `Inicjatywa: ${event.order.map(o => {
+        const rolls = event.tieBreakDie && o.tieBreaks?.length
+          ? `${o.roll} · rozstrzygnięcie k${event.tieBreakDie}: ${o.tieBreaks.join(" → ")}`
+          : [o.roll, ...(o.tieBreaks ?? [])].join(" → ");
+        return `${nameOf(o.id)} (${rolls})`;
+      }).join(", ")}`;
     case "roundStart":
       return `— Runda ${event.round} —`;
     case "turnStart":

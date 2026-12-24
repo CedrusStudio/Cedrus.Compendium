@@ -10,7 +10,7 @@ import { estimatedEffects } from "../graspingClaws";
 import { modeApplies, toActiveMode, type CombatantRuntime } from "@/domain/combat-lab/engine/CombatState";
 import { activeModeEffects, refreshModeRank } from "../modeLifecycle";
 import { createSequencePolicy } from "./sequencePolicy";
-import type { Action, ReactionWindow } from "@/domain/combat-lab/engine/actionEconomy";
+import { reactionDefenseApplies, type Action, type ReactionWindow } from "@/domain/combat-lab/engine/actionEconomy";
 import { selectDefaultOffense, type SnapshotMode, type SnapshotSpell } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import { expectedOffenseDamage, expectedEffectDamage } from "@/domain/combat-lab/engine/ai/expectedDamage";
 import { expectedManeuverValue, expectedStatProfile } from "@/domain/combat-lab/engine/ai/policyValue";
@@ -210,6 +210,8 @@ export const valuePolicy: ActionPolicy =
   {
     return argmax(self, opponent, available, (defender, attacker, action) =>
     {
+      const window = context?.kind === "shotReaction" ? "shot" : context?.kind === "reaction" ? context.threat.window : undefined;
+      if (window && action.kind === "maneuver" && !reactionDefenseApplies(action.maneuver, window)) return -Infinity;
       if (context?.kind === "shotReaction" && action.kind === "maneuver" && action.maneuver.warrior === "suddenCover"
         && !canCoverChangeShot(defender, attacker, context.distanceST, context.shotManeuver, context.shotGrade)) return -Infinity;
       return valueScore(defender, attacker, action, context?.kind === "maneuverChoice" ? context.distanceST : undefined);

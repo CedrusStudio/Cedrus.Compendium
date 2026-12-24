@@ -167,7 +167,7 @@ export type CombatantRuntime =
   actions: (CombatAction | EndTurn)[];
   initiativeRoll: number;
   /** Fight-long penalty carried into any later established initiative. */
-  initiativePenalty?: number;
+  legacyWingSpreadPenalty?: number;
   alive: boolean;
 };
 

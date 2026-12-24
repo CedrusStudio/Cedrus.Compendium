@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { toManeuverDefinition, type ManeuverDefinition } from "../../effects/ManeuverDefinition";
+import { COMBAT_RULES_VERSION, DUEL_20_RULES_VERSION } from "../../persistence/SavedSimulation";
+import { reproduceFight } from "../../persistence/reproduceFight";
 import { createRng } from "../../rng/Rng";
 import { greedyDamagePolicy, scriptedPolicy, type ActionPolicy } from "../ai/policy";
 import { tacticalPolicy } from "../ai/tacticalPolicy";
@@ -19,7 +21,7 @@ const wingSpread: ManeuverDefinition = {
 
 describe("Mocne Rozpostarcie Skrzydeł", () =>
 {
-  it("adds resistance in the declaring round and reorders future turns using the penalized tie-breaks", () =>
+  it("adds resistance in the declaring round and changes the established initiative cumulatively", () =>
   {
     const initiative = { grade: 1, value: 0, bonus: 0, testBonus: 0 };
     const wearer = {
@@ -42,23 +44,23 @@ describe("Mocne Rozpostarcie Skrzydeł", () =>
       if (event.kind === "maneuver") declarations.push({ round, cooldown: event.cooldown, wingSpread: event.wingSpread });
     }
     expect(declarations).toEqual([
-      { round: 1, cooldown: 3, wingSpread: { resistance: 2, initiativeDelta: -1 } },
-      { round: 4, cooldown: 3, wingSpread: { resistance: 2, initiativeDelta: -1 } },
+      { round: 1, cooldown: 3, wingSpread: { resistance: 2, initiativeDelta: -1, resetsOnStandUp: true } },
+      { round: 4, cooldown: 3, wingSpread: { resistance: 2, initiativeDelta: -1, resetsOnStandUp: true } },
     ]);
     expect(events.filter(event => event.kind === "initiative").map(event => event.order)).toEqual([
       [{ id: "wearer", roll: 2 }, { id: "opponent", roll: 1 }],
-      [{ id: "opponent", roll: 1, tieBreaks: [1, 1] }, { id: "wearer", roll: 1, tieBreaks: [1, 0] }],
+      [{ id: "wearer", roll: 1, tieBreaks: [5] }, { id: "opponent", roll: 1, tieBreaks: [3] }],
       [{ id: "opponent", roll: 1 }, { id: "wearer", roll: 0 }],
     ]);
     const openingTurns = events.filter(event => event.kind === "turnStart").filter(event => event.round <= 2);
     expect(openingTurns.map(event => event.actorId)).toEqual([
-      "wearer", "opponent", "opponent", "wearer",
+      "wearer", "opponent", "wearer", "opponent",
     ]);
     const incoming = events.filter(event => event.kind === "attack").filter(event => event.targetId === "wearer");
-    expect(incoming.map(event => event.resistance)).toEqual([3, 1, 1, 1, 1]);
+    expect(incoming.map(event => event.resistance)).toEqual([3, 1, 1, 3, 1]);
   });
 
-  it("keeps both initiative penalties when standing up establishes a new result", () =>
+  it("drops the cumulative penalty when standing up and applies subsequent uses to the new result", () =>
   {
     const wearer = createRuntime(makeSnapshot("wearer"));
     wearer.initiativeRoll = 6;
@@ -69,7 +71,33 @@ describe("Mocne Rozpostarcie Skrzydeł", () =>
     const log = new CombatLogBuilder(1);
     standUp(wearer, createRng(1), log);
     expect(wearer.prone).toBe(false);
-    expect(log.build().events).toEqual([{ kind: "standUp", actorId: "wearer", initiative: 2 }]);
+    expect(log.build().events).toEqual([{ kind: "standUp", actorId: "wearer", initiative: 4 }]);
+    declareWingSpread(wearer);
+    expect(wearer.initiativeRoll).toBe(3);
+  });
+
+  it.each([
+    [DUEL_20_RULES_VERSION, 23, {}],
+    [COMBAT_RULES_VERSION, 24, { resetsOnStandUp: true }],
+  ])("replays the initiative after a shield knockdown under %s", (rulesVersion, initiative, receipt) =>
+  {
+    const shield: ManeuverDefinition = { ...wingSpread, id: "shield", name: "Atak Tarczą", warrior: "shieldAttack", grade: 2 };
+    const a = {
+      ...makeSnapshot("wearer", { maxHp: 500, maneuvers: [wingSpread], defense: makeDefense("hide", { protection: 100 }) }),
+      initiative: { grade: 4, value: 7, bonus: 3, testBonus: 10 },
+    };
+    const b = {
+      ...makeSnapshot("attacker", { maxHp: 500, offense: makeOffense("sword", 1, 1, 20), maneuvers: [shield],
+        characteristics: { strength: { grade: 1, value: 20, bonus: 0, testBonus: 0 } } }),
+      usesShield: true,
+    };
+    const configuration = { a, b, rulesVersion, count: 1, seedStart: 1, maxRounds: 3,
+      policyA: { name: "scripted", sequence: [wingSpread.name] }, policyB: { name: "scripted", sequence: [shield.name] },
+    };
+    const { events } = reproduceFight(JSON.parse(JSON.stringify(configuration)), 1);
+    const declaration = events.find(event => event.kind === "maneuver" && event.wingSpread);
+    expect(declaration?.kind === "maneuver" && declaration.wingSpread).toEqual({ resistance: 2, initiativeDelta: -1, ...receipt });
+    expect(events.filter(event => event.kind === "standUp")).toEqual([{ kind: "standUp", actorId: "wearer", initiative }]);
   });
 
   it("offers a defensive strategy protection even with no physical offense", () =>

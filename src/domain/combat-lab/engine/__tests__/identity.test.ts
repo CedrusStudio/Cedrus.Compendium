@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { makeOffense, makeSnapshot } from "./engineFixtures";
 import { basicAttackPolicy, greedyDamagePolicy } from "../ai/policy";
 import { runCombat } from "../runCombat";
+import { DUEL_20_RULES_VERSION } from "../../persistence/SavedSimulation";
+import { reproduceFight } from "../../persistence/reproduceFight";
 import { describeEvent } from "@/domain/combat-lab/replay/describeEvent";
 import { computeMeta } from "@/domain/combat-lab/analysis/meta";
 import { computeMatchupMatrix } from "@/domain/combat-lab/analysis/matchup";
@@ -11,12 +13,13 @@ import { compareScenarios, SCENARIO_PRESETS } from "@/domain/combat-lab/scenario
 import { runSimulation } from "@/domain/combat-lab/simulation/runSimulation";
 
 describe("identity and initiative in duels", () => {
-  it("rerolls a tied group with full modifiers until resolved, keeping the initial result", () => {
+  it("preserves duel-20 tie-breaks with full modifiers", () => {
     // Seed 1067 rolls 1:3, 4:6, 1:6. The first combatant adds two each time.
     const a = makeSnapshot("A", { initiativeValue: 1 });
     a.initiative.testBonus = 1;
     const b = makeSnapshot("B");
-    const log = runCombat(a, b, { seed: 1067 });
+    const configuration = { a, b, count: 1, seedStart: 1067, rulesVersion: DUEL_20_RULES_VERSION };
+    const log = reproduceFight(configuration, 1067);
     const initiative = log.events.find(e => e.kind === "initiative")!;
     expect(initiative.order).toEqual([
       { id: "B", roll: 3, tieBreaks: [6, 6] },
@@ -24,7 +27,21 @@ describe("identity and initiative in duels", () => {
     ]);
     expect(describeEvent(initiative, id => id)).toContain("6 → 6");
     expect(log.events.find(e => e.kind === "turnStart")?.actorId).toBe("B");
-    expect(runCombat(a, b, { seed: 1067 })).toEqual(log);
+    expect(reproduceFight(JSON.parse(JSON.stringify(configuration)), 1067)).toEqual(log);
+  });
+
+  it("uses unmodified k6 for both fighters until the tie is broken, preserving the established results", () => {
+    const a = makeSnapshot("A");
+    a.initiative = { grade: 4, value: 1, testBonus: 1, bonus: 0 };
+    const b = makeSnapshot("B");
+    const log = runCombat(a, b, { seed: 55, maxRounds: 1 });
+    const initiative = log.events.find(event => event.kind === "initiative")!;
+    expect(initiative).toEqual({ kind: "initiative", tieBreakDie: 6, order: [
+      { id: "B", roll: 6, tieBreaks: [5, 2] },
+      { id: "A", roll: 6, tieBreaks: [5, 1] },
+    ] });
+    expect(describeEvent(initiative, id => id)).toBe("Inicjatywa: B (6 · rozstrzygnięcie k6: 5 → 2), A (6 · rozstrzygnięcie k6: 5 → 1)");
+    expect(log.events.find(event => event.kind === "turnStart")?.actorId).toBe("B");
   });
 
   it("does not use technical IDs for ordering or future rolls on any of 400 seeds", () => {

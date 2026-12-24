@@ -2,7 +2,7 @@
 
 December 24, 2026. **Historical M2 results at `58ead59`.** The current
 [guarded review command](catalog-review.md#rehearse-from-the-verified-exports)
-builds M2.1. Use the original commit to reproduce the figures below.
+builds the [M4 revision](catalog-m4.md). Use the original commit to reproduce the figures below.
 Keep the original December 23 export, qualification, pre-M2 rehearsal and
 all earlier journals. Do not select a generation by its batch count.
 

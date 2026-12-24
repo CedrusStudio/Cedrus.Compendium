@@ -102,6 +102,24 @@ it("keeps the M3 barrier readable without repeating the global lethal damage rul
   expect(duelManeuver({ ...previous, simulatable: false }).warrior).toBeUndefined();
 });
 
+it("does not grant a new rule to the obsolete instruction to penalize a fresh initiative roll", () =>
+{
+  const rank = restoredRanks.find(r => r.rule === "wingSpread")!;
+  const obsolete = { ...original(rank), description: "Dodaj 2 do odporności do końca bieżącej rundy. Każde użycie odejmuje 1 od ustalonej Inicjatywy do końca walki, także po ponownym rzucie. Zmień kolejność od następnej rundy.", effects: [], simulatable: undefined };
+  expect(duelManeuver(obsolete).warrior).toBeUndefined();
+  expect(duelManeuver(obsolete).simulatable).toBe(false);
+  expect(duelManeuver(obsolete, false, true)).toEqual(obsolete);
+});
+
+it("keeps the previous Aegis wording and charges essence only once", () =>
+{
+  const rank = restoredRanks.find(r => r.rule === "devilAegis")!;
+  const source = original(rank);
+  const old = duelManeuver({ ...source, description: "Zapłać 10 esencji ze wspólnej puli z czarami w chwili reakcji. Dodaj 1 do Niewrażliwości tylko przeciw temu atakowi. Chybienie nie zwraca kosztu.", effects: [], simulatable: undefined });
+  expect(old).toEqual(duelManeuver(source));
+  expect(duelManeuver(old).cost.essence).toBe(10);
+});
+
 it("only offers a price comparison when the Aegis cost can be met", () =>
 {
   const rank = restoredRanks.find(r => r.rule === "devilAegis")!;

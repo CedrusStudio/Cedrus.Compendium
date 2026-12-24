@@ -7,7 +7,7 @@ The engine uses the normal [reaction and action budgets](warrior-round.md#shared
 
 ## Nieuchwytność I
 
-React once per fight to an attack that allows dodge. Add the defender's
+React once per fight, [even if this attack bypasses dodge](warrior-rulings.md#m4-defensive-reactions). Add the defender's
 current Dexterity value and its statistic bonus to their dodge capacity.
 The test-only bonus has no effect on that amount. This reaction preserves
 the points already spent from that round's dodge pool.

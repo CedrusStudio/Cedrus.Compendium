@@ -6,7 +6,7 @@ import { actionCost, availableProactiveManeuvers, availableReactiveManeuvers } f
 import { createRuntime } from "../CombatState";
 import { priorityRanks, profileRanks } from "../profileRanks";
 import { duelManeuver } from "../ruleCoverage";
-import { revisedWarriorManeuverDescription, shortOncePerFightDescription } from "../warriorManeuverDescriptions";
+import { previousShortDescription, revisedWarriorManeuverDescription, shortOncePerFightDescription } from "../warriorManeuverDescriptions";
 import { w9WarriorManeuverReviews, w10WarriorManeuverReviews, w12WarriorManeuverReviews, type WarriorManeuverReview } from "../warriorManeuvers";
 import { makeDefense, makeSnapshot } from "./engineFixtures";
 
@@ -61,7 +61,7 @@ describe("once-per-fight catalog wording", () =>
   {
     const short = shortOncePerFightDescription(rank.rule, rank.grade)!;
     const m2 = revisedWarriorManeuverDescription(rank.rule, rank.grade) ?? rank.proposal;
-    expect(short).not.toMatch(/raz na walkę/i);
+    expect(short).not.toMatch(/raz na walkę|modyfikatora testowego|premii do testu|po oszołomieniu|widmow|atak objęty|test precyzji|zasadami krytyka/i);
     expect(short.length).toBeLessThan(m2.length);
 
     const proposed = configuration(rank, short);
@@ -83,7 +83,7 @@ describe("once-per-fight catalog wording", () =>
     expect(declarations).toHaveLength(1);
     expect(declarations[0]).toMatchObject({ castTime: rank.castTime, cooldown: 0 });
 
-    for (const oldText of new Set([rank.original, rank.editorial ?? rank.proposal, rank.proposal, m2]))
+    for (const oldText of new Set([rank.original, rank.editorial ?? rank.proposal, rank.proposal, m2, previousShortDescription(rank.rule, rank.grade) ?? short]))
     {
       const earlier = configuration(rank, oldText);
       const oldManeuver = earlier.a.maneuvers[0]!;

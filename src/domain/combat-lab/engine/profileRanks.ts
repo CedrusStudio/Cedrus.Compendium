@@ -51,12 +51,12 @@ const instinctiveAttackText = (grade: number) => "Wybierz kość broni lub obra�
 
 function instinctiveChoice(grade: number): [string, string]
 {
-  const choice = "jedną kość broni lub obrażeń, także dodatkową lub widmową."
+  const outcome = "."
     + " Zamiast rzutu ustaw wynik równy randze kości" + (grade > 1 ? " + " + (grade - 1) : "")
     + ", najwyżej do maksymalnej liczby oczek. Wynik tej kości nie daje krytyka ani dubletu i nie podlega przerzutowi.";
   return [
-    "Po Niewrażliwości i przed rzutem wybierz " + choice,
-    "W jednym ataku fizycznym po Niewrażliwości i przed rzutem wybierz " + choice,
+    "Przed rzutem wybierz jedną kość broni lub obrażeń" + outcome,
+    "W jednym ataku fizycznym po Niewrażliwości i przed rzutem wybierz jedną kość broni lub obrażeń, także dodatkową lub widmową" + outcome,
   ];
 }
 
@@ -126,7 +126,8 @@ export const profileRanks: readonly WarriorManeuverReview[] = [
   ...family("longDraw", ["łuki", "dystans", "zręczność", "ofensywa"], [6], () => [
     "Dodaje obrażenia równe połowie zręczności do obrażeń.",
     "Dodaj obrażenia równe połowie zręczności do obrażeń.",
-    ...shot(`dodaj do obrażeń połowę Zręczności z premią, bez modyfikatora testowego. Zaokrąglij w dół bez minimum.`, "hit"),
+    "Po trafieniu strzałem dodaj do obrażeń połowę Zręczności zaokrągloną w dół.",
+    "W tym jednym fizycznym strzale po trafieniu dodaj do obrażeń połowę Zręczności z premią, bez modyfikatora testowego. Zaokrąglij w dół bez minimum.",
   ], () => precision(5)),
   ...family("piercingShot", ["kusze", "łuki", "dystans", "ofensywa"], [5, 5, 5], g => [
     `Dodajesz 1 dmg za każdy oczko przewagi w teście ataku dystansowego (max +${3 * g}).`,
@@ -146,6 +147,7 @@ export const profileRanks: readonly WarriorManeuverReview[] = [
   ...family("pressureBlow", ["ofensywa", "wytrwałość"], [6], () => [
     "Dodaje obrażenia równe Wytrwałości, ale odejmuje połowę tej redukcji (zaokrąglone w górę).",
     "Dodaj obrażenia równe Wytrwałości, ale odejmuje połowę tej redukcji (zaokrąglone w górę).",
+    "Dodaj Wytrwałość do obrażeń ciosu wręcz. Od deklaracji do końca rundy zmniejsz własną łączną redukcję o połowę Wytrwałości zaokrągloną w górę, nawet przy chybieniu.",
     "Dodaj Wytrwałość z premią bez modyfikatora testowego do obrażeń jednego ciosu wręcz. Od deklaracji do końca rundy odejmij połowę tej kwoty zaokrągloną w górę od własnej łącznej redukcji, nawet przy chybieniu.",
   ], () => [{ kind: "ranked", group: "maneuvers", targetKey: "Odwet", value: 3 }]),
   ...family("professionalStrike", ["walka-wręcz", "ofensywa"], [4, 4, 4], g => [

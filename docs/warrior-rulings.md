@@ -7,6 +7,34 @@ changes, update its chapter, the relevant row here, its example and its test
 in the same change. A different simulation result also needs a replay decision.
 Keep the original catalog description and any proposal separately reviewable.
 
+## M4 initiative
+
+For new `duel-21` fights, the [Initiative test](../public/data/rulebook/cechy-i-umiejetnosci.json)
+still uses the card die and full test modifier. Resolve a tie with identical
+unmodified k6 rolls. Repeat only ties. Even a k8 profile facing a k6 profile
+has an equal chance in this tie-break. Keep the two established results.
+
+Mocne Rozpostarcie Skrzydeł I reduces the established result by one per
+use. After two uses a 9 becomes 7. A new result of 9 on standing replaces
+the 7 and starts the next round at 9. The resistance bonus still expires
+at round end. See the [combat chapter](../public/data/rulebook/system-walki.json)
+and [regression cases](../src/domain/combat-lab/engine/__tests__/wingSpread.test.ts).
+Archived fights up to `duel-20` retain the former tie-break. The
+`duel-20` Wing Spread penalty carries into subsequent rolls only on this
+historical path.
+
+## M4 defensive reactions
+
+From `duel-21`, Nieuchwytność, Tajna Garda, Siłowa Parada and Szczwany
+Ruch may be declared even when the attack skips the affected defense.
+The action and use are spent. The attack still skips the layer. The bonus
+survives for later eligible hits until normal expiry. For example, a shot
+cannot consume the extra dodge from Nieuchwytność. A subsequent melee hit
+can. Keep positive Strength and Fortel requirements. This ruling leaves
+Garda, Garda Pięściarza and Nagła Zasłona under their own triggers.
+Archived duels retain their previous options. See the [combat chapter](../public/data/rulebook/system-walki.json)
+and [reaction gate](../src/domain/combat-lab/engine/actionEconomy.ts).
+
 ## M2 action corrections
 
 Błyskawiczny Chwyt Za Nadgarstki I and Błyskawiczna Dźwignia I each spend
@@ -21,10 +49,10 @@ maneuvers remains outside this correction.
 ## M1 and the four affected ranks
 
 The [M1 review](catalog-m1.md) covers a single physical strike with both
-weapons, cumulative initiative on a new roll, the order and expiry of
+weapons, the historical initiative penalty, the order and expiry of
 temporary points and the declaration cost of a one-attack defense. See the
 [combat chapter](../public/data/rulebook/system-walki.json) for examples.
-A fresh duel uses these rules. Archived fights keep their recorded effects.
+Fresh duels use the [M4 correction](#m4-initiative). Archived fights keep their recorded effects.
 
 ## Priority review
 
@@ -124,7 +152,7 @@ through `duel-10` cannot contain W12 markers.
 | Ustawiczne Ciosy | Both fighters must fight unarmed. One extra point per blow against that target for 2, 3 or 4 rounds including the successful contest's round. |
 | Finta and Podstępne Kopnięcie | The defender chooses fencing or artifice before each roll. A win adds the positive margin for Finta or 2 for the kick. The physical immediate kick accompanies the attacker's own melee blow and can share it with Finta. |
 | Rozpłatanie | Take the floor of 10% of the complete melee blow including criticals before defense. |
-| Szczwany Ruch | Positive Fortel including the ordinary bonus, excluding the test bonus. Add to remaining general reduction through round end, starting with this eligible hit, including a shot. |
+| Szczwany Ruch | Positive Fortel including the ordinary bonus, excluding the test bonus. Add to remaining general reduction through round end, available immediately on eligible hits, including shots. |
 | Aiming | Physical shots only. Pewny Strzał trades one Precision die grade above k2 for +1 on the test. Stabilny Strzał rounds the average of two complete tests up. Resolve one hit and one damage roll. |
 
 ## W13 decisions

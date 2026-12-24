@@ -17,6 +17,12 @@ cover the attached attack and all weapon dice for weapon rank and critical
 modifiers. Keep narrower conditions such as a shot, an unarmed strike,
 a chosen die, a different duration or an extra damage die.
 
+The [M4 review](catalog-m4.md) keeps general rules about test modifiers,
+available dice, critical bonuses, bypassed defenses and initiative order
+in the handbook. Keep the actual restriction when a maneuver excludes
+phantom dice, uses a base statistic, or requires a specific defense.
+Distinguish a required trigger from a layer the incoming attack ignores.
+
 | Term | Editorial meaning |
 | --- | --- |
 | `obrażenia` | Use `zadaje obrażenia` for an explicitly separate damage instance and `obrażenia +N` or `obrażenia −N` for a modifier. Retain the stated damage category, attack, die or opponent. Flag unclear cases for review. |

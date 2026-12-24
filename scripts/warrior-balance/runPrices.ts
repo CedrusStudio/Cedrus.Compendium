@@ -4,7 +4,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import { revision } from "./revision";
 import { parseArgs } from "node:util";
 import { runBatch } from "./priceBatch";
-import { COMBAT_RULES_VERSION } from "@/domain/combat-lab/persistence/SavedSimulation";
+import { DUEL_20_RULES_VERSION } from "@/domain/combat-lab/persistence/SavedSimulation";
 import { loadPlugins } from "@/domain/combat-lab/plugins/loadPlugins";
 import { inspectExport } from "../warrior-review/audit";
 import { assign, guardChecks, panel } from "./panel";
@@ -23,8 +23,8 @@ async function main()
   const commit = revision();
   const { hashes } = inspectExport(source, commit).evidence;
   const digest = createHash("sha256").update(JSON.stringify(Object.keys(hashes).sort().map(key => [key, hashes[key]]))).digest("hex");
-  if (digest !== "e5614435400a99a2773a684ab4f1b67fd3b8f7eda3c226b9ce6e3455a876f2ef" ||
-    COMBAT_RULES_VERSION !== "duel-20") throw new Error("The W18 reference export or rules do not match.");
+  if (digest !== "e5614435400a99a2773a684ab4f1b67fd3b8f7eda3c226b9ce6e3455a876f2ef")
+    throw new Error("The W18 reference export does not match.");
   loadPlugins();
   const profiles = loadBalanceProfiles(source, hashes);
   const assignments = assign(profiles);
@@ -38,7 +38,7 @@ async function main()
   mkdirSync(out, { mode: 0o700 });
   const save = (name: string, value: unknown) =>
     writeFileSync(join(out, name + ".json"), JSON.stringify(value) + "\n", { flag: "wx", mode: 0o600 });
-  save("inputs", { commit, node: process.version, rules: COMBAT_RULES_VERSION, hashes, panel, profiles, assignments });
+  save("inputs", { commit, node: process.version, rules: DUEL_20_RULES_VERSION, hashes, panel, profiles, assignments });
   console.log("Prepared W17 profiles and 15 confirmation cases.");
   const confirmed = await runBatch(profiles, first);
   save("shortlist", confirmed);
