@@ -18,11 +18,13 @@ export type CatalogDescriptionWarning =
   | "price-repeat"
   | "price-conflict";
 
-const header = /\((pełnorundowa|standardowa|(?:nad)?natychmiastowa)(?:, odnowienie (\d+))?(?:, \d+ esencji)?\)/iu;
-const metadata = /(?:odnowieni|raz na (?:całą )?walk|raz na \d+ rund|(?:nad|ponad)?natychmiastow[ay]|pełnorundow[ay]|akcj\p{L}* standardow[ay]|cena[: ]+\d)/iu;
-const standaloneAction = /^(?:(?:rodzaj akcji|akcja)\s*:\s*|akcja\s+|(?:to|jest) akcj[ąa]\s+)?(pełnorundow|standardow|(?:nad|ponad)?natychmiastow)[aą]$/iu;
-const ownAction = /^(?:ten manewr|to zaklęcie) (?:to|jest) akcj[ąa] (pełnorundow|standardow|(?:nad|ponad)?natychmiastow)[aą]$/iu;
-const actionWithTrigger = /^akcja (pełnorundow|standardow|(?:nad|ponad)?natychmiastow)a po (?:wygranym |przegranym )?teście(?!\p{L})/iu;
+const actionStem = "(?:pełnorundow|całorundow|standardow|(?:nad|ponad)?natychmiastow)";
+const header = new RegExp(String.raw`\((${actionStem}a)(?:, odnowienie (\d+))?(?:, \d+ esencji)?\)`, "iu");
+const metadata = /(?:odnowieni|raz na (?:całą )?walk|raz na \d+ rund|(?:nad|ponad)?natychmiastow[aąy]|(?:pełno|cało)rundow[aąy]|akcj\p{L}* standardow[aąy]|cena[: ]+\d)/iu;
+const standaloneAction = new RegExp(String.raw`^(?:(?:rodzaj akcji|akcja)\s*:\s*|akcja\s+|(?:to|jest) akcj[ąa]\s+)?(${actionStem})[aą]$`, "iu");
+const ownAction = new RegExp(`^(?:ten manewr|to zaklęcie) (?:to|jest) akcj[ąa] (${actionStem})[aą]$`, "iu");
+const ownActionAs = new RegExp(String.raw`^(?:gdy [^,]+, )?(?:(?:możesz|można) wykonać|wykonaj) ten manewr jako akcję (${actionStem})ą(?!\p{L})`, "iu");
+const actionWithTrigger = new RegExp(String.raw`^akcja (${actionStem})a po (?:wygranym |przegranym )?teście(?!\p{L})`, "iu");
 const standaloneOnce = /^(?:tylko |maksymalnie )?raz na (?:całą )?walkę$/iu;
 const ownOnce = /^(?:(?:tylko )?raz na (?:całą )?walkę\s+)?(?:możesz|można) (?:wykonać|użyć|rzucić) (?:ten manewr|tego manewru|to zaklęcie|tego zaklęcia)(?!\p{L})/iu;
 const oncePrefix = /^(?:tylko )?raz na (?:całą )?walkę /iu;
@@ -51,8 +53,9 @@ export function hasCatalogMetadataReference(text: string): boolean
 
 function castTimeFromStem(stem: string): CastTime | undefined
 {
-  const lower = stem.toLowerCase();
-  const normalized = lower === "ponadnatychmiastow" ? "nadnatychmiastow" : lower;
+  const normalized = stem.toLowerCase()
+    .replace(/^całorundow$/u, "pełnorundow")
+    .replace(/^ponadnatychmiastow$/u, "nadnatychmiastow");
   return allowedCastTimes.find(value => value.toLowerCase() === normalized + "a");
 }
 
@@ -100,7 +103,8 @@ export function findCatalogDescriptionWarnings(fields: CatalogDescriptionFields)
   for (const part of statements)
   {
     const statement = part.trim();
-    const action = statement.match(standaloneAction) ?? statement.match(ownAction) ?? statement.match(actionWithTrigger);
+    const action = statement.match(standaloneAction) ?? statement.match(ownAction) ?? statement.match(ownActionAs)
+      ?? statement.match(actionWithTrigger);
     if (action) checkAction(action[1]);
 
     const statedCooldown = statement.match(/^odnowienie[: ]+(\d+)(?: rund(?:y|ę|a)?)?$/iu)

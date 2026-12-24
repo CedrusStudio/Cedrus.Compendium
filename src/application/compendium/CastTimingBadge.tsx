@@ -7,8 +7,9 @@ export function CastTimingBadge({ castTime, cooldown }: Pick<Castable, "castTime
 {
   const label = castTimingLabel({ castTime, cooldown });
   return (
-    <Badge variant={getBadgeVariant(castTime)} className="h-9 w-10 p-2 rounded-r-md"
+    <Badge variant={getBadgeVariant(castTime)} className="min-h-9 px-2"
       role="img" aria-label={label} title={label}>
+      <span>{castTime}</span>
       {cooldownIcon()}
       <span>{cooldown || battleIcon("scale-90")}</span>
     </Badge>

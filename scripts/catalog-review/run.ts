@@ -176,10 +176,10 @@ function run()
   const wave = reviewDescriptions(original.data, local.data, profileRanks);
   const priorities = reviewDescriptions(original.data, local.data, priorityRanks);
   const older = [...w9WarriorManeuverReviews, ...w10WarriorManeuverReviews, ...w12WarriorManeuverReviews]
-    .filter(rank => shortOncePerFightDescription(rank.rule, rank.grade));
+    .filter(rank => rank.rule === "tailTuck" || shortOncePerFightDescription(rank.rule, rank.grade));
   const descriptions = [...wave, ...priorities, ...reviewDescriptions(original.data, local.data, older)];
   const shortened = descriptions.filter(row => shortOncePerFightDescription(row.marker, row.grade));
-  if (older.length !== 11 || shortened.length !== 15) throw new Error("Once-per-fight inventory changed.");
+  if (older.length !== 14 || shortened.length !== 15) throw new Error("Once-per-fight inventory changed.");
   const triage = triageRemaining(local.data.get("Character")!, prior.decisions,
     new Set(wave.map(row => row.id)), new Set(priorities.map(row => row.id)));
   if (triage.warriors !== 54 || triage.summary.ranks !== 66 || triage.summary.families !== 46 ||
@@ -199,8 +199,8 @@ function run()
   const rulesHash = saveJson(join(out, "duel-rules.json"), rules);
   const timingHash = saveJson(join(out, "timing.json"), timings);
   const candidate = auditDescriptions(result.full);
-  if (candidate.some(report => report.headers || report.once))
-    throw new Error("Review generated headers and repeated one-use limits before completing this candidate.");
+  if (candidate.some(report => report.headers || report.once || report.conflicts || report.repeats))
+    throw new Error("Review repeated or conflicting metadata before completing this candidate.");
   const auditHash = saveJson(join(out, "description-audit.json"), {
     original: auditDescriptions(original.data), candidate,
   });

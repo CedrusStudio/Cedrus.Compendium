@@ -80,9 +80,11 @@ export type CombatOptions =
   legacyInitiative?: boolean;
   /** Through duel-20, some reactions required their defense layer on the triggering hit. */
   legacyReactionWindows?: boolean;
+  /** Through duel-21, the value policy estimated Aegis from the default offense. */
+  legacySpellEstimate?: boolean;
 };
 
-type TurnRules = { distanceST: number; legacyDuel: boolean; legacyManeuverInterruptions: boolean; legacyInitiative: boolean; legacyReactionWindows: boolean };
+type TurnRules = { distanceST: number; legacyDuel: boolean; legacyManeuverInterruptions: boolean; legacyInitiative: boolean; legacyReactionWindows: boolean; legacySpellEstimate: boolean };
 
 export function runCombat(
   snapshotA: CombatantSnapshot,
@@ -96,6 +98,7 @@ export function runCombat(
     distanceST: options.distanceST ?? DISTANCE_ST.normalny,
     legacyInitiative: !!options.legacyInitiative,
     legacyReactionWindows: !!options.legacyReactionWindows,
+    legacySpellEstimate: !!options.legacySpellEstimate,
     legacyDuel: !!options.legacyDuel,
     legacyManeuverInterruptions: !!options.legacyDuel || !!options.legacyManeuverInterruptions,
   };
@@ -549,7 +552,7 @@ function reactToAttack(
   log: CombatLogBuilder,
   window: ReactionWindow,
   declaration: Declaration,
-  { distanceST, legacyReactionWindows }: TurnRules,
+  { distanceST, legacyReactionWindows, legacySpellEstimate }: TurnRules,
   unarmed = false,
   shotManeuver?: ShotManeuver,
 ): boolean
@@ -568,12 +571,15 @@ function reactToAttack(
       break;
     }
     const bypassesReaction = reactive.some(action => action.kind === "maneuver" && !reactionDefenseApplies(action.maneuver, window));
-    const threat = policy.decide || bypassesReaction ? declaredThreat(attacker, defender, window, declaration, distanceST) : undefined;
+    const spell = declaration.kind === "attack" && declaration.action.kind === "spell" ? declaration.action.spell : undefined;
+    const aegisAvailable = reactive.some(action => action.kind === "maneuver" && action.maneuver.warrior === "devilAegis");
+    const scoreDeclaredSpell = !legacySpellEstimate && !!spell && aegisAvailable;
+    const threat = policy.decide || bypassesReaction || scoreDeclaredSpell
+      ? declaredThreat(attacker, defender, window, declaration, distanceST) : undefined;
     const shotGrade = shotManeuver && declaration.kind === "attack" ? declaration.supplement?.grade : undefined;
-    // Keep the older estimates for fights without either restored defense.
-    const magicAttack = threat && window === "blokowane" && declaration.kind === "attack" && (aegisActive ||
-      reactive.some(a => a.kind === "maneuver" && (a.maneuver.warrior === "devilAegis" || a.maneuver.warrior === "vampireBarrier")))
-      ? { distanceST, ...(declaration.action.kind === "spell" && { spell: declaration.action.spell }) } : undefined;
+    const magicAttack = threat && window === "blokowane" && declaration.kind === "attack" && (aegisActive || aegisAvailable ||
+      reactive.some(action => action.kind === "maneuver" && action.maneuver.warrior === "vampireBarrier"))
+      ? { distanceST, ...(spell && { spell }), ...(scoreDeclaredSpell && { scoreDeclaredSpell }) } : undefined;
     const pendingDefense = aegisActive ? { aegisActive } : {};
     const choice = policy.chooseAction(defender, attacker, [{ kind: "pass" }, ...reactive],
       window === "shot" ? { kind: "shotReaction", distanceST, shotManeuver, ...(shotGrade && { shotGrade }), ...(threat && { threat }), ...pendingDefense }

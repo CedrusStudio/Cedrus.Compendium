@@ -23,6 +23,25 @@ describe("catalog description metadata", () => {
     expect(findCatalogDescriptionWarnings({ ...fields, description: trailing })).toEqual(["action-repeat"]);
   });
 
+  it("recognizes Całorundowa as the full-round action in standalone prose and a copied header", () => {
+    const description = "Akcja Całorundowa. Atak dystansowy +5, w zasięgu 15 kroków.";
+    expect(findCatalogDescriptionWarnings({ ...fields, castTime: "Standardowa", description })).toEqual(["action-conflict"]);
+    expect(findCatalogDescriptionWarnings({ ...fields, castTime: "Pełnorundowa", description })).toEqual(["action-repeat"]);
+    const copied = "Próba lodu II (Całorundowa, odnowienie 3). Działa do końca rundy.";
+    expect(hasCatalogDescriptionHeader(copied)).toBe(true);
+    expect(hasCatalogMetadataReference(description)).toBe(true);
+    expect(findCatalogDescriptionWarnings({ ...fields, castTime: "Pełnorundowa", description: copied })).toEqual([
+      "copied-header", "action-repeat", "cooldown-conflict",
+    ]);
+  });
+
+  it("finds the action stated for this maneuver inside an activation sentence", () => {
+    const description = "Gdy używasz tarczy, możesz wykonać ten manewr jako akcję standardową razem ze zwykłym atakiem.";
+    expect(findCatalogDescriptionWarnings({ ...fields, castTime: "Standardowa", description })).toEqual(["action-repeat"]);
+    expect(findCatalogDescriptionWarnings({ ...fields, description })).toEqual(["action-conflict"]);
+    expect(hasCatalogMetadataReference(description)).toBe(true);
+  });
+
   it("recognizes an inline self-reaction limit without confusing it with effect duration", () => {
     const description = "Gdy używasz tarczy, raz na walkę możesz zareagować na atak. Premia trwa do końca rundy.";
     expect(findCatalogDescriptionWarnings({ ...fields, cooldown: 0, description })).toEqual(["cooldown-repeat"]);
@@ -46,7 +65,11 @@ describe("catalog description metadata", () => {
   it.each([
     "Skróć odnowienie Uniku o 4 rundy.",
     "Raz na walkę możesz wykonać Gardę za akcję standardową.",
+    "Gdy używasz tarczy, możesz wykonać Próbę lodu III jako akcję standardową.",
+    "Możesz wykonać ten manewr w randze III jako akcję standardową.",
+    "Po użyciu tego manewru możesz wykonać Gardę II jako akcję całorundową.",
     "Po akcji standardowej przeciwnika zyskaj 2 punkty do końca rundy.",
+    "Próba lodu III (Całorundowa, odnowienie 3) pozostaje dostępna.",
     "Wampiryczna bariera (Natychmiastowa) działa do końca rundy.",
     "Cena 4 + połowa Mocy, zaokrąglona w dół.",
     "Cena 6+3*|cecha|.",

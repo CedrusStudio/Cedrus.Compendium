@@ -22,7 +22,7 @@ export const reviewedContentSchema = z.strictObject({
 export type ReviewedContent = z.infer<typeof reviewedContentSchema>;
 
 const proposalSchema = z.strictObject({
-  castTime: z.enum(["Natychmiastowa", "Nadnatychmiastowa"]).optional(),
+  castTime: z.enum(["Nadnatychmiastowa", "Pełnorundowa"]).optional(),
   description: z.string().min(1).max(1000).optional(),
   effects: z.json().optional(),
   simulatable: z.boolean().nullable().optional(),
@@ -176,8 +176,10 @@ export function prepareDataChangeSet(input: unknown): PreparedChangeSet
     }
     else if (row.changeKind === "timing")
     {
-      if (row.reviewState !== "ready" || row.context.castTime !== "Natychmiastowa")
-        block("Timing correction requires ready state and the original action.");
+      const manual = patch.castTime === "Pełnorundowa";
+      if (row.reviewState !== (manual ? "unsupported" : "ready") ||
+          row.context.castTime !== (manual ? "Standardowa" : "Natychmiastowa"))
+        block("Timing correction requires the reviewed status and original action.");
     }
     else if (row.changeKind === "duel-rule")
     {

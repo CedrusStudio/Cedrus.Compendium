@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DamageType, Effect } from "../../effects/Effect";
 import type { ManeuverDefinition } from "../../effects/ManeuverDefinition";
-import type { ActionPolicy } from "../ai/policy";
+import { valuePolicy, type ActionPolicy } from "../ai/policy";
 import { tacticalPolicy } from "../ai/tacticalPolicy";
 import type { SnapshotSpell } from "../CombatantSnapshot";
 import { runCombat } from "../runCombat";
@@ -166,6 +166,29 @@ describe("Diabelska Egida I", () => {
     }
     expect(fight(0).find(event => event.kind === "reaction")).toMatchObject({ devilAegis: { remainingEssence: 0 } });
     expect(fight(100).some(event => event.kind === "reaction")).toBe(false);
+  });
+
+  it("values the declared spell for Egida and retains the base-offense estimate for legacy fights", () => {
+    const attacker = { ...makeSnapshot("source", {
+      initiativeValue: 20, precisionValue: 20, attackKind: "rangedMagic", offense: fixedOffense(0),
+    }), startingResources: { essence: 10 }, spells: [spell] };
+    const defender = { ...makeSnapshot("target", { maxHp: 100, maneuvers: [devilAegis] }), startingResources: { essence: 10 } };
+    const options = { seed: 7, policyA: preferSpell, policyB: valuePolicy, maxRounds: 1 };
+
+    const { events } = runCombat(attacker, defender, options);
+    expect(events.find(event => event.kind === "reaction")).toMatchObject({
+      devilAegis: { immunity: 1, costEssence: 10, remainingEssence: 0 },
+    });
+    expect(events.find(event => event.kind === "spellCast")).toMatchObject({ hit: true, immunityRemoved: 1 });
+
+    const legacy = runCombat(attacker, defender, { ...options, legacySpellEstimate: true });
+    expect(legacy.events.some(event => event.kind === "reaction")).toBe(false);
+    expect(legacy.events.find(event => event.kind === "spellCast")).toMatchObject({ hit: true, immunityRemoved: 0 });
+
+    const unreachable = { ...defender, reflex: { ...defender.reflex, value: 100 } };
+    const miss = runCombat(attacker, unreachable, options);
+    expect(miss.events.some(event => event.kind === "reaction")).toBe(false);
+    expect(miss.events.find(event => event.kind === "spellCast")).toMatchObject({ hit: false });
   });
 
   it("forecasts follow-ups using essence left after the declared spell", () => {

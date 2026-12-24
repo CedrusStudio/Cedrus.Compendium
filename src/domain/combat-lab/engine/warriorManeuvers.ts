@@ -162,7 +162,9 @@ export const w10WarriorManeuverReviews: readonly StructuredWarriorManeuverReview
   ...[2, 3, 4].map((block, index): StructuredWarriorManeuverReview => ({
     name: "Podkulenie Ogona", grade: index + 1, castTime: "Standardowa", cooldown: 5, rule: "tailTuck",
     original: `Dodaje ${block} redukcji z tarczy.`,
-    proposal: "Gdy używasz tarczy, możesz wykonać ten manewr jako akcję standardową razem ze zwykłym atakiem."
+    previousProposal: "Gdy używasz tarczy, możesz wykonać ten manewr jako akcję standardową razem ze zwykłym atakiem."
+      + ` Do końca rundy dodaj +${block} do bloku tarczy. Premia sumuje się z Nagłą Zasłoną.`,
+    proposal: "Gdy używasz tarczy, możesz połączyć ten manewr ze zwykłym atakiem."
       + ` Do końca rundy dodaj +${block} do bloku tarczy. Premia sumuje się z Nagłą Zasłoną.`,
     structuredRequirements: [shieldGrade(block)],
   })),

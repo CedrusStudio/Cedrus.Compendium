@@ -5,7 +5,7 @@ import { selectDefaultDefense, selectDefaultOffense } from "../../engine/Combata
 import { createRoundDefense } from "../../engine/damage";
 import { resolveAttack } from "../../engine/resolveAttack";
 import { resolveRangedAttack } from "../../engine/resolveRangedAttack";
-import { comparisonManeuvers, buildVariants } from "./variants";
+import { comparisonManeuvers, canCompareManeuverPair, buildVariants } from "./variants";
 
 function strike(id: string, price: number): ManeuverDefinition
 {
@@ -125,6 +125,33 @@ describe("designer snapshot variants", () =>
     ] });
     expect(comparisonManeuvers(original).map(m => m.id)).toEqual(["standard", "revenge"]);
     expect(comparisonManeuvers({ ...original, attackKind: "rangedPhysical" }).map(m => m.id)).toEqual(["revenge"]);
+  });
+
+  it("requires a fresh Aegis variant to keep an essence source and preserves the archived pairing", () =>
+  {
+    const aegis: ManeuverDefinition = {
+      ...strike("aegis", 2), name: "Diabelska Egida", warrior: "devilAegis", effects: [],
+      castTime: "Natychmiastowa", cost: { castTime: "Natychmiastowa", essence: 10 },
+    };
+    const grant: ManeuverDefinition = {
+      ...strike("grant", 2), effects: [{ type: "resource", resource: "essence", delta: 10 }],
+    };
+    const other = strike("other", 2);
+    const original = makeSnapshot("A", { maneuvers: [aegis, grant, other] });
+    const paired = { kind: "maneuvers", firstId: aegis.id, secondId: grant.id } as const;
+
+    expect(comparisonManeuvers(original)).toEqual([aegis, grant, other]);
+    expect(canCompareManeuverPair(original, aegis, grant)).toBe(false);
+    expect(canCompareManeuverPair(original, grant, aegis)).toBe(false);
+    expect(() => buildVariants(original, paired)).toThrow("wymaga źródła esencji");
+    expect(() => buildVariants(original, { ...paired, firstId: grant.id, secondId: aegis.id }))
+      .toThrow("wymaga źródła esencji");
+    expect(buildVariants(original, paired, true)[0].maneuvers).toEqual([aegis, other]);
+    expect(buildVariants(original, { ...paired, secondId: other.id })[0].maneuvers).toEqual([aegis, grant]);
+
+    const funded = { ...original, startingResources: { essence: 10 } };
+    expect(canCompareManeuverPair(funded, aegis, grant)).toBe(true);
+    expect(buildVariants(funded, paired)[0].maneuvers).toEqual([aegis, other]);
   });
 
   it("retains the rest of the loadout and isolates each equal-price choice", () =>

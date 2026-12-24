@@ -1,7 +1,7 @@
 import { applyJournal, sameCatalog, type CatalogData, type JournalRow } from "./guardedPlan";
 
 /** Only collection order is incidental. Array order, including character assignments, is significant. */
-function ordered(data: CatalogData): CatalogData
+export function orderByRecordId(data: CatalogData): CatalogData
 {
   const sorted: CatalogData = new Map();
   for (const [model, rows] of data)
@@ -19,14 +19,14 @@ export function verifyCandidateCopies(
   baseline: CatalogData, applied: CatalogData, rollback: CatalogData, restored: CatalogData, journal: JournalRow[],
 )
 {
-  const initial = ordered(baseline);
+  const initial = orderByRecordId(baseline);
   const expected = structuredClone(initial);
   applyJournal(expected, journal, "forward");
-  sameCatalog(ordered(applied), expected);
+  sameCatalog(orderByRecordId(applied), expected);
   applyJournal(expected, journal, "backward");
   sameCatalog(expected, initial);
-  sameCatalog(ordered(rollback), initial);
-  sameCatalog(ordered(restored), initial);
+  sameCatalog(orderByRecordId(rollback), initial);
+  sameCatalog(orderByRecordId(restored), initial);
   return {
     collections: initial.size, records: [...initial.values()].reduce((sum, rows) => sum + rows.length, 0),
     changes: journal.length, applied: true, rollback: true, restored: true,

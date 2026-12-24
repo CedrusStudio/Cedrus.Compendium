@@ -9,7 +9,7 @@ import { makeOffense, makeSnapshot } from "../../engine/__tests__/engineFixtures
 import { restoredRanks } from "../../engine/restoredManeuvers";
 import { duelManeuver } from "../../engine/ruleCoverage";
 import { toManeuverDefinition } from "../../effects/ManeuverDefinition";
-import { COMBAT_RULES_VERSION, DUEL_20_RULES_VERSION, DUEL_19_RULES_VERSION } from "../../persistence/SavedSimulation";
+import { COMBAT_RULES_VERSION, DUEL_21_RULES_VERSION, DUEL_20_RULES_VERSION, DUEL_19_RULES_VERSION } from "../../persistence/SavedSimulation";
 
 const [subject, opponent, replacement] = designerExamples();
 const [first, second] = subject.maneuvers;
@@ -140,7 +140,7 @@ describe("paired design studies", () =>
     expect(declaration?.kind === "maneuver" && declaration.wingSpread).toEqual({ resistance: 2, initiativeDelta: -1 });
   });
 
-  it.each(["duel-13", "duel-14", "duel-15", "duel-16", "duel-17", "duel-18", "duel-19", DUEL_20_RULES_VERSION, COMBAT_RULES_VERSION])("keeps %s receipts frozen and accepts the nested amount of a healing effect", version =>
+  it.each(["duel-13", "duel-14", "duel-15", "duel-16", "duel-17", "duel-18", "duel-19", DUEL_20_RULES_VERSION, DUEL_21_RULES_VERSION, COMBAT_RULES_VERSION])("keeps %s receipts frozen and accepts the nested amount of a healing effect", version =>
   {
     const healer = structuredClone(subject);
     healer.maneuvers[0].effects = [{ type: "heal", amount: { amount: 1, grade: 3, bonus: 2 } }];

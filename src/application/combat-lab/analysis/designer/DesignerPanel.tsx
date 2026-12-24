@@ -9,7 +9,7 @@ import { CombatantPreflight } from "../../builder/CombatantPreflight";
 import type { CombatantProfileReview } from "../../builder/combatantProfileReview";
 import { PolicySelect } from "../../builder/PolicySelect";
 import { designerExamples } from "@/domain/combat-lab/analysis/designer/examples";
-import { comparisonManeuvers, type VariantChange } from "@/domain/combat-lab/analysis/designer/variants";
+import { canCompareManeuverPair, comparisonManeuvers, type VariantChange } from "@/domain/combat-lab/analysis/designer/variants";
 import { MAX_DESIGNER_PAIRS, MAX_DESIGNER_ROUNDS, MAX_DESIGNER_SEED } from "@/domain/combat-lab/analysis/designer/pairedComparison";
 import { prepareStudy, studyQuestions, type DesignerInput } from "@/domain/combat-lab/analysis/designer/study";
 import type { CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
@@ -53,9 +53,9 @@ export function DesignerPanel({ roster, onBack }: { roster?: DesignerRoster; onB
   const alternatives = rest.filter(entry => entry !== opponent);
   const replacement = alternatives.find(entry => entry.id === changes.replacementId) ?? alternatives[0];
   const moves = kind === "maneuvers" ? comparisonManeuvers(subject) : [];
-  const eligible = moves.filter(m => moves.some(other => other !== m && m.price === other.price));
+  const eligible = moves.filter(m => moves.some(other => canCompareManeuverPair(subject, m, other)));
   const first = eligible.find(m => m.id === changes.firstId) ?? eligible[0];
-  const samePrice = eligible.filter(m => m !== first && m.price === first.price);
+  const samePrice = first ? eligible.filter(m => canCompareManeuverPair(subject, first, m)) : [];
   const second = samePrice.find(m => m.id === changes.secondId) ?? samePrice[0];
 
   function readForm()

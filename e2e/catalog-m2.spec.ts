@@ -19,7 +19,8 @@ for (const stage of ['legacy', 'candidate', 'manual']) {
     await page.goto('/compendium/maneuvers');
     const badge = page.getByRole('img', { name: 'Natychmiastowa · odnowienie 4', exact: true });
     await expect(badge).toBeVisible();
-    await expect(badge).toHaveText('4');
+    await expect(badge).toHaveText('Natychmiastowa4');
+    await expect(badge.getByText('Natychmiastowa', { exact: true })).toBeVisible();
     await expect(page.getByText(rank.name, { exact: false })).toHaveCount(1);
     await expect(page.getByText(maneuver.description, { exact: true })).toBeVisible();
     await expect(page.locator('body')).not.toContainText('odnowienie 4');

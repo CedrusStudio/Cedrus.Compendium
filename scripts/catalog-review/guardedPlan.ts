@@ -2,7 +2,7 @@ import {
   canonicalJson, contentCollections, contentHash, dataChangeSetSchema, DATA_CHANGE_BATCH_LIMIT,
   DataChangeBlockedError, prepareDataChangeSet, reviewSnapshot, type DataChangeRow, type DataChangeSet,
 } from "@/domain/data-quality/dataChangeSet";
-import { timingCorrections } from "@/domain/data-quality/timingChange";
+import { fullRoundCorrections, timingCorrections } from "@/domain/data-quality/timingChange";
 import { duelRuleInputs, duelRulePatch } from "@/domain/data-quality/duelRuleChange";
 import { restoredRanks } from "@/domain/combat-lab/engine/restoredManeuvers";
 import { duelManeuver } from "@/domain/combat-lab/engine/ruleCoverage";
@@ -232,7 +232,7 @@ export function reviewTiming(original: CatalogData, qualified: CatalogData)
     qualified: "c7f7dcacbbe54e13dda4df16248d56ecc11d1399c2dd65be0484a5df01517070",
     description: "Dodaj 1hp tarczy/3esencji maks. 9.",
   };
-  return [...timingCorrections, repeat].map(item => {
+  return [...timingCorrections, ...fullRoundCorrections, repeat].map(item => {
     const { grade } = item;
     const matches = (row: RecordData) => row.name === item.name && row.grade === grade;
     const source = original.get("Maneuver")?.filter(matches) ?? [];
@@ -244,13 +244,16 @@ export function reviewTiming(original: CatalogData, qualified: CatalogData)
     const prior = reviewSnapshot(held[0]);
     if (start.hash !== item.original || prior.hash !== item.qualified || !equal(start.context, prior.context))
       throw new Error("Timing review no longer matches both snapshots.");
-    const patch = "castTime" in item ? { description: item.description, castTime: item.castTime }
-      : { description: item.description };
+    const patch = {
+      description: item.description,
+      ...("castTime" in item && { castTime: item.castTime }),
+      ...("unsupportedReason" in item && { effects: [], simulatable: false, unsupportedReason: item.unsupportedReason }),
+    };
     const after = { ...held[0], ...patch };
     const active = reviewedProjection(after);
     const previous = reviewedProjection(held[0]);
     if (active.marker || active.effects.length || active.unsupported !== previous.unsupported ||
-        active.reason !== previous.reason || active.cost.castTime !== (patch.castTime ?? held[0].castTime))
+        active.reason !== (patch.unsupportedReason ?? previous.reason) || active.cost.castTime !== (patch.castTime ?? held[0].castTime))
       throw new Error("Unexpected simulation change during timing review.");
     return {
       id, name: item.name, grade, original: start.content, qualified: prior.content,

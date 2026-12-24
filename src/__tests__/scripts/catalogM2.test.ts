@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { canSpendCombatAction } from "@/domain/characters/combat/CombatActions";
-import { timingCorrections } from "@/domain/data-quality/timingChange";
+import { fullRoundCorrections, timingCorrections } from "@/domain/data-quality/timingChange";
 import { loadPlugins } from "@/domain/combat-lab/plugins/loadPlugins";
 import { restoredRanks } from "@/domain/combat-lab/engine/restoredManeuvers";
 import { prepareDataChangeSet, reviewSnapshot } from "@/domain/data-quality/dataChangeSet";
@@ -57,11 +57,40 @@ describe("action metadata", () => {
     expect(canSpendCombatAction(action, [other])).toBe(false);
   });
 
+
+  it.each(fullRoundCorrections)("binds $name $grade to the exact manual full-round patch", rank => {
+    const claw = rank.name === "Szpon Cienia";
+    const original = {
+      id: record.id, name: rank.name, grade: rank.grade, price: claw ? 4 : 3, tags: claw ? ["rdzeń", "ofensywa", "widmowy"] : ["rdzeń", "ofensywa"],
+      structuredRequirements: null, replaces: [], castTime: "Standardowa", cooldown: 0,
+      description: claw ? "Akcja Całorundowa. Atak dystansowy +5, w zasięgu 15 kroków. Udany powoduje 2k20w blokowalnych obrażeń."
+        : `Akcja Całorundowa. Atak dystansowy +${rank.grade + 2}, ${rank.grade === 1 ? "4 cele" : "5 celów"} w zasięgu ${11 + 2 * rank.grade} kroków. Udany powoduje test wytrwałości o ST=${rank.grade + 6}+stacki. Udany powoduje obniżenie siły o 1.`,
+      effects: claw ? [{ type: "damage", damage: { amount: 2, grade: 10, bonus: 0, isPhantom: true }, damageType: "zwyczajne" }] : null,
+      simulatable: claw ? true : null, unsupportedReason: null,
+    };
+    const batch = approvedReview([original]);
+    const row = batch.rows[0]!;
+    row.changeKind = "timing";
+    row.reviewState = "unsupported";
+    row.proposed = {
+      description: rank.description, castTime: rank.castTime,
+      effects: [], simulatable: false, unsupportedReason: rank.unsupportedReason,
+    };
+    row.verification.checks.push({ name: "test engine", kind: "engine", result: "PASS", evidence: "synthetic" });
+    expect(row.expectedHash).toBe(rank.original);
+    expect(prepareDataChangeSet(batch).rows[0].afterHash).toBe(reviewSnapshot({ ...original, ...row.proposed }).hash);
+    for (const change of [{ effects: [1] }, { castTime: "Nadnatychmiastowa" }, { simulatable: true },
+      { unsupportedReason: null }, { description: original.description }])
+      expect(() => prepareDataChangeSet({ ...batch, rows: [{ ...row, proposed: { ...row.proposed, ...change } }] })).toThrow();
+    row.reviewState = "ready";
+    expect(() => prepareDataChangeSet(batch)).toThrow();
+  });
+
   it("binds the approved action to both content and context", () => {
     const row = prepareDataChangeSet(syntheticTimingReview(record)).rows[0]!;
     expect(row.afterHash).toBe(reviewSnapshot({ ...record, ...row.patch }).hash);
     expect(row.afterHash).not.toBe(reviewSnapshot({ ...record, ...row.after }).hash);
-    expect(row.patch.description).toMatch(/^Po wygranym teście/);
+    expect(row.patch.description).toMatch(/^Po wygranym teście.*Jeśli wygrasz także ten test/);
     expect(row.patch.description).not.toContain("natychmiastowa");
     expect(() => prepareDataChangeSet(syntheticTimingReview({ ...record, cooldown: 5 }))).toThrow();
   });
@@ -72,7 +101,7 @@ describe("action metadata", () => {
     switch (key) {
       case "mapping": case "editorial": case "duel-rule": row.changeKind = key; break;
       case "text": row.proposed.description = "Usuń wymóg testu"; break;
-      case "context": row.proposed.castTime = "Natychmiastowa"; break;
+      case "context": row.proposed.castTime = "Pełnorundowa"; break;
       case "effects": row.proposed.effects = []; break;
       case "other": row.collection = "State"; break;
       case "state": row.reviewState = "unsupported"; break;
