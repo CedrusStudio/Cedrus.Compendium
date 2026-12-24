@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { makeDefense, makeOffense, makeSnapshot } from "@/domain/combat-lab/engine/__tests__/engineFixtures";
 import { resolveAttack } from "@/domain/combat-lab/engine/resolveAttack";
 import { resolveRangedAttack } from "@/domain/combat-lab/engine/resolveRangedAttack";
-import { runCombat } from "@/domain/combat-lab/engine/runCombat";
+import { reproduceFight } from "@/domain/combat-lab/persistence/reproduceFight";
+import { COMBAT_RULES_VERSION, DUEL_6_RULES_VERSION, DUEL_22_RULES_VERSION } from "@/domain/combat-lab/persistence/SavedSimulation";
 import { describeEvent } from "@/domain/combat-lab/replay/describeEvent";
 
 const defender = makeSnapshot("target", { defense: makeDefense("no-armor") });
@@ -27,21 +28,39 @@ describe("Cios za ciosem", () =>
   });
 
   it.each([
-    { title: "a triple", leading: [0, 0, 0], secondary: [] },
-    { title: "two pairs", leading: [0, 0, 0.25, 0.25], secondary: [] },
-    { title: "a pair spanning two weapons", leading: [0], secondary: [0] },
-  ])("calls for manual adjudication with $title", ({ leading, secondary }) =>
+    { title: "a triple", leading: [0, 0, 0], secondary: [], weaponDamage: 3 },
+    { title: "two pairs", leading: [0, 0, 0.25, 0.25], secondary: [], weaponDamage: 8 },
+    { title: "a pair spanning two weapons", leading: [0], secondary: [0], weaponDamage: 2 },
+  ])("rolls one bonus die for $title and preserves the legacy manual result", ({ leading, secondary, weaponDamage }) =>
   {
     const offense = makeOffense("sword", leading.length, 4);
     if (secondary.length) offense.secondaryWeapon = { ...offense.leadingWeapon, amount: secondary.length };
     const attacker = { ...makeSnapshot("fighter", { offense }), followUpStrike: 2 };
-    const draws = [...leading, ...secondary];
+    const draws = [...leading, ...secondary, 0.99];
     const random = vi.fn(() => draws.shift()!);
     const result = resolveAttack(attacker, defender, random);
 
-    expect(result.followUpStrikePending).toBe(true);
-    expect(result).not.toHaveProperty("followUpStrike");
+    expect(result).toMatchObject({ raw: weaponDamage + 6, followUpStrike: { grade: 3, roll: 6 } });
+    expect(result).not.toHaveProperty("followUpStrikePending");
+    expect(random).toHaveBeenCalledTimes(leading.length + secondary.length + 1);
+
+    draws.push(...leading, ...secondary);
+    random.mockClear();
+    const legacy = resolveAttack(attacker, defender, random, { legacyFollowUpStrike: true });
+    expect(legacy).toMatchObject({ raw: weaponDamage, followUpStrikePending: true });
+    expect(legacy).not.toHaveProperty("followUpStrike");
     expect(random).toHaveBeenCalledTimes(leading.length + secondary.length);
+  });
+
+  it("uses natural faces across weapons with different bonuses and critical damage", () =>
+  {
+    const offense = makeOffense("sword", 1, 4, 7);
+    offense.leadingWeapon.critical.power = 5;
+    offense.secondaryWeapon = { ...offense.leadingWeapon, bonus: 0, critical: { power: 0, range: 0 } };
+    const attacker = { ...makeSnapshot("fighter", { offense }), followUpStrike: 2 };
+    const result = resolveAttack(attacker, defender, () => 0.99);
+
+    expect(result).toMatchObject({ raw: 34, critical: true, followUpStrike: { grade: 3, roll: 6 } });
   });
 
   it.each(["advantage", "disadvantage"] as const)("checks only the chosen weapon roll with %s", modifier =>
@@ -64,29 +83,82 @@ describe("Cios za ciosem", () =>
     }
   });
 
-  it.each([2, 3])("replays the result of %i matching weapon dice in a seeded duel", amount =>
+  it.each([
+    { rulesVersion: COMBAT_RULES_VERSION, bonus: true },
+    { rulesVersion: DUEL_22_RULES_VERSION, bonus: false },
+    { rulesVersion: DUEL_6_RULES_VERSION, bonus: false },
+  ])("replays a matching triple under $rulesVersion", ({ rulesVersion, bonus }) =>
   {
     const attacker = {
-      ...makeSnapshot("fighter", { offense: makeOffense("sword", amount, 1), initiativeValue: 20 }),
+      ...makeSnapshot("fighter", { offense: makeOffense("sword", 3, 1), initiativeValue: 20 }),
       followUpStrike: 1,
     };
-    const combat = runCombat(attacker, defender, { seed: 0, maxRounds: 1 });
+    const saved = JSON.stringify({ rulesVersion, a: attacker, b: defender, seedStart: 0, count: 1, maxRounds: 1 });
+    const combat = reproduceFight(JSON.parse(saved), 0);
     const attack = combat.events.find(event => event.kind === "attack" && event.actorId === attacker.id);
 
     expect(attack?.kind).toBe("attack");
     if (attack?.kind !== "attack") throw new Error("Missing attack in replay.");
-    if (amount === 2)
+    if (bonus)
     {
       expect(attack.followUpStrike).toMatchObject({ grade: 2, roll: expect.any(Number) });
-      expect(attack.raw).toBe(2 + (attack.followUpStrike?.roll ?? 0));
+      expect(attack.raw).toBe(3 + (attack.followUpStrike?.roll ?? 0));
+      expect(attack).not.toHaveProperty("followUpStrikePending");
       expect(describeEvent(attack, id => id)).toContain("Cios za ciosem k4");
     }
     else
     {
       expect(attack.followUpStrikePending).toBe(true);
       expect(attack.raw).toBe(3);
+      expect(attack).not.toHaveProperty("followUpStrike");
       expect(describeEvent(attack, id => id)).toContain("układ kości wymaga ręcznego rozliczenia");
     }
+  });
+
+  it("does not match a natural face with an Instinctive Attack die placed at the same value", () =>
+  {
+    const attacker = { ...makeSnapshot("fighter", { offense: makeOffense("sword", 2, 2) }), followUpStrike: 2 };
+    const random = vi.fn(() => 0.5);
+    const result = resolveAttack(attacker, defender, random, { warriorDice: { instinctiveAttack: 2 } });
+
+    expect(result).toMatchObject({ raw: 6, warriorDice: { instinctiveAttack: { face: 3 } } });
+    expect(result).not.toHaveProperty("followUpStrike");
+    expect(result).not.toHaveProperty("followUpStrikePending");
+    expect(random).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([false, true])("ignores a grade-zero weapon face in current fights with Zeal set to %s", zeal =>
+  {
+    const offense = makeOffense("sword", 1, 1);
+    offense.secondaryWeapon = { ...offense.leadingWeapon, grade: 0 };
+    const attacker = { ...makeSnapshot("fighter", { offense }), followUpStrike: 2 };
+    const random = vi.fn(() => 0);
+    const modifiers = zeal ? { warriorDice: { zeal: true as const } } : {};
+    const damage = zeal ? 3 : 2;
+
+    const latest = resolveAttack(attacker, defender, random, modifiers);
+    expect(latest.raw).toBe(damage);
+    expect(latest).not.toHaveProperty("followUpStrike");
+    expect(latest).not.toHaveProperty("followUpStrikePending");
+    expect(random).toHaveBeenCalledTimes(2);
+
+    random.mockClear();
+    const legacy = resolveAttack(attacker, defender, random, { ...modifiers, legacyFollowUpStrike: true });
+    expect(legacy).toMatchObject({ raw: damage, followUpStrikePending: true });
+    expect(legacy).not.toHaveProperty("followUpStrike");
+    expect(random).toHaveBeenCalledTimes(2);
+  });
+
+  it("discards the lowest face before checking for a pair on a Furious Charge", () =>
+  {
+    const attacker = { ...makeSnapshot("fighter", { offense: makeOffense("sword", 2, 2) }), followUpStrike: 2 };
+    const random = vi.fn(() => 0).mockReturnValueOnce(0).mockReturnValueOnce(0.5);
+    const result = resolveAttack(attacker, defender, random, { meleeManeuver: { kind: "furiousCharge" } });
+
+    expect(result).toMatchObject({ raw: 4, warriorDice: { discardedWeapon: { face: 1 } } });
+    expect(result).not.toHaveProperty("followUpStrike");
+    expect(result).not.toHaveProperty("followUpStrikePending");
+    expect(random).toHaveBeenCalledTimes(3);
   });
 
   it("preserves the roll and random draw count without the perk", () =>

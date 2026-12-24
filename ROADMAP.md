@@ -25,8 +25,16 @@ zakończono po korektach 44 opisów, Inicjatywy i czterech reakcji.
 Właściciel potwierdził też powtórki pojedynku i odtworzenie starszego
 pliku Projektanta. [Przegląd M5](docs/catalog-m5.md)
 objął pięć korekt akcji, weryfikację powiązań i kolejne odtworzenie
-lokalnej kopii. Nowe walki używają `duel-22`. Zapis do bazy produkcyjnej
-wymaga jeszcze oceny paczek, kontroli celu i osobnej decyzji właściciela.
+lokalnej kopii. [M6](docs/catalog-review.md#m6-wording-and-compatibility)
+uściśla 30 opisów i wprowadza wspólną regułę dubletów na karcie i w `duel-23`.
+
+- **M7** — uzgodnić 40 historycznych odsyłaczy i zakres 19 odłożonych
+  zmian redakcyjnych, zbudować ostateczny pakiet i powtórzyć próbę
+  zastosowania, cofnięcia i odtworzenia na odizolowanej kopii. Sprawdzić
+  karty, pojedynki i dostęp, przeprowadzić odbiór właścicielski.
+- **M8** — [operacja na danych](docs/catalog-migration.md) po osobnej zgodzie
+  właściciela na konkretny pakiet i termin, potwierdzeniu bazy, zabezpieczeniu
+  kopii i wstrzymaniu zapisów. Zmiana kodu sama nie uruchamia migracji.
 
 [Próba profili wojowników](docs/warrior-profile-study.md) obejmuje 54 karty,
 42 dodatkowe rangi w silniku, 2862 ustawienia pojedynków i 221 par w tej samej cenie.

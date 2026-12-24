@@ -7,6 +7,34 @@ changes, update its chapter, the relevant row here, its example and its test
 in the same change. A different simulation result also needs a replay decision.
 Keep the original catalog description and any proposal separately reviewable.
 
+## M6 weapon pairs and catalog rulings
+
+The [weapon pair test](../src/domain/characters/combat/followUpStrike.ts) is
+shared by the character sheet and both physical attack paths in Lab. Starting
+with `duel-23`, one pair of retained natural weapon faces in a melee hit grants
+one Cios za ciosem die (k4/k6/k8). A 3 on the main weapon and a 3 on the other
+one qualify. A triple and two separate pairs each grant just one die. Ignore
+flat bonuses, placed results, empty grade-zero pools, discarded dice and
+damage dice. The [attack tests](../src/domain/combat-lab/engine/__tests__/followUpStrike.test.ts)
+exercise the new rule and the legacy manual marker. Keep archived inputs on
+their recorded engine and keep the [reroll limitation](warrior-maneuvers.md)
+visible. The current [catalog review](catalog-review.md#m6-wording-and-compatibility)
+preserves recognized historical perk wording.
+
+The owner also clarified the following manual rules. The player examples
+live in [Manewry and Postawy](../public/data/rulebook/system-walki.json).
+
+| Family | Rule |
+| --- | --- |
+| Błyskawiczny Chwyt Za Nadgarstki and Za Nadgarstwek | Keep both identities. Each uses Nadnatychmiastowa and needs both wins for the phantom k6. |
+| Wyrok Dualisty I–III | Attacks collect markers. Activation spends the immediate action. |
+| Cieniste Szpile and Masowe Cieniste Szpile | Each hit target tests Wytrwałość against base ST plus its active markers. Only a result below ST adds one marker. Both variants share the target's markers. Each gives −1 Siły and +1 to later ST and expires independently after ten of that target's turns. |
+| Jager I | Choose a phantom k2–k30 damage die for the same shot. Subtract max(0, grade − 2) from the hit test only. The penalty is zero for k2 and k4. |
+| Postawa Sokoła III | Against the same opponent, win four contested Fechtunek or Fortel tests in total or three consecutively. |
+| Postawa Alcanlorów I–III | The attacking enemy loses 1/2/3 Initiative. The stance user loses 1/2/2 on each own turn. |
+| Postawa Virtona Lenter I–III | Shorten maneuver cooldown by one round down to 4/3/2 rounds. Keep equal or shorter cooldowns and once-per-fight limits unchanged. |
+| Postawa Zondro I–II | Remove 1/2 phantom dice from the incoming attack as a separate phantom-only immunity. |
+
 ## M5 action fields and spell estimates
 
 The owner resolved three mismatches on December 24. Masowe Cieniste Szpile
@@ -127,7 +155,7 @@ establish a rule of play. A manual or partially modeled entry stays visible as s
 | --- | --- | --- |
 | [W1 descriptions](warrior-description-standard.md) | Preserve the source and rank. Describe trigger, target, amount, duration, cost and expiry. Distinguish learning requirements from conditions in combat. | Review proposals offline. Neither catalog changes nor backfills follow from the text alone. |
 | [W2 stance and state](../features-to-implement/data-quality-pilot-decisions.md) | Choose before the first turn. Replacing a stance removes its ongoing effects. An independent state persists. Postawa Defensywna V with Ostrość Umysłu gives −3 once per successful physical attack, including two weapons and a maneuver. | No spell bonus. Defensywny Rytm requires no shield in use, raises parry and penalizes the fencing test without lowering the base skill. |
-| [W2 reactions and attacks](../features-to-implement/data-quality-pilot-decisions.md) | Roll Pełniejsza Zasłona or Instynktowny Unik once through round end. Koci Instynkt covers the incoming hit and refreshes without stacking. Both hooks charge parry on declaration. | Jager changes the shot's hit test. Weapon and die eligibility still require review. |
+| [W2 reactions and attacks](../features-to-implement/data-quality-pilot-decisions.md) | Roll Pełniejsza Zasłona or Instynktowny Unik once through round end. Koci Instynkt covers the incoming hit and refreshes without stacking. Both hooks charge parry on declaration. | Jager changes the shot's hit test. See the M6 ruling for rank I. Die selection remains manual. |
 | [W3 perks](warrior-description-standard.md#w3-perk-review) | Większy Fechtunek is in the entered base. Treat Skupienie na Broni as included unless the player opts in per profile. Count actual weapon dice on both physical weapons, including phantom and ranged dice. | Preserve written totals. See the unarmed exclusion below. |
 | [W4 actions and health](warrior-round.md#shared-rules) | One standard pair, separate physical and magical immediate actions and an over-immediate action, or full-round plus over-immediate. Refresh both sides together. Count own turns ending at nonpositive HP. Positive HP clears that count. | No exchanges. An early reaction spends the same round's slot. Track one-turn conditions through the end of the nearest own turn. |
 | [W5 coverage](warrior-round.md#complex-rules-and-coverage) | A known trigger can be logged even if the remaining effect is manual. Check the participant's assignments and the reason for omission. | No independent Jager hits or assumed self-only Stadne Wycie. Missing coverage cannot measure effectiveness. |

@@ -137,7 +137,7 @@ export function offenseDice(offense: Offense, additions: readonly DamageSpec[]):
   return { dice, flatBonus };
 }
 
-export function summarizeWarriorBlow(dice: readonly RolledOffenseDie[], flatBonus: number)
+export function summarizeWarriorBlow(dice: readonly RolledOffenseDie[], flatBonus: number, legacyFollowUpStrike = false)
 {
   let total = flatBonus;
   let criticalBonus = 0;
@@ -150,8 +150,8 @@ export function summarizeWarriorBlow(dice: readonly RolledOffenseDie[], flatBonu
     total += damageFace(die, die.face) + (die.weapon?.bonus ?? 0) + critical;
     criticalBonus += Math.max(0, critical);
     if (die.weapon) weaponDice++;
-    // A placed die contributes damage and per-die bonuses without a natural face.
-    if (die.fixedFace === undefined)
+    // Placed dice and grade-zero damage have no natural face.
+    if (die.fixedFace === undefined && (legacyFollowUpStrike || die.grade > 0))
     {
       if (die.pool === "leadingWeapon") leadingRolls.push([die.face, critical > 0]);
       if (die.pool === "secondaryWeapon") secondaryRolls.push([die.face, critical > 0]);
@@ -319,6 +319,7 @@ function discardLowestWeaponFace(dice: RolledOffenseDie[], pool: WeaponSlot): Wa
 export function rollWarriorAttack(
   offense: Offense, random: RandomSource, mods: RollModifierEffect[], additions: readonly DamageSpec[],
   followUpRank: number | undefined, rules: WarriorDiceModifiers, discardLowestWeapon?: WeaponSlot,
+  legacyFollowUpStrike = false,
 )
 {
   const { dice, flatBonus } = offenseDice(offense, additions);
@@ -344,9 +345,9 @@ export function rollWarriorAttack(
   const echo = blow.echo ?? extras.echo;
   const preciseChoice = rules.preciseStrike;
   let reroll = preciseChoice ? preciseStrike(retained, preciseChoice, random) : undefined;
-  const result = summarizeWarriorBlow(retained, flatBonus);
+  const result = summarizeWarriorBlow(retained, flatBonus, legacyFollowUpStrike);
   const grade = followUpStrikeDamageGrade(followUpRank);
-  const trigger = grade ? followUpStrikeTrigger(result.leadingRolls, result.secondaryRolls) : "none";
+  const trigger = grade ? followUpStrikeTrigger(result.leadingRolls, result.secondaryRolls, legacyFollowUpStrike) : "none";
   let followUpStrike: FollowUpStrikeRoll | undefined;
   if (grade && trigger === "single")
   {

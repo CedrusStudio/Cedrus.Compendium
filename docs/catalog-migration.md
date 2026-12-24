@@ -3,7 +3,7 @@
 **Status on December 24, 2026** — local rehearsal only. The [qualification](catalog-qualification.md)
 had 76 pending content batches. The [consolidated review](catalog-review.md)
 has 77 pending batches for 1,494 content changes and retains the 486 link
-changes. Its four M5 delta batches apply only to the qualified copy. Never
+changes. The six M6 delta batches apply only to the qualified copy. Never
 append them to the consolidated batches. The [Dualista patch](warrior-data.md)
 is a separate offline proposal, outside both plans. No production
 write, review sign-off or deployment is authorized by this document.
@@ -18,6 +18,8 @@ rollback and native restore on a disposable copy. The [M4 owner preview](catalog
 closed for the local examples after a repeat rehearsal of the revised
 candidate. [M5](catalog-m5.md) corrects three more action fields, revises
 seven descriptions and repeats recovery on the corrected candidate.
+[M6](catalog-review.md#m6-wording-and-compatibility) changes the reviewed text and engine again.
+Its file rehearsal does not establish recovery for a new database plan.
 Both migration reviews and separate write authorization remain open.
 Check the revision, evidence and file hashes before using a candidate. Repeat the rehearsal
 when the scope, code or source changes.
@@ -206,8 +208,8 @@ cannot establish these facts.
 
 ## Local evidence
 
-See [M5 results and outstanding decisions](catalog-m5.md) for the current
-candidate and [M3](catalog-m3.md) for the earlier protocol.
+See the [current review](catalog-review.md#m6-wording-and-compatibility), [M5 results](catalog-m5.md)
+and [M3](catalog-m3.md) for the earlier recovery protocol.
 The earlier consolidated rehearsal used disposable MongoDB data, applied the 486
 link changes and 1,494 content changes, then tested the separate card
 change. An injected error after the card write left the catalog intact and

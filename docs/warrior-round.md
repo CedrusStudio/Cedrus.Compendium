@@ -13,8 +13,8 @@ W4 implements the owner's rulings on [combat](../public/data/rulebook/system-wal
 [W14](warrior-decisions.md#replay-boundary) introduced `duel-13`.
 [W16](warrior-rulings.md#w16-qualification) introduced `duel-14`.
 [S1](warrior-stabilization.md) introduced `duel-15`.
-[New runs](warrior-profile-study.md#storage-and-replay) use `duel-22`. Replay supports
-compatible frozen `duel-6` through `duel-21` selections with distinct participants.
+[New runs](warrior-profile-study.md#storage-and-replay) use `duel-23`. Replay supports
+compatible frozen `duel-6` through `duel-22` selections with distinct participants.
 Older summaries remain readable. Start a new selection for current rules.
 
 ## Running a fight
@@ -120,7 +120,7 @@ saved with the run. Absence of a note does not certify every legacy effect.
 
 | Rule | Supported scenario | Limit on interpretation |
 | --- | --- | --- |
-| Cios za ciosem | One pair of equal natural results on the same melee weapon adds one damage die, k4/k6/k8 by rank. On the sheet, explicitly mark the attack as melee. | Count weapon dice that remain in the chosen roll, before bonuses. Extra damage cannot trigger another die. Triples, multiple pairs and matches across weapons require manual resolution. |
+| Cios za ciosem | [A pair of equal natural results](warrior-rulings.md#m6-weapon-pairs-and-catalog-rulings) on either or both melee weapons adds one damage die, k4/k6/k8 by rank. On the sheet, explicitly mark the attack as melee. | Count retained weapon faces after rerolls, before bonuses. Triples and multiple pairs still add just one die. Damage dice cannot trigger another die. Through duel-22, a pair spanning weapons or a more complex repeat required manual resolution. |
 | Riposta and Stalowy Opór | [Strict opponent tests](warrior-modes.md) trigger physical damage on the next own turn or first-use reduction on the next eligible attack. | Check the actual statistic. Without a recorded effect capable of forcing the test, this matchup cannot evaluate the perk. |
 | Postawa Wojmistrza | Compare either split on each entry. Rank I gives +1/+1. Declare the preferred split for a later promotion from I. | Lab uses the planned choice for that entry or promotion. With no choice it skips the higher-rank pair. The [breakdown](warrior-modes.md) distinguishes entered values, passive changes and defense spent. |
 | Ściana z tarcz | Inspect the rank and reason for exclusion. | Cover on both sides, shield orientation, movement and incoming fire require a spatial scenario. |

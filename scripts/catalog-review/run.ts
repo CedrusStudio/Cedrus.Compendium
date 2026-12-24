@@ -15,6 +15,7 @@ import { checkWarriors } from "../catalog-local/checkWarriors";
 import { inspect, outsideSources } from "../catalog-local/rehearse";
 import { buildCandidate, reviewDescriptions, reviewDuelRules, reviewTiming, sameCatalog, verifyEarlierPlan, type NamedBatch } from "./guardedPlan";
 import { auditDescriptions } from "./descriptionAudit";
+import { reviewM6Wording } from "./reviewM6Wording";
 import { triageRemaining } from "./triage";
 
 const digest = z.string().regex(/^[a-f0-9]{64}$/u);
@@ -188,8 +189,9 @@ function run()
   const rules = reviewDuelRules(original.data, local.data);
   if (rules.length !== 4) throw new Error("Unexpected M2 rank count.");
   const timings = reviewTiming(original.data, local.data);
+  const wording = reviewM6Wording(original.data, local.data);
   const result = buildCandidate(original.data, local.data, descriptions, prior.priorBatches, prior.membership,
-    migration, receipt.source, code.revision, qualification.revision, rules, timings);
+    migration, receipt.source, code.revision, qualification.revision, rules, timings, wording);
 
   const catalog = join(out, "catalog");
   const rehearsal = join(catalog, "rehearsal");
@@ -198,6 +200,7 @@ function run()
   const descriptionsHash = saveJson(join(out, "diff.json"), descriptions);
   const rulesHash = saveJson(join(out, "duel-rules.json"), rules);
   const timingHash = saveJson(join(out, "timing.json"), timings);
+  const wordingHash = saveJson(join(out, "wording.json"), wording);
   const candidate = auditDescriptions(result.full);
   if (candidate.some(report => report.headers || report.once || report.conflicts || report.repeats))
     throw new Error("Review repeated or conflicting metadata before completing this candidate.");
@@ -217,21 +220,26 @@ function run()
     approval: "pending", base: local.hashes, contentOrder: deltaOrder,
     rollbackOrder: deltaOrder.map(item => item.name).reverse(),
   });
+  const changedModels = new Set(result.deltaJournal.map(row => row.model));
   for (const { model } of local.manifest.collections)
   {
     const file = model + ".json";
-    save(join(rehearsal, file), model === "Maneuver" ? Buffer.from(JSON.stringify(result.full.get(model), null, 2))
+    save(join(rehearsal, file), changedModels.has(model) ? Buffer.from(JSON.stringify(result.full.get(model), null, 2))
       : readBytes(join(prior.rehearsal, file)));
   }
   save(join(rehearsal, backupManifestFile), readBytes(join(prior.rehearsal, backupManifestFile)));
   const copy = inspect(rehearsal);
   sameCatalog(copy.data, result.full);
   for (const [collection, hash] of Object.entries(local.hashes))
-    if (collection !== "Maneuver" && copy.hashes[collection] !== hash)
-      throw new Error("The review changed bytes outside the maneuver collection.");
-  const rowIndex = new Map(copy.data.get("Maneuver")!.map(row => [row.id, row]));
-  if ([...descriptions, ...rules, ...timings].some(row => reviewSnapshot(rowIndex.get(row.id)!).hash !== row.proposedHash))
-    throw new Error("Written maneuver differs from reviewed proposal.");
+    if (!changedModels.has(collection) && copy.hashes[collection] !== hash)
+      throw new Error("The review changed bytes outside the reviewed collections.");
+  const reviewed = [...descriptions, ...rules, ...timings].map(row => ({ ...row, model: "Maneuver" }));
+  for (const row of [...reviewed, ...wording])
+  {
+    const written = copy.data.get(row.model)?.find(item => item.id === row.id);
+    if (!written || reviewSnapshot(written).hash !== row.proposedHash)
+      throw new Error("Written rank differs from reviewed proposal.");
+  }
   const warriors = checkWarriors(input, rehearsal, copy.hashes);
   if (warriors.summary.warriors !== triage.warriors || warriors.summary.cardsWithLosses !== 0)
     throw new Error("Warrior cohort or available maneuver coverage regressed.");
@@ -254,7 +262,7 @@ function run()
     consolidated: { batches: contentOrder.length, contentRows: contentOrder.reduce((sum, item) => sum + item.rows, 0), linkRows: prior.membership.length },
     delta: { batches: deltaOrder.length, rows: result.deltaJournal.length },
     linkGraph: { before: migration.before, afterLinks: migration.after, planHash: migration.planHash },
-    evidence: { descriptionsHash, rulesHash, timingHash, auditHash, warriorsHash, triageHash, contentJournalHash, deltaJournalHash, relationshipHash, migrationHash, deltaPlanHash, catalogHash },
+    evidence: { descriptionsHash, rulesHash, timingHash, wordingHash, auditHash, warriorsHash, triageHash, contentJournalHash, deltaJournalHash, relationshipHash, migrationHash, deltaPlanHash, catalogHash },
     rollbackChecked: true,
   };
   saveJson(join(out, "complete.json"), complete);

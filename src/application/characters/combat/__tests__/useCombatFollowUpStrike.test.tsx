@@ -46,6 +46,55 @@ describe('Cios za ciosem on the character sheet', () =>
     expect(random).toHaveBeenCalledTimes(6);
   });
 
+  it.each([
+    { count: 1, total: 14 }, // one cross-weapon pair
+    { count: 2, total: 20 }, // four matching dice
+  ])('adds one die for matching faces on two weapons with $count dice each', ({ count, total }) =>
+  {
+    const profile = {
+      ...offense,
+      leadingWeapon: { ...offense.leadingWeapon, amount: count, bonus: 1 },
+      secondaryWeapon: { ...offense.leadingWeapon, amount: count, bonus: 3, isPhantom: true },
+    };
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0);
+    const { result } = renderHook(() => useCombatRolls([profile], undefined, undefined, undefined, 3));
+    random.mockClear();
+    for (let i = 0; i < count * 2; i++) random.mockReturnValueOnce(0);
+    random.mockReturnValueOnce(0.99);
+    act(() => result.current.handleRoll());
+    expect(result.current.followUpStrike).toEqual({ grade: 4, roll: 8 });
+    expect(result.current.totalResult()).toBe(total);
+    expect(random).toHaveBeenCalledTimes(count * 2 + 1);
+  });
+
+  it('does not count the placeholder 1 of a grade-zero weapon as a natural face', () =>
+  {
+    const profile = {
+      ...offense,
+      leadingWeapon: { ...offense.leadingWeapon, amount: 1 },
+      secondaryWeapon: { ...offense.leadingWeapon, amount: 1, grade: 0 },
+    };
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const { result } = renderHook(() => useCombatRolls([profile], undefined, undefined, undefined, 1));
+    act(() => result.current.handleRoll());
+    expect(result.current.followUpStrike).toBeUndefined();
+  });
+
+  it('ignores a matching damage die when stagger removed the other weapon die', () =>
+  {
+    const profile = {
+      ...offense,
+      leadingWeapon: { ...offense.leadingWeapon, amount: 1 },
+      secondaryWeapon: { ...offense.leadingWeapon, amount: 1 },
+      damageBonus: { ...offense.damageBonus, grade: 3, amount: 1 },
+    };
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const { result } = renderHook(() => useCombatRolls([profile], undefined, undefined, { weapon: 'secondaryWeapon' }, 1));
+    act(() => result.current.handleRoll());
+    expect(result.current.followUpStrike).toBeUndefined();
+    expect(result.current.totalResult()).toBe(2);
+  });
+
   it('rolls one bonus die when a weapon reroll creates the first eligible pair', () =>
   {
     const draws = [0, 0.5, 0, 0.99];

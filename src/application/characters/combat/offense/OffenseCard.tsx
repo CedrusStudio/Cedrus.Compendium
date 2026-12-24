@@ -52,7 +52,6 @@ function OffenseCardContent({ offenses, baseOffenses, profileSources = [], defau
   const {
     effectiveOffense,
     followUpStrike: rolledFollowUpStrike,
-    followUpStrikePending,
     totalResult,
     damageParts,
     handleRoll, 
@@ -203,9 +202,8 @@ function OffenseCardContent({ offenses, baseOffenses, profileSources = [], defau
                 Broń do walki wręcz
               </label>
             )}
-            <p className="text-sm">Cios za ciosem · dodatkowa kość k{followUpGrade * 2} przy dublecie w rzucie na karcie</p>
+            <p className="text-sm">Cios za ciosem · dodatkowa kość k{followUpGrade * 2} raz na cios za dublet, także między broniami</p>
             {rolledFollowUpStrike && <p className="text-sm">Dodatkowe obrażenia z dubletu +{rolledFollowUpStrike.roll}</p>}
-            {followUpStrikePending && <p className="text-sm">Cios za ciosem · układ kości wymaga ręcznego rozliczenia</p>}
           </div>
         )}
         {weaponFocus > 0 && (

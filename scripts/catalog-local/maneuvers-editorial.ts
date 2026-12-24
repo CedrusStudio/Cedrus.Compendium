@@ -1,3 +1,4 @@
+import { m6EditorialWording } from "@/domain/characters/combat/m6EditorialWording";
 import { reviewDescription } from "@/domain/data-quality/warriorDescriptions";
 
 const typographicalCorrections = [
@@ -117,6 +118,9 @@ const initialActions = [
 /** Rewrite the wording without deciding scope, targets or duration from prose fragments. */
 export function normalizeManeuverDescription(name: string, grade: number, description: string): string
 {
+  const wording = m6EditorialWording("Maneuver", name, grade);
+  if (wording && (description === wording.original || description === wording.m5))
+    return wording.revised;
   const text = simpleSentence(normalizeNotation(description));
   if (!text) return description;
   const { proposal } = reviewDescription({ kind: "Maneuver", name, grade, description: text });

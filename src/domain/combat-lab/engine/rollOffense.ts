@@ -158,12 +158,13 @@ export function prepareDamageDice(
 export function rollMeleeDamage(
   offense: Offense, immunity: number, random: RandomSource, mods: RollModifierEffect[], followUpStrikeRank?: number,
   warriorDice?: WarriorDiceModifiers, legacyW16 = false, discardLowestWeapon?: WeaponSlot,
+  legacyFollowUpStrike = false,
 ): ModifiedOffenseRoll & { removedDice: number }
 {
   const effective = prepareDamageDice(offense, immunity, mods, true, legacyW16);
   return {
     ...rollOffenseWithModifiers(
-      effective.offense, random, effective.survivors, effective.additions, followUpStrikeRank, warriorDice, discardLowestWeapon,
+      effective.offense, random, effective.survivors, effective.additions, followUpStrikeRank, warriorDice, discardLowestWeapon, legacyFollowUpStrike,
     ),
     removedDice: effective.removedDice,
   };
@@ -185,10 +186,11 @@ export function rollOffenseWithModifiers(
   followUpStrikeRank?: number,
   warriorDice?: WarriorDiceModifiers,
   discardLowestWeapon?: WeaponSlot,
+  legacyFollowUpStrike = false,
 ): ModifiedOffenseRoll
 {
   if (discardLowestWeapon || warriorDice?.echo || warriorDice?.preciseStrike || warriorDice?.zeal || warriorDice?.sureBlow || warriorDice?.instinctiveAttack)
-    return rollWarriorAttack(offense, random, rollMods, additions, followUpStrikeRank, warriorDice ?? {}, discardLowestWeapon);
+    return rollWarriorAttack(offense, random, rollMods, additions, followUpStrikeRank, warriorDice ?? {}, discardLowestWeapon, legacyFollowUpStrike);
   const hasAdvantage = rollMods.some(m => m.modifier === "advantage");
   const hasDisadvantage = rollMods.some(m => m.modifier === "disadvantage");
 
@@ -221,7 +223,10 @@ export function rollOffenseWithModifiers(
   }
 
   const followUpGrade = followUpStrikeDamageGrade(followUpStrikeRank);
-  const trigger = followUpGrade ? followUpStrikeTrigger(chosen.leadingRolls, chosen.secondaryRolls) : "none";
+  // Grade-zero pools retain their historical damage, but they have no natural face.
+  const leadingRolls = legacyFollowUpStrike || offense.leadingWeapon.grade > 0 ? chosen.leadingRolls : [];
+  const secondaryRolls = legacyFollowUpStrike || (offense.secondaryWeapon?.grade ?? 0) > 0 ? chosen.secondaryRolls : [];
+  const trigger = followUpGrade ? followUpStrikeTrigger(leadingRolls, secondaryRolls, legacyFollowUpStrike) : "none";
   const followUpStrike = followUpGrade && trigger === "single" ? { grade: followUpGrade, roll: roll(followUpGrade, random) } : undefined;
   return {
     total: total + (followUpStrike?.roll ?? 0),

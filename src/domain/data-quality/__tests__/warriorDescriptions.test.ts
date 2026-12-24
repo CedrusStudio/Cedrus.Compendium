@@ -1,8 +1,30 @@
 import { expect, it } from "vitest";
+import { m6EditorialWording } from "@/domain/characters/combat/m6EditorialWording";
 import { reviewDescription } from "../warriorDescriptions";
 
 const review = (description: string, effects?: unknown) =>
   reviewDescription({ kind: "Maneuver", name: "Próba", grade: 17, description, effects });
+
+it.each([
+  ["Perk", "Cios za ciosem", 1],
+  ["Perk", "Defensywna walka wręcz", 4],
+  ["Perk", "Czyrakownik", 1],
+  ["Perk", "Skupienie na Broni", 2],
+  ["Maneuver", "Błyskawiczny Chwyt Za Nadgarstwek", 1],
+  ["Maneuver", "Wyrok Dualisty", 3],
+] as const)("uses the exact reviewed wording for %s %s rank %d", (kind, name, grade) =>
+{
+  const { original, m5, revised } = m6EditorialWording(kind, name, grade)!;
+  for (const description of [original, m5])
+    expect(reviewDescription({ kind, name, grade, description })).toMatchObject({
+      proposal: revised, changes: [expect.any(String)], questions: [],
+    });
+  expect(reviewDescription({ kind, name, grade, description: revised })).toMatchObject({
+    proposal: revised, changes: [],
+  });
+  expect(reviewDescription({ kind, name, grade, description: original + " Dodatkowy warunek." }).proposal)
+    .not.toBe(revised);
+});
 
 it.each([
   ["Dodaje +19 uników.", "Uniki +19."],

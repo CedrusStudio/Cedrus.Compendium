@@ -9,7 +9,7 @@ import { makeOffense, makeSnapshot } from "../../engine/__tests__/engineFixtures
 import { restoredRanks } from "../../engine/restoredManeuvers";
 import { duelManeuver } from "../../engine/ruleCoverage";
 import { toManeuverDefinition } from "../../effects/ManeuverDefinition";
-import { COMBAT_RULES_VERSION, DUEL_21_RULES_VERSION, DUEL_20_RULES_VERSION, DUEL_19_RULES_VERSION } from "../../persistence/SavedSimulation";
+import { COMBAT_RULES_VERSION, DUEL_22_RULES_VERSION, DUEL_21_RULES_VERSION, DUEL_20_RULES_VERSION, DUEL_19_RULES_VERSION } from "../../persistence/SavedSimulation";
 
 const [subject, opponent, replacement] = designerExamples();
 const [first, second] = subject.maneuvers;
@@ -119,6 +119,25 @@ describe("paired design studies", () =>
     expect(() => replayStudy(JSON.stringify(olderReceipt))).toThrow("Paired comparison requires supported Designer rules");
   });
 
+  it("keeps the duel-22 requirement to preserve Aegis funding in a Designer comparison", () =>
+  {
+    const rank = restoredRanks.find(entry => entry.rule === "devilAegis")!;
+    const aegis = duelManeuver(toManeuverDefinition({
+      id: "designer-aegis", name: rank.name, grade: rank.grade, description: rank.original, price: 3,
+      castTime: rank.castTime, cooldown: rank.cooldown, tags: [...rank.tags],
+      simulatable: true, effects: [rank.legacyEffect],
+    }));
+    const grant: typeof aegis = { ...first, price: aegis.price, effects: [{ type: "resource", resource: "essence", delta: 10 }] };
+    const source = makeSnapshot("defender", { maneuvers: [aegis, grant] });
+    const input: DesignerInput = {
+      ...common, subject: source, change: { kind: "maneuvers", firstId: aegis.id, secondId: grant.id },
+    };
+
+    expect(() => prepareStudy(input, DUEL_21_RULES_VERSION)).not.toThrow();
+    expect(() => prepareStudy(input, DUEL_22_RULES_VERSION)).toThrow(/wymaga źródła esencji/);
+    expect(() => prepareStudy(input)).toThrow(/wymaga źródła esencji/);
+  });
+
   it("replays the frozen Wing Spread initiative in a duel-20 Designer receipt", () =>
   {
     const rank = restoredRanks.find(entry => entry.rule === "wingSpread")!;
@@ -140,7 +159,7 @@ describe("paired design studies", () =>
     expect(declaration?.kind === "maneuver" && declaration.wingSpread).toEqual({ resistance: 2, initiativeDelta: -1 });
   });
 
-  it.each(["duel-13", "duel-14", "duel-15", "duel-16", "duel-17", "duel-18", "duel-19", DUEL_20_RULES_VERSION, DUEL_21_RULES_VERSION, COMBAT_RULES_VERSION])("keeps %s receipts frozen and accepts the nested amount of a healing effect", version =>
+  it.each(["duel-13", "duel-14", "duel-15", "duel-16", "duel-17", "duel-18", "duel-19", DUEL_20_RULES_VERSION, DUEL_21_RULES_VERSION, DUEL_22_RULES_VERSION, COMBAT_RULES_VERSION])("keeps %s receipts frozen and accepts the nested amount of a healing effect", version =>
   {
     const healer = structuredClone(subject);
     healer.maneuvers[0].effects = [{ type: "heal", amount: { amount: 1, grade: 3, bonus: 2 } }];
@@ -162,6 +181,7 @@ describe("paired design studies", () =>
     expect(() => prepareStudy({ ...input, change: { kind: "protection", delta: 50 } })).not.toThrow();
     const higher = { ...input, change: { kind: "protection" as const, delta: 100 } };
     expect(() => prepareStudy(higher)).toThrow(/Wariant po zmianie · obrona 1 · ochrona pancerza/);
+    expect(() => prepareStudy(higher, DUEL_22_RULES_VERSION)).toThrow(/Wariant po zmianie · obrona 1 · ochrona pancerza/);
     expect(() => prepareStudy(higher, "duel-14")).not.toThrow();
   });
 

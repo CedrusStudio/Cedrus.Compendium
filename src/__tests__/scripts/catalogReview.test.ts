@@ -8,6 +8,7 @@ import {
   applyJournal, buildCandidate, coalesceContent, draftBatches, reviewDescriptions, verifyEarlierPlan,
   type CatalogData,
 } from "../../../scripts/catalog-review/guardedPlan";
+import { reviewM6Wording } from "../../../scripts/catalog-review/reviewM6Wording";
 import { triageRemaining } from "../../../scripts/catalog-review/triage";
 
 const first = "01K9Z6YGZ7MY8R4WC53999TK97";
@@ -87,6 +88,45 @@ describe("catalog review candidates", () =>
     modified.rows[0]!.expectedHash = "0".repeat(64);
     expect(() => verifyEarlierPlan(original, qualified, oldJournal,
       [{ ...priorBatches[0]!, batch: modified }], links, source)).toThrow("base drift");
+  });
+
+  it("binds M6 wording to the exact reviewed cohort and keeps manual mechanics disabled", () => {
+    const original = fixture().makeCatalog();
+    const held = { id: third, name: "Jager", grade: 1, description: "Manual", effects: [], simulatable: false };
+    original.get("Maneuver")!.push(held);
+    const qualified = structuredClone(original);
+    expect(() => reviewM6Wording(original, qualified)).toThrow("inventory");
+    original.get("Maneuver")!.push({ ...held, id: second });
+    expect(() => reviewM6Wording(original, qualified)).toThrow("ambiguous");
+    qualified.get("Maneuver")![1]!.simulatable = true;
+    expect(() => reviewM6Wording(original, qualified)).toThrow("manual clarification");
+  });
+
+  it("checks a revised perk in both journals and rejects an unexpected prior text", () => {
+    const original = fixture().makeCatalog();
+    const perk = { id: third, name: "Czyrakownik", grade: 1, description: "Source", characterIds: [] };
+    original.set("Perk", [perk]);
+    const qualified = structuredClone(original);
+    const links = { before: graphHash(original), after: graphHash(qualified) };
+    const changes = [{ model: "Perk", id: third, patch: { description: "Earlier" } }];
+    const prior = draftBatches(original, changes, source, revision, "prior");
+    project(qualified, changes);
+    const start = reviewSnapshot(perk);
+    const old = reviewSnapshot(qualified.get("Perk")![0]!);
+    const proposed = { description: "Revised" };
+    const row = {
+      model: "Perk" as const, id: third, name: perk.name, grade: perk.grade, proposed,
+      original: start.content, qualified: old.content, originalHash: start.hash, qualifiedHash: old.hash,
+      proposedHash: reviewSnapshot({ ...perk, ...proposed }).hash,
+    };
+    const run = () => buildCandidate(original, qualified, [], prior, [], links, source, revision, revision, [], [], [row]);
+    const result = run();
+    expect(result.full.get("Perk")![0]).toMatchObject(proposed);
+    expect(result.journal[0].before.description).toBe("Source");
+    expect(result.deltaJournal[0].before.description).toBe("Earlier");
+    expect(result.pending[0].batch.rows[0].changeKind).toBe("editorial");
+    row.qualified.description = "Other";
+    expect(run).toThrow("verified rank patch");
   });
 
   it("fails closed for journal conflicts and unexpected rule text", () =>

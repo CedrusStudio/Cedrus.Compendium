@@ -1,3 +1,4 @@
+import { isTimingPatch } from "@/domain/data-quality/timingChange";
 import { DataChangeBlockedError, reviewSnapshot, type ContentCollection, type PreparedChangeSet, type PreparedRow } from "@/domain/data-quality/dataChangeSet";
 
 export type ChangeDirection = "apply" | "rollback";
@@ -31,7 +32,13 @@ export async function inspectDataChangeSet(prepared: PreparedChangeSet, store: C
     const source = direction === "apply" ? row.expectedHash : row.afterHash;
     const target = direction === "apply" ? row.afterHash : row.expectedHash;
     if (record.name !== row.identityAssertions.name || record.grade !== row.identityAssertions.grade) issues.push(`${row.reviewId}: Identity assertion failed.`);
-    if (current.hash === source) states.push("source");
+    if (current.hash === source)
+    {
+      // The exact old pair must remain readable for inspection and rollback only.
+      if (direction === "apply" && row.changeKind === "timing" && !isTimingPatch(row.collection, row.expectedHash, row.patch))
+        issues.push(`${row.reviewId}: Superseded action correction. Prepare a current proposal.`);
+      states.push("source");
+    }
     else if (current.hash === target) states.push("target");
     else issues.push(`${row.reviewId}: Stale content or changed rule context.`);
   }

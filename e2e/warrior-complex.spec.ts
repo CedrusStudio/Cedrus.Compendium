@@ -33,6 +33,7 @@ test('W5 complex rules stay visible from preview through the saved duel report',
   const melee = page.getByRole('checkbox', { name: 'Broń do walki wręcz' });
   await expect(melee).not.toBeChecked();
   await melee.check();
+  await expect(page.getByText(/Cios za ciosem.*także między broniami/)).toBeVisible();
   await expectPageFits(page);
   await page.goto('/combat-lab');
   await page.getByRole('button', { name: characterName, exact: true }).first().click();
@@ -121,4 +122,63 @@ test('Grasping Claws follow the confirmed melee profile from selection to replay
   const configuration = (await savedRun).postDataJSON().configuration;
   expect(configuration.a).toMatchObject({ defaultOffenseId: clawProfile.id, clawsOffenseId: clawProfile.id });
   expect(configuration.b).not.toHaveProperty('clawsOffenseId');
+});
+
+test('one cross-weapon pair rolls one bonus die in a new duel and can be replayed after saving', async ({ page }) => {
+  await mockApplication(page);
+  const c = fixtureCharacter();
+  const perk = {
+    ...c.stances[0], id: 'follow-up-strike', name: 'Cios za ciosem', grade: 1,
+    description: 'Jeśli w ciosie wręcz co najmniej dwie zachowane kości broni mają ten sam naturalny wynik, dodaj 1k4 obrażeń. Liczy się też para z różnych broni. Premia przysługuje raz na cios.',
+  };
+  const weapon = { amount: 1, grade: 1, bonus: 0, isPhantom: false, critical: { power: 0, range: 0 } };
+  const profile = {
+    ...c.offenses[0], id: 'two-weapons', leadingWeapon: weapon, secondaryWeapon: weapon,
+    damageBonus: { amount: 0, grade: 0, bonus: 0, isPhantom: false },
+  };
+  const opponentName = 'Borowit z Południowej Strażnicy';
+  const cards = {
+    ...c, defenses: [], maneuvers: [], maneuversIds: [], offenses: [profile], defaultOffenseId: profile.id,
+  };
+  await page.route(`**/api/search/${characterId}*`, route => route.fulfill({ json: {
+    ...cards, perks: [perk], perksIds: [perk.id], attributes: {
+      ...cards.attributes, initiative: { grade: 1, value: 20, bonus: 0, testBonus: 0 },
+    },
+  } }));
+  await page.route(`**/api/search/${opponentId}*`, route => route.fulfill({ json: {
+    ...cards, id: opponentId, name: opponentName, shortName: 'Borowit',
+  } }));
+
+  await page.goto('/combat-lab');
+  await page.getByRole('button', { name: characterName, exact: true }).first().click();
+  await page.getByRole('button', { name: opponentName, exact: true }).last().click();
+  await page.getByRole('spinbutton', { name: 'Liczba walk', exact: true }).fill('1');
+  await page.getByRole('button', { name: 'Uruchom symulację', exact: true }).click();
+  await expect(page.getByText('Wyniki (1 walk)', { exact: true })).toBeVisible({ timeout: 30_000 });
+  const damage = page.getByText(/Cios za ciosem k4 → \+\d obr\./).first();
+  await expect(damage).toBeVisible();
+  const firstHit = await damage.innerText();
+  expect(firstHit.match(/Cios za ciosem k4/g)).toHaveLength(1);
+  await expect(page.getByText(/układ kości wymaga ręcznego rozliczenia/)).toHaveCount(0);
+
+  const saved = page.waitForRequest(request =>
+    request.method() === 'POST' && new URL(request.url()).pathname === '/api/combat-lab/simulations');
+  await page.getByRole('button', { name: 'Zapisz bieg', exact: true }).click();
+  expect((await saved).postDataJSON().configuration).toMatchObject({
+    rulesVersion: 'duel-23', a: { followUpStrike: 1 },
+  });
+  await expect(page.getByText('Zapisano bieg symulacji.', { exact: true }).first()).toBeVisible();
+
+  await page.reload();
+  const mobileTabs = page.getByRole('combobox', { name: 'Widok laboratorium', exact: true });
+  const desktopTab = page.getByRole('tab', { name: 'Zapisane biegi', exact: true });
+  await expect(mobileTabs.or(desktopTab).first()).toBeVisible();
+  if (await mobileTabs.isVisible()) {
+    await mobileTabs.click();
+    await page.getByRole('option', { name: 'Zapisane biegi', exact: true }).click();
+  } else {
+    await desktopTab.click();
+  }
+  await page.getByRole('button', { name: new RegExp(`${characterName} vs ${opponentName}`) }).click();
+  await expect(damage).toHaveText(firstHit);
 });

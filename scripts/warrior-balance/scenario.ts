@@ -72,7 +72,8 @@ export function configurations()
     return study.roles.map(role => ({
       armor, stance, role,
       fight: (seed: number) => runCombat(role === "A" ? focal : opponent, role === "A" ? opponent : focal, {
-        seed, legacyDuel: true, legacyInitiative: true, legacyReactionWindows: true, maxRounds: study.rounds, policyA: basicAttackPolicy, policyB: basicAttackPolicy,
+        seed, legacyDuel: true, legacyInitiative: true, legacyReactionWindows: true, legacyFollowUpStrike: true,
+        maxRounds: study.rounds, policyA: basicAttackPolicy, policyB: basicAttackPolicy,
       }),
     }));
   }));

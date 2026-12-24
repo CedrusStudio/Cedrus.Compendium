@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { m6EditorialWording } from "@/domain/characters/combat/m6EditorialWording";
 import { effectsAuthoringSchema } from "@/domain/combat-lab/effects/effectAuthoringSchema";
 import type { Effect } from "@/domain/combat-lab/effects/Effect";
 import { availableProactiveManeuvers } from "@/domain/combat-lab/engine/actionEconomy";
@@ -10,6 +11,7 @@ import { runCombat } from "@/domain/combat-lab/engine/runCombat";
 import { makeDefense, makeOffense, makeSnapshot } from "@/domain/combat-lab/engine/__tests__/engineFixtures";
 import { canReplay, reproduceFight } from "@/domain/combat-lab/persistence/reproduceFight";
 import { COMBAT_RULES_VERSION } from "@/domain/combat-lab/persistence/SavedSimulation";
+import { timingCorrections } from "@/domain/data-quality/timingChange";
 import { maneuverPatch, maneuverProjection, readCatalogManeuver } from "../../../scripts/catalog-local/maneuvers";
 
 function source(name: string, description: string, changes: Record<string, unknown> = {})
@@ -39,6 +41,33 @@ const attackPolicy: ActionPolicy = {
 
 describe("offline catalog maneuver proposals", () =>
 {
+  it("uses the same winning tests for both wrist grabs and retains Nadgarstwek's separate identity", () =>
+  {
+    const name = "Błyskawiczny Chwyt Za Nadgarstwek";
+    const { original, m5, revised } = m6EditorialWording("Maneuver", name, 1)!;
+    const common = timingCorrections.find(correction => correction.name === "Błyskawiczny Chwyt Za Nadgarstki")!;
+    expect(revised).toBe(common.description);
+    for (const description of [original, m5])
+    {
+      const row = source(name, description, { id: "nadgarstwek", castTime: common.castTime, tags: ["Kombinacja"] });
+      expect(maneuverPatch(row)).toEqual({ description: revised });
+      expect(maneuverPatch({ ...row, description: revised })).toEqual({});
+    }
+  });
+
+  it.each([[1, 5], [2, 7], [3, 9]])("preserves Wyrok Dualisty rank %i's marker cap and activation field", (grade, cap) =>
+  {
+    const name = "Wyrok Dualisty";
+    const { original, m5 } = m6EditorialWording("Maneuver", name, grade)!;
+    const revised = `Podczas ataku dodaj celowi jeden znacznik za każdą skierowaną w niego kość broni. Gdy aktywujesz znaczniki, zadaj celowi po 1 obrażeniu za każdy znacznik, maksymalnie ${cap} obrażeń.`;
+    for (const description of [original, m5])
+    {
+      const row = source(name, description, { grade, castTime: "Natychmiastowa" });
+      expect(maneuverPatch(row)).toEqual({ description: revised });
+      expect(maneuverPatch({ ...row, description: revised })).toEqual({});
+    }
+  });
+
   it("normalizes a complex description without changing its condition, numbers, damage type or duration", () =>
   {
     const row = source("Próba", " \tJeżeli zadano obrażenia, test Refleksu vs   Fortel o ST=7. Dodaje 1k 6w śmiertelnych obrażeń na 3 tury ");

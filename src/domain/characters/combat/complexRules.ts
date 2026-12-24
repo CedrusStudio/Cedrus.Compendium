@@ -16,7 +16,7 @@ function eventPerk(perk: Source, area: "doubles" | "opponent", reason: string): 
 {
   if (!acceptsPerkWording(perk.name, perk.grade, perk.description))
     return { area, support: "manual", reason: "Inna ranga lub treść niż w sprawdzonym wpisie. Do czasu weryfikacji pominięto premię." };
-  return { area, support: area === "opponent" ? "modeled" : "partial", reason };
+  return { area, support: "modeled", reason };
 }
 
 /** A closed list of reviewed families. Text can veto an effect but cannot create one. */
@@ -30,7 +30,7 @@ export function reviewComplexRule(kind: Kind, record: Source): ComplexRule | und
       {
         case "Riposta": return eventPerk(record, "opponent", `Po przegranym wymuszonym teście Fechtunku dodaj +${grade} do każdego trafionego ataku fizycznego przeciw temu przeciwnikowi w następnej własnej turze. Przepada także przy utracie tury.`);
         case "Stalowy Opór": return eventPerk(record, "opponent", `Po wygranym wymuszonym teście Siły zyskujesz +${grade} redukcji przeciw najbliższemu atakowi tego przeciwnika, także bieżącemu ciosowi. Chybienie zużywa premię.`);
-        case "Cios za ciosem": return eventPerk(record, "doubles", "Lab dolicza kość obrażeń za jedną parę na tej samej broni wręcz. Trójki, wiele par i pary między broniami wymagają ręcznego rozliczenia.");
+        case "Cios za ciosem": return eventPerk(record, "doubles", "Para równych naturalnych wyników na kościach broni w zwarciu daje jedną dodatkową kość obrażeń na cios. Para może pochodzić z dwóch broni.");
         case "Specjalizacja w Manewrach": return { area: "cost", support: "manual", reason: "Brak wskazania konkretnego manewru. Lab pozostawia zapisany czas odnowienia." };
       }
       break;
