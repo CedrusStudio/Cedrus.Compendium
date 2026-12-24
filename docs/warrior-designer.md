@@ -47,12 +47,19 @@ effective combat profile.
 
 [S1](warrior-stabilization.md) applies the import limits before running a
 study, including the replacement profile. Designer imports frozen comparisons
-from `duel-13` through [`duel-21`](warrior-profile-study.md#storage-and-replay). Both arms
+from `duel-13` through [`duel-22`](warrior-profile-study.md#storage-and-replay). Both arms
 must use the same rules. The reader validates the combatants, including
 nested dice, defenses, skills, buffs and effects, before simulating.
 It compares the recalculated results with the receipt before JSON can
 turn an invalid number into null. Preserve the original file if import
 fails. A matching result establishes repeatability for those inputs.
+
+For new comparisons the [pair check](../src/domain/combat-lab/analysis/designer/variants.ts)
+checks Diabelska Egida after removing the competing maneuver. With zero
+starting essence, a pair that removes its only source of essence is unavailable
+in either order. Starting with 10 essence or keeping another source allows the
+pair. Having a source does not guarantee that the policy will use it in time.
+Older receipts keep their original eligibility and spell estimate.
 It cannot authenticate the file or validate the character sheet.
 
 ## Use your own characters

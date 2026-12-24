@@ -7,9 +7,29 @@ changes, update its chapter, the relevant row here, its example and its test
 in the same change. A different simulation result also needs a replay decision.
 Keep the original catalog description and any proposal separately reviewable.
 
+## M5 action fields and spell estimates
+
+The owner resolved three mismatches on December 24. Masowe Cieniste Szpile
+I–II and Szpon Cienia II consume a full round. “Całorundowa” means
+“Pełnorundowa”. Keep the action in the field and the range, targets and
+tests in the description. Szpon Cienia I already has this action. All
+three corrected ranks remain manual in Lab. Błyskawiczny Chwyt Za Nadgarstki
+I requires two wins. After winning Fechtunek or Fortel, win Walka Wręcz
+against the chosen defense to receive the phantom k6. Losing the second
+test gives no die. The [guard](../src/domain/data-quality/timingChange.ts)
+checks the source, action, text and exact manual effect state where applicable.
+[Regression tests](../src/__tests__/scripts/catalogM2.test.ts) cover these inputs.
+
+From `duel-22`, the value policy evaluates Diabelska Egida against the
+declared spell's dice and hit chance. A caster with an empty default pool
+can still threaten the defender with a 3k10 spell. The [regression](../src/domain/combat-lab/engine/__tests__/restoredReactions.test.ts)
+also covers an unreachable spell. The price remains 10 essence.
+Earlier recordings retain the old estimate. [Designer](warrior-designer.md)
+also checks that each new comparison leaves Egida a source of essence.
+
 ## M4 initiative
 
-For new `duel-21` fights, the [Initiative test](../public/data/rulebook/cechy-i-umiejetnosci.json)
+From `duel-21`, the [Initiative test](../public/data/rulebook/cechy-i-umiejetnosci.json)
 still uses the card die and full test modifier. Resolve a tie with identical
 unmodified k6 rolls. Repeat only ties. Even a k8 profile facing a k6 profile
 has an equal chance in this tie-break. Keep the two established results.

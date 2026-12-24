@@ -1,6 +1,7 @@
 # Guarded warrior catalog review
 
-The current command builds the [M4 owner revision](catalog-m4.md).
+The current command builds the [M5 review candidate](catalog-m5.md).
+For the corrected [M4 owner revision](catalog-m4.md) use `20c10b0`.
 For the exact M2.1 wording use the [M3 commit](catalog-m3.md#what-was-tested).
 
 The offline review carries the verified December 23 qualification forward. It
@@ -34,7 +35,7 @@ The [shared detector](../src/domain/characters/catalogDescriptionMetadata.ts)
 powers the editor and offline scan. It warns about a pasted header or direct
 claims that repeat or contradict the price, action or cooldown. It never
 edits the draft or blocks saving. The 2,213-record M2.1 scan has zero
-recognized headers, direct repetitions or contradictions. The 33 broader
+recognized headers, direct repetitions or contradictions under that detector. The 33 broader
 references include other abilities, timing of expenditure and variable
 prices. Keep those rules. The scan does not prove semantic equivalence.
 
@@ -63,7 +64,7 @@ On input or source drift, use a fresh destination after resolving the difference
 - `diff.json` records each original, qualified and proposed description with
   the corresponding guarded content hashes and the recognized rule.
 - `duel-rules.json` records four replacements for earlier withdrawals.
-  `timing.json` records two action changes and one redundant action label.
+  `timing.json` records five action changes and one redundant action label.
   `description-audit.json` compares metadata references and Lab coverage
   across both views. `warriors.json` holds the paired 54-card checks against
   the original export. The receipt binds each private file to its SHA-256.
@@ -88,7 +89,9 @@ On input or source drift, use a fresh destination after resolving the difference
 The verified rehearsal yields 77 consolidated batches with 1,494 content
 rows and 486 existing link rows. The M2.1 delta has 64 rows in four batches,
 including 63 changed descriptions, two action changes and four removals of
-earlier exclusions. These counts overlap. The [M4 owner review](catalog-m4.md#owner-review-of-the-corrected-pair)
+earlier exclusions. M4 changed 64 descriptions in 64 rows. M5 adds three
+full-round corrections and three Podkulenie Ogona edits for 70 descriptions
+in 70 rows, with five action changes in total. These counts overlap. The [M4 owner review](catalog-m4.md#owner-review-of-the-corrected-pair)
 covered the local examples. Both migration decisions remain pending. The
 [controlled migration and recovery procedure](catalog-migration.md) governs
 any later database operation and its authorization. Keep evidence, exports

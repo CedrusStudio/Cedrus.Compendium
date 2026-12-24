@@ -23,9 +23,10 @@ potwierdziła zastosowanie i cofnięcie zmian oraz odtworzenie lokalnej kopii.
 [Lokalny odbiór M4](docs/catalog-m4.md#owner-review-of-the-corrected-pair)
 zakończono po korektach 44 opisów, Inicjatywy i czterech reakcji.
 Właściciel potwierdził też powtórki pojedynku i odtworzenie starszego
-pliku Projektanta. [M5](docs/catalog-migration.md#preflight) wymaga
-przeglądu pełnego zakresu zmian, aktualnej kopii, kontroli danych
-docelowych i osobnej zgody na zapis.
+pliku Projektanta. [Przegląd M5](docs/catalog-m5.md)
+objął pięć korekt akcji, weryfikację powiązań i kolejne odtworzenie
+lokalnej kopii. Nowe walki używają `duel-22`. Zapis do bazy produkcyjnej
+wymaga jeszcze oceny paczek, kontroli celu i osobnej decyzji właściciela.
 
 [Próba profili wojowników](docs/warrior-profile-study.md) obejmuje 54 karty,
 42 dodatkowe rangi w silniku, 2862 ustawienia pojedynków i 221 par w tej samej cenie.

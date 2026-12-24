@@ -444,7 +444,8 @@ must match. [S4](../docs/warrior-stabilization.md) reruns the same design
 under `duel-15`. The [local catalog review](../docs/catalog-rehearsal.md)
 repeated it under `duel-16` and the [qualification](../docs/catalog-qualification.md)
 under `duel-17`. This historical runner retains `duel-20` rules for comparison. The [M4 review](../docs/catalog-m4.md)
-uses `duel-21` for fresh fights. The output distinguishes source and execution rules.
+used `duel-21` for fresh fights. [M5](../docs/catalog-m5.md) uses `duel-22`.
+The output distinguishes source and execution rules.
 Keep the archive unchanged even after repeating the price study. Select a fresh private
 destination outside the input directory. No database or API is used.
 
@@ -534,9 +535,13 @@ No command here writes character data or opens a database connection.
 
 ## Guarded content change sets
 
+Run the [offline initial comparison](../docs/catalog-migration.md#compare-the-initial-export)
+before the first link operation. Never use a matching graph as evidence
+that the full export came from the intended target.
+
 The maintained write path covers `description`, `effects`, `simulatable` and
 `unsupportedReason` on Maneuver, Stance and State. Perk accepts only editorial
-patches to `description`. The two [M2 action corrections](../docs/catalog-m2.md)
+patches to `description`. The five [reviewed action corrections](../docs/catalog-m5.md)
 also allow `castTime` on their exact Maneuver inputs only. Each bundle is one atomic batch of
 1–20 reviewed records, capped at 1 MiB. These are initial operating limits, not a measured
 throughput guarantee. No automatic splitting or retries occur. Larger work uses separate
@@ -605,9 +610,11 @@ Two narrowly checked M2 cases also require ready state, both approvals and
 passing engine and schema evidence. For `duel-rule`, only four reviewed
 Maneuver snapshots or their qualified withdrawals accept the corresponding
 canonical description, empty effects, null assessment and null reason.
-For `timing`, only the two reviewed Maneuver snapshots or their qualified
-forms accept the exact description and action correction together. The
-after hash includes the new action. Rollback restores the old action from
+For `timing`, the [five reviewed Maneuver inputs](../src/domain/data-quality/timingChange.ts)
+or their exact qualified forms require the approved text and action together.
+The two over-immediate ranks require `ready`. The three full-round ranks
+require `unsupported`, the exact reason, disabled simulation and empty
+effects. The after hash includes the new action. Rollback restores the old action from
 the bound context. The generic mapping and editorial rules still apply
 to all other rows.
 
