@@ -12,10 +12,12 @@ The sidecar perk file is private review evidence. Do not import it into Prisma.
 **Production hold.** Keep the earlier bundles as historical evidence.
 The [M2.1 candidate](catalog-review.md#description-cleanup) preserves the
 four dedicated rules and two action corrections from M2. It also removes
-15 repeated use limits. All three consolidated generations have 77 bundles. Check the revision,
-evidence and file hashes in the root receipt. Before a data window,
-rehearse the full candidate on a disposable database, including a repeat
-and rollback, validate a native restore and complete both reviews.
+15 repeated use limits. All three consolidated generations have 77 bundles.
+The [M3 rehearsal](catalog-m3.md) verified the M2.1 candidate, repeats,
+rollback and native restore on a disposable copy. The owner preview, both
+reviews and separate write authorization remain open. Check the revision,
+evidence and file hashes before using a candidate. Repeat the rehearsal
+when the scope, code or source changes.
 
 ## Code and data checkpoints
 
@@ -169,7 +171,8 @@ cannot establish these facts.
 
 ## Local evidence
 
-The consolidated rehearsal used disposable MongoDB data, applied the 486
+See [M3 results and limitations](catalog-m3.md) for the current candidate.
+The earlier consolidated rehearsal used disposable MongoDB data, applied the 486
 link changes and 1,494 content changes, then tested the separate card
 change. An injected error after the card write left the catalog intact and
 the original pools in place. Reversing the card and the catalog restored

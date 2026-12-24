@@ -86,7 +86,8 @@ including 63 changed descriptions, two action changes and four removals of
 earlier exclusions. These counts overlap. Both content and application decisions remain pending. The
 [controlled migration and recovery procedure](catalog-migration.md) governs
 any later database operation and its authorization. Keep evidence, exports
-and journals in private ignored storage.
+and journals in private ignored storage. The [M3 report](catalog-m3.md)
+records the database exercise, reversal, restore and remaining decisions.
 
 ## Checks
 

@@ -18,8 +18,10 @@ i [status Combat Lab](features-to-implement/combat-lab-STATUS.md).
 z siedmiu kart. [Etap M2](docs/catalog-m2.md) przygotowuje nowy zestaw
 77 paczek, poprawia dwie akcje i rozdziela opis od metadanych w widoku.
 [M2.1](docs/catalog-review.md#description-cleanup) usuwa 15 powtórzeń
-limitu użycia i ostrzega o sprzecznościach podczas edycji. Przed migracją
-pozostają próba M3, przegląd właścicielski i osobna zgoda na zapis.
+limitu użycia i ostrzega o sprzecznościach podczas edycji. [Próba M3](docs/catalog-m3.md)
+potwierdziła zastosowanie i cofnięcie zmian oraz odtworzenie lokalnej kopii.
+Pozostają przegląd właścicielski w lokalnej aplikacji (M4) i osobna
+decyzja o migracji po kontroli docelowych danych (M5).
 
 [Próba profili wojowników](docs/warrior-profile-study.md) obejmuje 54 karty,
 42 dodatkowe rangi w silniku, 2862 ustawienia pojedynków i 221 par w tej samej cenie.

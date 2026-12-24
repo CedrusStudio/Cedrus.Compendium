@@ -113,9 +113,11 @@ These are regression checks. Four seeds do not establish balance.
 
 The checks include synthetic application, repeat and reversal for a
 dedicated rule and an action correction on an isolated loopback replica
-set. The real candidate has only been reversed in memory. Browser checks
+set. At M2 the full candidate was reversed only in memory. Browser checks
 use fixtures, including old, proposed and manually disabled versions of
-the barrier. Owner acceptance and a production window remain open.
+the barrier. The later [M3 rehearsal](catalog-m3.md) tested the consolidated
+M2.1 patches on a disposable database. Owner acceptance and a production
+window remain open.
 
 The local build and type check passed. ESLint reported 46 existing warnings
 outside the change and zero errors. Vitest passed 4,326 tests. Of 60 skips,

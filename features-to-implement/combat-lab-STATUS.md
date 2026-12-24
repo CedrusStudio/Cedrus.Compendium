@@ -71,6 +71,9 @@ analizatorów i zapisanych biegów prowadzi `/combat-lab`.
   [M2.1](../docs/catalog-review.md#description-cleanup) zachowuje starsze
   wersje 15 opisów i skraca nowe. Formularz ostrzega o powielaniu danych
   i rozbieżnościach bez zmiany wpisanego tekstu.
+  [Próba M3](../docs/catalog-m3.md) potwierdziła zgodność wyników 11 448
+  walk z M2 oraz cofnięcie zmian i odtworzenie bazy w izolacji. Odbiór
+  właścicielski pozostaje otwarty.
   [Cztery manewry M1](../docs/catalog-m1.md) działają w nowych walkach `duel-20`. Lab odtwarza zgodne zapisy od `duel-6` do
   `duel-19`. W seriach skryptowanych do `duel-12` nie zapisano pozycji sekwencji
   dla poszczególnych walk. Ograniczenia opisuje [zgodność zapisów](../docs/warrior-decisions.md#replay-boundary).
