@@ -12,6 +12,7 @@ export type WarriorManeuverReview = Readonly<{
   cooldown: number;
   original: string;
   editorial?: string;
+  previousProposal?: string;
   tags?: readonly string[];
   proposal: string;
   rule: NonNullable<ManeuverDefinition["warrior"]>;
@@ -268,6 +269,7 @@ function matchReviewedDescription(description: string, review: WarriorManeuverRe
 {
   const text = normalizeDescription(description);
   if (text === normalizeDescription(review.original) || text === normalizeDescription(review.proposal) ||
+    (review.previousProposal && text === normalizeDescription(review.previousProposal)) ||
     (review.editorial && text === normalizeDescription(review.editorial)))
     return { description: review.proposal, requirements: review.structuredRequirements };
 

@@ -826,7 +826,7 @@
         {
           "type": "paragraph",
           "id": "paragraph-1",
-          "content": "Manewry korzystają z puli akcji na całą rundę. Standardowy manewr dołączasz do ataku. Zsumuj jego premię z obrażeniami ciosu. Obrońca reaguje przed rozliczeniem ataku, po czym stosuje obronę raz do całości. Tylko wyraźny wyjątek tworzy osobny atak z własną możliwością reakcji. Na reakcję nie odpowiada się kolejną reakcją. Jeżeli manewr wskazuje inny moment, np. przerzut po zobaczeniu kości, stosuj jego opis."
+          "content": "Manewry korzystają z puli akcji na całą rundę. Standardowy manewr dołączasz do ataku. Jeśli opis nie stanowi inaczej, premia do ataku dotyczy tylko tego ciosu lub strzału. Zmiana rangi kości broni, szansy lub siły krytyka obejmuje wszystkie kości broni, również widmowe i z drugiej ręki. Nie obejmuje kości obrażeń. Zsumuj premię do obrażeń z obrażeniami ciosu. Obrońca reaguje przed rozliczeniem ataku, po czym stosuje obronę raz do całości. Tylko wyraźny wyjątek tworzy osobny atak z własną możliwością reakcji. Na reakcję nie odpowiada się kolejną reakcją. Jeżeli manewr wskazuje inny moment, np. przerzut po zobaczeniu kości, stosuj jego opis."
         },
         {
           "type": "paragraph",

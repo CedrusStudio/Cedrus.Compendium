@@ -20,7 +20,8 @@ export const restoredRanks: readonly RestoredRank[] = [
       { kind: "ranked", group: "perks", targetKey: "Szansa Krytyka", value: 2 },
     ],
     original: "Zwiększa Siłę Krytyka o 1 oraz Szansę Krytyka o 1.",
-    proposal: "W jednym ataku fizycznym, do którego dołączasz ten manewr, zwiększ siłę krytyka i szansę krytyka o 1 na kościach obu broni.",
+    previousProposal: "W jednym ataku fizycznym, do którego dołączasz ten manewr, zwiększ siłę krytyka i szansę krytyka o 1 na kościach obu broni.",
+    proposal: "Zwiększ szansę i siłę krytyka o 1.",
   },
   {
     name: "Mocne Rozpostarcie Skrzydeł", grade: 1, rule: "wingSpread", castTime: "Standardowa", cooldown: 3,
@@ -32,7 +33,8 @@ export const restoredRanks: readonly RestoredRank[] = [
     name: "Bariera Wampiryzmu", grade: 1, rule: "vampireBarrier", castTime: "Natychmiastowa", cooldown: 4,
     tags: ["defensywa", "mord"], legacyEffect: { ...legacy, barrier: 10 },
     original: "Dodaje 10 pwT.",
-    proposal: "Od bieżącego ataku do końca rundy zyskaj 10 pwT. Zużyj je przed zwykłą barierą i PŻ. Obrażenia śmiertelne pomijają obie bariery. Niewykorzystane pwT przepadają.",
+    previousProposal: "Od bieżącego ataku do końca rundy zyskaj 10 pwT. Zużyj je przed zwykłą barierą i PŻ. Obrażenia śmiertelne pomijają obie bariery. Niewykorzystane pwT przepadają.",
+    proposal: "Od bieżącego ataku do końca rundy zyskaj 10 pwT. Zużyj je przed zwykłą barierą i PŻ. Niewykorzystane pwT przepadają.",
   },
   {
     name: "Diabelska Egida", grade: 1, rule: "devilAegis", castTime: "Natychmiastowa", cooldown: 1,
@@ -57,7 +59,9 @@ export function prepareRestoredManeuver(maneuver: ManeuverDefinition): ManeuverD
   const text = normalizeDescription(maneuver.description);
   const old = maneuver.simulatable === true && text === normalizeDescription(review.original)
     && matchesLegacy(maneuver.effects, review.legacyEffect);
-  const replacement = maneuver.simulatable == null && text === normalizeDescription(review.proposal) && !maneuver.effects.length;
+  const replacement = maneuver.simulatable == null && !maneuver.effects.length &&
+    (text === normalizeDescription(review.proposal) ||
+      (review.previousProposal !== undefined && text === normalizeDescription(review.previousProposal)));
   const projected = maneuver.warrior === review.rule && review.rule === "devilAegis" && replacement;
   if ((!old && !replacement) || maneuver.grade !== review.grade || maneuver.unsupportedReason != null ||
     maneuver.castTime !== review.castTime || maneuver.cost.castTime !== review.castTime || maneuver.cooldown !== review.cooldown ||

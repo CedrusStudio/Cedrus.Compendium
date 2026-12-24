@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { toManeuverDefinition, type ManeuverDefinition } from "../../effects/ManeuverDefinition";
 import { comparisonManeuvers } from "../../analysis/designer/variants";
 import { duelManeuver, maneuverOmission } from "../ruleCoverage";
+import { priorityRanks, profileRanks } from "../profileRanks";
 import { restoredRanks } from "../restoredManeuvers";
 import { makeSnapshot } from "./engineFixtures";
 
@@ -52,6 +53,53 @@ describe.each(restoredRanks)("M1: $name", rank =>
       expect(maneuverOmission(result)).toBeTruthy();
     }
   });
+});
+
+describe("M4 attack defaults", () =>
+{
+  const profiles = [...priorityRanks, ...profileRanks].filter(rank => rank.previousProposal);
+
+  it.each(profiles)("keeps $name $grade and the M3 wording on the same guarded projection", rank =>
+  {
+    const source = toManeuverDefinition({
+      id: rank.rule, name: rank.name, grade: rank.grade, cooldown: rank.cooldown, castTime: rank.castTime,
+      tags: [...rank.tags ?? []], structuredRequirements: [...rank.structuredRequirements ?? []], price: 4,
+      description: rank.original, effects: [],
+    });
+    const earlier = { ...source, description: rank.previousProposal! };
+    const current = duelManeuver({ ...source, description: rank.proposal });
+    expect(current.warrior).toBe(rank.rule);
+    expect(duelManeuver(source)).toEqual(current);
+    expect(duelManeuver(earlier)).toEqual(current);
+    expect(duelManeuver({ ...earlier, cooldown: 99 }).warrior).toBeUndefined();
+    expect(duelManeuver({ ...earlier, description: earlier.description + " Drugi raz." }).warrior).toBeUndefined();
+    expect(current.description).not.toMatch(/kości obu broni|w tym jednym fizycznym strzale|w jednym ataku fizycznym/iu);
+  });
+
+  it("recognizes the previous snake move without granting a partial mapping", () =>
+  {
+    const rank = restoredRanks.find(r => r.rule === "snakeMove")!;
+    const source = original(rank);
+    const previous = { ...source, effects: [], simulatable: undefined, description: "W jednym ataku fizycznym, do którego dołączasz ten manewr, zwiększ siłę krytyka i szansę krytyka o 1 na kościach obu broni." };
+    const current = duelManeuver(source);
+    expect(current.description).toBe("Zwiększ szansę i siłę krytyka o 1.");
+    expect(duelManeuver(previous)).toEqual(current);
+    expect(duelManeuver({ ...previous, effects: [rank.legacyEffect] }).warrior).toBeUndefined();
+  });
+});
+
+it("keeps the M3 barrier readable without repeating the global lethal damage rule", () =>
+{
+  const rank = restoredRanks.find(r => r.rule === "vampireBarrier")!;
+  const source = original(rank);
+  const previous = { ...source, effects: [], simulatable: undefined, description: "Od bieżącego ataku do końca rundy zyskaj 10 pwT. Zużyj je przed zwykłą barierą i PŻ. Obrażenia śmiertelne pomijają obie bariery. Niewykorzystane pwT przepadają." };
+  const expected = duelManeuver(source);
+  expect(expected.description).toBe("Od bieżącego ataku do końca rundy zyskaj 10 pwT. Zużyj je przed zwykłą barierą i PŻ. Niewykorzystane pwT przepadają.");
+  expect(duelManeuver(previous)).toEqual(expected);
+  expect(duelManeuver(previous, false, true)).toEqual(previous);
+  expect(duelManeuver({ ...previous, cooldown: 5 }).warrior).toBeUndefined();
+  expect(duelManeuver({ ...previous, description: previous.description.replace("10 pwT", "20 pwT") }).warrior).toBeUndefined();
+  expect(duelManeuver({ ...previous, simulatable: false }).warrior).toBeUndefined();
 });
 
 it("only offers a price comparison when the Aegis cost can be met", () =>

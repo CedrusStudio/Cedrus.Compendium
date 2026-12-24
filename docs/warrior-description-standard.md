@@ -9,6 +9,14 @@ Keep thresholds and changes to other abilities' cooldowns. Treat the
 [description scan](catalog-review.md#description-cleanup) as a review queue. Changing recognized
 wording requires a compatibility check on both the old and new inputs.
 
+Leave general definitions in the rulebook. State a specific exception if the
+ability changes the usual rule. For Bariera Wampiryzmu, keep the amount,
+duration, spending order and expiry. The [lethal damage definition](../public/data/rulebook/podstawy.json)
+already covers bypassing protection. The [maneuver defaults](../public/data/rulebook/system-walki.json)
+cover the attached attack and all weapon dice for weapon rank and critical
+modifiers. Keep narrower conditions such as a shot, an unarmed strike,
+a chosen die, a different duration or an extra damage die.
+
 | Term | Editorial meaning |
 | --- | --- |
 | `obrażenia` | Use `zadaje obrażenia` for an explicitly separate damage instance and `obrażenia +N` or `obrażenia −N` for a modifier. Retain the stated damage category, attack, die or opponent. Flag unclear cases for review. |
