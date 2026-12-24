@@ -72,10 +72,12 @@ analizatorów i zapisanych biegów prowadzi `/combat-lab`.
   wersje 15 opisów i skraca nowe. Formularz ostrzega o powielaniu danych
   i rozbieżnościach bez zmiany wpisanego tekstu.
   [Próba M3](../docs/catalog-m3.md) potwierdziła zgodność wyników 11 448
-  walk z M2 oraz cofnięcie zmian i odtworzenie bazy w izolacji. Odbiór
-  [M4](../docs/catalog-m4.md) obejmuje także skrócenie opisów,
-  [cztery reakcje](../docs/warrior-rulings.md#m4-defensive-reactions) oraz
-  zachowanie kolejności przypisań z karty w nowych walkach.
+  walk z M2 oraz cofnięcie zmian i odtworzenie bazy w izolacji. Lokalny
+  [odbiór M4](../docs/catalog-m4.md#owner-review-of-the-corrected-pair)
+  zakończono po sprawdzeniu skróconych opisów, powtórek i importu
+  starszego pliku Projektanta. Nowe walki uwzględniają
+  [cztery reakcje](../docs/warrior-rulings.md#m4-defensive-reactions)
+  i zachowują kolejność przypisań z karty.
   [Cztery manewry M1](../docs/catalog-m1.md) działają w nowych walkach `duel-21`
   z [korektą Inicjatywy](../docs/warrior-rulings.md#m4-initiative). Lab odtwarza zgodne zapisy od `duel-6` do
   `duel-20`. W seriach skryptowanych do `duel-12` nie zapisano pozycji sekwencji

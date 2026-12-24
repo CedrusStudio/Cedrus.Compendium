@@ -88,7 +88,8 @@ On input or source drift, use a fresh destination after resolving the difference
 The verified rehearsal yields 77 consolidated batches with 1,494 content
 rows and 486 existing link rows. The M2.1 delta has 64 rows in four batches,
 including 63 changed descriptions, two action changes and four removals of
-earlier exclusions. These counts overlap. Both content and application decisions remain pending. The
+earlier exclusions. These counts overlap. The [M4 owner review](catalog-m4.md#owner-review-of-the-corrected-pair)
+covered the local examples. Both migration decisions remain pending. The
 [controlled migration and recovery procedure](catalog-migration.md) governs
 any later database operation and its authorization. Keep evidence, exports
 and journals in private ignored storage. The [M3 report](catalog-m3.md)

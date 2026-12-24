@@ -1,6 +1,6 @@
 # M4 local owner review
 
-**December 24, 2026. In review.** This is a local comparison of the
+**December 24, 2026. Local owner review complete for the tested scope.** This is a local comparison of the
 December 23 export with a proposed catalog. It grants no production
 permission. Keep the [M3 evidence](catalog-m3.md) and each later
 candidate separate. A and B in a pair must run the same application build.
@@ -26,8 +26,8 @@ establish authenticated access to the omitted cards.
 | 6. Combat Lab | Confirmed the difference in round 3 and successful replay after refresh. | Miecznik against Skrytobójca, both Zrównoważona, four fights, seed 3. Check each replay against its own live log. |
 | 7. Designer | Confirmed the exported Obrażenia comparison from A reopened with matching variants and results in B. | Retain the old JSON for a compatibility check on the new build. |
 
-The feedback changed both text and behavior. The first pass does not
-approve the corrected build. See the [description standard](warrior-description-standard.md)
+The feedback changed both text and behavior. The [second owner pass](#owner-review-of-the-corrected-pair)
+covered the corrected build. See the [description standard](warrior-description-standard.md)
 for defaults. Duration, positive-stat gates, unusual costs, chosen weapon,
 die selection and exceptional scope stay explicit where relevant.
 
@@ -49,10 +49,10 @@ now resolve each direct ability once in card order, as in the offline
 roster. Missing links remain omitted. The full editor projection and saved
 duels keep their original order.
 
-Repeat the changed descriptions in B, check the paired duel, then import
-the first Designer export on the new version. Record owner observations
-separately from automated checks. The price studies and historical W6 and
-W7 scenarios retain their original rules.
+The owner checked the changed descriptions, replayed the paired duel
+and imported the first Designer export. See the [owner observations](#owner-review-of-the-corrected-pair)
+separately from the automated checks below. The price studies and
+historical W6 and W7 scenarios retain their original rules.
 
 ## Technical verification of the corrected pair
 
@@ -88,6 +88,8 @@ documentation and browser assertions do not change the frozen app.
   A and Skrytobójca in B, both in round 8. Both saved replays matched
   after refresh. Each server returned 404 for the other copy's run.
 - Both apps re-exported the archived 128-pair Designer file unchanged.
+  The archived damage example retained 99 → 116 wins by elimination.
+  A new run under `duel-21` gave 97 → 116 with the revised tie-break.
   Fresh examples now use the [updated walkthrough](warrior-designer.md#technical-walkthrough).
   Comparing the four examples, both seats and the price control across
   versions gave 378 changed logs in 2,304 executions per version. Every
@@ -101,12 +103,28 @@ documentation and browser assertions do not change the frozen app.
   preview passed 84 checks at widths 320 and 1280. All 44 displayed
   revisions matched the generated proposal at both widths.
 
-The two original preview ports (3411 and 3412) still serve the first
-pass. The owner reported seeing the earlier wording. Browser inspection
-confirmed it on the earlier port. The panel now labels that pair as
-archived. The corrected pair on ports 3421 and 3422 shows current
-descriptions first, with earlier wording behind a disclosure. **Owner
-review of the corrected pair is pending.**
+## Owner review of the corrected pair
+
+The first pair (3411 and 3412) is archived. In the corrected panel
+(3421 and 3422), expanding a row displays the previous proposal under
+“Wcześniej w B”. Both reported phrases about a single physical attack
+and the next round appeared in those expanded prior versions. The current
+descriptions omit them. After distinguishing the two versions, the owner
+accepted the revised wording in the 44-entry list.
+
+| Local check | Owner observation |
+| --- | --- |
+| 8–9. Revised descriptions | Accepted on the corrected pair. |
+| 10. Combat Lab | The owner confirmed both seed 3 replays worked and the difference was understandable. |
+| 11. Designer | The owner confirmed that the step 7 file opened in the corrected B with preserved results and a working replay. |
+
+M4 closes the local application walkthrough for the examples above.
+The owner confirmed the corrected descriptions, paired replay and
+Designer import. The card and timing checks are observations from the
+first pass. Technical checks covered them again on the corrected pair.
+The owner did not review all 1,494 content changes or 486 link repairs
+individually. Both migration reviews and the production write decision
+remain open. The recorded candidate retains its pending status.
 
 ## Before M5
 

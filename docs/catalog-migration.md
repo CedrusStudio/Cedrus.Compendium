@@ -14,8 +14,10 @@ The [M2.1 candidate](catalog-review.md#description-cleanup) preserves the
 four dedicated rules and two action corrections from M2. It also removes
 15 repeated use limits. All three consolidated generations have 77 bundles.
 The [M3 rehearsal](catalog-m3.md) verified the M2.1 candidate, repeats,
-rollback and native restore on a disposable copy. The [M4 owner preview](catalog-m4.md) prompted a new review candidate.
-Both reviews and separate write authorization remain open. Check the revision,
+rollback and native restore on a disposable copy. The [M4 owner preview](catalog-m4.md#owner-review-of-the-corrected-pair)
+closed for the local examples after a repeat rehearsal of the revised
+candidate. Both migration reviews and separate write authorization remain
+open. Check the revision,
 evidence and file hashes before using a candidate. Repeat the rehearsal
 when the scope, code or source changes.
 

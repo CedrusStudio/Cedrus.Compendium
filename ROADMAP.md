@@ -20,9 +20,12 @@ z siedmiu kart. [Etap M2](docs/catalog-m2.md) przygotowuje nowy zestaw
 [M2.1](docs/catalog-review.md#description-cleanup) usuwa 15 powtórzeń
 limitu użycia i ostrzega o sprzecznościach podczas edycji. [Próba M3](docs/catalog-m3.md)
 potwierdziła zastosowanie i cofnięcie zmian oraz odtworzenie lokalnej kopii.
-Pierwsze porównanie w [odbiorze M4](docs/catalog-m4.md) przyniosło
-korekty opisów, Inicjatywy i czterech reakcji. Trwa weryfikacja nowej
-wersji. Migracja wymaga osobnej decyzji po sprawdzeniu danych (M5).
+[Lokalny odbiór M4](docs/catalog-m4.md#owner-review-of-the-corrected-pair)
+zakończono po korektach 44 opisów, Inicjatywy i czterech reakcji.
+Właściciel potwierdził też powtórki pojedynku i odtworzenie starszego
+pliku Projektanta. [M5](docs/catalog-migration.md#preflight) wymaga
+przeglądu pełnego zakresu zmian, aktualnej kopii, kontroli danych
+docelowych i osobnej zgody na zapis.
 
 [Próba profili wojowników](docs/warrior-profile-study.md) obejmuje 54 karty,
 42 dodatkowe rangi w silniku, 2862 ustawienia pojedynków i 221 par w tej samej cenie.
