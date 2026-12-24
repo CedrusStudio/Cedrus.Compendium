@@ -54,6 +54,60 @@ the first Designer export on the new version. Record owner observations
 separately from automated checks. The price studies and historical W6 and
 W7 scenarios retain their original rules.
 
+## Technical verification of the corrected pair
+
+The clean application and data revision was
+`20c10b07aa5bfb3d3cfee3ceba5ba93fa8c6b296`. The SHA-256 of
+`final/complete.json` was
+`b8b0150e2dcbea36adc9ec4d5ed7f17de7b0e94d4e168819ddc976553231d074`.
+The private evidence is in the primary checkout under
+`backup/m4-20261224-review/review-20c10b0`. Keep its `final`,
+`full-16d2c28fd804441c83818df36d79bad9`, `verified.json` and
+`phases.log` together. The paired browser checks are under
+`backup/m4-20261224-duel21`. Subsequent changes to examples in
+documentation and browser assertions do not change the frozen app.
+
+- The candidate differs from M3 in exactly 44 descriptions across 26
+  maneuver families. All other fields matched. The metadata scan found
+  no repeated headers, direct repetitions or conflicts in 2,213 records.
+  This detector does not establish that every rule reads well.
+- The local exercise covered 22 models and 2,950 records. It applied
+  77 batches with 1,494 content changes and a separate 486 link changes.
+  The journal check covered 161 snapshots, 11 guard cases and 32 visibility
+  checks. Logical rollback and a cold restore both matched the baseline.
+  Recovery took 3.509 seconds locally. Access fields use run-specific
+  pseudonyms, so compare those hashes within a run.
+- On 54 warriors the balanced four-seed screen found 132 different
+  outcomes including 24 changes of winner in 11,448 A/B comparisons.
+  The list of differences matched M3. Five cards gained a supported
+  ability and none lost one. There were 594 draws or timeouts in B.
+  This screen does not establish balance.
+- The first two captured `duel-20` logs replayed without changes. In
+  the new pair the seed 3 logs had 95 entries in A and 102 in B.
+  In round 3 Skrytobójca uses Błyskawiczny only in B. Miecznik wins in
+  A and Skrytobójca in B, both in round 8. Both saved replays matched
+  after refresh. Each server returned 404 for the other copy's run.
+- Both apps re-exported the archived 128-pair Designer file unchanged.
+  Fresh examples now use the [updated walkthrough](warrior-designer.md#technical-walkthrough).
+  Comparing the four examples, both seats and the price control across
+  versions gave 378 changed logs in 2,304 executions per version. Every
+  first difference was an Initiative tie-break.
+- The build, type check and changed-source lint passed. Vitest passed
+  4,449 tests and skipped 60. All 59 database tests passed separately on
+  a disposable loopback replica set. One pre-existing empty-offense case
+  remains skipped in the [character sheet](../src/application/characters/combat/__tests__/useCombatRolls.test.ts).
+  The focused Playwright suite passed 90 cases in five configurations
+  after refreshing handbook and Designer expectations. The separate
+  preview passed 84 checks at widths 320 and 1280. All 44 displayed
+  revisions matched the generated proposal at both widths.
+
+The two original preview ports (3411 and 3412) still serve the first
+pass. The owner reported seeing the earlier wording. Browser inspection
+confirmed it on the earlier port. The panel now labels that pair as
+archived. The corrected pair on ports 3421 and 3422 shows current
+descriptions first, with earlier wording behind a disclosure. **Owner
+review of the corrected pair is pending.**
+
 ## Before M5
 
 Preserve the exact source, code revision, candidate receipt, local recovery
