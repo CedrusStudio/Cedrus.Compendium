@@ -22,7 +22,7 @@ results even with the same seed.
 | Finta I–III | Attach to a melee blow. Fortel gets +1, +3 or +5. The defender chooses Fechtunek or Fortel before rolling. Add a positive margin in full. | A tie or loss leaves the blow intact. Cooldown 3. |
 | Podstępne Kopnięcie | Before the attacker's own melee blow spend the physical immediate slot. Roll Fortel against the defender's choice of Fechtunek or Fortel. A win adds exactly 2. | Cooldown 4. A prior immediate physical reaction can preclude the kick and the kick can preclude a later reaction. |
 | Rozpłatanie I–III | Add one tenth of the entire melee blow, rounded down, after flat adjustments and criticals but before reductions. A total of 29 becomes 31. | The bonus cannot be negative. One use every 5, 4 or 3 rounds. |
-| Szczwany Ruch | React once per fight when general reduction can apply, including against a physical shot. Add positive Fortel including its bonus but excluding the test modifier to the remaining general pool through round end. | The pool is spent across hits. No refund of prior expenditure. Damage that bypasses reduction creates no such opportunity. |
+| Szczwany Ruch | React once per fight, [even on a bypass](warrior-rulings.md#m4-defensive-reactions). Add positive Fortel including its bonus but excluding the test modifier to the remaining general pool through round end. | The pool is spent across hits. No refund of prior expenditure. A bypass leaves the bonus for later hits. |
 | Pewny Strzał | For this physical shot reduce the Precision test die by one grade and add 1 to the test. | Unavailable at k2. The damage pool stays intact. Cooldown 5. |
 | Stabilny Strzał | Average two complete Precision tests, rounding up. Compare once against the higher of distance and effective Reflex. | A tie misses. Roll damage only on a hit and only once. Cooldown 5. |
 
@@ -97,7 +97,7 @@ W12 introduced `duel-11`. [W13](warrior-modes.md) introduced `duel-12`.
 [W14](warrior-decisions.md#replay-boundary) introduced `duel-13`.
 [W16](warrior-rulings.md#w16-qualification) introduced `duel-14`.
 [S1](warrior-stabilization.md) introduced `duel-15`.
-[New runs](warrior-profile-study.md#storage-and-replay) use `duel-19`.
+[New runs](warrior-profile-study.md#storage-and-replay) use `duel-22`.
 Compatible frozen selections from `duel-6`
 through `duel-10` retain their rules and reject W12 markers. Rebuild a selection
 to apply W12. The sheet still relies on the player's declarations and entered

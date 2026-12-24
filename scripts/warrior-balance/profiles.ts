@@ -198,10 +198,10 @@ export function pricePairs(snapshot: CombatantSnapshot): PricePair[]
     .map(second => ({ firstId: first.id, secondId: second.id, price: first.price })));
 }
 
-/** Preserve direct-ID order. The default projection reproduces W17's selections. */
-export function loadBalanceProfiles(
-  directory: string, expectedHashes?: Readonly<Record<string, string>>, options?: ProfileLoadOptions,
-): WarriorProfile[]
+/** Read only direct card links. Coverage checks can also include non-warriors. */
+export function loadDuelCards(
+  directory: string, expectedHashes: Readonly<Record<string, string>> | undefined, cohort: "warriors" | "all",
+): Character[]
 {
   loadPlugins();
   const read = <Row extends { id: string }>(model: string) => readCollection<Row>(directory, model, expectedHashes);
@@ -216,25 +216,32 @@ export function loadBalanceProfiles(
   const spells = read<CharacterWithRelations["spells"][number]>("Spell");
   const powers = read<CharacterWithRelations["powerSpecifications"][number]>("PowerSpecification");
   const tagSet = new Set(POWER_SCALES.find(scale => scale.category === "wojownik")!.tags);
-  const cards = [...characters.values()].filter(row => row.tags.some(tag => tagSet.has(tag.trim().toLowerCase())));
-  return cards.map((row, index) => {
+  const cards = [...characters.values()].filter(row => cohort === "all" || row.tags.some(tag => tagSet.has(tag.trim().toLowerCase())));
+  return cards.map(row => toCharacter({
+    ...row,
+    apiKeys: [],
+    race: null,
+    maneuvers: resolveDirect(row.maneuversIds, maneuvers),
+    perks: resolveDirect(row.perksIds, perks),
+    stances: resolveDirect(row.stancesIds, stances),
+    states: resolveDirect(row.statesIds, states),
+    spells: resolveDirect(row.spellsIds, spells),
+    powerSpecifications: resolveDirect(row.powerSpecificationsIds, powers),
+    weapons: resolveDirect(row.weaponsIds, weapons),
+    armors: resolveDirect(row.armorsIds, armors),
+    shields: resolveDirect(row.shieldsIds, shields),
+    inventory: [],
+    mounts: [],
+  }));
+}
+
+/** Preserve direct-ID order. The default projection reproduces W17's selections. */
+export function loadBalanceProfiles(
+  directory: string, expectedHashes?: Readonly<Record<string, string>>, options?: ProfileLoadOptions,
+): WarriorProfile[]
+{
+  return loadDuelCards(directory, expectedHashes, "warriors").map((character, index) => {
     const position = index + 1;
-    const character = toCharacter({
-      ...row,
-      apiKeys: [],
-      race: null,
-      maneuvers: resolveDirect(row.maneuversIds, maneuvers),
-      perks: resolveDirect(row.perksIds, perks),
-      stances: resolveDirect(row.stancesIds, stances),
-      states: resolveDirect(row.statesIds, states),
-      spells: resolveDirect(row.spellsIds, spells),
-      powerSpecifications: resolveDirect(row.powerSpecificationsIds, powers),
-      weapons: resolveDirect(row.weaponsIds, weapons),
-      armors: resolveDirect(row.armorsIds, armors),
-      shields: resolveDirect(row.shieldsIds, shields),
-      inventory: [],
-      mounts: [],
-    });
     const selection = createSelection(character.id, character.name);
     const historical = options?.projection !== "qualified";
     function build(pick: typeof selection)

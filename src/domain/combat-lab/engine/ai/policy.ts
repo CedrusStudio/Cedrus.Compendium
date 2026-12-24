@@ -7,18 +7,22 @@
 
 import { warriorScore } from "../warriorRuntime";
 import { estimatedEffects } from "../graspingClaws";
-import { modeApplies, toActiveMode, type CombatantRuntime } from "@/domain/combat-lab/engine/CombatState";
+import { activeBuffProfiles, isStaggered, modeApplies, suppressCriticals, toActiveMode, type CombatantRuntime } from "@/domain/combat-lab/engine/CombatState";
 import { activeModeEffects, refreshModeRank } from "../modeLifecycle";
 import { createSequencePolicy } from "./sequencePolicy";
-import type { Action, ReactionWindow } from "@/domain/combat-lab/engine/actionEconomy";
-import { selectDefaultOffense, type SnapshotMode } from "@/domain/combat-lab/engine/CombatantSnapshot";
+import { reactionDefenseApplies, type Action, type ReactionWindow } from "@/domain/combat-lab/engine/actionEconomy";
+import { selectDefaultOffense, type SnapshotMode, type SnapshotSpell } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import { expectedOffenseDamage, expectedEffectDamage } from "@/domain/combat-lab/engine/ai/expectedDamage";
 import { expectedManeuverValue, expectedStatProfile } from "@/domain/combat-lab/engine/ai/policyValue";
 import { canCoverChangeShot } from "./suddenCover";
 import { applyOffenseBuff } from "@/domain/characters/buffs/applyBuffProfile";
 import { canApplyStatEffect } from "@/domain/combat-lab/effects/statBuff";
 import type { Effect } from "@/domain/combat-lab/effects/Effect";
-import type { ShotManeuver } from "../resolveRangedAttack";
+import { prepareRangedHitTest, rangedHitChance, type ShotManeuver } from "../resolveRangedAttack";
+import { defenseForHit, effectiveOffense } from "../buffs";
+import { attackDefenseProfiles } from "../restoredReactions";
+import { applyImmunity } from "../rollOffense";
+import { stripCritical } from "@/domain/characters/combat/Offense";
 
 /** Public declaration and remaining legal opportunities. No rolls or future policy decisions. */
 export type AttackThreat = Readonly<{
@@ -32,8 +36,10 @@ export type AttackThreat = Readonly<{
 export type PolicyDecision = { action: Action; reason: string; alternative?: string };
 
 export type ActionContext =
-  | { readonly kind: "reaction"; readonly threat: AttackThreat }
-  | { readonly kind: "shotReaction"; readonly threat?: AttackThreat; readonly distanceST: number; readonly shotManeuver?: ShotManeuver; readonly shotGrade?: number }
+  | { readonly kind: "reaction"; readonly threat: AttackThreat; readonly aegisActive?: boolean;
+      readonly magicAttack?: { readonly distanceST: number; readonly spell?: SnapshotSpell; readonly scoreDeclaredSpell?: boolean } }
+  | { readonly kind: "shotReaction"; readonly threat?: AttackThreat; readonly aegisActive?: boolean;
+      readonly distanceST: number; readonly shotManeuver?: ShotManeuver; readonly shotGrade?: number }
   | { readonly kind: "maneuverChoice"; readonly distanceST: number; readonly deferred?: string }
   | { readonly kind: "beforeMelee" };
 
@@ -185,6 +191,27 @@ export const greedyDamagePolicy: ActionPolicy =
   },
 };
 
+/** Expected dice damage stopped by Egida on one declared spell. */
+function spellAegisValue(defender: CombatantRuntime, attacker: CombatantRuntime, spell: SnapshotSpell, distanceST: number): number
+{
+  const attackerBuffs = activeBuffProfiles(attacker, "rangedMagic");
+  const defenderBuffs = attackDefenseProfiles(defender);
+  const test = prepareRangedHitTest(attacker.snapshot, defender.snapshot, {
+    distanceST, attackerBuffs, defenderBuffs, offenseOverride: spell.offense,
+  });
+  const hitChance = rangedHitChance(test);
+  if (!hitChance) return 0;
+
+  const offense = effectiveOffense(spell.offense, attackerBuffs);
+  const pools = suppressCriticals(attacker) ? stripCritical(offense) : offense;
+  const staggered = isStaggered(defender);
+  const before = defenseForHit(defender.snapshot, defenderBuffs, staggered);
+  const after = defenseForHit(defender.snapshot, attackDefenseProfiles(defender, true), staggered);
+  const expectedDamageBefore = expectedOffenseDamage(applyImmunity(pools, before?.immunity ?? 0));
+  const expectedDamageAfter = expectedOffenseDamage(applyImmunity(pools, after?.immunity ?? 0));
+  return hitChance * Math.max(0, expectedDamageBefore - expectedDamageAfter);
+}
+
 /** Preserve historical decisions when reproducing duel-8 fights. */
 export const legacyValuePolicy: ActionPolicy =
 {
@@ -208,8 +235,13 @@ export const valuePolicy: ActionPolicy =
   {
     return argmax(self, opponent, available, (defender, attacker, action) =>
     {
+      const window = context?.kind === "shotReaction" ? "shot" : context?.kind === "reaction" ? context.threat.window : undefined;
+      if (window && action.kind === "maneuver" && !reactionDefenseApplies(action.maneuver, window)) return -Infinity;
       if (context?.kind === "shotReaction" && action.kind === "maneuver" && action.maneuver.warrior === "suddenCover"
         && !canCoverChangeShot(defender, attacker, context.distanceST, context.shotManeuver, context.shotGrade)) return -Infinity;
+      if (context?.kind === "reaction" && context.magicAttack?.scoreDeclaredSpell && context.magicAttack.spell &&
+        action.kind === "maneuver" && action.maneuver.warrior === "devilAegis")
+        return context.aegisActive ? 0 : spellAegisValue(defender, attacker, context.magicAttack.spell, context.magicAttack.distanceST);
       return valueScore(defender, attacker, action, context?.kind === "maneuverChoice" ? context.distanceST : undefined);
     });
   },

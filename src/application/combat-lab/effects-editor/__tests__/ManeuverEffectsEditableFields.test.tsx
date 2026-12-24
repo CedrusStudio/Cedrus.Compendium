@@ -26,10 +26,10 @@ it('renders legacy defaults and updates the description when an effect is author
   expect(screen.getByText('Brak efektów do podglądu.')).toBeVisible();
   expect(screen.getByText('Brak efektów.')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: '+ Dodaj efekt' }));
-  expect(screen.getByText('(Standardowa). Zadaje 1 obrażeń zwyczajnych.')).toBeVisible();
+  expect(screen.getByText('Zadaje 1 obrażeń zwyczajnych.')).toBeVisible();
   const bonus = within(screen.getByText('bonus').parentElement!).getByRole('spinbutton');
   fireEvent.change(bonus, { target: { value: '4' } });
-  expect(screen.getByText('(Standardowa). Zadaje 4 obrażeń zwyczajnych.')).toBeVisible();
+  expect(screen.getByText('Zadaje 4 obrażeń zwyczajnych.')).toBeVisible();
 });
 
 
@@ -71,7 +71,7 @@ it('keeps the authored maneuver while moving between all simulation states', asy
   };
   const save = renderManeuver(maneuver);
   const status = () => within(screen.getByText('Status symulacji').parentElement!).getByRole('combobox');
-  expect(screen.getByText('Odepchnięcie (Natychmiastowa, odnowienie 2). Odpycha o 2.')).toBeVisible();
+  expect(screen.getByText('Odpycha o 2.')).toBeVisible();
   expect(status()).toHaveTextContent('symulowalny');
 
   await user.click(status());

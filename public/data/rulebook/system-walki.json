@@ -826,7 +826,7 @@
         {
           "type": "paragraph",
           "id": "paragraph-1",
-          "content": "Manewry korzystają z puli akcji na całą rundę. Standardowy manewr dołączasz do ataku. Zsumuj jego premię z obrażeniami ciosu. Obrońca reaguje przed rozliczeniem ataku, po czym stosuje obronę raz do całości. Tylko wyraźny wyjątek tworzy osobny atak z własną możliwością reakcji. Na reakcję nie odpowiada się kolejną reakcją. Jeżeli manewr wskazuje inny moment, np. przerzut po zobaczeniu kości, stosuj jego opis."
+          "content": "Manewry korzystają z puli akcji na całą rundę. Standardowy manewr dołączasz do ataku. Jeśli opis nie stanowi inaczej, premia do ataku dotyczy tylko tego ciosu lub strzału. Zmiana rangi kości broni, szansy lub siły krytyka obejmuje wszystkie kości broni, również widmowe i z drugiej ręki. Nie obejmuje kości obrażeń. Zsumuj premię do obrażeń z obrażeniami ciosu. Obrońca reaguje przed rozliczeniem ataku, po czym stosuje obronę raz do całości. Tylko wyraźny wyjątek tworzy osobny atak z własną możliwością reakcji. Na reakcję nie odpowiada się kolejną reakcją. Jeżeli manewr wskazuje inny moment, np. przerzut po zobaczeniu kości, stosuj jego opis. Gdy dodajesz wartość cechy lub umiejętności, uwzględnij jej premię. Modyfikator testu stosuj tylko przy teście. Kość dodana do broni ma właściwości i premie tej broni. Jeśli wybierasz kość przed rzutem, wybierasz spośród dostępnych kości wskazanego rodzaju, także widmowych i przyznanych przez inne efekty."
         },
         {
           "type": "paragraph",
@@ -914,7 +914,7 @@
             {
               "type": "paragraph",
               "id": "paragraph-4",
-              "content": "**Nagła Zasłona I–III** raz na walkę pozwala z używaną tarczą zareagować na atak, który można blokować, lub na fizyczny strzał. Do końca rundy zwiększ blokowanie o 1, 2 lub 3 i Refleks przeciw fizycznym strzałom o 1. Strzały nadal pomijają blok. Premia do Refleksu nie zwiększa ST odległości."
+              "content": "**Nagła Zasłona I–III** raz na walkę pozwala z używaną tarczą zareagować na atak, który można blokować, lub na fizyczny strzał. Do końca rundy zwiększ blokowanie o 1, 2 lub 3 i Refleks przeciw fizycznym strzałom o 1."
             },
             {
               "type": "paragraph",
@@ -943,7 +943,7 @@
             {
               "type": "paragraph",
               "id": "paragraph-3",
-              "content": "**Tajna Garda** raz na walkę podwaja do końca rundy całe aktualne parowanie z premiami. Odejmij zużyte już punkty. Jeśli parowanie wynosi 8 i wydano 3, zostaje 13. Gdy leżysz, najpierw oblicz połowę parowania w dół. Z 5 zostają 2, które Tajna Garda podwaja do 4. Wykluczenie Gardy Fechmistrza dotyczy nauki."
+              "content": "**Nieuchwytność**, **Tajną Gardę**, **Siłową Paradę** i **Szczwany Ruch** możesz zadeklarować także wtedy, gdy atak pomija daną obronę. Płacisz koszt reakcji. Atak nadal pomija tę obronę, ale premia pozostaje na kolejne ataki przez czas działania manewru. Na przykład Nieuchwytność przy strzale zwiększa pulę uników, którą możesz wykorzystać przy późniejszym ciosie.\n\n**Tajna Garda** raz na walkę podwaja do końca rundy całe aktualne parowanie z premiami. Odejmij zużyte już punkty. Jeśli parowanie wynosi 8 i wydano 3, zostaje 13. Gdy leżysz, najpierw oblicz połowę parowania w dół. Z 5 zostają 2, które Tajna Garda podwaja do 4. Wykluczenie Gardy Fechmistrza dotyczy nauki."
             }
           ]
         },
@@ -1036,7 +1036,17 @@
             {
               "type": "paragraph",
               "id": "paragraph-qualified-critical",
-              "content": "**Wężowy Ruch I** zwiększa o 1 zarówno szansę, jak i siłę krytyka na kościach obu broni w jednym ataku fizycznym, do którego dołączasz ten manewr. **Mocne Rozpostarcie Skrzydeł I** dodaje 2 odporności do końca rundy i obniża ustaloną inicjatywę o 1 do końca walki. Zastosuj nową kolejność od następnej rundy."
+              "content": "**Wężowy Ruch I** zwiększa szansę i siłę krytyka o 1. **Mocne Rozpostarcie Skrzydeł I** dodaje 2 do odporności do końca rundy i obniża bieżącą Inicjatywę o 1. Przykład — po dwóch użyciach Inicjatywa 9 spada do 7. Jeśli przy wstawaniu uzyskasz 9, twoja nowa Inicjatywa wynosi 9."
+            },
+            {
+              "type": "paragraph",
+              "id": "m1-bariera-egida",
+              "content": "**Bariera Wampiryzmu I** daje od bieżącego ataku 10 pwT. Zużyj je przed zwykłą barierą, potem odejmuj PŻ. Niewykorzystane pwT przepadają na końcu bieżącej rundy. Przykład — przy 4 punktach zwykłej bariery i 12 obrażeniach po obronie zostają 2 punkty zwykłej bariery i pełne PŻ."
+            },
+            {
+              "type": "paragraph",
+              "id": "m1-egida",
+              "content": "**Diabelska Egida I** za 10 esencji zwiększa Niewrażliwość o 1 przeciw atakowi, na który reagujesz."
             },
             {
               "type": "paragraph",
@@ -1051,7 +1061,7 @@
             {
               "type": "paragraph",
               "id": "paragraph-profile-1",
-              "content": "**Siłowa Parada** raz na walkę zwiększa pozostałą pulę redukcji ogólnej o dodatnią Siłę wraz z premią, bez modyfikatora testowego. Możesz zareagować na atak objęty tą redukcją. **Świadomość Otoczenia I–III** daje 1 Niewrażliwości. Obie reakcje działają od właśnie rozliczanego ataku do końca bieżącej rundy. Wymagania sprzętowe dotyczą nauki."
+              "content": "**Siłowa Parada** raz na walkę zwiększa pozostałą pulę redukcji ogólnej o dodatnią Siłę wraz z premią, bez modyfikatora testowego. **Świadomość Otoczenia I–III** daje 1 Niewrażliwości. Obie reakcje działają od właśnie rozliczanego ataku do końca bieżącej rundy. Wymagania sprzętowe dotyczą nauki."
             },
             {
               "type": "paragraph",
@@ -1139,7 +1149,7 @@
             {
               "type": "paragraph",
               "id": "paragraph-4",
-              "content": "**Szczwany Ruch** raz na walkę pozwala zareagować na atak objęty redukcją ogólną, także strzał. Wymaga dodatniego Fortelu. Dodaj jego wartość z premią, bez premii do testu, do pozostałej puli redukcji ogólnej. Premia działa od bieżącego ataku do końca rundy. Wydanych punktów nie odzyskujesz."
+              "content": "**Szczwany Ruch** wymaga dodatniego Fortelu. Raz na walkę dodaj jego wartość do pozostałej puli redukcji ogólnej. Premia działa od bieżącego ataku do końca rundy. Wydanych punktów nie odzyskujesz."
             }
           ]
         },

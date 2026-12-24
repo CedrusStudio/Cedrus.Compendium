@@ -1,3 +1,4 @@
+import { castTimingLabel } from "@/domain/characters/Castable";
 import type { CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import { selectDefaultDefense, selectDefaultOffense } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { ManeuverDefinition } from "@/domain/combat-lab/effects/ManeuverDefinition";
@@ -56,7 +57,6 @@ export function VariantFields(props: Props)
   if (kind === "maneuvers")
     return first && second && (
       <div className="space-y-2 rounded-md border p-3">
-        <p className="text-sm font-medium">Cena każdego manewru · {first.price}</p>
         <div className="grid gap-3 md:grid-cols-2">
           {[first, second].map((current, index) =>
             <div className="min-w-0" key={index}>
@@ -66,7 +66,7 @@ export function VariantFields(props: Props)
                   {(index ? props.samePrice : props.eligible).map(m => <option key={m.id} value={m.id}>{m.name} · ranga {m.grade} · cena {m.price}</option>)}
                 </select>
               </label>
-              <p className="mt-1 text-xs text-muted-foreground">{current.castTime} · {current.description}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{castTimingLabel(current, current.description)} · {current.description}</p>
             </div>)}
         </div>
         <p className="text-xs text-muted-foreground">Każda kopia zachowuje jeden z tych manewrów. Trzecia walczy bez obu. Inne zdolności pozostają. Na liście są tylko obsługiwane pary o tej samej cenie.</p>

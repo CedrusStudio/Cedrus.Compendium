@@ -16,9 +16,11 @@ const testUrl = vi.hoisted(() =>
   return value;
 });
 
+import { restoredRanks } from "@/domain/combat-lab/engine/restoredManeuvers";
+import { duelRulePatch } from "@/domain/data-quality/duelRuleChange";
 import prisma from "@/lib/prisma";
 import { prismaContentDatabase } from "../prismaContentDatabase";
-import { approvedReview } from "@/__tests__/fixtures/dataChangeSet";
+import { approvedReview, syntheticTimingReview, timingFixture } from "@/__tests__/fixtures/dataChangeSet";
 import { prepareDataChangeSet } from "@/domain/data-quality/dataChangeSet";
 import { executeDataChangeSet, type ContentDatabase } from "@/application/data-quality/dataChangeService";
 import { databaseTargetHash, fileChangeJournal } from "@/infrastructure/data-quality/fileChangeJournal";
@@ -75,6 +77,50 @@ describe.skipIf(!testUrl)("data changes against a real local MongoDB replica set
       expect(await rawEffectState()).toEqual([{ effects: "null", simulatable: "null", reason: "null" }]);
       expect(await prisma.maneuver.findUnique({ where: { id } })).toEqual(records[0]);
       expect(await prisma.maneuver.findUnique({ where: { id: records[1]!.id } })).toEqual(records[1]);
+    }
+    finally { rmSync(directory, { recursive: true, force: true }); }
+  });
+
+  it("changes action and description together, then restores the original context", async () =>
+  {
+    const record = await prisma.maneuver.create({ data: timingFixture });
+    ids.push(record.id);
+    const prepared = prepareDataChangeSet(syntheticTimingReview(record));
+    const database = prismaContentDatabase(prisma);
+    const read = () => prisma.maneuver.findUnique({ where: { id: record.id } });
+    expect((await executeDataChangeSet(prepared, database, "apply")).status).toBe("applied");
+    expect(await read()).toEqual({ ...record, ...prepared.rows[0]!.patch });
+    expect((await executeDataChangeSet(prepared, database, "apply")).status).toBe("already_applied");
+    expect((await executeDataChangeSet(prepared, database, "rollback")).status).toBe("rolled_back");
+    expect(await read()).toEqual(record);
+  });
+
+  it("stores the dedicated M2 rule without the old stat and restores the entire legacy record", async () =>
+  {
+    const rank = restoredRanks.find(item => item.rule === "vampireBarrier")!;
+    const record = await prisma.maneuver.create({ data: {
+      name: rank.name, grade: 1, price: 6, tags: [...rank.tags], description: rank.original, characterIds: [],
+      replaces: [], castTime: rank.castTime, cooldown: rank.cooldown, effects: [{ ...rank.legacyEffect }], simulatable: true,
+    } });
+    ids.push(record.id);
+    const batch = approvedReview([record]);
+    const row = batch.rows[0]!;
+    row.changeKind = "duel-rule";
+    row.proposed = duelRulePatch(rank.rule);
+    row.verification.checks.push({ name: "synthetic engine", kind: "engine", result: "PASS", evidence: "test fixture" });
+    const prepared = prepareDataChangeSet(batch);
+    const database = prismaContentDatabase(prisma);
+    const directory = mkdtempSync(join(tmpdir(), "cedrus-m2-journal-"));
+    const journal = fileChangeJournal(directory, databaseTargetHash(process.env.DATA_CHANGE_TEST_DATABASE_URL!));
+    const backup = { createdAt: batch.source.exportCreatedAt, manifestHash: "a".repeat(64), collectionHashes: {} };
+    const read = () => prisma.maneuver.findUnique({ where: { id: record.id } });
+    try
+    {
+      expect((await journal.run(prepared, database, "apply", backup)).status).toBe("applied");
+      expect(await read()).toEqual({ ...record, ...row.proposed });
+      expect((await journal.run(prepared, database, "apply", backup)).status).toBe("already_applied");
+      expect((await journal.run(prepared, database, "rollback", backup)).status).toBe("rolled_back");
+      expect(await read()).toEqual(record);
     }
     finally { rmSync(directory, { recursive: true, force: true }); }
   });

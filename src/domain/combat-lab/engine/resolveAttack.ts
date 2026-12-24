@@ -17,6 +17,7 @@ import { focusContribution, selectDefaultOffense } from "@/domain/combat-lab/eng
 import { isUnarmedAttack } from "./unarmed";
 import { armedAdvantage, extraWeapon, withProfileDie, type AdvantagePool } from "./warriorTactics";
 import { prepareWarriorMeleeOffense, type WarriorMeleeModifier } from "./warriorMeleeOffense";
+import { SNAKE_MOVE_CRITICAL, withSnakeMove } from "./snakeMove";
 import { applyStaggerToOffense, stripCritical, type WeaponSlot } from "@/domain/characters/combat/Offense";
 import { applyCriticalDamageReduction } from "@/domain/characters/combat/DefenseResolution";
 import { rollMeleeDamage } from "@/domain/combat-lab/engine/rollOffense";
@@ -48,6 +49,7 @@ export type AttackResolution =
   breakdown: ReductionBreakdown;
   weaponFocus?: FocusContribution;
   warriorDice?: WarriorDiceDetails;
+  snakeMove?: typeof SNAKE_MOVE_CRITICAL;
   followUpStrike?: FollowUpStrikeRoll;
   followUpStrikePending?: true;
   proneWeapon?: WeaponSlot;
@@ -79,6 +81,7 @@ export type AttackModifiers =
   legacyW16?: boolean;
   warriorDice?: WarriorDiceModifiers;
   meleeManeuver?: WarriorMeleeModifier;
+  snakeMove?: boolean;
   /** A flat modifier on this physical hit, applied once before defense. */
   damageDelta?: number;
   temporaryReductionCapacity?: number;
@@ -89,13 +92,15 @@ export type AttackModifiers =
 /** Build the weapon and damage pools before the defender's immunity is applied. */
 export function prepareMeleeOffense(
   attacker: CombatantSnapshot, defender: CombatantSnapshot | undefined,
-  modifiers: Pick<AttackModifiers, "attackerBuffs" | "knightWeapon" | "defenderIncapacitated" | "defenderProne" | "attackerStaggered" | "suppressCrit">,
+  modifiers: Pick<AttackModifiers, "attackerBuffs" | "knightWeapon" | "defenderIncapacitated" | "defenderProne" | "attackerStaggered" | "suppressCrit" | "snakeMove">,
 )
 {
   const baseOffense = selectDefaultOffense(attacker);
   if (!baseOffense) return undefined;
 
   let buffedOffense = effectiveOffense(baseOffense, modifiers.attackerBuffs ?? []);
+  const snakeMove = attacker.attackKind === "melee" && modifiers.snakeMove && !modifiers.attackerStaggered && !modifiers.suppressCrit;
+  if (snakeMove) buffedOffense = withSnakeMove(buffedOffense);
   if (modifiers.knightWeapon) buffedOffense = withProfileDie(buffedOffense, modifiers.knightWeapon);
   const unarmed = isUnarmedAttack(attacker);
   const advantageDie = attacker.attackKind === "melee" && !unarmed &&
@@ -106,7 +111,7 @@ export function prepareMeleeOffense(
   if (proneWeapon) buffedOffense = withProfileDie(buffedOffense, proneWeapon);
   const offense = modifiers.attackerStaggered ? applyStaggerToOffense(buffedOffense)
     : modifiers.suppressCrit ? stripCritical(buffedOffense) : buffedOffense;
-  return { baseOffense, offense, unarmed, advantageDie, proneWeapon };
+  return { baseOffense, offense, unarmed, advantageDie, proneWeapon, snakeMove };
 }
 
 /**
@@ -124,7 +129,7 @@ export function resolveAttack(
   if (!prepared)
     return { raw: 0, reduced: 0, dealt: 0, critical: false, breakdown: { resistance: 0, reduction: 0, immunityDice: 0 } };
 
-  const { baseOffense, offense, unarmed, advantageDie, proneWeapon } = prepared;
+  const { baseOffense, offense, unarmed, advantageDie, proneWeapon, snakeMove } = prepared;
   const profiles = modifiers.defenderBuffs ?? [];
   const defense = defenseForHit(defender, profiles, !!modifiers.defenderStaggered, modifiers.disabledGuards, modifiers.defenderProne, unarmed);
   const martialParry = !modifiers.disabledGuards && unarmedParryAdjustment(defender, profiles, unarmed);
@@ -153,6 +158,7 @@ export function resolveAttack(
     ...(martialParry && { martialParry }),
     ...(martialDamage && { martialDamage }),
     ...(rolled.warriorDice && { warriorDice: rolled.warriorDice }),
+    ...(snakeMove && rolled.weaponDice > 0 && { snakeMove: SNAKE_MOVE_CRITICAL }),
     dealt,
     critical: rolled.critical,
     weaponFocus: focusContribution(attacker, baseOffense.id, rolled.weaponDice),

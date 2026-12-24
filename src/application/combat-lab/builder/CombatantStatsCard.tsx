@@ -21,7 +21,8 @@ import { RuleCoverage } from "../report/RuleCoverage";
 import { formatSnapshotAttack, SnapshotPerks } from "./SnapshotAttack";
 import { SnapshotModes } from "./SnapshotModes";
 import { getStatisticTotalTestValue } from "@/domain/characters/statistics/Statistic";
-import { describeManeuver } from "@/domain/combat-lab/effects/describeManeuver";
+import { castTimingLabel } from "@/domain/characters/Castable";
+import { describeManeuverDetails } from "@/domain/combat-lab/effects/describeManeuver";
 import { Card, CardContent } from "@/common/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/common/components/ui/collapsible";
 
@@ -163,7 +164,7 @@ export function CombatantStatsCard({ title, snapshot, character, selection }: {
                     ? <span className="text-amber-600"> — niesymulowalny{m.unsupportedReason ? ` (${m.unsupportedReason})` : ""}</span>
                     : m.effects.length === 0 && !m.warrior
                       ? <span className="text-amber-600"> — brak efektów (nie zostanie użyty)</span>
-                      : <span className="text-muted-foreground"> — {describeManeuver(m)}</span>}
+                      : <span className="text-muted-foreground"> — {castTimingLabel(m, m.warrior ? m.description : "")} · {describeManeuverDetails(m)}</span>}
                 </li>
               ))}
             </ul>

@@ -426,7 +426,8 @@ node --import ./scripts/ts-alias-hooks.mjs scripts/warrior-balance/runQualified.
 ```
 
 The [runner](warrior-balance/runQualified.ts) checks the exact source digest
-and `duel-19`, creates 54 Designer comparisons, checks replay and writes
+and the archived input rules, creates 54 Designer comparisons under the pinned
+`duel-20` rules, checks replay and writes
 the ordered matrix, screening panel, shortlist and confirmations.
 Validate all five SHA-256 digests in `complete.json`. Treat a partial output
 directory as incomplete. The [profile study](../docs/warrior-profile-study.md)
@@ -442,7 +443,9 @@ containing the original `inputs.json`, `shortlist.json` and
 must match. [S4](../docs/warrior-stabilization.md) reruns the same design
 under `duel-15`. The [local catalog review](../docs/catalog-rehearsal.md)
 repeated it under `duel-16` and the [qualification](../docs/catalog-qualification.md)
-under `duel-17`. The current runner uses `duel-19`. The output distinguishes source and execution rules.
+under `duel-17`. This historical runner retains `duel-20` rules for comparison. The [M4 review](../docs/catalog-m4.md)
+used `duel-21` for fresh fights. [M5](../docs/catalog-m5.md) uses `duel-22`.
+The output distinguishes source and execution rules.
 Keep the archive unchanged even after repeating the price study. Select a fresh private
 destination outside the input directory. No database or API is used.
 
@@ -532,9 +535,14 @@ No command here writes character data or opens a database connection.
 
 ## Guarded content change sets
 
+Run the [offline initial comparison](../docs/catalog-migration.md#compare-the-initial-export)
+before the first link operation. Never use a matching graph as evidence
+that the full export came from the intended target.
+
 The maintained write path covers `description`, `effects`, `simulatable` and
 `unsupportedReason` on Maneuver, Stance and State. Perk accepts only editorial
-patches to `description`. Each bundle is one atomic batch of
+patches to `description`. The five [reviewed action corrections](../docs/catalog-m5.md)
+also allow `castTime` on their exact Maneuver inputs only. Each bundle is one atomic batch of
 1–20 reviewed records, capped at 1 MiB. These are initial operating limits, not a measured
 throughput guarantee. No automatic splitting or retries occur. Larger work uses separate
 reviewed batches and journals; there is no cross-batch transaction.
@@ -598,6 +606,18 @@ For a supported mapping, propose the complete effects, `simulatable: true` and
 effects, `simulatable: false` and a precise reason. Editorial rows may change description
 only. Never mark a partial self-only approximation as a complete group effect.
 
+Two narrowly checked M2 cases also require ready state, both approvals and
+passing engine and schema evidence. For `duel-rule`, only four reviewed
+Maneuver snapshots or their qualified withdrawals accept the corresponding
+canonical description, empty effects, null assessment and null reason.
+For `timing`, the [five reviewed Maneuver inputs](../src/domain/data-quality/timingChange.ts)
+or their exact qualified forms require the approved text and action together.
+The two over-immediate ranks require `ready`. The three full-round ranks
+require `unsupported`, the exact reason, disabled simulation and empty
+effects. The after hash includes the new action. Rollback restores the old action from
+the bound context. The generic mapping and editorial rules still apply
+to all other rows.
+
 Default mode is plan. Use an offline export first; unresolved review questions fail before
 any database access. Once the entire bundle is ready, the report shows exact before/after
 values and hashes:
@@ -632,7 +652,10 @@ and [MongoDB write-conflict semantics](https://www.mongodb.com/docs/manual/core/
 The credential-free database identity and reviewed/parsed bundle hash select a journal
 directory. A flushed intent contains the original bundle and parsed after values **before**
 the transaction starts. Attempts, failures and completion receipts are retained; state-file
-replacement follows commit. If commit or receipt outcome is uncertain, preserve everything
+replacement follows commit. The journal checks paired starts and completion receipts,
+including the ordered before and after fingerprints. A missing or outdated state file
+cannot cancel a valid completion. An unresolved database outcome allows verification
+of the same direction only, without another write. If commit or receipt outcome is uncertain, preserve everything
 and re-run a plan. A retry against matching after values returns `already_applied` without
 another write. A completed journal cannot silently reapply after its result has changed.
 

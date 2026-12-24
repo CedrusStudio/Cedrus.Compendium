@@ -41,7 +41,7 @@ export function configurations(cooldown: Cooldown)
       return {
         armor, stance, role, variant, cooldown,
         fight: (seed: number) => runCombat(role === "A" ? focal : opponent, role === "A" ? opponent : focal, {
-          seed, legacyDuel: true, maxRounds: study.rounds, policyA: policy, policyB: policy,
+          seed, legacyDuel: true, legacyInitiative: true, legacyReactionWindows: true, maxRounds: study.rounds, policyA: policy, policyB: policy,
         }),
       };
     }));

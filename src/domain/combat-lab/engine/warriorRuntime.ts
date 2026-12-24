@@ -2,6 +2,9 @@ import type { ManeuverDefinition } from "../effects/ManeuverDefinition";
 import type { ActionPolicy } from "./ai/policy";
 import type { CombatLogBuilder } from "./CombatLog";
 import type { CombatantRuntime } from "./CombatState";
+import { VAMPIRE_BARRIER_POINTS } from "./restoredRules";
+import { withSnakeMove } from "./snakeMove";
+import { WING_SPREAD_RESISTANCE } from "./wingSpread";
 import { attributeAddition, changeRoundDefense, isAttributeBlow, powerParryValue } from "./attributeBlows";
 import { expectedWarriorShotGain, isWarriorShot } from "./warriorShots";
 import { expectedWarriorMeleeValue, isWarriorMelee } from "./warriorMelee";
@@ -101,8 +104,10 @@ export function warriorScore(
     const { damage, reduction } = attributeAddition(self, maneuver.warrior);
     return damage + (includeDefense ? reduction : 0);
   }
+  if (maneuver.warrior === "vampireBarrier") return includeDefense ? VAMPIRE_BARRIER_POINTS : 0;
+  if (maneuver.warrior === "wingSpread") return includeDefense ? WING_SPREAD_RESISTANCE : 0;
   if (maneuver.warrior === "powerParry") return includeDefense ? powerParryValue(self) : 0;
-  if (maneuver.warrior === "awareness") return includeDefense ? expectedTacticGain(self, opponent, "awareness") : 0;
+  if (maneuver.warrior === "awareness" || maneuver.warrior === "devilAegis") return includeDefense ? expectedTacticGain(self, opponent, "awareness") : 0;
   if (maneuver.warrior === "elusiveness") return includeDefense ? elusivenessValue(self) : 0;
   if (isWarriorMelee(maneuver.warrior)) return expectedWarriorMeleeValue(self, opponent, maneuver.warrior, maneuver.grade);
   if (maneuver.warrior === "cunningMove") return includeDefense ? cunningValue(self) : 0;
@@ -145,6 +150,15 @@ export function warriorScore(
       damageDelta: -(self.guardPenalty ?? 0) - (self.boxerPenalty ?? 0),
     });
   const pools = applyImmunity(current, guard?.immunity ?? 0);
+  if (maneuver.warrior === "snakeMove")
+  {
+    if (suppressCriticals(self) || isStaggered(self)) return 0;
+    const gain = expectedOffenseDamage(applyImmunity(withSnakeMove(current), guard?.immunity ?? 0)) - expectedOffenseDamage(pools);
+    if (self.snapshot.attackKind !== "rangedPhysical") return gain;
+    return gain * rangedHitChance(prepareRangedHitTest(self.snapshot, opponent.snapshot, {
+      distanceST, shotReflex: activeShotReflex(opponent), attackerBuffs, defenderBuffs,
+    }));
+  }
   if (maneuver.warrior === "sureShot" || maneuver.warrior === "steadyShot")
   {
     const options = { distanceST, shotReflex: activeShotReflex(opponent), attackerBuffs, defenderBuffs };

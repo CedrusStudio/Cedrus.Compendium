@@ -1,4 +1,21 @@
 import { reviewSnapshot, type DataChangeSet } from "@/domain/data-quality/dataChangeSet";
+import { timingCorrections } from "@/domain/data-quality/timingChange";
+
+export const timingFixture = {
+  name: timingCorrections[0].name, grade: 1, price: 6, tags: ["samotny-oręż"], replaces: [], characterIds: [],
+  castTime: "Natychmiastowa", cooldown: 6,
+  description: "Akcja ponadnatychmiastowa po wygranym teście fechtunku/fortelu. Test walki wręcz vs refleks/siła/walka wręcz. Dodaje widmową kość obrażeń k6.",
+};
+
+export function syntheticTimingReview(record: Record<string, unknown>)
+{
+  const batch = approvedReview([record]);
+  const row = batch.rows[0]!;
+  row.changeKind = "timing";
+  row.proposed = { castTime: "Nadnatychmiastowa", description: timingCorrections[0].description };
+  row.verification.checks.push({ name: "test engine", kind: "engine", result: "PASS", evidence: "synthetic" });
+  return batch;
+}
 
 export function reviewRecords(): Record<string, unknown>[]
 {

@@ -23,7 +23,7 @@ each row. [Description terminology](warrior-description-standard.md).
 | Wyostrzenie Zmysłów Zwierza I–III | Add 1, 2 or 3 points to the dodge pool for three rounds including the current one. Reapplication refreshes without stacking. |
 | Recognized warrior ranks and Akumulacja Postaw | Keep the reviewed snapshot projection. The reviewed post-V2 wording is available for the 47 warrior ranks. Akumulacja Postaw uses the established rank effect beginning in the next round. |
 | Chwytne Szpony | Store the reviewed profile dice addition in place of the old flat damage record. The selected melee profile needs the claws declaration. Fresh authored effects require the reviewed wording and equipment requirement. Older compatible snapshots keep their reviewed projection. |
-| Legacy partial or unsafe mappings | Withdraw mappings with a demonstrable mismatch. Diabelska Egida still costs 10 Esencji and lasts one attack. Bariera Wampiryzmu still grants temporary points in the source rule. The current generic effects do not resolve those conditions. |
+| Legacy partial or unsafe mappings | Withdraw mappings with a demonstrable mismatch. Diabelska Egida still costs 10 Esencji and lasts one attack. Bariera Wampiryzmu still grants temporary points in the source rule. Generic effects do not resolve those conditions. [M1](catalog-m1.md) handles both with dedicated duel rules. |
 
 The guarded change bundles remain pending until separate content and
 application approval. Damage additions apply to the existing attack.

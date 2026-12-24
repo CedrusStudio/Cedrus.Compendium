@@ -235,25 +235,27 @@ export function describeManeuver(definition: ManeuverDefinition): string
   {
     header.push(`odnowienie ${definition.cooldown}`);
   }
-  if (definition.cost.essence)
+  if (definition.cost.essence && definition.warrior !== "devilAegis")
   {
     header.push(`${definition.cost.essence} esencji`);
   }
 
-  const parts: string[] = [`${definition.name} (${header.join(", ")}).`];
+  return [`${definition.name} (${header.join(", ")}).`, describeManeuverDetails(definition)].filter(Boolean).join(" ");
+}
 
+/** Inline views own the title and timing. Durations belong to individual effects. */
+export function describeEffects(effects: readonly Effect[]): string
+{
+  return effects.length ? `${capitalize(effects.map(describeEffect).join("; "))}.` : "";
+}
+
+export function describeManeuverDetails(definition: ManeuverDefinition): string
+{
+  const parts: string[] = [];
   if (definition.hardRequirements.length > 0)
-  {
     parts.push(`Wymaga: ${definition.hardRequirements.map(requirementLabels).join(", ")}.`);
-  }
-
   if (definition.warrior) parts.push(definition.description);
-  if (definition.effects.length > 0)
-  {
-    const clauses = definition.effects.map(describeEffect);
-    parts.push(`${capitalize(clauses.join("; "))}.`);
-  }
-
+  if (definition.effects.length) parts.push(describeEffects(definition.effects));
   return parts.join(" ");
 }
 

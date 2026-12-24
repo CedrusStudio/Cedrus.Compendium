@@ -16,6 +16,7 @@ export type CombatantView =
   name: string;
   hp: number;
   maxHp: number;
+  temporaryHp: number;
   statuses: StatusId[];
 };
 
@@ -34,6 +35,7 @@ type MutableView =
   name: string;
   hp: number;
   maxHp: number;
+  temporaryHp: number;
   statuses: Set<StatusId>;
 };
 
@@ -69,19 +71,36 @@ function applyToViews(event: CombatEvent, views: Map<string, MutableView>): void
     case "combatStart":
       for (const c of event.combatants)
       {
-        views.set(c.id, { id: c.id, name: c.name, hp: c.maxHp, maxHp: c.maxHp, statuses: new Set() });
+        views.set(c.id, { id: c.id, name: c.name, hp: c.maxHp, maxHp: c.maxHp, temporaryHp: 0, statuses: new Set() });
       }
       break;
+    case "roundStart":
+      for (const view of views.values()) view.temporaryHp = 0;
+      break;
+    case "reaction":
+    {
+      const view = views.get(event.actorId);
+      if (view && event.vampireBarrier) view.temporaryHp = event.vampireBarrier.remaining;
+      break;
+    }
     case "attack":
     case "rangedAttack":
     case "spellCast":
     case "damage":
     case "statusTick":
-      setHp(views, event.targetId, event.remainingHp);
+    {
+      const view = views.get(event.targetId);
+      if (!view) break;
+      view.hp = event.remainingHp;
+      if (event.defense?.temporaryBarrier) view.temporaryHp = event.defense.temporaryBarrier.remaining;
       break;
+    }
     case "heal":
-      setHp(views, event.targetId, event.remainingHp);
+    {
+      const view = views.get(event.targetId);
+      if (view) view.hp = event.remainingHp;
       break;
+    }
     case "statusApplied":
       views.get(event.targetId)?.statuses.add(event.status);
       break;
@@ -93,12 +112,6 @@ function applyToViews(event: CombatEvent, views: Map<string, MutableView>): void
   }
 }
 
-function setHp(views: Map<string, MutableView>, id: string, hp: number): void
-{
-  const view = views.get(id);
-  if (view) view.hp = hp;
-}
-
 function snapshotViews(views: Map<string, MutableView>): CombatantView[]
 {
   return [...views.values()].map(v => ({
@@ -106,6 +119,7 @@ function snapshotViews(views: Map<string, MutableView>): CombatantView[]
     name: v.name,
     hp: v.hp,
     maxHp: v.maxHp,
+    temporaryHp: v.temporaryHp,
     statuses: [...v.statuses],
   }));
 }

@@ -586,7 +586,7 @@
             {
               "type": "paragraph",
               "id": "paragraph-1",
-              "content": "Na początku walki rzuć kością Inicjatywy z karty (standardowo k6) i dodaj pełny modyfikator testu, czyli wartość umiejętności, premię i modyfikator testowy. Postacie wykonują tury od najwyższego wyniku do najniższego. Remisujące postacie powtarzają test między sobą. Dogrywka ustala tylko kolejność w tej grupie, pierwotne wyniki pozostają w mocy."
+              "content": "Na początku walki rzuć kością Inicjatywy z karty (standardowo k6) i dodaj pełny modyfikator testu, czyli wartość umiejętności, premię i modyfikator testowy. Postacie wykonują tury od najwyższego wyniku do najniższego. Przy remisie każda z remisujących postaci rzuca k6 bez modyfikatorów. Wyższy wynik daje pierwszeństwo. Jeśli remis się powtórzy, rzućcie ponownie. Dogrywka ustala tylko kolejność w tej grupie i nie zmienia Inicjatywy. Zmiany Inicjatywy w trakcie rundy wpływają na kolejność od następnej rundy. Nowy rzut ustalający Inicjatywę zastępuje poprzedni wynik wraz z jego modyfikacjami."
             },
             {
               "type": "paragraph",

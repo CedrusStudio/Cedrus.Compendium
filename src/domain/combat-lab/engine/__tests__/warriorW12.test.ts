@@ -128,7 +128,10 @@ describe("W12 modifiers", () =>
     for (const window of ["shot", "blokowane", "zwyczajne", "bezpośrednie"] as const)
       expect(availableReactiveManeuvers(runtime, window)).toHaveLength(1);
     for (const window of ["nieuchronne", "śmiertelne"] as const)
-      expect(availableReactiveManeuvers(runtime, window)).toEqual([]);
+    {
+      expect(availableReactiveManeuvers(runtime, window)).toHaveLength(1);
+      expect(availableReactiveManeuvers(runtime, window, false, false, true)).toEqual([]);
+    }
     runtime.defenseSpent.unique = 3;
     expect(declareDefense(runtime, move)).toEqual({ cunningReduction: 5 });
     const attacker = makeSnapshot("A", { offense: makeOffense("blade", 1, 1, 20), maxHp: 500, initiativeValue: 30 });

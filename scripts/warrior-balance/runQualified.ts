@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { isDeepStrictEqual, parseArgs } from "node:util";
 import { join, resolve } from "node:path";
-import { COMBAT_RULES_VERSION, DUEL_17_RULES_VERSION } from "@/domain/combat-lab/persistence/SavedSimulation";
+import { DUEL_20_RULES_VERSION, DUEL_17_RULES_VERSION } from "@/domain/combat-lab/persistence/SavedSimulation";
 import { isProfileRule } from "@/domain/combat-lab/engine/profileRules";
 import { maneuverOmission } from "@/domain/combat-lab/engine/ruleCoverage";
 import { runStudy } from "@/domain/combat-lab/analysis/designer/study";
@@ -64,7 +64,7 @@ function receipts(profiles: WarriorProfile[], out: string)
     const study = runStudy({
       subject: p.snapshot, opponent: profiles[(i + 1) % profiles.length].snapshot, change, source: "roster",
       policyA: "balanced", policyB: "balanced", count: 10, seedStart: 196001, maxRounds: 8,
-    });
+    }, DUEL_20_RULES_VERSION);
     const data = exportStudy({ study, note: "Próba odtworzenia profilu wojownika. Wynik dotyczy wyłącznie wybranej pary." });
     if (!isDeepStrictEqual(JSON.parse(exportStudy(replayStudy(data))), JSON.parse(data))) throw new Error("Designer replay changed.");
     writeFileSync(join(folder, p.position + ".json"), data, { flag: "wx", mode: 0o600 });
@@ -82,8 +82,8 @@ async function main()
   const { hashes } = inspect(source);
   const digest = createHash("sha256").update(JSON.stringify(Object.entries(hashes).sort(([a], [b]) =>
     a < b ? -1 : a > b ? 1 : 0))).digest("hex");
-  if (digest !== "278ef888c02cf34bcba0508e5a82233e3454646cbd42919ac6f933706c3c5ce1" ||
-    COMBAT_RULES_VERSION !== "duel-19") throw new Error("Unreviewed source or engine.");
+  if (digest !== "278ef888c02cf34bcba0508e5a82233e3454646cbd42919ac6f933706c3c5ce1")
+    throw new Error("Unreviewed source.");
   const previous = loadBalanceProfiles(source, hashes);
   const profiles = loadBalanceProfiles(source, hashes, { projection: "qualified" });
   const cards = checkRoster(previous, profiles);
@@ -91,7 +91,7 @@ async function main()
   const save = (name: string, value: unknown) =>
     writeFileSync(join(out, name + ".json"), JSON.stringify(value) + "\n", { flag: "wx", mode: 0o600 });
   const tasks = profiles.flatMap((p, subject) => p.pairs.map((_, pair) => ({ subject, pair, confirm: false })));
-  save("inputs", { commit, node: process.version, rules: COMBAT_RULES_VERSION, priorRules: DUEL_17_RULES_VERSION,
+  save("inputs", { commit, node: process.version, rules: DUEL_20_RULES_VERSION, priorRules: DUEL_17_RULES_VERSION,
     settings, panel, confirmationLimit, digest, hashes, cards, previous, profiles, tasks });
   receipts(profiles, out);
   console.log("Verified Designer round trips", cards.length, "price pairs", tasks.length);

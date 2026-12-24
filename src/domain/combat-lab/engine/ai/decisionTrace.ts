@@ -1,3 +1,4 @@
+import { DEVIL_AEGIS_COST } from "../restoredRules";
 import { canSpendCombatAction, currentRoundActions } from "@/domain/characters/combat/CombatActions";
 import type { CombatLogBuilder } from "../CombatLog";
 import { canAct, isStaggered, type CombatantRuntime } from "../CombatState";
@@ -84,6 +85,8 @@ export function explainBlockedReaction(
     : isActionForbidden(actor, "maneuvers") ? "Obowiązuje zakaz manewrów."
     : reactions.every(m => m.castTime === "Natychmiastowa" ? !slots.immediate : !slots.instant)
       ? "Brak wolnej akcji wymaganego typu w tej rundzie."
+    : reactions.every(m => m.warrior === "devilAegis") && threat.source !== "maneuver" && actor.resources.essence < DEVIL_AEGIS_COST
+      ? `Diabelska Egida wymaga ${DEVIL_AEGIS_COST} esencji. Pozostało ${actor.resources.essence}.`
       : "Żadna reakcja nie spełnia warunków tego ataku, wyposażenia lub odnowienia.";
   log.push({
     kind: "decision", actorId: actor.snapshot.id, targetId: target.snapshot.id, policy: policy.name, phase: "reaction",

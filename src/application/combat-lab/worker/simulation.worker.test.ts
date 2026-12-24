@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeSnapshot } from '@/domain/combat-lab/engine/__tests__/engineFixtures';
 import { duelParticipants } from '@/domain/combat-lab/engine/participants';
-import { COMBAT_RULES_VERSION } from '@/domain/combat-lab/persistence/SavedSimulation';
+import { COMBAT_RULES_VERSION, DUEL_20_RULES_VERSION } from '@/domain/combat-lab/persistence/SavedSimulation';
 import { loadPlugins } from '@/domain/combat-lab/plugins/loadPlugins';
 import { canReplay, reproduceFight, resolveSavedPolicy } from '@/domain/combat-lab/persistence/reproduceFight';
 import { summarizeCombat } from '@/domain/combat-lab/simulation/summarizeCombat';
@@ -50,8 +50,10 @@ describe('simulation worker with the real engine', () => {
       expect(canReplay(legacy)).toBe(false);
       expect(() => reproduceFight(legacy, 91)).toThrow(/rules version/);
     }
-    receive(new MessageEvent('message', { data: { ...data, rulesVersion: 'unknown' } }));
-    expect(messages.at(-1)).toMatchObject({ type: 'error' });
+    for (const rulesVersion of [DUEL_20_RULES_VERSION, 'unknown']) {
+      receive(new MessageEvent('message', { data: { ...data, rulesVersion } }));
+      expect(messages.at(-1)).toEqual({ type: 'error', message: 'Simulation rules version mismatch.' });
+    }
   });
 
   it('rejects unknown strategies before publishing any results', async () => {

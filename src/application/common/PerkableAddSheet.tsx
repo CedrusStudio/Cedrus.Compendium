@@ -10,6 +10,7 @@ import ReplacesListField from "@/application/common/replaces/ReplacesListField";
 import { PropsWithChildren } from "react";
 import AddSheet from "@/common/components/sheets/AddSheet";
 import { RequirementEntityType } from "@/common/hooks/useEntityRequirements";
+import CatalogDescriptionWarnings from "@/application/common/CatalogDescriptionWarnings";
 
 type PerkableAddSheetProps =
 {
@@ -41,6 +42,7 @@ export default function PerkableAddSheet({ isPending, formId, title, entityType,
       <div className="grid auto-rows-min gap-3 px-4">
         <Label className='capitalize'>{displayedText.description}</Label>
         <InputFormField<PerkDto> path='description' inputPlaceholder={displayedText.changeDescription} inputClassName='w-80' />
+        <CatalogDescriptionWarnings entityType={entityType} />
       </div>
 
       <FormTagsInput<PerkDto> path='tags' entityType={entityType} />

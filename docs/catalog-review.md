@@ -1,11 +1,43 @@
 # Guarded warrior catalog review
 
+The current command builds the [M5 review candidate](catalog-m5.md).
+For the corrected [M4 owner revision](catalog-m4.md) use `20c10b0`.
+For the exact M2.1 wording use the [M3 commit](catalog-m3.md#what-was-tested).
+
 The offline review carries the verified December 23 qualification forward. It
 adds the 42 [profile study](warrior-profile-study.md) descriptions and four
 priority descriptions for Nieuchwytność I and Instynktowny Atak I–III. In
 each case the original export, qualified rehearsal and proposed text resolve
-to the same current engine rule. The description patches preserve prices,
-timing, requirements, existing effect lists and relationships.
+to the same current engine rule. Those 46 description patches preserve prices,
+timing, requirements, existing effect lists and relationships. [M2](catalog-m2.md)
+also carries four dedicated duel rules and three separate timing reviews.
+The earlier 77-batch views from #147 and M2 remain historical evidence.
+
+## Description cleanup
+
+M2.1 shortens exactly 15 zero-cooldown descriptions. Four already belong
+to the profile and priority changes above. Eleven earlier descriptions
+change within their existing rows. The [rank-specific text](../src/domain/combat-lab/engine/warriorManeuverDescriptions.ts)
+covers Nagła Zasłona I–III, Ustawiczne Ciosy I–III and rank I of Nieuchwytność,
+Pewny Cios, Szczwany Ruch, Tajna Garda, Siłowa Parada, Rycerski Ruch,
+Zakuty W Stal, Surowa Siła and Uderzenie Jastrzębia. The zero cooldown
+continues to enforce one use per fight. The trigger, target and duration
+remain part of the authored rule.
+
+The old Wing Spread claim about a new Initiative roll was corrected in
+M4. Keep that claim only in archived inputs. For unchanged mechanics,
+earlier wording retains its original recognition checks. Shortened forms
+require the same action, zero cooldown and reviewed context. Compare the
+chosen rule, effects, action costs, availability and serialized replay before
+accepting a new form. The 15-rank test includes a positive use of each rank.
+
+The [shared detector](../src/domain/characters/catalogDescriptionMetadata.ts)
+powers the editor and offline scan. It warns about a pasted header or direct
+claims that repeat or contradict the price, action or cooldown. It never
+edits the draft or blocks saving. The 2,213-record M2.1 scan has zero
+recognized headers, direct repetitions or contradictions under that detector. The 33 broader
+references include other abilities, timing of expenditure and variable
+prices. Keep those rules. The scan does not prove semantic equivalence.
 
 ## Rehearse from the verified exports
 
@@ -31,6 +63,11 @@ On input or source drift, use a fresh destination after resolving the difference
 
 - `diff.json` records each original, qualified and proposed description with
   the corresponding guarded content hashes and the recognized rule.
+- `duel-rules.json` records four replacements for earlier withdrawals.
+  `timing.json` records five action changes and one redundant action label.
+  `description-audit.json` compares metadata references and Lab coverage
+  across both views. `warriors.json` holds the paired 54-card checks against
+  the original export. The receipt binds each private file to its SHA-256.
 - `triage.json` retains the 66 ranks from the previous review, ordered by
   distinct direct assignments on the 54-card warrior cohort. Each manual entry
   records the rule, model or scope question that still blocks it. The two
@@ -44,22 +81,27 @@ On input or source drift, use a fresh destination after resolving the difference
   earlier batch is replaced within its existing rank patch after verifying the
   intermediate value. `migration.json` retains the earlier link plan and gives
   the consolidated content order and reverse rollback order.
-- `delta/pending/` holds description-only batches for the exact qualified
+- `delta/pending/` holds alternative batches for the exact qualified
   rehearsal. Its plan binds those batches to the qualified input hashes. Use
   one base for a rehearsal and honor its corresponding apply and rollback
   order. The consolidated and delta paths produce the same prospective view.
 
 The verified rehearsal yields 77 consolidated batches with 1,494 content
-rows and 486 existing link rows. The delta contains 46 descriptions in three
-batches. Both content and application decisions remain pending. The
+rows and 486 existing link rows. The M2.1 delta has 64 rows in four batches,
+including 63 changed descriptions, two action changes and four removals of
+earlier exclusions. M4 changed 64 descriptions in 64 rows. M5 adds three
+full-round corrections and three Podkulenie Ogona edits for 70 descriptions
+in 70 rows, with five action changes in total. These counts overlap. The [M4 owner review](catalog-m4.md#owner-review-of-the-corrected-pair)
+covered the local examples. Both migration decisions remain pending. The
 [controlled migration and recovery procedure](catalog-migration.md) governs
 any later database operation and its authorization. Keep evidence, exports
-and journals in private ignored storage.
+and journals in private ignored storage. The [M3 report](catalog-m3.md)
+records the database exercise, reversal, restore and remaining decisions.
 
 ## Checks
 
 ```powershell
-node node_modules/vitest/vitest.mjs run src/__tests__/scripts/catalogReview.test.ts
+node node_modules/vitest/vitest.mjs run src/__tests__/scripts/catalogReview.test.ts src/__tests__/scripts/catalogM2.test.ts src/__tests__/scripts/catalogM21.test.ts
 ```
 
 The focused checks cover overlapping patch fields, exact source guards,

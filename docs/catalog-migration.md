@@ -1,13 +1,26 @@
 # Controlled catalog migration and recovery
 
-**Status on December 23, 2026** — local rehearsal only. The [qualification](catalog-qualification.md)
+**Status on December 24, 2026** — local rehearsal only. The [qualification](catalog-qualification.md)
 had 76 pending content batches. The [consolidated review](catalog-review.md)
 has 77 pending batches for 1,494 content changes and retains the 486 link
-changes. Its three delta batches apply only to the qualified copy. Never
+changes. Its four M5 delta batches apply only to the qualified copy. Never
 append them to the consolidated batches. The [Dualista patch](warrior-data.md)
 is a separate offline proposal, outside both plans. No production
 write, review sign-off or deployment is authorized by this document.
 The sidecar perk file is private review evidence. Do not import it into Prisma.
+
+**Production hold.** Keep the earlier bundles as historical evidence.
+The [M2.1 candidate](catalog-review.md#description-cleanup) preserves the
+four dedicated rules and two action corrections from M2. It also removes
+15 repeated use limits. Each consolidated generation has 77 bundles.
+The [M3 rehearsal](catalog-m3.md) verified the M2.1 candidate, repeats,
+rollback and native restore on a disposable copy. The [M4 owner preview](catalog-m4.md#owner-review-of-the-corrected-pair)
+closed for the local examples after a repeat rehearsal of the revised
+candidate. [M5](catalog-m5.md) corrects three more action fields, revises
+seven descriptions and repeats recovery on the corrected candidate.
+Both migration reviews and separate write authorization remain open.
+Check the revision, evidence and file hashes before using a candidate. Repeat the rehearsal
+when the scope, code or source changes.
 
 ## Code and data checkpoints
 
@@ -39,13 +52,15 @@ The sidecar perk file is private review evidence. Do not import it into Prisma.
    Confirm that the target app can read the effects and replay rules before
    scheduling a separate data operation.
 2. Review the [link repairs and quarantine](catalog-links.md) and each
-   content diff against the owner rulings. Review the 45 withdrawals still
-   manual, the 16 mappings and the conditional card totals. Exclude unresolved
+   content diff against the owner rulings. Review the 41 remaining withdrawals,
+   the four dedicated rules, the five timing corrections, the 16 mappings
+   and the conditional card totals. Exclude unresolved
    material from approvals. A narrower scope needs a new reviewed plan,
-   order, hashes and rehearsal. The 34 open rule questions do not authorize
-   inferring any automatic effects.
+   order, hashes and rehearsal. Of the 34 earlier rule questions, 31 still need
+   adjudication. Keep their unresolved effects inactive.
 3. Match the private hashes, source identity and target configuration. Use
-   a replica set with a tested recovery process. Reserve a window with other
+   the [initial comparison](#compare-the-initial-export) before the first
+   link operation and a replica set with a tested recovery process. Reserve a window with other
    writers paused. Require a fresh, complete, verified export of the exact
    target before either direction, and a recoverable native backup. Prisma
    JSON cannot preserve all BSON details. Never replace whole collections
@@ -66,6 +81,34 @@ A missing hash or stale input stops the operation. The graph covers ordered
 assignments, embedded powers and identity fields including ranked descriptions
 in eight collections. Inspect the remaining content and target data separately.
 Regenerate and review a new candidate on drift.
+
+## Compare the initial export
+
+Use this offline check **before any changes**. Select the reviewed
+`$candidate`, its separately retained root receipt SHA-256 (`$receipt`),
+the pinned original export (`$source`) and a later independent export
+(`$fresh`) taken from the verified target during the write freeze.
+Do not derive the expected hash from the files under review. The M5
+receipt is recorded in the [review report](catalog-m5.md).
+
+```powershell
+node --import ./scripts/ts-alias-hooks.mjs scripts/catalog-review/preflight.ts --candidate "$candidate" --receipt "$receipt" --source "$source" --fresh "$fresh"
+if ($LASTEXITCODE) { throw 'Stop and reconcile the exports before any operation.' }
+```
+
+The check binds the root and catalog receipts to the source files and
+compares every exported model by ID. Document order and object key order
+are immaterial. Array order matters. Record the observed export hash and
+counts privately. The comparison rejects older, equal-time or future
+exports and reports changed counts without record data. A later timestamp
+cannot establish recency within the window, origin or BSON fidelity.
+Verify those separately. A mismatch, a stale backup or uncertainty about
+the target requires a stop. Never edit a manifest to pass the check.
+
+This is an operator step. The link runner checks the graph and a date floor
+and cannot authenticate the database behind a backup. After the first
+operation the original export is no longer the expected state. Use fresh,
+independently verified backups for the current phase in either direction.
 
 ## Reviews and order
 
@@ -120,7 +163,10 @@ Keep other writers paused. Preserve failed intents, locks and receipts.
 Resolve uncertain commits by inspecting the target and journal before any
 retry. The local lock cannot coordinate other machines. A matching completed
 state permits an idempotent retry with the original evidence. Never retry
-blindly or reset a journal to force a write.
+blindly or reset a journal to force a write. After a database failure an
+uncertain retry can verify a completed change. If the original state still
+holds, the journal blocks another write even after a confirmed abort. Retain
+that journal and seek a separately reviewed recovery decision.
 
 1. Obtain rollback authorization. Use `rollbackOrder` restricted to confirmed
    applied bundles. Follow the content procedure with the original reviewed
@@ -138,9 +184,31 @@ blindly or reset a journal to force a write.
    process if necessary. A completed rollback requires a new review before
    reapplication.
 
+## Compare M3 phase exports
+
+Set `$candidate` to the clean review root for the exact run and `$snapshots` to the
+private directory containing four independent observations from the same
+isolated database. Keep any local access aliases stable. Run from the
+candidate checkout with the installed dependencies.
+
+```powershell
+node --import ./scripts/ts-alias-hooks.mjs scripts/catalog-review/verifyRehearsal.ts --candidate "$candidate" --baseline "$snapshots/baseline" --applied "$snapshots/candidate" --rollback "$snapshots/logical-rollback" --restored "$snapshots/native-restore"
+if ($LASTEXITCODE) { throw 'Unexpected M3 observations' }
+```
+
+The verifier hashes the candidate journal against the root receipt and
+reconstructs the expected applied view from the observed baseline. It
+compares all application collections by immutable ID and preserves array
+order. It checks both the logical rollback and the separately restored
+export against the baseline. Verify the source, target ownership, actual
+operation receipts and native storage independently. Comparing JSON
+cannot establish these facts.
+
 ## Local evidence
 
-The consolidated rehearsal used disposable MongoDB data, applied the 486
+See [M5 results and outstanding decisions](catalog-m5.md) for the current
+candidate and [M3](catalog-m3.md) for the earlier protocol.
+The earlier consolidated rehearsal used disposable MongoDB data, applied the 486
 link changes and 1,494 content changes, then tested the separate card
 change. An injected error after the card write left the catalog intact and
 the original pools in place. Reversing the card and the catalog restored

@@ -1,4 +1,6 @@
 import { prepareStanceAccumulation } from "../effects/warriorModes";
+import { prepareRestoredManeuver } from "./restoredManeuvers";
+import { DEVIL_AEGIS_COST } from "./restoredRules";
 import { createRuntime } from "./CombatState";
 import { canChooseSureBlow } from "./sureBlow";
 import { flattenEffects } from "../effects/Effect";
@@ -22,6 +24,8 @@ export function duelManeuver(maneuver: ManeuverDefinition, claws = false, catalo
   const review = reviewComplexRule("Maneuver", maneuver);
   if (review?.support !== "manual")
   {
+    const restored = !catalogOnly && prepareRestoredManeuver(maneuver);
+    if (restored) return restored;
     const prepared = prepareClaws(reviewLegacyDamage(maneuver), claws);
     return prepareStanceAccumulation(prepareWarriorManeuver(prepared, catalogOnly));
   }
@@ -40,7 +44,15 @@ export function maneuverOmission(maneuver: ManeuverDefinition, snapshot?: Combat
       return "Nagła Zasłona wymaga używanej tarczy. Aby ją włączyć, wybierz „Używa tarczy”.";
     return;
   }
-  if (maneuver.warrior === "boxerGuard") return;
+  if (maneuver.warrior === "devilAegis")
+  {
+    if (!snapshot || (snapshot.startingResources?.essence ?? 0) >= DEVIL_AEGIS_COST) return;
+    const canGainEssence = snapshot.maneuvers.some(other => other.simulatable !== false &&
+      flattenEffects(other.effects).some(e => e.type === "resource" && e.resource === "essence" && e.delta > 0));
+    if (!canGainEssence) return `Diabelska Egida wymaga ${DEVIL_AEGIS_COST} esencji. Ustaw startową esencję we wspólnej puli z czarami.`;
+    return;
+  }
+  if (maneuver.warrior === "boxerGuard" || maneuver.warrior === "vampireBarrier" || maneuver.warrior === "wingSpread") return;
   if (maneuver.warrior === "steelClad")
     return snapshot && snapshot.usesHeavyArmor !== true
       ? `Zakuty W Stal wymaga założonej ciężkiej zbroi i ${STEEL_PROTECTION_COST} niewydanych punktów ochrony pancerza.` : undefined;
@@ -110,6 +122,11 @@ export function ruleNotes(snapshot: CombatantSnapshot, opponent?: CombatantSnaps
       : maneuver.warrior === "boxerGuard" && opponent && !isUnarmedAttack(opponent)
       ? "Garda Pięściarza wymaga ataku bez broni. Sprawdź deklarację przy profilu przeciwnika."
       : maneuverOmission(maneuver, snapshot);
+    if (!reason && maneuver.warrior === "devilAegis" && (snapshot.startingResources?.essence ?? 0) < DEVIL_AEGIS_COST)
+      notes.push({
+        name: maneuver.name, grade: maneuver.grade, area: "cost", support: "partial",
+        reason: `Diabelska Egida wymaga ${DEVIL_AEGIS_COST} esencji. Przed reakcją trzeba uzupełnić wspólną pulę z czarami.`,
+      });
     if (!reason && maneuver.warrior === "sureBlow" && !canChooseSureBlow(createRuntime(snapshot), opponent && createRuntime(opponent)))
       notes.push({
         name: maneuver.name, grade: maneuver.grade, area: "cost", support: "partial",

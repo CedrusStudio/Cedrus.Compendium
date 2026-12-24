@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import { COMBAT_RULES_VERSION, DUEL_17_RULES_VERSION } from "@/domain/combat-lab/persistence/SavedSimulation";
+import { DUEL_20_RULES_VERSION, DUEL_17_RULES_VERSION } from "@/domain/combat-lab/persistence/SavedSimulation";
 import { reproduceFight } from "@/domain/combat-lab/persistence/reproduceFight";
 import { isProfileRule } from "@/domain/combat-lab/engine/profileRules";
 import type { CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
@@ -43,8 +43,8 @@ export function measureMatrix(previous: WarriorProfile[], current: WarriorProfil
   return current.flatMap((x, i) => current.flatMap((y, j) => i === j ? [] : [{
     a: x.position, b: y.position,
     original: matchup(previous[i].snapshot, previous[j].snapshot, DUEL_17_RULES_VERSION, settings.maxRounds),
-    selected: matchup(selected[i], selected[j], COMBAT_RULES_VERSION, settings.maxRounds),
-    current: matchup(x.snapshot, y.snapshot, COMBAT_RULES_VERSION, settings.maxRounds, true),
-    longer: matchup(x.snapshot, y.snapshot, COMBAT_RULES_VERSION, settings.longer),
+    selected: matchup(selected[i], selected[j], DUEL_20_RULES_VERSION, settings.maxRounds),
+    current: matchup(x.snapshot, y.snapshot, DUEL_20_RULES_VERSION, settings.maxRounds, true),
+    longer: matchup(x.snapshot, y.snapshot, DUEL_20_RULES_VERSION, settings.longer),
   }]));
 }

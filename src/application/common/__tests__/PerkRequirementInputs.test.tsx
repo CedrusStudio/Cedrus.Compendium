@@ -57,6 +57,10 @@ vi.mock('@/common/components/sheets/AddSheet', () => ({
   default: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 
+vi.mock('@/application/common/CatalogDescriptionWarnings', () => ({
+  default: () => null,
+}));
+
 import PerkEditableFields from '@/application/common/PerkEditableFields';
 import PerkableAddSheet from '@/application/common/PerkableAddSheet';
 

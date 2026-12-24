@@ -51,7 +51,7 @@ export default function StateView({ state, disableEdit = false, characterScope =
 
       <ReplacesView entity={state} group="states" />
 
-      <ModeEffectsInfo mode={state} />
+      <ModeEffectsInfo slot="state" mode={state} />
 
       <OwnedByCharacters entity="states" id={state.id} />
 
@@ -79,7 +79,7 @@ export default function StateView({ state, disableEdit = false, characterScope =
                     >
                       <PerkEditableFields entityType="states" />
                       <ReplacesListField group="states" />
-                      <ManeuverEffectsEditableFields />
+                      <ManeuverEffectsEditableFields mode />
                     </EditSheet>
                   )
                 }

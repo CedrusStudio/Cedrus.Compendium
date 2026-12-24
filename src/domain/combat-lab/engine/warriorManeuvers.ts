@@ -2,7 +2,7 @@ import type { CastTime } from "@/domain/characters/Castable";
 import type { RankedRequirement, Requirement } from "@/domain/requirements/Requirement";
 import { requirementsEqual } from "@/domain/requirements/applyStructuredRequirement";
 import type { ManeuverDefinition } from "../effects/ManeuverDefinition";
-import { revisedWarriorManeuverDescription } from "./warriorManeuverDescriptions";
+import { previousShortDescription, revisedWarriorManeuverDescription, shortOncePerFightDescription } from "./warriorManeuverDescriptions";
 import { priorityRanks, profileRanks } from "./profileRanks";
 
 export type WarriorManeuverReview = Readonly<{
@@ -12,6 +12,7 @@ export type WarriorManeuverReview = Readonly<{
   cooldown: number;
   original: string;
   editorial?: string;
+  previousProposal?: string;
   tags?: readonly string[];
   proposal: string;
   rule: NonNullable<ManeuverDefinition["warrior"]>;
@@ -161,7 +162,9 @@ export const w10WarriorManeuverReviews: readonly StructuredWarriorManeuverReview
   ...[2, 3, 4].map((block, index): StructuredWarriorManeuverReview => ({
     name: "Podkulenie Ogona", grade: index + 1, castTime: "Standardowa", cooldown: 5, rule: "tailTuck",
     original: `Dodaje ${block} redukcji z tarczy.`,
-    proposal: "Gdy używasz tarczy, możesz wykonać ten manewr jako akcję standardową razem ze zwykłym atakiem."
+    previousProposal: "Gdy używasz tarczy, możesz wykonać ten manewr jako akcję standardową razem ze zwykłym atakiem."
+      + ` Do końca rundy dodaj +${block} do bloku tarczy. Premia sumuje się z Nagłą Zasłoną.`,
+    proposal: "Gdy używasz tarczy, możesz połączyć ten manewr ze zwykłym atakiem."
       + ` Do końca rundy dodaj +${block} do bloku tarczy. Premia sumuje się z Nagłą Zasłoną.`,
     structuredRequirements: [shieldGrade(block)],
   })),
@@ -251,7 +254,7 @@ const catalogRanks = [
 
 const currentRanks = [...catalogRanks, ...profileRanks, ...priorityRanks];
 
-function hasReviewedRequirements(maneuver: ManeuverDefinition, expected: readonly Requirement[] | undefined): boolean
+export function hasReviewedRequirements(maneuver: ManeuverDefinition, expected: readonly Requirement[] | undefined): boolean
 {
   if (!expected) return true;
   const actual = maneuver.structuredRequirements ?? [];
@@ -259,7 +262,7 @@ function hasReviewedRequirements(maneuver: ManeuverDefinition, expected: readonl
 }
 
 /** Preserve wording, numbers, signs and punctuation. Normalize presentation only. */
-function normalizeDescription(text: string): string
+export function normalizeDescription(text: string): string
 {
   return text.normalize("NFC").trim().replace(/\s+/gu, " ").replace(/−(?=\d)/gu, "-");
 }
@@ -268,12 +271,18 @@ function matchReviewedDescription(description: string, review: WarriorManeuverRe
 {
   const text = normalizeDescription(description);
   if (text === normalizeDescription(review.original) || text === normalizeDescription(review.proposal) ||
+    (review.previousProposal && text === normalizeDescription(review.previousProposal)) ||
     (review.editorial && text === normalizeDescription(review.editorial)))
     return { description: review.proposal, requirements: review.structuredRequirements };
 
   const revised = revisedWarriorManeuverDescription(review.rule, review.grade);
   if (revised && text === normalizeDescription(revised))
     return { description: revised, requirements: review.revisedLearningRequirements ?? review.structuredRequirements };
+
+  const short = shortOncePerFightDescription(review.rule, review.grade);
+  const previous = previousShortDescription(review.rule, review.grade);
+  if (short && (text === normalizeDescription(short) || (previous && text === normalizeDescription(previous))))
+    return { description: short, requirements: review.structuredRequirements };
 }
 
 /** Project an unassessed catalog rank when creating a new duel snapshot. */
@@ -307,7 +316,7 @@ export function prepareWarriorManeuver(maneuver: ManeuverDefinition, catalogOnly
   return { ...maneuver, description: wording.description, warrior: review.rule };
 }
 
-function omitWarriorManeuver(maneuver: ManeuverDefinition): ManeuverDefinition
+export function omitWarriorManeuver(maneuver: ManeuverDefinition): ManeuverDefinition
 {
   const omitted = {
     ...maneuver, simulatable: false,

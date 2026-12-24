@@ -72,6 +72,8 @@ export function dealDamage(runtime: CombatantRuntime, amount: number, bypassBarr
 {
   const damage = splitHealthDamage(amount, runtime.barrier, bypassBarrier);
   runtime.barrier -= damage.barrierLoss;
+  if (runtime.temporaryBarrier && damage.barrierLoss)
+    runtime.temporaryBarrier = Math.max(0, runtime.temporaryBarrier - damage.barrierLoss);
   runtime.currentHp -= damage.hpLoss;
   // Only an actual wound can unlock Odwet. A second wound refreshes the same opportunity.
   if (damage.hpLoss > 0 && sourceId && sourceId !== runtime.snapshot.id &&

@@ -506,10 +506,15 @@ export function CombatantPicker({ title, value, onChange, addAction }: Combatant
                   <Input
                     type="number"
                     className="w-20"
+                    min={0}
+                    placeholder="0"
                     value={value.startingResources?.essence ?? ""}
                     onChange={e => onChange({ ...value, startingResources: { ...value.startingResources, essence: e.target.value === "" ? undefined : Math.max(0, Number(e.target.value) || 0) } })}
                     aria-label="Startowa esencja"
                   />
+                  <p className="text-xs text-muted-foreground">
+                    Domyślnie 0. Czary i Diabelska Egida korzystają z tej samej puli.
+                  </p>
                 </div>
               </div>
             </div>

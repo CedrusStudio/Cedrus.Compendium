@@ -110,6 +110,23 @@ const preflightFighter = {
   ],
   stances: [{ ...character.stances[0], id: "assigned-stance", name: "Postawa przypisana" }],
 };
+it("uses direct card order for new snapshots regardless of the database join order", () =>
+{
+  const first = { ...defaultManeuver, id: "first", name: "Pierwszy manewr" };
+  const last = { ...defaultManeuver, id: "last", name: "Ostatni manewr" };
+  const fighter = {
+    ...preflightFighter,
+    membershipSnapshot: membershipSnapshot({ maneuversIds: ["first", "missing", "first", "last"] }),
+    maneuvers: [last, ...preflightFighter.maneuvers, first],
+  };
+  const selection = createSelection(fighter.id, fighter.name);
+  const a = buildSnapshotFromSelection(fighter, selection);
+  const b = buildSnapshotFromSelection({ ...fighter, maneuvers: [...fighter.maneuvers].reverse() }, selection);
+  expect(a.maneuvers.map(m => m.id)).toEqual(["first", "last"]);
+  expect(b.maneuvers).toEqual(a.maneuvers);
+  expect(fighter.maneuvers[0]).toBe(last);
+});
+
 const casterSpec = {
   ...defaultPowerSpecification, id: "power-specification", offenses: [defaultPowerOffense, {
     ...defaultPowerOffense, spellDamage: { ...defaultPowerOffense.spellDamage, bonus: 9 },

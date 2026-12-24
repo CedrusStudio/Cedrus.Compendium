@@ -4,7 +4,7 @@ import type { CombatantRuntime } from "../CombatState";
 import { damageScore, stanceChangeScore, valueScore, type ActionContext, type ActionPolicy, type PolicyDecision } from "./policy";
 import type { TacticalPolicyName } from "./policyNames";
 import { actionLabel } from "./actionLabel";
-import { reactionEvaluation } from "./tacticalReaction";
+import { ESSENCE_COST_WEIGHT, reactionEvaluation } from "./tacticalReaction";
 
 const profiles = {
   aggressive: { damage: 1.6, defense: 0.3, control: 0.3, reserve: 0 },
@@ -98,7 +98,7 @@ export function tacticalPolicy(name: TacticalPolicyName): ActionPolicy
       }
       else if (action.kind === "spell" && action.spell.costEssence > 0)
       {
-        value -= 0.2 * action.spell.costEssence;
+        value -= ESSENCE_COST_WEIGHT * action.spell.costEssence;
       }
 
       const reason = profile.control * control > Math.max(profile.damage * damage, profile.defense * support * healthWeight)

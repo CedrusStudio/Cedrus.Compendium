@@ -20,6 +20,7 @@ export function prismaContentDatabase(prisma: PrismaClient): ContentDatabase
         },
         async write(collection, id, patch)
         {
+          if ("castTime" in patch && collection !== "Maneuver") throw new DataChangeInputError("Only maneuvers have reviewed action corrections.");
           if (collection === "Perk")
           {
             if (!isDescriptionOnlyPatch(patch)) throw new DataChangeInputError("Perk writes require a description-only patch.");
@@ -28,8 +29,8 @@ export function prismaContentDatabase(prisma: PrismaClient): ContentDatabase
           }
           // MongoDB accepts literal JSON null; SQL's Prisma.DbNull is invalid here.
           // Keep omitted effects and [] distinct from an explicit null restore.
+          if (collection === "Maneuver") { await tx.maneuver.update({ where: { id }, data: patch }); return; }
           const data: Prisma.StanceUpdateInput = patch;
-          if (collection === "Maneuver") { await tx.maneuver.update({ where: { id }, data }); return; }
           if (collection === "Stance") { await tx.stance.update({ where: { id }, data }); return; }
           await tx.state.update({ where: { id }, data });
         },

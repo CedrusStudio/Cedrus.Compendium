@@ -14,13 +14,14 @@ import { effectsAuthoringSchema } from "@/domain/combat-lab/effects/effectAuthor
 import { displayedText } from "@/common/translations";
 import { Controller, useFormContext, useWatch } from "react-hook-form";
 import { toManeuverDefinition } from "@/domain/combat-lab/effects/ManeuverDefinition";
-import { describeManeuver } from "@/domain/combat-lab/effects/describeManeuver";
+import { duelManeuver } from "@/domain/combat-lab/engine/ruleCoverage";
+import { describeEffects, describeManeuverDetails } from "@/domain/combat-lab/effects/describeManeuver";
 import { EffectListField } from "@/application/combat-lab/effects-editor/EffectListField";
 import { Input } from "@/common/components/ui/input";
 import { Label } from "@/common/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/common/components/ui/select";
 
-export function ManeuverEffectsEditableFields()
+export function ManeuverEffectsEditableFields({ mode = false }: { mode?: boolean })
 {
   const { control, setValue } = useFormContext();
   const values = useWatch({ control });
@@ -32,7 +33,7 @@ export function ManeuverEffectsEditableFields()
     const parsed = effectsAuthoringSchema.safeParse(effects ?? []);
     if (!parsed.success) return displayedText.effectPreviewInvalid;
     if (simulatable === false) return displayedText.effectPreviewUnsupported;
-    if (parsed.data.length === 0) return displayedText.effectPreviewEmpty;
+    if (mode) return describeEffects(parsed.data) || displayedText.effectPreviewEmpty;
 
     try
     {
@@ -40,10 +41,14 @@ export function ManeuverEffectsEditableFields()
         id: values.id ?? "x", name: values.name ?? "", grade: values.grade ?? 1, description: values.description ?? "",
         price: values.price ?? 0, tags: values.tags ?? [],
         castTime: values.castTime ?? "Standardowa", cooldown: values.cooldown ?? undefined,
-        effects: parsed.data,
+        replaces: values.replaces, structuredRequirements: values.structuredRequirements, effects: parsed.data,
         simulatable: simulatable ?? undefined, unsupportedReason: values.unsupportedReason ?? undefined,
       });
-      return describeManeuver(def);
+      const active = duelManeuver(def);
+      if (active.simulatable === false) return active.unsupportedReason || displayedText.effectPreviewUnsupported;
+      const details = describeManeuverDetails(active);
+      if (details && details === def.description) return "Działanie zgodne z opisem.";
+      return details || displayedText.effectPreviewEmpty;
     }
     catch { return displayedText.effectPreviewInvalid; }
   }
@@ -84,7 +89,7 @@ export function ManeuverEffectsEditableFields()
       </div>
 
       <div className="rounded-md border bg-muted/40 px-3 py-2 text-sm">
-        <div className="text-xs text-muted-foreground">Podgląd opisu (z efektów):</div>
+        <div className="text-xs text-muted-foreground">{mode ? "Zapisane efekty" : "Działanie w Lab"}</div>
         <div role="status" aria-live="polite">{descriptionPreview()}</div>
       </div>
     </div>

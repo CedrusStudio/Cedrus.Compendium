@@ -6,6 +6,7 @@ import { makeOffense, makeSnapshot } from "../../engine/__tests__/engineFixtures
 import { greedyDamagePolicy, scriptedPolicy } from "../../engine/ai/policy";
 import { runCombat } from "../../engine/runCombat";
 import { collectAbilityEvidence } from "../abilityEvidence";
+import { abilitySeries } from "../abilitySeries";
 
 function maneuver(
   id: string, warrior?: ManeuverDefinition["warrior"], grade = 1, effects: Effect[] = [],
@@ -18,9 +19,14 @@ function maneuver(
   };
 }
 
-function declaration(id: string): CombatEvent
+function declaration(id: string): Extract<CombatEvent, { kind: "maneuver" }>
 {
   return { kind: "maneuver", actorId: "a", targetId: "b", maneuverId: id, maneuverName: id };
+}
+
+function reaction(id: string): Extract<CombatEvent, { kind: "reaction" }>
+{
+  return { kind: "reaction", actorId: "b", targetId: "a", maneuverId: id, maneuverName: id };
 }
 
 function attack(overrides: Partial<Extract<CombatEvent, { kind: "attack" }>> = {}): Extract<CombatEvent, { kind: "attack" }>
@@ -167,5 +173,93 @@ describe("maneuver provenance", () =>
     expect(result.find(row => row.id === "tail")?.observations.map(item => item.kind)).toEqual(["declared", "capacity"]);
     expect(result.find(row => row.id === "steel")?.observations.map(item => item.kind)).toEqual(["reactive", "cost"]);
     expect(result.find(row => row.id === "heal")?.observations.map(item => item.kind)).toEqual(["declared", "limited", "declared", "effect"]);
+  });
+
+  it("credits Snake Move to a matching physical attack with an explicit critical modifier", () =>
+  {
+    const a = makeSnapshot("a", { maneuvers: [maneuver("snake", "snakeMove")] });
+    const b = makeSnapshot("b");
+    const snakeMove = { criticalPowerBonus: 1, criticalRangeBonus: 1 };
+    const resolved = attack({ snakeMove, critical: false, reduced: 6, dealt: 0 });
+    const shot = { ...resolved, kind: "rangedAttack", attackRoll: 1, st: 7, hit: false } as const;
+    const fight = log(
+      declaration("snake"), attack({ critical: true }),
+      declaration("snake"), shot,
+      declaration("snake"), attack({ snakeMove, targetId: "other" }),
+      declaration("snake"), resolved,
+      attack({ snakeMove }),
+      declaration("snake"), { ...shot, attackRoll: 8, hit: true },
+    );
+    const row = collectAbilityEvidence(fight, [a, b]).find(item => item.id === "snake");
+    expect(row?.observations.filter(item => item.kind === "effect")).toEqual([
+      { kind: "effect", detail: "snake-move-critical", relatedEventIndex: 6, eventIndex: 7 },
+      { kind: "effect", detail: "snake-move-critical", relatedEventIndex: 9, eventIndex: 10 },
+    ]);
+  });
+
+  it("counts Wings and Aegis capacity and cost without attributing the combined defense result", () =>
+  {
+    const a = makeSnapshot("a", { maneuvers: [maneuver("wings", "wingSpread")] });
+    const b = makeSnapshot("b", { maneuvers: [maneuver("aegis", "devilAegis")] });
+    const fight = log(
+      { ...declaration("wings"), wingSpread: { resistance: 2, initiativeDelta: -1 } },
+      { ...reaction("aegis"), devilAegis: { immunity: 1, costEssence: 10, remainingEssence: 2 } },
+      attack({ immunityDice: 1, immunityRemoved: 1 }),
+      attack({ actorId: "b", targetId: "a", resistance: 2 }),
+    );
+    const series = abilitySeries(a, b);
+    series.add(fight);
+
+    expect(series.rows()).toMatchObject([
+      { id: "wings", declarations: 1, capacityFights: 1, costFights: 1, effectFights: 0, limitedFights: 0,
+        sample: { eventIndex: 0, kind: "capacity", detail: "wing-spread-resistance" } },
+      { id: "aegis", declarations: 1, capacityFights: 1, costFights: 1, effectFights: 0,
+        sample: { eventIndex: 1, kind: "capacity", detail: "devil-aegis-immunity" } },
+    ]);
+  });
+
+  it("links only attributed temporary HP loss to the matching Vampire Barrier within the round", () =>
+  {
+    const a = makeSnapshot("a");
+    const b = makeSnapshot("b", { maneuvers: [maneuver("barrier", "vampireBarrier")] });
+    const spent = { parry: 0, dodge: 0, block: 0, armor: 0, unique: 0 };
+    const defense = { spent, resistance: 0, criticalReduction: 0, barrierLoss: 3, remainingBarrier: 8 };
+    const activation = { ...reaction("barrier"), vampireBarrier: { gained: 10, remaining: 10 } };
+    const hit = attack({ defense: { ...defense, temporaryBarrier: { spent: 3, remaining: 7 } } });
+    const row = collectAbilityEvidence(log(
+      { kind: "roundStart", round: 1 },
+      activation,
+      attack({ defense }),
+      { ...hit, actorId: "b", targetId: "a" },
+      { kind: "turnEnd", actorId: "a", round: 1 },
+      hit,
+      { kind: "roundStart", round: 2 },
+      attack({ defense: { ...defense, temporaryBarrier: { spent: 3, remaining: 4 } } }),
+    ), [a, b]).find(item => item.id === "barrier");
+
+    expect(row?.observations).toEqual([
+      { eventIndex: 1, kind: "reactive", detail: "reaction" },
+      { eventIndex: 1, kind: "capacity", detail: "vampire-barrier-capacity" },
+      { eventIndex: 5, relatedEventIndex: 1, kind: "effect", detail: "vampire-barrier-spent" },
+    ]);
+  });
+
+  it("credits pooled temporary HP to the same maneuver without naming one of two activations", () =>
+  {
+    const a = makeSnapshot("a");
+    const b = makeSnapshot("b", { maneuvers: [maneuver("barrier", "vampireBarrier")] });
+    const spent = { parry: 0, dodge: 0, block: 0, armor: 0, unique: 0 };
+    const hit = attack({ defense: {
+      spent, resistance: 0, criticalReduction: 0, barrierLoss: 5, remainingBarrier: 15,
+      temporaryBarrier: { spent: 5, remaining: 15 },
+    } });
+    const row = collectAbilityEvidence(log(
+      { ...reaction("barrier"), vampireBarrier: { gained: 10, remaining: 10 } },
+      { ...reaction("barrier"), vampireBarrier: { gained: 10, remaining: 20 } },
+      hit,
+    ), [a, b]).find(item => item.id === "barrier");
+    expect(row?.observations.filter(item => item.kind === "effect")).toEqual([
+      { eventIndex: 2, kind: "effect", detail: "vampire-barrier-spent" },
+    ]);
   });
 });

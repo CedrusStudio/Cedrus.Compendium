@@ -7,10 +7,14 @@ import { parseArgs } from "node:util";
 import { z } from "zod";
 import { canonicalJson, contentHash, dataChangeSetSchema, reviewSnapshot } from "@/domain/data-quality/dataChangeSet";
 import { loadPlugins } from "@/domain/combat-lab/plugins/loadPlugins";
+import { w9WarriorManeuverReviews, w10WarriorManeuverReviews, w12WarriorManeuverReviews } from "@/domain/combat-lab/engine/warriorManeuvers";
+import { shortOncePerFightDescription } from "@/domain/combat-lab/engine/warriorManeuverDescriptions";
 import { profileRanks, priorityRanks } from "@/domain/combat-lab/engine/profileRanks";
 import { backupManifestFile } from "@/infrastructure/data-quality/backupSnapshot";
+import { checkWarriors } from "../catalog-local/checkWarriors";
 import { inspect, outsideSources } from "../catalog-local/rehearse";
-import { buildCandidate, reviewDescriptions, sameCatalog, verifyEarlierPlan, type NamedBatch } from "./guardedPlan";
+import { buildCandidate, reviewDescriptions, reviewDuelRules, reviewTiming, sameCatalog, verifyEarlierPlan, type NamedBatch } from "./guardedPlan";
+import { auditDescriptions } from "./descriptionAudit";
 import { triageRemaining } from "./triage";
 
 const digest = z.string().regex(/^[a-f0-9]{64}$/u);
@@ -171,20 +175,35 @@ function run()
     throw new Error("The reviewed profile inventories have changed.");
   const wave = reviewDescriptions(original.data, local.data, profileRanks);
   const priorities = reviewDescriptions(original.data, local.data, priorityRanks);
-  const descriptions = [...wave, ...priorities];
+  const older = [...w9WarriorManeuverReviews, ...w10WarriorManeuverReviews, ...w12WarriorManeuverReviews]
+    .filter(rank => rank.rule === "tailTuck" || shortOncePerFightDescription(rank.rule, rank.grade));
+  const descriptions = [...wave, ...priorities, ...reviewDescriptions(original.data, local.data, older)];
+  const shortened = descriptions.filter(row => shortOncePerFightDescription(row.marker, row.grade));
+  if (older.length !== 14 || shortened.length !== 15) throw new Error("Once-per-fight inventory changed.");
   const triage = triageRemaining(local.data.get("Character")!, prior.decisions,
     new Set(wave.map(row => row.id)), new Set(priorities.map(row => row.id)));
   if (triage.warriors !== 54 || triage.summary.ranks !== 66 || triage.summary.families !== 46 ||
       triage.summary.assignments !== 103 || triage.summary.cards !== 30 || triage.summary.projected !== 2)
     throw new Error("Warrior triage denominator differs from the verified study.");
+  const rules = reviewDuelRules(original.data, local.data);
+  if (rules.length !== 4) throw new Error("Unexpected M2 rank count.");
+  const timings = reviewTiming(original.data, local.data);
   const result = buildCandidate(original.data, local.data, descriptions, prior.priorBatches, prior.membership,
-    migration, receipt.source, code.revision, qualification.revision);
+    migration, receipt.source, code.revision, qualification.revision, rules, timings);
 
   const catalog = join(out, "catalog");
   const rehearsal = join(catalog, "rehearsal");
   const delta = join(out, "delta");
   for (const path of [out, catalog, rehearsal, delta]) mkdirSync(path, { mode: 0o700 });
   const descriptionsHash = saveJson(join(out, "diff.json"), descriptions);
+  const rulesHash = saveJson(join(out, "duel-rules.json"), rules);
+  const timingHash = saveJson(join(out, "timing.json"), timings);
+  const candidate = auditDescriptions(result.full);
+  if (candidate.some(report => report.headers || report.once || report.conflicts || report.repeats))
+    throw new Error("Review repeated or conflicting metadata before completing this candidate.");
+  const auditHash = saveJson(join(out, "description-audit.json"), {
+    original: auditDescriptions(original.data), candidate,
+  });
   const triageHash = saveJson(join(out, "triage.json"), triage);
   const contentOrder = writeBatches(join(catalog, "pending"), result.pending);
   const deltaOrder = writeBatches(join(delta, "pending"), result.deltaPending);
@@ -211,8 +230,12 @@ function run()
     if (collection !== "Maneuver" && copy.hashes[collection] !== hash)
       throw new Error("The review changed bytes outside the maneuver collection.");
   const rowIndex = new Map(copy.data.get("Maneuver")!.map(row => [row.id, row]));
-  if (descriptions.some(row => reviewSnapshot(rowIndex.get(row.id)!).hash !== row.proposedHash))
+  if ([...descriptions, ...rules, ...timings].some(row => reviewSnapshot(rowIndex.get(row.id)!).hash !== row.proposedHash))
     throw new Error("Written maneuver differs from reviewed proposal.");
+  const warriors = checkWarriors(input, rehearsal, copy.hashes);
+  if (warriors.summary.warriors !== triage.warriors || warriors.summary.cardsWithLosses !== 0)
+    throw new Error("Warrior cohort or available maneuver coverage regressed.");
+  const warriorsHash = saveJson(join(out, "warriors.json"), warriors);
   if (!equal(inspect(input).hashes, original.hashes) || !equal(inspect(prior.rehearsal).hashes, local.hashes))
     throw new Error("Input export changed during review.");
   if (!equal(codeIdentity(), code)) throw new Error("Working source changed during review. Use a fresh output directory.");
@@ -223,12 +246,15 @@ function run()
   });
   const complete = {
     code, qualifiedRevision: qualification.revision, approval: "pending", databaseWrites: 0,
-    profileRanks: wave.length, priorityRanks: priorities.length, changedDescriptions: result.deltaJournal.length,
-    triage: { warriors: triage.warriors, ...triage.summary },
+    profileRanks: wave.length, priorityRanks: priorities.length, duelRules: rules.length,
+    shortened: shortened.length,
+    changedActions: result.deltaJournal.filter(row => "castTime" in row.after).length,
+    changedDescriptions: result.deltaJournal.filter(row => "description" in row.after).length,
+    triage: { warriors: triage.warriors, ...triage.summary }, warriorCheck: warriors.summary,
     consolidated: { batches: contentOrder.length, contentRows: contentOrder.reduce((sum, item) => sum + item.rows, 0), linkRows: prior.membership.length },
     delta: { batches: deltaOrder.length, rows: result.deltaJournal.length },
     linkGraph: { before: migration.before, afterLinks: migration.after, planHash: migration.planHash },
-    evidence: { descriptionsHash, triageHash, contentJournalHash, deltaJournalHash, relationshipHash, migrationHash, deltaPlanHash, catalogHash },
+    evidence: { descriptionsHash, rulesHash, timingHash, auditHash, warriorsHash, triageHash, contentJournalHash, deltaJournalHash, relationshipHash, migrationHash, deltaPlanHash, catalogHash },
     rollbackChecked: true,
   };
   saveJson(join(out, "complete.json"), complete);

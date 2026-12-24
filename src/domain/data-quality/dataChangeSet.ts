@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { isTimingPatch } from "./timingChange";
+import { isDuelRulePatch } from "./duelRuleChange";
 import { effectsAuthoringSchema } from "@/domain/combat-lab/effects/effectAuthoringSchema";
 
 export const DATA_CHANGE_BATCH_LIMIT = 20;
@@ -20,6 +22,7 @@ export const reviewedContentSchema = z.strictObject({
 export type ReviewedContent = z.infer<typeof reviewedContentSchema>;
 
 const proposalSchema = z.strictObject({
+  castTime: z.enum(["Nadnatychmiastowa", "Pełnorundowa"]).optional(),
   description: z.string().min(1).max(1000).optional(),
   effects: z.json().optional(),
   simulatable: z.boolean().nullable().optional(),
@@ -50,7 +53,7 @@ export const dataChangeSetSchema = z.strictObject({
     context: jsonObject,
     before: reviewedContentSchema,
     proposed: proposalSchema,
-    changeKind: z.enum(["editorial", "mapping"]),
+    changeKind: z.enum(["editorial", "mapping", "duel-rule", "timing"]),
     reviewState: z.enum(["unassessed", "needs-decision", "ready", "unsupported", "applied", "rejected"]),
     issues: z.array(z.strictObject({ code: text, path: z.string(), severity: z.enum(["warning", "blocker"]), evidence: text, resolution: z.string().nullable() })),
     mechanics: z.strictObject({ summary: text, unknowns: z.array(text) }),
@@ -70,6 +73,9 @@ export const dataChangeSetSchema = z.strictObject({
     const target = `${row.collection}/${row.id}`;
     if (targets.has(target)) ctx.addIssue({ code: "custom", path: ["rows", index, "id"], message: "Duplicate target." });
     if (reviewIds.has(row.reviewId)) ctx.addIssue({ code: "custom", path: ["rows", index, "reviewId"], message: "Duplicate review ID." });
+    if ((row.changeKind === "timing" || Object.hasOwn(row.proposed, "castTime")) &&
+        (row.changeKind !== "timing" || !isTimingPatch(row.collection, row.expectedHash, row.proposed)))
+      ctx.addIssue({ code: "custom", path: ["rows", index, "proposed"], message: "Only the reviewed timing corrections may change castTime." });
     targets.add(target);
     reviewIds.add(row.reviewId);
   });
@@ -153,7 +159,7 @@ export function prepareDataChangeSet(input: unknown): PreparedChangeSet
       if (approval.decision !== "approved" || !approval.reviewer.trim() || !approval.evidence.trim()) block("Both reviews require approval and evidence.");
     }
     if (!row.review.acceptedRule.trim()) block("Accepted rule reference is required.");
-    for (const kind of row.changeKind === "mapping" ? ["schema", "engine"] : ["schema"])
+    for (const kind of row.changeKind === "editorial" ? ["schema"] : ["schema", "engine"])
     {
       if (!row.verification.checks.some(check => check.kind === kind && check.result === "PASS" && check.evidence.trim())) block(`Missing passing ${kind} check.`);
     }
@@ -168,6 +174,18 @@ export function prepareDataChangeSet(input: unknown): PreparedChangeSet
       if (!isDescriptionOnlyPatch(patch) || !patch.description.trim()) block("Perk changes require a description-only patch with nonblank text.");
       if (row.before.effects !== null || row.before.simulatable !== null || row.before.unsupportedReason !== null) block("Perk does not support simulation fields.");
     }
+    else if (row.changeKind === "timing")
+    {
+      const manual = patch.castTime === "Pełnorundowa";
+      if (row.reviewState !== (manual ? "unsupported" : "ready") ||
+          row.context.castTime !== (manual ? "Standardowa" : "Natychmiastowa"))
+        block("Timing correction requires the reviewed status and original action.");
+    }
+    else if (row.changeKind === "duel-rule")
+    {
+      if (row.reviewState !== "ready" || !isDuelRulePatch(row.collection, row.expectedHash, patch))
+        block("Duel rule requires an exact reviewed source, replacement and ready state.");
+    }
     else if (row.changeKind === "editorial")
     {
       if (Object.keys(patch).some(key => key !== "description")) block("Editorial changes may only update description.");
@@ -181,8 +199,10 @@ export function prepareDataChangeSet(input: unknown): PreparedChangeSet
       if (row.reviewState === "ready" && (patch.simulatable !== true || patch.unsupportedReason !== null || !parsed.success || parsed.data.length === 0)) block("Supported mapping requires complete effects, simulatable=true and no unsupported reason.");
       if (row.reviewState === "unsupported" && (patch.simulatable !== false || !patch.unsupportedReason?.trim() || !parsed.success || parsed.data.length !== 0)) block("Unsupported mapping requires empty effects, simulatable=false and a precise reason.");
     }
-    const after = reviewedContentSchema.parse({ ...row.before, ...patch });
-    const afterHash = contentHash({ content: after, context: row.context });
+    const { castTime, ...contentPatch }: DataChangeRow["proposed"] = patch;
+    const after = reviewedContentSchema.parse({ ...row.before, ...contentPatch });
+    const context = castTime ? { ...row.context, castTime } : row.context;
+    const afterHash = contentHash({ content: after, context });
     if (afterHash === row.expectedHash) block("Proposal makes no change.");
     return { ...row, patch, after, afterHash };
   });

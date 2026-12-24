@@ -65,8 +65,22 @@ analizatorów i zapisanych biegów prowadzi `/combat-lab`.
   przeładowanie kuszy i wybór rodzaju ataku. Zapisane wartości kart pozostają bez zmian.
   [Nieuchwytność i Instynktowny Atak](../docs/warrior-priority.md) działają w nowych walkach.
   [Podział kości Dualisty](../docs/warrior-data.md) pozostaje w kopii do przeglądu.
-  Nowe symulacje używają `duel-19`. Lab odtwarza zgodne zapisy od `duel-6` do
-  `duel-18`. W seriach skryptowanych do `duel-12` nie zapisano pozycji sekwencji
+  [Próba M2](../docs/catalog-m2.md) obejmuje reguły czterech manewrów,
+  dwie korekty typu akcji i przegląd powtórzeń w opisach. W katalogu
+  osobno widać status Lab. Szczegóły odmienne od opisu można rozwinąć.
+  [M2.1](../docs/catalog-review.md#description-cleanup) zachowuje starsze
+  wersje 15 opisów i skraca nowe. Formularz ostrzega o powielaniu danych
+  i rozbieżnościach bez zmiany wpisanego tekstu.
+  [Próba M3](../docs/catalog-m3.md) potwierdziła zgodność wyników 11 448
+  walk z M2 oraz cofnięcie zmian i odtworzenie bazy w izolacji. Lokalny
+  [odbiór M4](../docs/catalog-m4.md#owner-review-of-the-corrected-pair)
+  zakończono po sprawdzeniu skróconych opisów, powtórek i importu
+  starszego pliku Projektanta. Nowe walki uwzględniają
+  [cztery reakcje](../docs/warrior-rulings.md#m4-defensive-reactions)
+  i zachowują kolejność przypisań z karty.
+  [Cztery manewry M1](../docs/catalog-m1.md) działają w nowych walkach `duel-22`
+  z [korektą Inicjatywy](../docs/warrior-rulings.md#m4-initiative) i [oceną Egidy wobec zadeklarowanego czaru](../docs/warrior-rulings.md#m5-action-fields-and-spell-estimates). Lab odtwarza zgodne zapisy od `duel-6` do
+  `duel-21`. W seriach skryptowanych do `duel-12` nie zapisano pozycji sekwencji
   dla poszczególnych walk. Ograniczenia opisuje [zgodność zapisów](../docs/warrior-decisions.md#replay-boundary).
 - [Projektant W15](../docs/warrior-designer.md) otwiera przykłady, kopie postaci
   z widoków Matchupy i Balans oraz parę z obliczonej macierzy. Porównaj archetypy,
@@ -79,7 +93,7 @@ analizatorów i zapisanych biegów prowadzi `/combat-lab`.
   obecnej wersji walki bez zmiany struktury zapisanych biegów.
 - [Kwalifikacja W16](../docs/warrior-qualification.md) oddziela reguły
   automatyczne od częściowych i ręcznych. Projektant sprawdza kompletność
-  profili i odtwarza porównania od `duel-13` do `duel-19` według zapisanej wersji.
+  profili i odtwarza porównania od `duel-13` do `duel-22` według zapisanej wersji.
   Próba zmiany i wycofania opisów odbyła się wyłącznie w izolacji.
 - [Przegląd W17](../docs/warrior-ability-review.md) obejmuje przypisania,
   pominięte reguły i przejście ze zdolności do zdarzenia w walce.

@@ -1,3 +1,4 @@
+import { duelRuleInputs } from "@/domain/data-quality/duelRuleChange";
 import type { Effect } from "@/domain/combat-lab/effects/Effect";
 
 type ManualCategory = "model-gap" | "scope-excluded";
@@ -79,7 +80,7 @@ function reverseCritical(power: number): Decision
 // Protect each decision against changed wording, legacy payload or catalog context.
 const reviewed = new Map<string, readonly ReviewedRank[]>([
   ["Bariera Wampiryzmu", [
-    { grade: 1, sourceHash: "ed7e128cbc7cced44fd99c90b305bd8bb3f1ee3d79905b95414897f763a0f9c7",
+    { grade: 1, sourceHash: duelRuleInputs.vampireBarrier.original,
       decision: manual("scope-excluded", "Źródło dodaje 10 tymczasowych PW. Stary profil statyczny nie zasila bieżącej puli. Potrzebne jest utworzenie 10 pwT przy reakcji, osobne zużycie oraz rozliczenie ich końca zgodnie z regułą bariery.") },
   ]],
   ["Błyskawiczny Cios Barkiem", [
@@ -95,7 +96,7 @@ const reviewed = new Map<string, readonly ReviewedRank[]>([
       decision: missingPreviousHit() },
   ]],
   ["Diabelska Egida", [
-    { grade: 1, sourceHash: "921419e3746441d9aecf85a5b531e3cb6f87cf1cb43d4491e260740660958323",
+    { grade: 1, sourceHash: duelRuleInputs.devilAegis.original,
       decision: manual("scope-excluded", "Reakcja kosztuje 10 esencji i dodaje 1 niewrażliwości wyłącznie przeciw jednemu atakowi. Zapisany buff nie sprawdza kosztu i może chronić przed kolejnym atakiem. Potrzebne są wspólna kontrola zapłaty i zużycie na tym ataku.") },
   ]],
   ["Dzika Furia", [
@@ -129,7 +130,7 @@ const reviewed = new Map<string, readonly ReviewedRank[]>([
       decision: manual("scope-excluded", "Aura zadaje 1k6 nieuchronnych obrażeń wszystkim w promieniu 6 kroków. Stary zapis zachowywał kość i kategorię, ale zadawał obrażenia jednemu rywalowi bez aury. Wymagane są położenie, zakres aury i ustalenie jej uczestników.") },
   ]],
   ["Mocne Rozpostarcie Skrzydeł", [
-    { grade: 1, sourceHash: "d52df4912408140ab12ec204ec9d99ca474740cc0cb0b5162b499c8735e5a4f9",
+    { grade: 1, sourceHash: duelRuleInputs.wingSpread.original,
       decision: manual("model-gap",
         "Stary efekt zawierał +2 odporności i pomijał −1 do ustalonej inicjatywy do końca walki. Pojedynek potrzebuje zmiany aktualnego wyniku i przeliczenia kolejności od następnej rundy.",
         "Od użycia do końca bieżącej rundy dodaj 2 do swojej odporności. Odejmij 1 od swojej ustalonej inicjatywy do końca walki. Ustal nową kolejność od następnej rundy.") },
@@ -241,7 +242,7 @@ const reviewed = new Map<string, readonly ReviewedRank[]>([
       decision: rally(3) },
   ]],
   ["Wężowy Ruch", [
-    { grade: 1, sourceHash: "ef74ab5ec022b4e070ab3b2acc79c585c25c20e5907e1661bde70f157d53a527",
+    { grade: 1, sourceHash: duelRuleInputs.snakeMove.original,
       decision: manual("model-gap",
         "Stary zapis zawierał tylko +1 siły krytyka. Obie premie muszą objąć kości obu broni w jednym fizycznym ataku. Obecny buff modyfikuje broń główną przez czas działania i nie zużywa się na jednym ataku.",
         "W jednym ataku fizycznym, do którego dołączasz ten manewr, zwiększ siłę krytyka i szansę krytyka o 1 na kościach obu broni.") },

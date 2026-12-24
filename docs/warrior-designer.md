@@ -47,12 +47,19 @@ effective combat profile.
 
 [S1](warrior-stabilization.md) applies the import limits before running a
 study, including the replacement profile. Designer imports frozen comparisons
-from `duel-13` through [`duel-19`](warrior-profile-study.md#storage-and-replay). Both arms
+from `duel-13` through [`duel-22`](warrior-profile-study.md#storage-and-replay). Both arms
 must use the same rules. The reader validates the combatants, including
 nested dice, defenses, skills, buffs and effects, before simulating.
 It compares the recalculated results with the receipt before JSON can
 turn an invalid number into null. Preserve the original file if import
 fails. A matching result establishes repeatability for those inputs.
+
+For new comparisons the [pair check](../src/domain/combat-lab/analysis/designer/variants.ts)
+checks Diabelska Egida after removing the competing maneuver. With zero
+starting essence, a pair that removes its only source of essence is unavailable
+in either order. Starting with 10 essence or keeping another source allows the
+pair. Having a source does not guarantee that the policy will use it in time.
+Older receipts keep their original eligibility and spell estimate.
 It cannot authenticate the file or validate the character sheet.
 
 ## Use your own characters
@@ -137,24 +144,30 @@ See the [technical protocol](warrior-comparison-protocol.md),
 
 ## Technical walkthrough
 
-The fixed 128-pair example gives the following elimination counts. Each
+The fixed 128-pair example under `duel-21` gives the following elimination counts.
+Use balanced policies, seeds 15001–15128 and an eight-round limit. Each
 number in the last column belongs to the same focal character in seat B.
 Counts for the two seats must not be added as independent samples.
 
 | Comparison | Original seat, base → variant | Reversed seats, base → variant |
 | --- | ---: | ---: |
-| Runa → Sawa against Doran | 99 → 27 | 93 → 36 |
-| Runa, +2 damage | 99 → 116 | 93 → 120 |
-| Runa, +2 armor | 99 → 121 | 93 → 113 |
-| Pchnięcie w lukę → Cięcie z rozmachu | 52 → 53 | 59 → 61 |
+| Runa → Sawa against Doran | 97 → 27 | 92 → 36 |
+| Runa, +2 damage | 97 → 116 | 92 → 119 |
+| Runa, +2 armor | 97 → 121 | 92 → 112 |
+| Pchnięcie w lukę → Cięcie z rozmachu | 50 → 52 | 60 → 59 |
+
+Keep the [original walkthrough](catalog-m4.md#first-owner-pass) for archived
+`duel-20` comparisons. In that version the damage example gave 99 → 116
+and 93 → 120. Reopening its file must retain those results. Fresh runs use
+the revised tie-break, which can change subsequent die rolls at the same seed.
 
 Runa had two available maneuvers and Sawa had none. Review their repertoires
 before attributing the difference to armor. Both +2 changes passed the
 10-point review threshold, but their ordering changed when seats switched.
-In the original seat, damage reduced mean duration from 5.89 to 4.78 rounds.
+In the original seat, damage reduced mean duration from 5.90 to 4.78 rounds.
 Armor raised it to 6.13. Choose a pacing objective before testing other
-opponents. For the two price-2 moves, the control had 13 elimination wins
-in A and 12 in B. The difference between moves was below the threshold
-in both seats. Retain the same example price pending other matchups.
+opponents. For the two price-2 moves, the control had 12 elimination wins
+in each seat. The difference between moves was below the threshold
+in both seats and reversed sign after swapping seats. Retain the same example price pending other matchups.
 These are technical findings from automated trials. A human design review
 remains separate.

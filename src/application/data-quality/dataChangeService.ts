@@ -51,7 +51,7 @@ export async function executeDataChangeSet(prepared: PreparedChangeSet, database
       for (const row of prepared.rows)
       {
         const patch = direction === "apply" ? row.patch : Object.fromEntries(
-          Object.keys(row.patch).map(key => [key, row.before[key as keyof typeof row.before]]),
+          Object.keys(row.patch).map(key => [key, key === "castTime" ? row.context.castTime : row.before[key as keyof typeof row.before]]),
         );
         await store.write(row.collection, row.id, patch);
       }

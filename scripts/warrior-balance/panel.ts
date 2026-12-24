@@ -1,4 +1,5 @@
 import { prepareStudy, runStudy, type DesignerInput } from "@/domain/combat-lab/analysis/designer/study";
+import { DUEL_20_RULES_VERSION } from "@/domain/combat-lab/persistence/SavedSimulation";
 import { comparisonManeuvers } from "@/domain/combat-lab/analysis/designer/variants";
 import { estimate, measureArm, reviewGates, type Context, type Seat } from "./measure";
 import type { WarriorProfile } from "./profiles";
@@ -25,7 +26,7 @@ function input(subject: WarriorProfile, rival: WarriorProfile, pair: Pair, polic
 function shortlisted(subject: WarriorProfile, rival: WarriorProfile, pair: Pair)
 {
   const args = input(subject, rival, pair, "balanced", { seedStart: 15001, count: 4 });
-  const study = runStudy(args);
+  const study = runStudy(args, DUEL_20_RULES_VERSION);
   return !subject.unresolved && !rival.unresolved &&
     [study.evidence.baseline, study.evidence.variant].every((rows, i) =>
       rows.some(row => row.combatantId === subject.snapshot.id && row.kind === "maneuver" &&
@@ -44,7 +45,7 @@ function measureContext(subject: WarriorProfile, rival: WarriorProfile, pair: Pa
   range: { seedStart: number; count: number }): Context[]
 {
   const args = input(subject, rival, pair, policy, range);
-  const plan = prepareStudy(args);
+  const plan = prepareStudy(args, DUEL_20_RULES_VERSION);
   const control = plan.control;
   if (!control || control.price !== pair.price) throw new Error("Missing price control.");
   return seats.map(seat => ({
@@ -95,7 +96,7 @@ export function guardChecks(profiles: WarriorProfile[])
         source: "roster", subject: actor, opponent, change: { kind: "damage", delta: 0 },
         policyA: "balanced", policyB: "balanced", maxRounds: panel.maxRounds, ...panel.screening,
       };
-      const { baseline } = prepareStudy(args);
+      const { baseline } = prepareStudy(args, DUEL_20_RULES_VERSION);
       return {
         rivalUnarmed: j === 1, seats: seats.map(seat => {
           const included = measureArm(baseline, seat, guard.id);

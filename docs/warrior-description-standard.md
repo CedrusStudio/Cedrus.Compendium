@@ -2,6 +2,27 @@
 
 Use plain Polish for player-facing descriptions of maneuvers, stances, states and perks. Put the trigger and timing first when the source provides them. Identify the target, then state the effect with its sign, amount and basis. Keep duration, consumption, limits, alternatives and exceptions explicit. Keep rank, purchase cost, activation time, cooldown, replacement and requirements in their own catalog fields. Preserve any special rule expressed in the description.
 
+Use the cast-time and cooldown fields once per catalog row. A standalone
+summary may include a header. An inline preview describes the effect only
+and keeps its duration. A stance or state has no implied standard action.
+Keep thresholds and changes to other abilities' cooldowns. Treat the
+[description scan](catalog-review.md#description-cleanup) as a review queue. Changing recognized
+wording requires a compatibility check on both the old and new inputs.
+
+Leave general definitions in the rulebook. State a specific exception if the
+ability changes the usual rule. For Bariera Wampiryzmu, keep the amount,
+duration, spending order and expiry. The [lethal damage definition](../public/data/rulebook/podstawy.json)
+already covers bypassing protection. The [maneuver defaults](../public/data/rulebook/system-walki.json)
+cover the attached attack and all weapon dice for weapon rank and critical
+modifiers. Keep narrower conditions such as a shot, an unarmed strike,
+a chosen die, a different duration or an extra damage die.
+
+The [M4 review](catalog-m4.md) keeps general rules about test modifiers,
+available dice, critical bonuses, bypassed defenses and initiative order
+in the handbook. Keep the actual restriction when a maneuver excludes
+phantom dice, uses a base statistic, or requires a specific defense.
+Distinguish a required trigger from a layer the incoming attack ignores.
+
 | Term | Editorial meaning |
 | --- | --- |
 | `obrażenia` | Use `zadaje obrażenia` for an explicitly separate damage instance and `obrażenia +N` or `obrażenia −N` for a modifier. Retain the stated damage category, attack, die or opponent. Flag unclear cases for review. |
@@ -48,7 +69,8 @@ Effect notes are prompts for review of stored mappings. They compare selected re
 A fresh duel uses the [reviewed family and rank](../src/domain/combat-lab/engine/warriorManeuvers.ts)
 and checks activation time, cooldown, action cost and applicable requirements before
 projecting the rule. Authored effects and explicit assessments take precedence.
-The matcher accepts the original description, the W16 proposal and the
+For the 15 revised zero-cooldown ranks the matcher also accepts the exact
+M2.1 forms. The matcher accepts the original description, the W16 proposal and the
 [post-V2 wording](../src/domain/combat-lab/engine/warriorManeuverDescriptions.ts)
 for each revised rank. It normalizes Unicode composition, whitespace and the
 typographic minus before a number. Other textual changes require another review.

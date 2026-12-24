@@ -63,8 +63,19 @@ export type CombatantSelection =
 function uniqueDirectAbilities<T extends { id: string }>(abilities: T[], linkedIds: readonly string[] | undefined): T[]
 {
   if (!linkedIds) return abilities;
-  const available = new Set(linkedIds);
-  return abilities.filter(ability => available.delete(ability.id));
+  // A database join may return a different order each time. Resolve ties in card order,
+  // as in the offline roster. A saved duel already contains its ordered snapshot.
+  const resolved = new Map<string, T>();
+  for (const ability of abilities)
+    if (!resolved.has(ability.id)) resolved.set(ability.id, ability);
+
+  const direct: T[] = [];
+  for (const id of new Set(linkedIds))
+  {
+    const ability = resolved.get(id);
+    if (ability) direct.push(ability);
+  }
+  return direct;
 }
 
 /** The duel can use each resolved direct rank once. Keep the editor's projection intact. */

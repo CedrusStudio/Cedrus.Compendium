@@ -1,11 +1,14 @@
 import type { BuffProfile } from "@/domain/characters/buffs/BuffProfile";
 import { applyStatisticBuff } from "@/domain/characters/buffs/applyBuffProfile";
-import { applyStaggerToOffense, stripCritical, type Offense, type WeaponOffense } from "@/domain/characters/combat/Offense";
+import { applyStaggerToOffense, stripCritical, type Offense } from "@/domain/characters/combat/Offense";
 import { getStatisticTotalTestValue } from "@/domain/characters/statistics/Statistic";
 import { effectivePrecision, effectiveReflex } from "./buffs";
 import type { CombatantSnapshot } from "./CombatantSnapshot";
 import { expectedOffenseDamage } from "./ai/expectedDamage";
 import { applyImmunity } from "./rollOffense";
+import { modifyWeaponDice } from "./warriorDice";
+
+export { modifyWeaponDice as modifyShotWeapons } from "./warriorDice";
 
 type ShotModifiers = {
   precisionBonus?: number;
@@ -119,31 +122,6 @@ export function rangedHitChance(test: ReturnType<typeof prepareRangedHitTest>, s
   return hits / (faces * faces);
 }
 
-export function modifyShotWeapons(offense: Offense, modifiers?: ShotModifiers): Offense
-{
-  const { weaponGradeBonus = 0, criticalPowerBonus = 0, criticalRangeBonus = 0 } = modifiers ?? {};
-  if (!weaponGradeBonus && !criticalPowerBonus && !criticalRangeBonus) return offense;
-
-  function modify(weapon: WeaponOffense): WeaponOffense
-  {
-    if (!weapon.amount) return weapon;
-    return {
-      ...weapon,
-      grade: weapon.grade + weaponGradeBonus,
-      critical: {
-        power: weapon.critical.power + criticalPowerBonus,
-        range: weapon.critical.range + criticalRangeBonus,
-      },
-    };
-  }
-
-  return {
-    ...offense,
-    leadingWeapon: modify(offense.leadingWeapon),
-    secondaryWeapon: offense.secondaryWeapon && modify(offense.secondaryWeapon),
-  };
-}
-
 export function shotDamageBonus(
   modifiers: ShotModifiers | undefined, margin: number, attacker: CombatantSnapshot, buffs: BuffProfile[],
 ): number
@@ -184,7 +162,7 @@ export function expectedWarriorShotGain(
   }
 
   const basicDamage = rangedHitChance(basic) * Math.max(0, expectedDamage(offense));
-  const damageOnHit = expectedDamage(modifyShotWeapons(offense, test.modifiers));
+  const damageOnHit = expectedDamage(modifyWeaponDice(offense, test.modifiers));
   if (!test.modifiers?.marginCap)
   {
     const bonus = shotDamageBonus(test.modifiers, 1, attacker, buffs);

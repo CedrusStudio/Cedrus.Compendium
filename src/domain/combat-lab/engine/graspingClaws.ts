@@ -6,6 +6,7 @@ import { selectDefaultOffense } from "./CombatantSnapshot";
 import { activeBuffProfiles, isStaggered, type CombatantRuntime } from "./CombatState";
 import { defenseForHit, effectiveOffense } from "./buffs";
 import { applyImmunity } from "./rollOffense";
+import { attackDefenseProfiles } from "./restoredReactions";
 
 const originalClawsDescription = "Zadaje 1 obrażeń za każdą kość broni i obrażeń twoją i atakowanego przeciwnika.";
 export const graspingClawsDescription =
@@ -87,7 +88,7 @@ export function canApplyClawRoll(maneuver: ManeuverDefinition, actor: CombatantR
 }
 
 /** Count the selected pools only. Transient offense dice and queued roll modifiers are excluded. */
-function countProfileDice(owner: CombatantRuntime, other: CombatantRuntime): number
+function countProfileDice(owner: CombatantRuntime, other: CombatantRuntime, aegisActive = false): number
 {
   if (!owner.legacyW16 && owner.snapshot.attackKind === "rangedMagic") return 0;
   const profile = selectDefaultOffense(owner.snapshot);
@@ -104,15 +105,15 @@ function countProfileDice(owner: CombatantRuntime, other: CombatantRuntime): num
     }
   }
   const adjusted = isStaggered(owner) ? applyStaggerToOffense(current) : current;
-  const defense = defenseForHit(other.snapshot, activeBuffProfiles(other), isStaggered(other));
+  const defense = defenseForHit(other.snapshot, attackDefenseProfiles(other, aegisActive), isStaggered(other));
   const pools = applyImmunity(adjusted, defense?.immunity ?? 0);
   return pools.leadingWeapon.amount + (pools.secondaryWeapon?.amount ?? 0)
     + pools.damageBonus.amount + (pools.additionalDamageBonus?.amount ?? 0);
 }
 
-export function clawsDice(self: CombatantRuntime, opponent: CombatantRuntime)
+export function clawsDice(self: CombatantRuntime, opponent: CombatantRuntime, aegisActive = false)
 {
-  return { own: countProfileDice(self, opponent), opponent: countProfileDice(opponent, self) };
+  return { own: countProfileDice(self, opponent, aegisActive), opponent: countProfileDice(opponent, self) };
 }
 
 export function usesClaws(effect: Effect): effect is RollModifierEffect & { profileDice: "claws" }

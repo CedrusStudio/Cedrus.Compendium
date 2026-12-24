@@ -1,4 +1,5 @@
 import { selectDefaultDefense, selectDefaultOffense, type CombatantSnapshot } from "../../engine/CombatantSnapshot";
+import { DEVIL_AEGIS_COST } from "../../engine/restoredRules";
 import { maneuverOmission } from "../../engine/ruleCoverage";
 import type { ManeuverDefinition } from "../../effects/ManeuverDefinition";
 import { getEffectPlugin } from "../../plugins/registry";
@@ -31,15 +32,29 @@ export function comparisonManeuvers(subject: CombatantSnapshot): ManeuverDefinit
     !maneuverOmission(maneuver, subject) &&
     !invalid.has(maneuver.id) &&
     Number.isFinite(maneuver.price) && maneuver.price >= 0 &&
-    maneuver.hardRequirements.length === 0 && !maneuver.cost.essence &&
+    maneuver.hardRequirements.length === 0 &&
+    (maneuver.warrior === "devilAegis" ? maneuver.cost.essence === DEVIL_AEGIS_COST : !maneuver.cost.essence) &&
     (subject.attackKind === "melee" ||
       !maneuver.effects.some(effect => effect.type === "roll" && effect.modifier === "meleeDamage")) &&
     (!!maneuver.warrior || maneuver.effects.some(effect =>
       effect.type !== "stat" || canApplyStatEffect(effect, subject.usesShield))));
 }
 
+/** Require distinct, equal-price choices that leave Aegis with an essence source. */
+export function canCompareManeuverPair(
+  subject: CombatantSnapshot, first: ManeuverDefinition, second: ManeuverDefinition,
+): boolean
+{
+  if (first.id === second.id || first.price !== second.price) return false;
+  const aegis = first.warrior === "devilAegis" ? first : second;
+  if (aegis.warrior !== "devilAegis") return true;
+
+  const removed = first === aegis ? second : first;
+  return !maneuverOmission(aegis, { ...subject, maneuvers: subject.maneuvers.filter(maneuver => maneuver.id !== removed.id) });
+}
+
 /** Change only copies of the focal slot. Its key is stable across both variants. */
-export function buildVariants(subject: CombatantSnapshot, change: VariantChange): [CombatantSnapshot, CombatantSnapshot]
+export function buildVariants(subject: CombatantSnapshot, change: VariantChange, legacy = false): [CombatantSnapshot, CombatantSnapshot]
 {
   const baseline = structuredClone(subject);
   if (change.kind === "archetype")
@@ -56,6 +71,8 @@ export function buildVariants(subject: CombatantSnapshot, change: VariantChange)
     const second = eligible.find(maneuver => maneuver.id === change.secondId);
     if (!first || !second || first.id === second.id || first.price !== second.price)
       throw new Error("Wybierz dwa dostępne manewry o tej samej cenie zakupu.");
+    if (!legacy && !canCompareManeuverPair(subject, first, second))
+      throw new Error("Diabelska Egida wymaga źródła esencji także po usunięciu drugiego manewru.");
     baseline.maneuvers = baseline.maneuvers.filter(maneuver => maneuver.id !== second.id);
     variant.maneuvers = variant.maneuvers.filter(maneuver => maneuver.id !== first.id);
     return [baseline, variant];

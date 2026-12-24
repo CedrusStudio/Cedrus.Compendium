@@ -49,12 +49,12 @@ describe("Nieuchwytność", () =>
 {
   const maneuver = duelManeuver(catalogManeuver("elusiveness"));
 
-  it("is a dodge reaction and does not infer a runtime armor requirement", () =>
+  it("can begin a dodge bonus at any attack and does not infer a runtime armor requirement", () =>
   {
     const defender = createRuntime({ ...makeSnapshot("defender", { maneuvers: [maneuver] }), usesHeavyArmor: true });
     expect(availableReactiveManeuvers(defender, "zwyczajne")).toEqual([{ kind: "maneuver", maneuver }]);
     for (const window of ["shot", "blokowane", "bezpośrednie", "nieuchronne", "śmiertelne"] as const)
-      expect(availableReactiveManeuvers(defender, window)).toEqual([]);
+      expect(availableReactiveManeuvers(defender, window)).toEqual([{ kind: "maneuver", maneuver }]);
   });
 
   it("captures current Dexterity and its bonus, leaving test bonuses and spent dodge out of the granted capacity", () =>

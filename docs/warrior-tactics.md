@@ -19,7 +19,7 @@ in a round. Each has a separate once-per-fight limit.
 | Maneuver | Conditions | What to check |
 | --- | --- | --- |
 | Nagła Zasłona I–III | Select **Używa tarczy**. A blockable attack, including a blockable magical attack, or a physical shot allows this reaction. Shield rank II/II/III is a learning requirement. | Until round end, add 1/2/3 to ordinary block and +1 to Reflex against physical shots. A shot still bypasses block. The test must beat the higher of distance and modified Reflex. |
-| Tajna Garda I | Use against an attack that allows parrying. The exclusion of Garda Fechmistrza concerns learning. | Double current parry including bonuses until round end and preserve earlier spending. With 8 and 3 already spent, 13 remain. |
+| Tajna Garda I | React [even if parry is bypassed](warrior-rulings.md#m4-defensive-reactions). The exclusion of Garda Fechmistrza concerns learning. | Double current parry including bonuses until round end and preserve earlier spending. With 8 and 3 already spent, 13 remain. |
 | Przebijające Uderzenie I–III | Add to a melee attack. Cooldown 5/4/3. Test Fechtunek +0/+1/+2 against Fechtunek. At II and III the defender may choose Fortel instead before either roll. | Add 1 to the blow per full 2 points won. A margin of 9 gives +4. A margin of 1, a tie or a loss gives zero. The ordinary attack still resolves with one reaction window and one defense source. |
 
 The shot entry shows whether the increased threshold prevented a hit,
@@ -107,7 +107,7 @@ introduced `duel-9`. [W11](warrior-rulings.md) introduced `duel-10`.
 [W14](warrior-decisions.md#replay-boundary) introduced `duel-13`.
 [W16](warrior-rulings.md#w16-qualification) introduced `duel-14`.
 [S1](warrior-stabilization.md) introduced `duel-15`.
-[New runs](warrior-profile-study.md#storage-and-replay) use `duel-19`.
+[New runs](warrior-profile-study.md#storage-and-replay) use `duel-22`.
 [Replay](../src/domain/combat-lab/persistence/reproduceFight.ts)
 requires two distinct participants. A frozen `duel-6` snapshot accepts no
 warrior markers. A `duel-7` snapshot can include the five W8 markers.
