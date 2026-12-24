@@ -2715,7 +2715,17 @@
             {
               "type": "paragraph",
               "id": "paragraph-qualified-critical",
-              "content": "**Wężowy Ruch I** zwiększa o 1 zarówno szansę, jak i siłę krytyka na kościach obu broni w jednym ataku fizycznym, do którego dołączasz ten manewr. **Mocne Rozpostarcie Skrzydeł I** dodaje 2 odporności do końca rundy i obniża ustaloną inicjatywę o 1 do końca walki. Zastosuj nową kolejność od następnej rundy."
+              "content": "**Wężowy Ruch I** zwiększa o 1 zarówno szansę, jak i siłę krytyka na kościach obu broni w jednym ataku fizycznym, do którego dołączasz ten manewr. **Mocne Rozpostarcie Skrzydeł I** dodaje 2 odporności do końca rundy i obniża ustaloną inicjatywę o 1 do końca walki. Każde użycie dodaje kolejne −1. Po wstaniu odejmij sumę kar od nowego wyniku. Zastosuj nową kolejność od następnej rundy. Przykład — po dwóch użyciach wynik 9 przy wstawaniu daje 7."
+            },
+            {
+              "type": "paragraph",
+              "id": "m1-bariera-egida",
+              "content": "**Bariera Wampiryzmu I** daje od bieżącego ataku 10 pwT. Zużyj je przed zwykłą barierą, potem odejmuj PŻ. Obrażenia śmiertelne pomijają obie bariery. Niewykorzystane pwT przepadają na końcu bieżącej rundy. Przykład — przy 4 punktach zwykłej bariery i 12 obrażeniach po obronie zostają 2 punkty zwykłej bariery i pełne PŻ."
+            },
+            {
+              "type": "paragraph",
+              "id": "m1-egida",
+              "content": "**Diabelska Egida I** dodaje 1 do Niewrażliwości wyłącznie przeciw atakowi, na który reagujesz. Zapłać 10 esencji ze wspólnej puli z czarami już przy deklaracji reakcji. Nawet przy chybieniu koszt przepada. Przykład — przy 12 esencji po reakcji zostają 2."
             },
             {
               "type": "paragraph",

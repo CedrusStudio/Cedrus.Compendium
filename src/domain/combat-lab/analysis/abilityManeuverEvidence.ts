@@ -21,6 +21,7 @@ type Frame = {
 
 type RelentlessSpan = { frame?: Frame; contestIndex: number; untilRound: number };
 type RelentlessWindow = { targetId: string; spans: RelentlessSpan[] };
+type TemporaryBarrier = { frame: Frame; remaining: number; relatedEventIndex?: number };
 
 type RecordObservation = (actorId: string, maneuverId: string, observation: AbilityObservation) => void;
 
@@ -141,6 +142,7 @@ export function maneuverEvidenceReader(
   const relentless = new Map<string, RelentlessWindow>();
   const hp = new Map<string, number>();
   const guardCosts = new Map<string, { frame: Frame; amount: number }[]>();
+  const temporaryBarriers = new Map<string, TemporaryBarrier>();
 
   function observe(frame: Frame, eventIndex: number, kind: AbilityObservationKind, detail: string, relatedEventIndex = frame.index): void
   {
@@ -155,6 +157,32 @@ export function maneuverEvidenceReader(
     const costs = guardCosts.get(key) ?? [];
     costs.push({ frame, amount });
     guardCosts.set(key, costs);
+  }
+
+  function grantTemporaryBarrier(frame: Frame, gained: number, remaining: number): void
+  {
+    const actorId = frame.source.id;
+    const previous = temporaryBarriers.get(actorId);
+    if (gained > 0 && gained === remaining)
+      temporaryBarriers.set(actorId, { frame, remaining, relatedEventIndex: frame.index });
+    else if (gained > 0 && previous?.remaining === remaining - gained && previous.frame.maneuver.id === frame.maneuver.id)
+      // Pooling a top-up preserves the maneuver ID. A spend cannot identify the exact activation.
+      temporaryBarriers.set(actorId, { frame, remaining });
+    else temporaryBarriers.delete(actorId);
+  }
+
+  function spendTemporaryBarrier(actorId: string, spent: number, remaining: number, index: number): void
+  {
+    const barrier = temporaryBarriers.get(actorId);
+    if (!barrier || spent <= 0) return;
+    if (barrier.remaining !== spent + remaining)
+    {
+      temporaryBarriers.delete(actorId);
+      return;
+    }
+    observe(barrier.frame, index, "effect", "vampire-barrier-spent", barrier.relatedEventIndex ?? index);
+    if (remaining === 0) temporaryBarriers.delete(actorId);
+    else barrier.remaining = remaining;
   }
 
   function consumeGuard(
@@ -199,10 +227,16 @@ export function maneuverEvidenceReader(
   return (event: CombatEvent, index: number): void => {
     const previousHp = event.kind === "heal" ? hp.get(event.targetId) : undefined;
     if ("remainingHp" in event) hp.set(event.targetId, event.remainingHp);
+    if ("defense" in event && event.defense?.temporaryBarrier)
+    {
+      const { spent, remaining } = event.defense.temporaryBarrier;
+      spendTemporaryBarrier(event.targetId, spent, remaining, index);
+    }
     switch (event.kind)
     {
       case "roundStart":
         round = event.round;
+        temporaryBarriers.clear();
         for (const [actorId, window] of relentless)
         {
           window.spans = window.spans.filter(span => span.untilRound > round);
@@ -212,6 +246,7 @@ export function maneuverEvidenceReader(
         return;
       case "combatStart":
         for (const { id, maxHp } of event.combatants) hp.set(id, maxHp);
+        temporaryBarriers.clear();
         flush(index, "no-resolved-attack", true);
         return;
       case "turnStart":
@@ -270,6 +305,13 @@ export function maneuverEvidenceReader(
             observe(frame, index, event.reductionChange > 0 ? "capacity" : "cost", "declaration-reduction");
           if (event.tailBlock !== undefined)
             observe(frame, index, event.tailBlock > 0 ? "capacity" : "limited", "tail-block-capacity");
+          if (maneuver.warrior === "wingSpread" && event.wingSpread)
+          {
+            const { resistance, initiativeDelta } = event.wingSpread;
+            if (resistance > 0) observe(frame, index, "capacity", "wing-spread-resistance");
+            if (initiativeDelta < 0) observe(frame, index, "cost", "wing-spread-initiative");
+            frame.resolutionSeen = true;
+          }
         }
         else
         {
@@ -289,6 +331,17 @@ export function maneuverEvidenceReader(
             if (amount !== undefined) observe(frame, index, amount > 0 ? "capacity" : "limited", detail);
           if (event.steelCost !== undefined)
             observe(frame, index, event.steelCost > 0 ? "cost" : "limited", "steel-protection-cost");
+          if (maneuver.warrior === "vampireBarrier" && event.vampireBarrier)
+          {
+            const { gained, remaining } = event.vampireBarrier;
+            if (gained > 0) observe(frame, index, "capacity", "vampire-barrier-capacity");
+            grantTemporaryBarrier(frame, gained, remaining);
+          }
+          if (maneuver.warrior === "devilAegis" && event.devilAegis)
+          {
+            if (event.devilAegis.immunity > 0) observe(frame, index, "capacity", "devil-aegis-immunity");
+            if (event.devilAegis.costEssence > 0) observe(frame, index, "cost", "devil-aegis-essence");
+          }
           trackGuard(frame, "guard", event.guardParry);
           trackGuard(frame, "boxerGuard", event.boxerParry);
         }
@@ -316,6 +369,8 @@ export function maneuverEvidenceReader(
           report("sureBlow", dice.sureBlow.kept !== dice.sureBlow.face || dice.sureBlow.criticalSuppressed ? "effect" : "limited");
         if (event.revenge !== undefined) report("revenge", event.revenge > 0 ? "effect" : "limited");
         const hit = event.kind === "attack" || event.hit;
+        if (hit && event.snakeMove && (event.snakeMove.criticalPowerBonus > 0 || event.snakeMove.criticalRangeBonus > 0))
+          report("snakeMove", "effect", "snake-move-critical");
         consumeGuard(actorId, "guard", event.guardPenalty, index, hit);
         consumeGuard(actorId, "boxerGuard", event.boxerPenalty, index, hit);
         if (event.kind === "attack")

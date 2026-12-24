@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { buildReplayFrames } from "@/domain/combat-lab/replay/buildReplayFrames";
 import { describeEvent } from "@/domain/combat-lab/replay/describeEvent";
 import { runCombat } from "@/domain/combat-lab/engine/runCombat";
+import type { CombatLog } from "@/domain/combat-lab/engine/CombatLog";
 import { makeSnapshot, makeOffense } from "@/domain/combat-lab/engine/__tests__/engineFixtures";
 
 describe("buildReplayFrames()", () => {
@@ -37,6 +38,28 @@ describe("buildReplayFrames()", () => {
     for (const c of frames[0]!.combatants) {
       expect(c.hp).toBe(c.maxHp);
     }
+  });
+
+  it("shows Vampire Barrier separately from ordinary HP until the next round", () => {
+    const log: CombatLog = { seed: 1, schemaVersion: 1, events: [
+      { kind: "combatStart", seed: 1, combatants: [
+        { id: "a", name: "A", maxHp: 40 }, { id: "b", name: "B", maxHp: 40 },
+      ] },
+      { kind: "roundStart", round: 1 },
+      { kind: "reaction", actorId: "b", targetId: "a", maneuverId: "barrier", maneuverName: "Bariera Wampiryzmu",
+        vampireBarrier: { gained: 10, remaining: 10 } },
+      { kind: "damage", sourceId: "a", targetId: "b", amount: 4, damageType: "bezpośrednie", remainingHp: 40,
+        defense: {
+          spent: { parry: 0, dodge: 0, block: 0, armor: 0, unique: 0 }, resistance: 0, criticalReduction: 0,
+          barrierLoss: 4, remainingBarrier: 8, temporaryBarrier: { spent: 4, remaining: 6 },
+        } },
+      { kind: "roundStart", round: 2 },
+    ] };
+    const frames = buildReplayFrames(log);
+    expect(frames.map(frame => frame.combatants.find(combatant => combatant.id === "b")?.temporaryHp)).toEqual([0, 0, 10, 6, 0]);
+    expect(frames.every(frame => frame.combatants.every(combatant => combatant.hp === 40))).toBe(true);
+    expect(frames[2]?.label).toContain("+10 tymczasowych PŻ do końca rundy, dostępne 10");
+    expect(frames[3]?.label).toContain("tymczasowe PŻ −4, zostało 6");
   });
 
   it("labels reference combatant names, not raw ids", () => {

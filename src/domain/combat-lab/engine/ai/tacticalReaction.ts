@@ -1,12 +1,13 @@
 import { canKeepFighting } from "@/domain/characters/combat/FightingAbility";
 import { canUseCombatAction } from "@/domain/characters/combat/CombatActions";
 import { stripCritical } from "@/domain/characters/combat/Offense";
-import { actionCost, availableAttack, type Action } from "../actionEconomy";
+import { actionCost, availableAttack, recordAction, type Action } from "../actionEconomy";
 import { selectDefaultOffense } from "../CombatantSnapshot";
 import { activeBuffProfiles, isStaggered, suppressCriticals, type CombatantRuntime } from "../CombatState";
 import { defenseForHit, effectiveOffense } from "../buffs";
 import { bypassesBarrier, reduceDamage } from "../damage";
 import { prepareRangedHitTest, rangedCategory, rangedHitChance } from "../resolveRangedAttack";
+import { applyRestoredReaction, attackDefenseProfiles } from "../restoredReactions";
 import { applyImmunity } from "../rollOffense";
 import { isUnarmedAttack } from "../unarmed";
 import { activeShotReflex, declareDefense } from "../warriorRuntime";
@@ -20,27 +21,33 @@ import { valueScore, type ActionContext } from "./policy";
 type ReactionContext = Extract<ActionContext, { kind: "reaction" | "shotReaction" }>;
 type ManeuverAction = Extract<Action, { kind: "maneuver" }>;
 
+export const ESSENCE_COST_WEIGHT = 0.2;
+
 export function reactionEvaluation(
   self: CombatantRuntime, opponent: CombatantRuntime, context: ReactionContext, available: Action[],
 )
 {
   const threat = context.threat;
   const shot = context.kind === "shotReaction";
+  const magicAttack = context.kind === "reaction" ? context.magicAttack : undefined;
+  const spell = magicAttack?.spell;
   const window = shot ? rangedCategory("rangedPhysical") : context.threat.window === "shot" ? rangedCategory("rangedPhysical") : context.threat.window;
   const incomingUnarmed = !shot && threat?.source === "attack" && isUnarmedAttack(opponent.snapshot);
   const raw = threat?.expectedDamage ?? valueScore(opponent, self, { kind: "ranged" });
   const physicalAttack = shot || (threat?.source === "attack" && opponent.snapshot.attackKind !== "rangedMagic");
-  const baseOffense = physicalAttack ? selectDefaultOffense(opponent.snapshot) : undefined;
-  const attackerProfiles = baseOffense || shot ? activeBuffProfiles(opponent, opponent.snapshot.attackKind) : [];
+  const baseOffense = spell?.offense ?? (physicalAttack || magicAttack ? selectDefaultOffense(opponent.snapshot) : undefined);
+  const attackerProfiles = baseOffense || shot ? activeBuffProfiles(opponent, spell ? "rangedMagic" : opponent.snapshot.attackKind) : [];
   const offense = baseOffense && effectiveOffense(baseOffense, attackerProfiles);
   const baseDamage = offense ? expectedOffenseDamage(offense) : 0;
+  const ranged = shot ? { distanceST: context.distanceST, shotManeuver: context.shotManeuver, shotGrade: context.shotGrade }
+    : magicAttack ? { distanceST: magicAttack.distanceST, offenseOverride: spell?.offense } : undefined;
 
-  function projection(defender: CombatantRuntime)
+  function projection(defender: CombatantRuntime, aegisActive = false)
   {
-    const profiles = activeBuffProfiles(defender, undefined, incomingUnarmed);
+    const profiles = attackDefenseProfiles(defender, aegisActive, incomingUnarmed);
     const defense = defenseForHit(defender.snapshot, profiles, isStaggered(defender), false, defender.prone, incomingUnarmed);
-    const test = shot ? prepareRangedHitTest(opponent.snapshot, defender.snapshot, {
-      distanceST: context.distanceST, shotManeuver: context.shotManeuver, shotGrade: context.shotGrade,
+    const test = ranged ? prepareRangedHitTest(opponent.snapshot, defender.snapshot, {
+      ...ranged,
       shotReflex: activeShotReflex(defender), defenderBuffs: profiles,
       attackerBuffs: attackerProfiles,
     }) : undefined;
@@ -58,7 +65,7 @@ export function reactionEvaluation(
     return { hit, dealt, wound, turnLoss };
   }
 
-  const before = projection(self);
+  const before = projection(self, context.aegisActive);
   const later = threat?.possibleFollowUp ?? 0;
   const nextAttack = availableAttack(self);
   const turnValue = nextAttack ? Math.max(2, valueScore(self, opponent, nextAttack)) : 3;
@@ -72,7 +79,8 @@ export function reactionEvaluation(
     score(action: ManeuverAction, defenseWeight: number, attackWeight: number, controlWeight: number, reserveWeight: number)
     {
       const { maneuver } = action;
-      const projected = { ...self, activeBuffs: [...self.activeBuffs], actions: [...self.actions, actionCost(self, action)] };
+      const projected = { ...self, activeBuffs: [...self.activeBuffs], actions: [...self.actions], resources: { ...self.resources } };
+      recordAction(projected, action);
       declareDefense(projected, maneuver, incomingUnarmed);
       let extra = 0;
       let control = 0;
@@ -90,7 +98,8 @@ export function reactionEvaluation(
           else extra += value;
         }
       }
-      const after = projection(projected);
+      const restored = applyRestoredReaction(projected, maneuver.warrior);
+      const after = projection(projected, context.aegisActive || !!restored.devilAegis);
       const prevented = before.hit * (before.wound + 0.25 * (before.dealt - before.wound))
         - after.hit * (after.wound + 0.25 * (after.dealt - after.wound));
       const savedTurn = turnRisk - after.turnLoss;
@@ -105,7 +114,7 @@ export function reactionEvaluation(
       // The reserve surcharge grows with the later threat. It is discounted when
       // passing now could take the defender out before that opportunity exists.
       return defenseWeight * (prevented * healthWeight + savedTurn * turnValue + extra) + controlWeight * control
-        - attackWeight * attackCost - reserve;
+        - attackWeight * attackCost - reserve - ESSENCE_COST_WEIGHT * (self.resources.essence - projected.resources.essence);
     },
   };
 }

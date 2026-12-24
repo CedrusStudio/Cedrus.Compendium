@@ -124,6 +124,8 @@ export type CombatantRuntime =
   currentHp: number;
   defenseSpent: RoundDefense;
   barrier: number;
+  /** Temporary points included in the total barrier. Damage spends them first. */
+  temporaryBarrier?: number;
   statuses: ActiveStatus[];
   controls: ActiveControl[];
   /** Buff/debuff profiles in effect, applied to offense/defense at resolve time. */
@@ -164,6 +166,8 @@ export type CombatantRuntime =
   /** Shared history, including reactions before and after the actor's own turn. */
   actions: (CombatAction | EndTurn)[];
   initiativeRoll: number;
+  /** Fight-long penalty carried into any later established initiative. */
+  initiativePenalty?: number;
   alive: boolean;
 };
 

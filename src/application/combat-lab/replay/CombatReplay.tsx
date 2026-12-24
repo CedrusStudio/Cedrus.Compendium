@@ -69,6 +69,9 @@ export function CombatReplay({ log, configuration, intervalMs = 700 }: CombatRep
                 style={{ width: `${Math.max(0, Math.min(100, (combatant.hp / combatant.maxHp) * 100))}%` }}
               />
             </div>
+            {combatant.temporaryHp > 0 && (
+              <p className="mt-2 text-sm text-muted-foreground">{combatant.temporaryHp} tymczasowych PŻ</p>
+            )}
             {combatant.statuses.length > 0 && (
               <div className="mt-2 flex flex-wrap gap-1">
                 {combatant.statuses.map(status => (

@@ -20,8 +20,14 @@ export type DefenseTrace =
   criticalReduction: number;
   barrierLoss: number;
   remainingBarrier: number;
+  temporaryBarrier?: { spent: number; remaining: number };
   modes?: ModeDefenseTrace;
 };
+
+export function barrierAtImpact(target: CombatantRuntime)
+{
+  return { total: target.barrier, temporary: target.temporaryBarrier ?? 0 };
+}
 
 /** Capture the profile as it was at impact, while the target can still be conscious. */
 export function modeDefenseTrace(
@@ -40,13 +46,15 @@ export function modeDefenseTrace(
 export function defenseTrace(
   target: CombatantRuntime,
   before: RoundDefense,
-  previousBarrier: number,
+  previousBarrier: ReturnType<typeof barrierAtImpact>,
   resistance: number,
   criticalReduction = 0,
   modes?: ModeDefenseTrace,
 ): DefenseTrace
 {
   const after = target.defenseSpent;
+  const remainingTemporary = target.temporaryBarrier ?? 0;
+  const temporarySpent = previousBarrier.temporary - remainingTemporary;
   return {
     source: after.sources > before.sources ? after.sources : undefined,
     spent: {
@@ -58,8 +66,9 @@ export function defenseTrace(
     },
     resistance,
     criticalReduction,
-    barrierLoss: previousBarrier - target.barrier,
+    barrierLoss: previousBarrier.total - target.barrier,
     remainingBarrier: target.barrier,
+    ...(temporarySpent > 0 && { temporaryBarrier: { spent: temporarySpent, remaining: remainingTemporary } }),
     ...(modes && { modes }),
   };
 }
@@ -83,6 +92,7 @@ export function describeDefense(trace?: DefenseTrace): string
     if (amount > 0) parts.push(`${label} −${amount}`);
   }
   if (trace.barrierLoss > 0) parts.push(`bariera −${trace.barrierLoss}, zostało ${trace.remainingBarrier}`);
+  if (trace.temporaryBarrier) parts.push(`w tym tymczasowe PŻ −${trace.temporaryBarrier.spent}, zostało ${trace.temporaryBarrier.remaining}`);
   if (trace.modes)
   {
     const { parry, resistance, uniqueReduction, contributions } = trace.modes;

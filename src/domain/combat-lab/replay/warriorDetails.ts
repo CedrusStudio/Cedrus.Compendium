@@ -53,6 +53,21 @@ export function warriorDetails(event: CombatEvent): string
   }
   if (event.kind === "maneuver" && event.tailBlock !== undefined)
     return ` · blok +${event.tailBlock} do końca rundy`;
+  if (event.kind === "maneuver" && event.wingSpread)
+  {
+    const { resistance, initiativeDelta } = event.wingSpread;
+    return ` · odporność +${resistance} do końca rundy · ustalona inicjatywa ${initiativeDelta} do końca walki, kolejność od następnej rundy`;
+  }
+  if (event.kind === "reaction" && event.vampireBarrier)
+  {
+    const { gained, remaining } = event.vampireBarrier;
+    return ` · +${gained} tymczasowych PŻ do końca rundy, dostępne ${remaining}`;
+  }
+  if (event.kind === "reaction" && event.devilAegis)
+  {
+    const { immunity, costEssence, remainingEssence } = event.devilAegis;
+    return ` · Niewrażliwość +${immunity} na ten atak · koszt ${costEssence} es., pozostało ${remainingEssence} es.`;
+  }
   if (event.kind === "reaction" && event.steelCost !== undefined)
     return ` · pancerz −${event.steelCost}, Niewrażliwość +1 do końca rundy`;
   if (event.kind === "reaction" && event.boxerParry !== undefined)
@@ -71,6 +86,11 @@ export function warriorDetails(event: CombatEvent): string
     return ` · parowanie +${event.guardParry} · następny atak fizyczny −${event.guardParry} obr.`;
   if (event.kind !== "attack" && event.kind !== "rangedAttack") return "";
   const parts: string[] = [];
+  if (event.snakeMove)
+  {
+    const { criticalPowerBonus, criticalRangeBonus } = event.snakeMove;
+    parts.push(`Wężowy Ruch · kości broni w tym ataku: siła krytyka +${criticalPowerBonus}, szansa krytyka +${criticalRangeBonus}`);
+  }
   if (event.kind === "rangedAttack" && event.stWithoutCover !== undefined)
   {
     const before = event.stWithoutCover;

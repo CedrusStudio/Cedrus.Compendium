@@ -7,6 +7,14 @@ changes, update its chapter, the relevant row here, its example and its test
 in the same change. A different simulation result also needs a replay decision.
 Keep the original catalog description and any proposal separately reviewable.
 
+## M1 and the four affected ranks
+
+The [M1 review](catalog-m1.md) covers a single physical strike with both
+weapons, cumulative initiative on a new roll, the order and expiry of
+temporary points and the declaration cost of a one-attack defense. See the
+[combat chapter](../public/data/rulebook/system-walki.json) for examples.
+A fresh duel uses these rules. Archived fights keep their recorded effects.
+
 ## Priority review
 
 - [Dualista and Balance](warrior-data.md). The proposed split preserves

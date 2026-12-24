@@ -11,7 +11,7 @@ function roll(combatant: CombatantRuntime, rng: Rng): number
   {
     throw new RangeError("Invalid initiative statistic.");
   }
-  return rng.nextIntInclusive(1, stat.grade * 2) + modifier;
+  return rng.nextIntInclusive(1, stat.grade * 2) + modifier - (combatant.initiativePenalty ?? 0);
 }
 
 /** The first result is the established initiative. Rerolls order only the tied group. */
@@ -29,7 +29,7 @@ export function standUp(actor: CombatantRuntime, rng: Rng, log: CombatLogBuilder
   log.push({ kind: "standUp", actorId: actor.snapshot.id, initiative: actor.initiativeRoll });
 }
 
-/** Re-evaluate only the order after getting up. The standing opponent keeps the original roll. */
+/** Re-evaluate the order using the current established results. */
 export function orderByInitiative(a: CombatantRuntime, b: CombatantRuntime, rng: Rng, log: CombatLogBuilder): CombatantRuntime[]
 {
   let left = a.initiativeRoll;

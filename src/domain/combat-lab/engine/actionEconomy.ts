@@ -1,6 +1,8 @@
 import { canUseCombatAction, type CombatAction } from "@/domain/characters/combat/CombatActions";
 import type { ManeuverDefinition } from "@/domain/combat-lab/effects/ManeuverDefinition";
 import type { DamageType, ForbiddenActionKind } from "@/domain/combat-lab/effects/Effect";
+import { DEVIL_AEGIS_COST } from "./restoredRules";
+import { bypassesBarrier } from "./damage";
 import { canTradeArmor, knightWeapon } from "./warriorTactics";
 import { bypassesDefense } from "@/domain/characters/combat/DefenseResolution";
 import { canChooseSureBlow, estimatedInstinctiveAttackGain } from "./sureBlow";
@@ -63,7 +65,7 @@ export function availableProactiveManeuvers(runtime: CombatantRuntime, opponent?
       if ((maneuver.warrior === "shieldAttack" || maneuver.warrior === "tailTuck") && runtime.snapshot.usesShield !== true) continue;
       if ((maneuver.warrior === "piercingStrike" || maneuver.warrior === "shieldAttack") && runtime.snapshot.attackKind !== "melee") continue;
       if (maneuver.warrior === "knightlyMove" && !knightWeapon(runtime)) continue;
-      if (!hasPhysicalAttack(runtime)) continue;
+      if (maneuver.warrior !== "wingSpread" && !hasPhysicalAttack(runtime)) continue;
       const marker = maneuver.warrior;
       if (isAttributeBlow(marker) && runtime.snapshot.attackKind !== "melee") continue;
       if (isWarriorMelee(marker) && !canUseWarriorMelee(runtime, marker)) continue;
@@ -141,7 +143,7 @@ export function isTagForbidden(runtime: CombatantRuntime, tags: string[] | undef
 /** A direct damage effect is not necessarily a shot. The reflex bonus requires a physical ranged attack. */
 export type ReactionWindow = DamageType | "shot";
 
-export function availableReactiveManeuvers(runtime: CombatantRuntime, window?: ReactionWindow, unarmed = false): Action[]
+export function availableReactiveManeuvers(runtime: CombatantRuntime, window?: ReactionWindow, unarmed = false, attackRoll = false): Action[]
 {
   // Zakaz manewrów obejmuje też reakcje — „nie można używać manewrów" nie ma
   // wyjątku dla natychmiastowych, a to one są zwykle najcenniejsze.
@@ -150,6 +152,8 @@ export function availableReactiveManeuvers(runtime: CombatantRuntime, window?: R
   const actions: Action[] = [];
   for (const maneuver of runtime.snapshot.maneuvers)
   {
+    if (maneuver.warrior === "devilAegis" && (!attackRoll || !(runtime.resources.essence >= DEVIL_AEGIS_COST))) continue;
+    if (maneuver.warrior === "vampireBarrier" && window && window !== "shot" && bypassesBarrier(window)) continue;
     if (maneuver.warrior === "boxerGuard" && (!unarmed || window !== "zwyczajne" ||
       martialValue(effectiveSkills(runtime.snapshot.skills, activeBuffProfiles(runtime)).attributes.martialArt) <= 0)) continue;
     if (maneuver.warrior === "elusiveness" && window && window !== "zwyczajne") continue;
@@ -231,6 +235,11 @@ export function recordAction(runtime: CombatantRuntime, action: Action): void
   if (action.kind === "ranged" && runtime.snapshot.attackKind === "rangedPhysical" && runtime.snapshot.reloadAfterShot)
     runtime.reloadTurns = 2;
   if (action.kind === "pass" || action.kind === "stanceChange") return;
+  if (action.kind === "maneuver" && action.maneuver.warrior === "devilAegis")
+  {
+    if (!(runtime.resources.essence >= DEVIL_AEGIS_COST)) throw new Error("Insufficient essence for Diabelska Egida.");
+    runtime.resources.essence -= DEVIL_AEGIS_COST;
+  }
   runtime.actions.push(actionCost(runtime, action));
   if (action.kind === "spell")
   {

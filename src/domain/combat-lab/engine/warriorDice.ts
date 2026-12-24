@@ -5,6 +5,39 @@ import type { RandomSource } from "@/domain/combat-lab/rng/Rng";
 
 export type PreciseStrikeRank = 1 | 2 | 3 | 4;
 
+type WeaponDiceBonuses =
+{
+  weaponGradeBonus?: number;
+  criticalPowerBonus?: number;
+  criticalRangeBonus?: number;
+};
+
+/** Shift both weapon pools. Damage dice keep their original rules. */
+export function modifyWeaponDice(offense: Offense, bonuses?: WeaponDiceBonuses): Offense
+{
+  const { weaponGradeBonus = 0, criticalPowerBonus = 0, criticalRangeBonus = 0 } = bonuses ?? {};
+  if (!weaponGradeBonus && !criticalPowerBonus && !criticalRangeBonus) return offense;
+
+  function modify(weapon: WeaponOffense): WeaponOffense
+  {
+    if (!weapon.amount) return weapon;
+    return {
+      ...weapon,
+      grade: weapon.grade + weaponGradeBonus,
+      critical: {
+        power: weapon.critical.power + criticalPowerBonus,
+        range: weapon.critical.range + criticalRangeBonus,
+      },
+    };
+  }
+
+  return {
+    ...offense,
+    leadingWeapon: modify(offense.leadingWeapon),
+    secondaryWeapon: offense.secondaryWeapon && modify(offense.secondaryWeapon),
+  };
+}
+
 type PreciseStrikeChoice = PreciseStrikeRank | ((damageEligible: boolean) => PreciseStrikeRank | undefined);
 
 export type WarriorDiceModifiers =

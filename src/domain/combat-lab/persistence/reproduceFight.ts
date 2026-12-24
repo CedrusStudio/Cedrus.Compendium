@@ -5,7 +5,8 @@
  */
 
 import { isPriorityRule, isProfileRule } from "../engine/profileRules";
-import { COMBAT_RULES_VERSION, DUEL_18_RULES_VERSION, DUEL_17_RULES_VERSION, DUEL_16_RULES_VERSION, DUEL_15_RULES_VERSION, DUEL_14_RULES_VERSION, DUEL_13_RULES_VERSION, supportsDecisionReplay, DUEL_6_RULES_VERSION, DUEL_7_RULES_VERSION, DUEL_8_RULES_VERSION, DUEL_9_RULES_VERSION, DUEL_10_RULES_VERSION, DUEL_11_RULES_VERSION, DUEL_12_RULES_VERSION, type SavedPolicy, type SavedSimulationConfiguration } from "@/domain/combat-lab/persistence/SavedSimulation";
+import { DEVIL_AEGIS_COST, isRestoredRule } from "../engine/restoredRules";
+import { COMBAT_RULES_VERSION, DUEL_19_RULES_VERSION, DUEL_18_RULES_VERSION, DUEL_17_RULES_VERSION, DUEL_16_RULES_VERSION, DUEL_15_RULES_VERSION, DUEL_14_RULES_VERSION, DUEL_13_RULES_VERSION, supportsDecisionReplay, DUEL_6_RULES_VERSION, DUEL_7_RULES_VERSION, DUEL_8_RULES_VERSION, DUEL_9_RULES_VERSION, DUEL_10_RULES_VERSION, DUEL_11_RULES_VERSION, DUEL_12_RULES_VERSION, type SavedPolicy, type SavedSimulationConfiguration } from "@/domain/combat-lab/persistence/SavedSimulation";
 import type { CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { CombatLog } from "@/domain/combat-lab/engine/CombatLog";
 import { isTacticalPolicyName } from "../engine/ai/policyNames";
@@ -77,7 +78,12 @@ export function canReplay(configuration: SavedSimulationConfiguration): boolean
 {
   const { a, b, rulesVersion } = configuration;
   if (a?.id === b?.id) return false;
-  const supportsProfiles = rulesVersion === COMBAT_RULES_VERSION || rulesVersion === DUEL_18_RULES_VERSION;
+  // Frozen M1 markers replace the partial stat. Never run both or accept a modified cost.
+  if ([a, b].some(snapshot => Array.isArray(snapshot?.maneuvers) && snapshot.maneuvers.some(m =>
+    isRestoredRule(m?.warrior) && (rulesVersion !== COMBAT_RULES_VERSION || m.effects?.length !== 0 ||
+      m.simulatable === false || m.grade !== 1 || m.cost?.castTime !== m.castTime ||
+      m.cost?.essence !== (m.warrior === "devilAegis" ? DEVIL_AEGIS_COST : undefined))))) return false;
+  const supportsProfiles = rulesVersion === COMBAT_RULES_VERSION || rulesVersion === DUEL_19_RULES_VERSION || rulesVersion === DUEL_18_RULES_VERSION;
   if (!supportsProfiles && [a, b].some(snapshot =>
     snapshot?.reloadAfterShot || (Array.isArray(snapshot?.maneuvers) && snapshot.maneuvers.some(m => isProfileRule(m?.warrior))))) return false;
   if (rulesVersion === DUEL_18_RULES_VERSION && [a, b].some(snapshot =>
@@ -109,7 +115,7 @@ export function canReplay(configuration: SavedSimulationConfiguration): boolean
 export function reproduceFight(configuration: SavedSimulationConfiguration, seed: number): CombatLog
 {
   if (!canReplay(configuration)) throw new Error("Simulation requires a matching rules version and distinct participants.");
-  const legacyTargetPenalties = configuration.rulesVersion !== COMBAT_RULES_VERSION
+  const legacyTargetPenalties = configuration.rulesVersion !== COMBAT_RULES_VERSION && configuration.rulesVersion !== DUEL_19_RULES_VERSION
     && configuration.rulesVersion !== DUEL_18_RULES_VERSION && configuration.rulesVersion !== DUEL_17_RULES_VERSION;
   const legacyS1 = legacyTargetPenalties && configuration.rulesVersion !== DUEL_16_RULES_VERSION
     && configuration.rulesVersion !== DUEL_15_RULES_VERSION;

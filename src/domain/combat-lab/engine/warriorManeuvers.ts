@@ -251,7 +251,7 @@ const catalogRanks = [
 
 const currentRanks = [...catalogRanks, ...profileRanks, ...priorityRanks];
 
-function hasReviewedRequirements(maneuver: ManeuverDefinition, expected: readonly Requirement[] | undefined): boolean
+export function hasReviewedRequirements(maneuver: ManeuverDefinition, expected: readonly Requirement[] | undefined): boolean
 {
   if (!expected) return true;
   const actual = maneuver.structuredRequirements ?? [];
@@ -259,7 +259,7 @@ function hasReviewedRequirements(maneuver: ManeuverDefinition, expected: readonl
 }
 
 /** Preserve wording, numbers, signs and punctuation. Normalize presentation only. */
-function normalizeDescription(text: string): string
+export function normalizeDescription(text: string): string
 {
   return text.normalize("NFC").trim().replace(/\s+/gu, " ").replace(/−(?=\d)/gu, "-");
 }
@@ -307,7 +307,7 @@ export function prepareWarriorManeuver(maneuver: ManeuverDefinition, catalogOnly
   return { ...maneuver, description: wording.description, warrior: review.rule };
 }
 
-function omitWarriorManeuver(maneuver: ManeuverDefinition): ManeuverDefinition
+export function omitWarriorManeuver(maneuver: ManeuverDefinition): ManeuverDefinition
 {
   const omitted = {
     ...maneuver, simulatable: false,

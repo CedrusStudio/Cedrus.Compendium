@@ -142,11 +142,11 @@ Group combat, movement and distance modeling remain outside this study.
 
 The results above remain tied to the recorded revision. See the later
 [card review](warrior-data.md) and [priority rules](warrior-priority.md).
-New selections use `duel-19`. The [replay adapter](../src/domain/combat-lab/persistence/reproduceFight.ts)
-retains compatible frozen fights from `duel-6` through `duel-18`, subject
+New selections use [the M1 rules in `duel-20`](catalog-m1.md). The [replay adapter](../src/domain/combat-lab/persistence/reproduceFight.ts)
+retains compatible frozen fights from `duel-6` through `duel-19`, subject
 to the [script cursor limitation](warrior-decisions.md#replay-boundary).
 [Designer](warrior-designer.md) reads comparisons from `duel-13` through
-`duel-19`. A fresh selection is required to apply profile changes.
+`duel-20`. A fresh selection is required to apply profile changes.
 The study round-trips one ten-seed Designer receipt for each sheet against
 the next one, using its first eligible pair or a +2 damage adjustment.
 These receipts check reproducibility. The price results come from the

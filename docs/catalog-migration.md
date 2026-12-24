@@ -9,6 +9,11 @@ is a separate offline proposal, outside both plans. No production
 write, review sign-off or deployment is authorized by this document.
 The sidecar perk file is private review evidence. Do not import it into Prisma.
 
+**M1 hold.** The 77 batches include four exclusions superseded by
+[the M1 rules](catalog-m1.md). Keep them as historical evidence. Rebuild
+the affected proposals and repeat qualification, recovery and review
+before considering a data window. M1 adds no database write path.
+
 ## Code and data checkpoints
 
 1. Review the branch against current main, run the app with the original

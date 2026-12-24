@@ -11,7 +11,7 @@ import { modeApplies, toActiveMode, type CombatantRuntime } from "@/domain/comba
 import { activeModeEffects, refreshModeRank } from "../modeLifecycle";
 import { createSequencePolicy } from "./sequencePolicy";
 import type { Action, ReactionWindow } from "@/domain/combat-lab/engine/actionEconomy";
-import { selectDefaultOffense, type SnapshotMode } from "@/domain/combat-lab/engine/CombatantSnapshot";
+import { selectDefaultOffense, type SnapshotMode, type SnapshotSpell } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import { expectedOffenseDamage, expectedEffectDamage } from "@/domain/combat-lab/engine/ai/expectedDamage";
 import { expectedManeuverValue, expectedStatProfile } from "@/domain/combat-lab/engine/ai/policyValue";
 import { canCoverChangeShot } from "./suddenCover";
@@ -32,8 +32,10 @@ export type AttackThreat = Readonly<{
 export type PolicyDecision = { action: Action; reason: string; alternative?: string };
 
 export type ActionContext =
-  | { readonly kind: "reaction"; readonly threat: AttackThreat }
-  | { readonly kind: "shotReaction"; readonly threat?: AttackThreat; readonly distanceST: number; readonly shotManeuver?: ShotManeuver; readonly shotGrade?: number }
+  | { readonly kind: "reaction"; readonly threat: AttackThreat; readonly aegisActive?: boolean;
+      readonly magicAttack?: { readonly distanceST: number; readonly spell?: SnapshotSpell } }
+  | { readonly kind: "shotReaction"; readonly threat?: AttackThreat; readonly aegisActive?: boolean;
+      readonly distanceST: number; readonly shotManeuver?: ShotManeuver; readonly shotGrade?: number }
   | { readonly kind: "maneuverChoice"; readonly distanceST: number; readonly deferred?: string }
   | { readonly kind: "beforeMelee" };
 

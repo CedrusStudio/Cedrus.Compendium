@@ -83,7 +83,7 @@ async function main()
   const digest = createHash("sha256").update(JSON.stringify(Object.entries(hashes).sort(([a], [b]) =>
     a < b ? -1 : a > b ? 1 : 0))).digest("hex");
   if (digest !== "278ef888c02cf34bcba0508e5a82233e3454646cbd42919ac6f933706c3c5ce1" ||
-    COMBAT_RULES_VERSION !== "duel-19") throw new Error("Unreviewed source or engine.");
+    COMBAT_RULES_VERSION !== "duel-20") throw new Error("Unreviewed source or engine.");
   const previous = loadBalanceProfiles(source, hashes);
   const profiles = loadBalanceProfiles(source, hashes, { projection: "qualified" });
   const cards = checkRoster(previous, profiles);

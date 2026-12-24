@@ -25,9 +25,8 @@ and total reduction on failure. Zmysły Bazyliszka adds dodge for two rounds
 including the current one. The linked reviews give the exact amounts,
 expiry, trigger conditions and test boundaries.
 
-Keep Wężowy Ruch and Mocne Rozpostarcie Skrzydeł manual until the engine can
-apply critical modifiers to both weapons for a single attack and change
-an established initiative starting next round. Uskok Drapieżnika requires
+This rehearsal kept Wężowy Ruch and Mocne Rozpostarcie Skrzydeł manual.
+The [M1 review](catalog-m1.md) covers those ranks in new selections. Uskok Drapieżnika requires
 the opponent's choice before rolling. Dzicza Szarża requires a charge.
 An unresolved trigger or an excluded subsystem never grants a partial
 automatic effect.

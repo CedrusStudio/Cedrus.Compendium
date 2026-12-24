@@ -34,7 +34,17 @@ const reasons = new Map([
   ["heal", "Sam rzut nie potwierdza odzyskania PŻ."],
 ]);
 
+const receiptDetails = new Map([
+  ["snake-move-critical", "Rozliczono wyższą siłę i szansę krytyka dla kości broni w tym ataku."],
+  ["wing-spread-resistance", "Zwiększono odporność do końca rundy."],
+  ["wing-spread-initiative", "Obniżono ustaloną inicjatywę do końca walki. Nowa kolejność obowiązuje od następnej rundy."],
+  ["vampire-barrier-capacity", "Dodano tymczasowe PŻ do końca rundy."],
+  ["vampire-barrier-spent", "Tymczasowe PŻ pochłonęły obrażenia."],
+  ["devil-aegis-immunity", "Zwiększono Niewrażliwość na jeden atak."],
+  ["devil-aegis-essence", "Odjęto koszt ze wspólnej puli esencji."],
+]);
+
 export function traceReason({ kind, detail }: Pick<AbilityObservation, "kind" | "detail">)
 {
-  return kind === "limited" ? reasons.get(detail) : undefined;
+  return receiptDetails.get(detail) ?? (kind === "limited" ? reasons.get(detail) : undefined);
 }

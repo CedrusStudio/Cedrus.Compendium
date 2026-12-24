@@ -27,7 +27,7 @@ import { canApplyStatEffect, statEffectDefenseRolls, statEffectToProfile } from 
 import { roll } from "@/domain/characters/combat/Offense";
 import { resolveContestedTest, resolveSaveTest } from "@/domain/combat-lab/engine/resolveContestedTest";
 import { countScaleSource, scaleTimes, resolveDamageSpecGrade } from "@/domain/combat-lab/engine/scaleSource";
-import { defenseTrace, modeDefenseTrace } from "./defenseTrace";
+import { barrierAtImpact, defenseTrace, modeDefenseTrace } from "./defenseTrace";
 import { sharesModeSource, type ModeSource } from "./modeProvenance";
 import { enforceStateStanceExclusion, queueModeRank, syncStanceSuspension } from "./modeLifecycle";
 import { consumeSteelResistance, forcedTestOutcome, recordOpponentPerkTrigger, trackOpponentTestSkills } from "./opponentMemory";
@@ -113,7 +113,7 @@ function applyEffect(
       const raw = rollDamageSpec(resolveDamageSpecGrade(effect.damage, source, target), ctx.random);
       const defense = defenseForHit(target.snapshot, activeBuffProfiles(target), isStaggered(target), !canAct(target), target.prone);
       const before = { ...target.defenseSpent };
-      const previousBarrier = target.barrier;
+      const previousBarrier = barrierAtImpact(target);
       const modes = modeDefenseTrace(target, { prone: true });
       const steelResistance = ctx.maneuverAttack && !bypassesDefense(effect.damageType)
         ? consumeSteelResistance(target, source) : undefined;

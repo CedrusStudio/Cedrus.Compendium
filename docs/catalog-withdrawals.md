@@ -8,6 +8,9 @@ catalog context against the earlier receipt. A change to the wording, old
 effect, requirements, tags or activation rules requires another review.
 The script produces a proposal for a local copy. [Offline qualifier](../scripts/catalog-local/withdrawals.ts).
 
+The [M1 review](catalog-m1.md) supersedes four decisions for fresh duels.
+This page preserves the original rehearsal and its verification procedure.
+
 ## Results
 
 | Outcome | Ranks |
@@ -38,12 +41,12 @@ maximum, with maximum die sizes k20 and k30 respectively. [Rulebook](../public/d
 
 Mocne Rozpostarcie Skrzydeł I gains 2 resistance through the end of the
 current round. Subtract 1 from the established initiative for the rest
-of the fight and use the new order starting next round. The current effect
-model cannot apply that change to the established order.
+of the fight and use the new order starting next round. The former effect
+model could not apply that change to the established order.
 
 Wężowy Ruch I adds 1 critical power and 1 critical chance to dice from both
-weapons in one attached physical attack. The current effect modifies the
-leading weapon and lasts for the buff duration. Both ranks receive the
+weapons in one attached physical attack. The original effect modified the
+leading weapon and lasted for the buff duration. Both ranks receive the
 owner-approved descriptions while remaining manual. The receipt records
 each manual rank's legacy mismatch and the condition for future
 qualification. A manual entry keeps an empty effect list and a specific reason.

@@ -14,6 +14,10 @@ i normalizacji opisów przez silnik po narzędzia projektanta. Szczegóły
 zawierają [rejestr rozstrzygnięć](docs/warrior-rulings.md), [plan W11–W16](features-to-implement/warriors-w11-w16.md)
 i [status Combat Lab](features-to-implement/combat-lab-STATUS.md).
 
+[Etap M1](docs/catalog-m1.md) przywraca w nowych walkach cztery manewry
+z siedmiu kart. Przed każdą migracją danych przygotuj nową propozycję.
+Dotychczasowe 77 paczek nadal wyłącza te manewry.
+
 [Próba profili wojowników](docs/warrior-profile-study.md) obejmuje 54 karty,
 42 dodatkowe rangi w silniku, 2862 ustawienia pojedynków i 221 par w tej samej cenie.
 W wybranych profilach każda karta ma przynajmniej jeden dostępny manewr.

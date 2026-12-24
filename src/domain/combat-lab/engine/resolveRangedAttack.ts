@@ -26,6 +26,7 @@ import { roll, applyStaggerToOffense, stripCritical } from "@/domain/characters/
 import { applyCriticalDamageReduction } from "@/domain/characters/combat/DefenseResolution";
 import type { ReductionBreakdown } from "./resolveAttack";
 import type { RandomSource } from "@/domain/combat-lab/rng/Rng";
+import { SNAKE_MOVE_CRITICAL, withSnakeMove } from "./snakeMove";
 
 import {
   averageShotTests, modifyShotWeapons, prepareRangedHitTest, shotDamageBonus,
@@ -57,6 +58,7 @@ export type RangedAttackResolution =
   critical: boolean;
   weaponFocus?: FocusContribution;
   warriorDice?: WarriorDiceDetails;
+  snakeMove?: typeof SNAKE_MOVE_CRITICAL;
   breakdown?: ReductionBreakdown;
 };
 
@@ -74,6 +76,7 @@ export type RangedAttackOptions = RangedHitTestOptions &
   rollMods?: RollModifierEffect[];
   legacyW16?: boolean;
   warriorDice?: WarriorDiceModifiers;
+  snakeMove?: boolean;
   /** A flat modifier on this physical hit, applied once before defense. */
   damageDelta?: number;
   temporaryReductionCapacity?: number;
@@ -109,8 +112,11 @@ export function resolveRangedAttack(
   }
 
   const attackerBuffs = options.attackerBuffs ?? [];
-  const buffedOffense = modifyShotWeapons(effectiveOffense(baseOffense, attackerBuffs), modifiers);
   const physical = !options.offenseOverride && attacker.attackKind !== "rangedMagic";
+  const snakeMove = physical && attacker.attackKind === "rangedPhysical" && options.snakeMove
+    && !options.attackerStaggered && !options.suppressCrit;
+  const shotOffense = modifyShotWeapons(effectiveOffense(baseOffense, attackerBuffs), modifiers);
+  const buffedOffense = snakeMove ? withSnakeMove(shotOffense) : shotOffense;
   const offense = physical && options.attackerStaggered ? applyStaggerToOffense(buffedOffense)
     : options.suppressCrit ? stripCritical(buffedOffense) : buffedOffense;
   const defense = defenseForHit(defender, options.defenderBuffs ?? [], !!options.defenderStaggered, options.disabledGuards);
@@ -142,6 +148,7 @@ export function resolveRangedAttack(
     raw,
     reduced: raw - dealt,
     ...(rolled.warriorDice && { warriorDice: rolled.warriorDice }),
+    ...(snakeMove && weaponAdjustments && { snakeMove: SNAKE_MOVE_CRITICAL }),
     ...(shotDetails && { warriorShot: shotDetails }),
     dealt,
     critical: rolled.critical,

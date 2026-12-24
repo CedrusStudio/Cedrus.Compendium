@@ -24,7 +24,7 @@ async function main()
   const { hashes } = inspectExport(source, commit).evidence;
   const digest = createHash("sha256").update(JSON.stringify(Object.keys(hashes).sort().map(key => [key, hashes[key]]))).digest("hex");
   if (digest !== "e5614435400a99a2773a684ab4f1b67fd3b8f7eda3c226b9ce6e3455a876f2ef" ||
-    COMBAT_RULES_VERSION !== "duel-19") throw new Error("The W18 reference export or rules do not match.");
+    COMBAT_RULES_VERSION !== "duel-20") throw new Error("The W18 reference export or rules do not match.");
   loadPlugins();
   const profiles = loadBalanceProfiles(source, hashes);
   const assignments = assign(profiles);

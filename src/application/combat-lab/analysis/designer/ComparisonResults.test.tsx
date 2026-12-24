@@ -2,6 +2,8 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import * as comparison from "@/domain/combat-lab/analysis/designer/pairedComparison";
+import { abilitySeries } from "@/domain/combat-lab/analysis/abilitySeries";
+import type { ManeuverDefinition } from "@/domain/combat-lab/effects/ManeuverDefinition";
 import type { CombatLog } from "@/domain/combat-lab/engine/CombatLog";
 import { makeSnapshot } from "@/domain/combat-lab/engine/__tests__/engineFixtures";
 import { COMBAT_RULES_VERSION, type SavedSimulationConfiguration } from "@/domain/combat-lab/persistence/SavedSimulation";
@@ -60,6 +62,31 @@ describe("ComparisonResults", () =>
 
     expect(seeds).toHaveValue("8");
     expect(screen.getByText("Przebiegi dla tego ziarna są identyczne.")).toBeInTheDocument();
+  });
+
+  it("reports the Aegis defense and cost with no confirmed damage effect", async () =>
+  {
+    const user = userEvent.setup();
+    const aegis: ManeuverDefinition = {
+      id: "aegis", name: "Diabelska Egida", grade: 1, description: "", price: 12, tags: [], cooldown: 1,
+      castTime: "Natychmiastowa", cost: { castTime: "Natychmiastowa", essence: 10 },
+      hardRequirements: [], effects: [], warrior: "devilAegis",
+    };
+    const configuration = { ...baseline, a: { ...baseline.a, startingResources: { essence: 10 }, maneuvers: [aegis] } };
+    const series = abilitySeries(configuration.a, configuration.b);
+    series.add({ seed: 7, schemaVersion: 1, events: [
+      { kind: "reaction", actorId: configuration.a.id, targetId: configuration.b.id,
+        maneuverId: aegis.id, maneuverName: aegis.name, devilAegis: { immunity: 1, costEssence: 10, remainingEssence: 0 } },
+    ] });
+    const result = comparison.comparePairedFights(configuration, configuration);
+    render(<ComparisonResults baseline={configuration} variant={configuration} result={result} labels={labels}
+      evidence={{ baseline: series.rows(), variant: series.rows() }} />);
+
+    await user.click(screen.getByText("Które zdolności zadziałały?"));
+    expect(screen.getByText("Walki z efektem · 0 / 2")).toBeVisible();
+    expect(screen.getByText("zmiana puli obrony 1 · koszt 1")).toBeVisible();
+    expect(screen.getByText("Zwiększono Niewrażliwość na jeden atak.")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Zmiana puli obrony · pokaż ziarno 7" })).toBeVisible();
   });
 
   it("shows a clear placeholder when the shorter log has no event at the difference", async () =>

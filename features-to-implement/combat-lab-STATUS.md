@@ -65,8 +65,8 @@ analizatorów i zapisanych biegów prowadzi `/combat-lab`.
   przeładowanie kuszy i wybór rodzaju ataku. Zapisane wartości kart pozostają bez zmian.
   [Nieuchwytność i Instynktowny Atak](../docs/warrior-priority.md) działają w nowych walkach.
   [Podział kości Dualisty](../docs/warrior-data.md) pozostaje w kopii do przeglądu.
-  Nowe symulacje używają `duel-19`. Lab odtwarza zgodne zapisy od `duel-6` do
-  `duel-18`. W seriach skryptowanych do `duel-12` nie zapisano pozycji sekwencji
+  [Cztery manewry M1](../docs/catalog-m1.md) działają w nowych walkach `duel-20`. Lab odtwarza zgodne zapisy od `duel-6` do
+  `duel-19`. W seriach skryptowanych do `duel-12` nie zapisano pozycji sekwencji
   dla poszczególnych walk. Ograniczenia opisuje [zgodność zapisów](../docs/warrior-decisions.md#replay-boundary).
 - [Projektant W15](../docs/warrior-designer.md) otwiera przykłady, kopie postaci
   z widoków Matchupy i Balans oraz parę z obliczonej macierzy. Porównaj archetypy,
@@ -79,7 +79,7 @@ analizatorów i zapisanych biegów prowadzi `/combat-lab`.
   obecnej wersji walki bez zmiany struktury zapisanych biegów.
 - [Kwalifikacja W16](../docs/warrior-qualification.md) oddziela reguły
   automatyczne od częściowych i ręcznych. Projektant sprawdza kompletność
-  profili i odtwarza porównania od `duel-13` do `duel-19` według zapisanej wersji.
+  profili i odtwarza porównania od `duel-13` do `duel-20` według zapisanej wersji.
   Próba zmiany i wycofania opisów odbyła się wyłącznie w izolacji.
 - [Przegląd W17](../docs/warrior-ability-review.md) obejmuje przypisania,
   pominięte reguły i przejście ze zdolności do zdarzenia w walce.

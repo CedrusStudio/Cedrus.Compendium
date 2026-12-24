@@ -1,4 +1,5 @@
 import { selectDefaultDefense, selectDefaultOffense, type CombatantSnapshot } from "../../engine/CombatantSnapshot";
+import { DEVIL_AEGIS_COST } from "../../engine/restoredRules";
 import { maneuverOmission } from "../../engine/ruleCoverage";
 import type { ManeuverDefinition } from "../../effects/ManeuverDefinition";
 import { getEffectPlugin } from "../../plugins/registry";
@@ -31,7 +32,8 @@ export function comparisonManeuvers(subject: CombatantSnapshot): ManeuverDefinit
     !maneuverOmission(maneuver, subject) &&
     !invalid.has(maneuver.id) &&
     Number.isFinite(maneuver.price) && maneuver.price >= 0 &&
-    maneuver.hardRequirements.length === 0 && !maneuver.cost.essence &&
+    maneuver.hardRequirements.length === 0 &&
+    (maneuver.warrior === "devilAegis" ? maneuver.cost.essence === DEVIL_AEGIS_COST : !maneuver.cost.essence) &&
     (subject.attackKind === "melee" ||
       !maneuver.effects.some(effect => effect.type === "roll" && effect.modifier === "meleeDamage")) &&
     (!!maneuver.warrior || maneuver.effects.some(effect =>
