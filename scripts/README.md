@@ -534,7 +534,8 @@ No command here writes character data or opens a database connection.
 
 The maintained write path covers `description`, `effects`, `simulatable` and
 `unsupportedReason` on Maneuver, Stance and State. Perk accepts only editorial
-patches to `description`. Each bundle is one atomic batch of
+patches to `description`. The two [M2 action corrections](../docs/catalog-m2.md)
+also allow `castTime` on their exact Maneuver inputs only. Each bundle is one atomic batch of
 1–20 reviewed records, capped at 1 MiB. These are initial operating limits, not a measured
 throughput guarantee. No automatic splitting or retries occur. Larger work uses separate
 reviewed batches and journals; there is no cross-batch transaction.
@@ -597,6 +598,16 @@ For a supported mapping, propose the complete effects, `simulatable: true` and
 `unsupportedReason: null`. An approved unsupported withdrawal explicitly proposes empty
 effects, `simulatable: false` and a precise reason. Editorial rows may change description
 only. Never mark a partial self-only approximation as a complete group effect.
+
+Two narrowly checked M2 cases also require ready state, both approvals and
+passing engine and schema evidence. For `duel-rule`, only four reviewed
+Maneuver snapshots or their qualified withdrawals accept the corresponding
+canonical description, empty effects, null assessment and null reason.
+For `timing`, only the two reviewed Maneuver snapshots or their qualified
+forms accept the exact description and action correction together. The
+after hash includes the new action. Rollback restores the old action from
+the bound context. The generic mapping and editorial rules still apply
+to all other rows.
 
 Default mode is plan. Use an offline export first; unresolved review questions fail before
 any database access. Once the entire bundle is ready, the report shows exact before/after

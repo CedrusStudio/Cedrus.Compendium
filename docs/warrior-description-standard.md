@@ -2,6 +2,13 @@
 
 Use plain Polish for player-facing descriptions of maneuvers, stances, states and perks. Put the trigger and timing first when the source provides them. Identify the target, then state the effect with its sign, amount and basis. Keep duration, consumption, limits, alternatives and exceptions explicit. Keep rank, purchase cost, activation time, cooldown, replacement and requirements in their own catalog fields. Preserve any special rule expressed in the description.
 
+Use the cast-time and cooldown fields once per catalog row. A standalone
+summary may include a header. An inline preview describes the effect only
+and keeps its duration. A stance or state has no implied standard action.
+Keep thresholds and changes to other abilities' cooldowns. Treat the
+[description scan](catalog-m2.md) as a review queue. Changing recognized
+wording requires a compatibility check on both the old and new inputs.
+
 | Term | Editorial meaning |
 | --- | --- |
 | `obrażenia` | Use `zadaje obrażenia` for an explicitly separate damage instance and `obrażenia +N` or `obrażenia −N` for a modifier. Retain the stated damage category, attack, die or opponent. Flag unclear cases for review. |

@@ -16,6 +16,12 @@ export const allowedCastTimes = [
   "Nadnatychmiastowa",
 ] as const satisfies readonly CastTime[];
 
+export function castTimingLabel({ castTime, cooldown }: Pick<Castable, "castTime" | "cooldown">, inlineRule = ""): string
+{
+  if (!cooldown && /\braz na walkę(?!\p{L})/iu.test(inlineRule)) return castTime;
+  return `${castTime} · ${cooldown ? `odnowienie ${cooldown}` : "raz na walkę"}`;
+}
+
 export type EndTurn = "end";
 type CastableHistoryEntry = Castable & { kind?: CombatCastableAction["kind"] };
 

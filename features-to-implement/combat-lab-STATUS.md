@@ -65,6 +65,9 @@ analizatorów i zapisanych biegów prowadzi `/combat-lab`.
   przeładowanie kuszy i wybór rodzaju ataku. Zapisane wartości kart pozostają bez zmian.
   [Nieuchwytność i Instynktowny Atak](../docs/warrior-priority.md) działają w nowych walkach.
   [Podział kości Dualisty](../docs/warrior-data.md) pozostaje w kopii do przeglądu.
+  [Próba M2](../docs/catalog-m2.md) obejmuje reguły czterech manewrów,
+  dwie korekty typu akcji i przegląd powtórzeń w opisach. W katalogu
+  osobno widać status Lab. Szczegóły odmienne od opisu można rozwinąć.
   [Cztery manewry M1](../docs/catalog-m1.md) działają w nowych walkach `duel-20`. Lab odtwarza zgodne zapisy od `duel-6` do
   `duel-19`. W seriach skryptowanych do `duel-12` nie zapisano pozycji sekwencji
   dla poszczególnych walk. Ograniczenia opisuje [zgodność zapisów](../docs/warrior-decisions.md#replay-boundary).

@@ -51,7 +51,7 @@ export default function StanceView({ stance, disableEdit = false, characterScope
 
       <ReplacesView entity={stance} group="stances" />
 
-      <ModeEffectsInfo mode={stance} />
+      <ModeEffectsInfo slot="stance" mode={stance} />
 
       <OwnedByCharacters entity="stances" id={stance.id} />
 
@@ -79,7 +79,7 @@ export default function StanceView({ stance, disableEdit = false, characterScope
                     >
                       <PerkEditableFields entityType="stances" />
                       <ReplacesListField group="stances" />
-                      <ManeuverEffectsEditableFields />
+                      <ManeuverEffectsEditableFields mode />
                     </EditSheet>
                   )
                 }

@@ -41,7 +41,14 @@ export async function runDataChangeCommand(args: string[], connect = connectLive
   // are read separately and never accepted as mutation payloads.
   if (statSync(options.bundle).size > 1024 * 1024) throw new DataChangeInputError("Review bundle exceeds the 1 MiB limit.");
   const prepared = prepareDataChangeSet(JSON.parse(readFileSync(options.bundle, "utf8")));
-  const summary = { batchId: prepared.batch.batchId, batchHash: prepared.batchHash, rows: prepared.rows.map(row => ({ reviewId: row.reviewId, collection: row.collection, before: row.before, proposed: row.patch, beforeHash: row.expectedHash, afterHash: row.afterHash })) };
+  const summary = {
+    batchId: prepared.batch.batchId, batchHash: prepared.batchHash,
+    rows: prepared.rows.map(row => ({
+      reviewId: row.reviewId, collection: row.collection,
+      before: row.changeKind === "timing" ? { ...row.before, castTime: row.context.castTime } : row.before,
+      proposed: row.patch, beforeHash: row.expectedHash, afterHash: row.afterHash,
+    })),
+  };
   if (options.offline)
   {
     const backup = readReviewBackup(options.offline);

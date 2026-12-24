@@ -809,7 +809,7 @@
         {
           "type": "paragraph",
           "id": "paragraph-4",
-          "content": "W akcji nadnatychmiastowej zazwyczaj stosuje się unikalne dodatki defensywne lub ofensywne."
+          "content": "W akcji nadnatychmiastowej zazwyczaj stosuje się unikalne dodatki defensywne lub ofensywne. **Błyskawiczny Chwyt Za Nadgarstki I** i **Błyskawiczna Dźwignia I** zużywają właśnie tę akcję. Oba wymagają wygranego testu Fechtunku lub Fortelu. Przy Dźwigni przewaga musi wynieść co najmniej 4 punkty. Po użyciu Chwytu w tej samej rundzie możesz nadal wydać niewykorzystaną akcję natychmiastową fizyczną, ale nie możesz już użyć Dźwigni."
         }
       ],
       "subsections": [],
@@ -4595,5 +4595,5 @@
     }
   ],
   "version": "1.0",
-  "lastUpdated": "2026-12-23T19:28:52.270Z"
+  "lastUpdated": "2026-12-24T11:42:46.294Z"
 }

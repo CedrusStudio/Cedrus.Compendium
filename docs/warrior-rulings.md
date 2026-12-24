@@ -7,6 +7,17 @@ changes, update its chapter, the relevant row here, its example and its test
 in the same change. A different simulation result also needs a replay decision.
 Keep the original catalog description and any proposal separately reviewable.
 
+## M2 action corrections
+
+Błyskawiczny Chwyt Za Nadgarstki I and Błyskawiczna Dźwignia I each spend
+the single `Nadnatychmiastowa` slot. An earlier physical immediate reaction
+leaves this slot available. Using either maneuver precludes the other that
+round. Both require a winning Fechtunek or Fortel test. Dźwignia requires
+a margin of at least four. Preserve cooldowns of six and four respectively.
+See the [action example](../public/data/rulebook/podstawy.json) and the
+[pending data correction](catalog-m2.md). Automated resolution of these two
+maneuvers remains outside this correction.
+
 ## M1 and the four affected ranks
 
 The [M1 review](catalog-m1.md) covers a single physical strike with both

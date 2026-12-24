@@ -4,8 +4,10 @@ The offline review carries the verified December 23 qualification forward. It
 adds the 42 [profile study](warrior-profile-study.md) descriptions and four
 priority descriptions for Nieuchwytność I and Instynktowny Atak I–III. In
 each case the original export, qualified rehearsal and proposed text resolve
-to the same current engine rule. The description patches preserve prices,
-timing, requirements, existing effect lists and relationships.
+to the same current engine rule. Those 46 description patches preserve prices,
+timing, requirements, existing effect lists and relationships. [M2](catalog-m2.md)
+also carries four dedicated duel rules and three separate timing reviews.
+The earlier 77-batch view from #147 remains historical evidence.
 
 ## Rehearse from the verified exports
 
@@ -31,6 +33,11 @@ On input or source drift, use a fresh destination after resolving the difference
 
 - `diff.json` records each original, qualified and proposed description with
   the corresponding guarded content hashes and the recognized rule.
+- `duel-rules.json` records four replacements for earlier withdrawals.
+  `timing.json` records two action changes and one redundant action label.
+  `description-audit.json` compares metadata references and Lab coverage
+  across both views. `warriors.json` holds the paired 54-card checks against
+  the original export. The receipt binds each private file to its SHA-256.
 - `triage.json` retains the 66 ranks from the previous review, ordered by
   distinct direct assignments on the 54-card warrior cohort. Each manual entry
   records the rule, model or scope question that still blocks it. The two
@@ -44,14 +51,15 @@ On input or source drift, use a fresh destination after resolving the difference
   earlier batch is replaced within its existing rank patch after verifying the
   intermediate value. `migration.json` retains the earlier link plan and gives
   the consolidated content order and reverse rollback order.
-- `delta/pending/` holds description-only batches for the exact qualified
+- `delta/pending/` holds alternative batches for the exact qualified
   rehearsal. Its plan binds those batches to the qualified input hashes. Use
   one base for a rehearsal and honor its corresponding apply and rollback
   order. The consolidated and delta paths produce the same prospective view.
 
 The verified rehearsal yields 77 consolidated batches with 1,494 content
-rows and 486 existing link rows. The delta contains 46 descriptions in three
-batches. Both content and application decisions remain pending. The
+rows and 486 existing link rows. The M2 delta has 53 rows in three batches,
+including 52 changed descriptions, two action changes and four removals of
+earlier exclusions. These counts overlap. Both content and application decisions remain pending. The
 [controlled migration and recovery procedure](catalog-migration.md) governs
 any later database operation and its authorization. Keep evidence, exports
 and journals in private ignored storage.
@@ -59,7 +67,7 @@ and journals in private ignored storage.
 ## Checks
 
 ```powershell
-node node_modules/vitest/vitest.mjs run src/__tests__/scripts/catalogReview.test.ts
+node node_modules/vitest/vitest.mjs run src/__tests__/scripts/catalogReview.test.ts src/__tests__/scripts/catalogM2.test.ts
 ```
 
 The focused checks cover overlapping patch fields, exact source guards,

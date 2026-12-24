@@ -5,10 +5,10 @@ import client from "@/infrastructure/clients/spellsClient";
 import { type Spell } from "@/domain/characters/combat/Power";
 import { formatSpellCost } from '@/domain/characters/combat/SpellCost';
 import { displayedText } from '@/common/translations';
-import { battleIcon, cooldownIcon, costIcon } from '@/common/icons';
+import { costIcon } from '@/common/icons';
 import { Badge } from '@/common/components/ui/badge';
 import PriceBadge from '@/common/components/badges/PriceBadge';
-import { getBadgeVariant } from '@/common/colors';
+import { CastTimingBadge } from "../CastTimingBadge";
 import DeleteButton from '@/common/components/buttons/DeleteButton';
 import { useDeleteEntity } from "@/application/common/hooks/useDeleteEntity";
 import { SpellDto, spellSchema } from "@/persistence/schemas/characters/combat/powerSchema";
@@ -64,10 +64,7 @@ export default function SpellView({ spell, disableEdit = false, characterScope =
           <div>{costIcon}</div>
           <div>{formatSpellCost(spell.cost)}</div>
         </Badge>
-        <Badge className='h-9 w-10 p-2 rounded-r-md pointer-events-none' variant={getBadgeVariant(spell.castTime)}>
-            <div>{cooldownIcon()}</div>
-            <div>{spell.cooldown || battleIcon("scale-90")}</div>
-        </Badge>
+        <CastTimingBadge castTime={spell.castTime} cooldown={spell.cooldown} />
         {
           !disableEdit && (
             <CompendiumEditView>

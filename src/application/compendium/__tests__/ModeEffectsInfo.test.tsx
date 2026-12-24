@@ -1,11 +1,7 @@
 import React from "react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import type { Mode } from "@/domain/characters/combat/Mode";
-
-vi.mock("@/domain/combat-lab/effects/describeManeuver", () => ({
-  describeManeuver: () => "opis efektów",
-}));
 
 import ModeEffectsInfo from "@/application/compendium/ModeEffectsInfo";
 
@@ -21,22 +17,23 @@ const mode = (overrides: Partial<Mode>): Mode => ({
 
 describe("ModeEffectsInfo", () => {
   it("mówi wprost, że tryb czeka na zmapowanie", () => {
-    render(<ModeEffectsInfo mode={mode({})} />);
+    render(<ModeEffectsInfo slot="stance" mode={mode({})} />);
 
     expect(screen.getByText("do zmapowania")).toBeTruthy();
   });
 
   it("pokazuje liczbę efektów i opis, gdy tryb jest zmapowany", () => {
-    render(<ModeEffectsInfo mode={mode({ effects: [{ type: "stat", mode: "self", duration: 1, protection: 2 }] })} />);
+    render(<ModeEffectsInfo slot="stance" mode={mode({ effects: [{ type: "stat", mode: "self", duration: 1, protection: 2 }] })} />);
 
-    expect(screen.getByText(/Zmapowany · 1 efekt/)).toBeTruthy();
-    expect(screen.getByText("opis efektów")).toBeTruthy();
+    expect(screen.getByText(/Efekty w Lab · 1/)).toBeTruthy();
+    expect(screen.getByText(/\+2 na 1 rundę/)).toBeInTheDocument();
+    expect(screen.queryByText(/Standardowa|Postawa Defensywna/)).not.toBeInTheDocument();
   });
 
   it("niesymulowalny tryb wygrywa z liczbą efektów i pokazuje powód", () => {
-    render(<ModeEffectsInfo mode={mode({ simulatable: false, unsupportedReason: "zależy od decyzji MG" })} />);
+    render(<ModeEffectsInfo slot="stance" mode={mode({ simulatable: false, unsupportedReason: "zależy od decyzji MG" })} />);
 
-    expect(screen.getByText("Niesymulowalny")).toBeTruthy();
+    expect(screen.getByText("Poza symulacją")).toBeTruthy();
     expect(screen.getByText("zależy od decyzji MG")).toBeTruthy();
   });
 });

@@ -1,6 +1,6 @@
 # Controlled catalog migration and recovery
 
-**Status on December 23, 2026** — local rehearsal only. The [qualification](catalog-qualification.md)
+**Status on December 24, 2026** — local rehearsal only. The [qualification](catalog-qualification.md)
 had 76 pending content batches. The [consolidated review](catalog-review.md)
 has 77 pending batches for 1,494 content changes and retains the 486 link
 changes. Its three delta batches apply only to the qualified copy. Never
@@ -9,10 +9,12 @@ is a separate offline proposal, outside both plans. No production
 write, review sign-off or deployment is authorized by this document.
 The sidecar perk file is private review evidence. Do not import it into Prisma.
 
-**M1 hold.** The 77 batches include four exclusions superseded by
-[the M1 rules](catalog-m1.md). Keep them as historical evidence. Rebuild
-the affected proposals and repeat qualification, recovery and review
-before considering a data window. M1 adds no database write path.
+**M2 hold.** Keep the pre-M2 bundles as historical evidence. The new
+[offline candidate](catalog-m2.md) supersedes four exclusions and corrects
+two action types. Both generations have 77 bundles. Check the revision,
+evidence and file hashes in the root receipt. Before a data window,
+rehearse the full candidate on a disposable database, including a repeat
+and rollback, validate a native restore and complete both reviews.
 
 ## Code and data checkpoints
 
@@ -44,8 +46,9 @@ before considering a data window. M1 adds no database write path.
    Confirm that the target app can read the effects and replay rules before
    scheduling a separate data operation.
 2. Review the [link repairs and quarantine](catalog-links.md) and each
-   content diff against the owner rulings. Review the 45 withdrawals still
-   manual, the 16 mappings and the conditional card totals. Exclude unresolved
+   content diff against the owner rulings. Review the 41 remaining withdrawals,
+   the four dedicated rules, the two timing corrections, the 16 mappings
+   and the conditional card totals. Exclude unresolved
    material from approvals. A narrower scope needs a new reviewed plan,
    order, hashes and rehearsal. The 34 open rule questions do not authorize
    inferring any automatic effects.

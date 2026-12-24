@@ -1,3 +1,5 @@
+import { isTimingPatch } from "@/domain/data-quality/timingChange";
+import { isDuelRulePatch } from "@/domain/data-quality/duelRuleChange";
 import { effectsAuthoringSchema } from "@/domain/combat-lab/effects/effectAuthoringSchema";
 import {
   canonicalJson, dataChangeSetSchema, DATA_CHANGE_BATCH_LIMIT, reviewSnapshot,
@@ -30,7 +32,9 @@ export function draftRow(
 {
   const { content, context, hash } = reviewSnapshot(record);
   const editorial = Object.keys(patch).length === 1 && "description" in patch;
-  if (!editorial)
+  const duelRule = isDuelRulePatch(model, hash, patch);
+  const timing = isTimingPatch(model, hash, patch);
+  if (!editorial && !duelRule && !timing)
   {
     if (model === "Perk") throw new Error("Perks allow description edits only.");
     patch = { effects: content.effects, simulatable: content.simulatable, unsupportedReason: content.unsupportedReason, ...patch };
@@ -49,7 +53,8 @@ export function draftRow(
   return {
     reviewId: `local-${model}-${record.id}-${hash.slice(0, 12)}`,
     collection: model, id: String(record.id), identityAssertions: { name, grade }, expectedHash: hash,
-    context, before: content, proposed: patch as DataChangeRow["proposed"], changeKind: editorial ? "editorial" : "mapping",
+    context, before: content, proposed: patch as DataChangeRow["proposed"],
+    changeKind: editorial ? "editorial" : timing ? "timing" : duelRule ? "duel-rule" : "mapping",
     reviewState: "unassessed", issues: [],
     mechanics: { summary: String(patch.description ?? content.description), unknowns: [] },
     review: { content: { ...pending }, application: { ...pending }, acceptedRule: "" },

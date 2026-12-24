@@ -15,8 +15,10 @@ zawierają [rejestr rozstrzygnięć](docs/warrior-rulings.md), [plan W11–W16](
 i [status Combat Lab](features-to-implement/combat-lab-STATUS.md).
 
 [Etap M1](docs/catalog-m1.md) przywraca w nowych walkach cztery manewry
-z siedmiu kart. Przed każdą migracją danych przygotuj nową propozycję.
-Dotychczasowe 77 paczek nadal wyłącza te manewry.
+z siedmiu kart. [Etap M2](docs/catalog-m2.md) przygotowuje nowy zestaw
+77 paczek, poprawia dwie akcje i rozdziela opis od metadanych w widoku.
+Poprzedni zestaw wyłącza cztery manewry. Przed migracją pozostają przegląd
+15 opisów, próba zapisu i cofnięcia na odrębnej kopii oraz zgoda właściciela.
 
 [Próba profili wojowników](docs/warrior-profile-study.md) obejmuje 54 karty,
 42 dodatkowe rangi w silniku, 2862 ustawienia pojedynków i 221 par w tej samej cenie.

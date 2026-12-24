@@ -1,5 +1,8 @@
 # M1 review before data migration
 
+The [M2 candidate](catalog-m2.md) implements the follow-up review below.
+Use the earlier bundles only to reproduce the comparison on this page.
+
 M1 changes the duel snapshot created from a fresh selection. The database,
 generic editor, earlier [withdrawal review](catalog-withdrawals.md) and
 [77 consolidated batches](catalog-migration.md) remain unchanged. The old

@@ -2,6 +2,9 @@ import {
   canonicalJson, contentCollections, contentHash, dataChangeSetSchema, DATA_CHANGE_BATCH_LIMIT,
   DataChangeBlockedError, prepareDataChangeSet, reviewSnapshot, type DataChangeRow, type DataChangeSet,
 } from "@/domain/data-quality/dataChangeSet";
+import { timingCorrections } from "@/domain/data-quality/timingChange";
+import { duelRuleInputs, duelRulePatch } from "@/domain/data-quality/duelRuleChange";
+import { restoredRanks } from "@/domain/combat-lab/engine/restoredManeuvers";
 import { duelManeuver } from "@/domain/combat-lab/engine/ruleCoverage";
 import type { WarriorManeuverReview } from "@/domain/combat-lab/engine/warriorManeuvers";
 import { checkMembershipChange, draftRow, type Change, type RecordData, type Source } from "../catalog-local/drafts";
@@ -181,6 +184,76 @@ export function reviewDescriptions(
   });
 }
 
+/** A previous manual withdrawal is superseded only on its two exact reviewed inputs. */
+export function reviewDuelRules(original: CatalogData, qualified: CatalogData)
+{
+  const before = original.get("Maneuver") ?? [];
+  const previous = qualified.get("Maneuver") ?? [];
+  return restoredRanks.map(rank => {
+    const matches = (row: RecordData) => row.name === rank.name && row.grade === rank.grade;
+    const source = before.filter(matches);
+    const held = previous.filter(matches);
+    const id = source[0]?.id;
+    if (source.length !== 1 || held.length !== 1 || typeof id !== "string" || held[0].id !== id)
+      throw new Error("Missing, ambiguous or changed duel rank.");
+    const start = reviewSnapshot(source[0]);
+    const prior = reviewSnapshot(held[0]);
+    const input = duelRuleInputs[rank.rule];
+    const patch = duelRulePatch(rank.rule);
+    const proposed = { ...held[0], ...patch };
+    const active = reviewedProjection(source[0]);
+    if (start.hash !== input.original || prior.hash !== input.qualified ||
+        !equal(start.context, prior.context) || !reviewedProjection(held[0]).unsupported ||
+        active.marker !== rank.rule || active.unsupported || active.effects.length ||
+        !equal(active, reviewedProjection(proposed)))
+      throw new Error("Duel rule source, withdrawal or executable behavior changed.");
+    return {
+      id, name: rank.name, grade: rank.grade, marker: rank.rule,
+      originalHash: start.hash, qualifiedHash: prior.hash, proposedHash: reviewSnapshot(proposed).hash,
+      original: start.content, qualified: prior.content, proposed: patch,
+    };
+  });
+}
+
+/** Resolve action metadata separately from duration, trigger and simulation status. */
+export function reviewTiming(original: CatalogData, qualified: CatalogData)
+{
+  const repeat = {
+    name: "Diaboliczna Opoka", grade: 2,
+    original: "47631832cd804bdc1a079b3569d9cd12453bd9f342b92567379541ecf7fee501",
+    qualified: "c7f7dcacbbe54e13dda4df16248d56ecc11d1399c2dd65be0484a5df01517070",
+    description: "Dodaj 1hp tarczy/3esencji maks. 9.",
+  };
+  return [...timingCorrections, repeat].map(item => {
+    const { grade } = item;
+    const matches = (row: RecordData) => row.name === item.name && row.grade === grade;
+    const source = original.get("Maneuver")?.filter(matches) ?? [];
+    const held = qualified.get("Maneuver")?.filter(matches) ?? [];
+    const id = source[0]?.id;
+    if (source.length !== 1 || held.length !== 1 || typeof id !== "string" || held[0].id !== id)
+      throw new Error("Missing, ambiguous or changed timing rank.");
+    const start = reviewSnapshot(source[0]);
+    const prior = reviewSnapshot(held[0]);
+    if (start.hash !== item.original || prior.hash !== item.qualified || !equal(start.context, prior.context))
+      throw new Error("Timing review no longer matches both snapshots.");
+    const patch = "castTime" in item ? { description: item.description, castTime: item.castTime }
+      : { description: item.description };
+    const after = { ...held[0], ...patch };
+    const active = reviewedProjection(after);
+    const previous = reviewedProjection(held[0]);
+    if (active.marker || active.effects.length || active.unsupported !== previous.unsupported ||
+        active.reason !== previous.reason || active.cost.castTime !== (patch.castTime ?? held[0].castTime))
+      throw new Error("Unexpected simulation change during timing review.");
+    return {
+      id, name: item.name, grade, original: start.content, qualified: prior.content,
+      originalHash: start.hash, qualifiedHash: prior.hash, proposedHash: reviewSnapshot(after).hash,
+      previousCastTime: prior.context.castTime, proposed: patch,
+    };
+  });
+}
+
+type RuleChange = ReturnType<typeof reviewDuelRules>[number];
+
 type DescriptionChange = ReturnType<typeof reviewDescriptions>[number];
 
 export function coalesceContent(
@@ -249,12 +322,29 @@ export function draftBatches(
 export function buildCandidate(
   original: CatalogData, qualified: CatalogData, descriptions: readonly DescriptionChange[],
   priorBatches: readonly NamedBatch[], membership: readonly JournalRow[], links: { before: string; after: string },
-  source: Source, engineRevision: string, qualifiedRevision: string,
+  source: Source, engineRevision: string, qualifiedRevision: string, rules: readonly RuleChange[] = [],
+  timings: ReturnType<typeof reviewTiming> = [],
 )
 {
   const fullChanges = coalesceContent(priorBatches.flatMap(({ batch }) => batch.rows), descriptions);
-  const deltaChanges = descriptions.filter(row => row.qualifiedDescription !== row.proposedDescription)
+  const deltaChanges: Change[] = descriptions.filter(row => row.qualifiedDescription !== row.proposedDescription)
     .map(row => ({ model: "Maneuver", id: row.id, patch: { description: row.proposedDescription } }));
+  for (const rule of rules)
+  {
+    const target = fullChanges.find(change => change.model === "Maneuver" && change.id === rule.id);
+    if (!target || !equal({ ...rule.original, ...target.patch }, rule.qualified))
+      throw new Error("Duel rule must replace one complete verified withdrawal.");
+    target.patch = rule.proposed;
+    deltaChanges.push({ model: "Maneuver", id: rule.id, patch: rule.proposed });
+  }
+  for (const timing of timings)
+  {
+    const target = fullChanges.find(change => change.model === "Maneuver" && change.id === timing.id);
+    if (!target || !equal({ ...timing.original, ...target.patch }, timing.qualified))
+      throw new Error("Timing correction must extend the verified rank patch.");
+    target.patch = { ...target.patch, ...timing.proposed };
+    deltaChanges.push({ model: "Maneuver", id: timing.id, patch: timing.proposed });
+  }
   const full = structuredClone(original);
   applyJournal(full, membership, "forward");
   const pending = draftBatches(full, fullChanges, source, engineRevision, "catalog-consolidated");
