@@ -12,6 +12,7 @@ import { checkMembershipChange, draftRow, type Change, type RecordData, type Sou
 import { readCatalogManeuver } from "../catalog-local/maneuvers";
 import { project } from "../catalog-local/rehearse";
 import { graphHash } from "../catalog-local/membership";
+import type { reviewM6Wording } from "./reviewM6Wording";
 
 export type CatalogData = Map<string, RecordData[]>;
 export type JournalRow = { model: string; id: string; before: RecordData; after: RecordData };
@@ -334,7 +335,7 @@ export function buildCandidate(
   original: CatalogData, qualified: CatalogData, descriptions: readonly DescriptionChange[],
   priorBatches: readonly NamedBatch[], membership: readonly JournalRow[], links: { before: string; after: string },
   source: Source, engineRevision: string, qualifiedRevision: string, rules: readonly RuleChange[] = [],
-  timings: ReturnType<typeof reviewTiming> = [],
+  timings: ReturnType<typeof reviewTiming> = [], wording: ReturnType<typeof reviewM6Wording> = [],
 )
 {
   const fullChanges = coalesceContent(priorBatches.flatMap(({ batch }) => batch.rows), descriptions);
@@ -348,13 +349,13 @@ export function buildCandidate(
     target.patch = rule.proposed;
     deltaChanges.push({ model: "Maneuver", id: rule.id, patch: rule.proposed });
   }
-  for (const timing of timings)
+  for (const row of [...timings.map(item => ({ ...item, model: "Maneuver" })), ...wording])
   {
-    const target = fullChanges.find(change => change.model === "Maneuver" && change.id === timing.id);
-    if (!target || !equal({ ...timing.original, ...target.patch }, timing.qualified))
-      throw new Error("Timing correction must extend the verified rank patch.");
-    target.patch = { ...target.patch, ...timing.proposed };
-    deltaChanges.push({ model: "Maneuver", id: timing.id, patch: timing.proposed });
+    const target = fullChanges.find(change => change.model === row.model && change.id === row.id);
+    if (!target || !equal({ ...row.original, ...target.patch }, row.qualified))
+      throw new Error("A correction must extend the verified rank patch.");
+    target.patch = { ...target.patch, ...row.proposed };
+    deltaChanges.push({ model: row.model, id: row.id, patch: row.proposed });
   }
   const full = structuredClone(original);
   applyJournal(full, membership, "forward");

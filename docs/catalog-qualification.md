@@ -111,7 +111,10 @@ manual perk totals before drawing conclusions about individual builds.
 
 ## Reproduce the private candidate
 
-Use a clean checkout with the export revision available. Set `$source` to
+To reproduce the historical qualification required as M7 input, use a
+clean checkout at `609c8cf022ec7bf4b5e4d0ec616bc8cf018926e4` with the
+export revision available. Current tools preserve missing direct references
+and generate different receipts. Keep the historical inputs. Set `$source` to
 the original verified export, `$previous` to the first rehearsal directory
 containing `complete.json` and `rehearsal/`, and `$w1` and `$w16` to the
 historical exports in order. Choose a new private output directory outside

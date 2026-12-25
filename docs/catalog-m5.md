@@ -1,6 +1,8 @@
 # M5 catalog review and release decision
 
-**December 24, 2026. Ready for draft code review. Production data remains on hold.**
+**December 24, 2026. Historical review for #148. Production data remains on hold.**
+
+The [M6 review](catalog-review.md#m6-wording-and-compatibility) supersedes this candidate for new work. The results and outstanding decisions below describe M5 at review time.
 
 The tested code revision is `309087b8a136bef338b1b7910684453e7a7de804`.
 Its private `final/complete.json` has SHA-256

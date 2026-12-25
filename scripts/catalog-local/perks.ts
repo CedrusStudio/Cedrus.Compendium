@@ -1,4 +1,8 @@
+import { m6EditorialWording } from "@/domain/characters/combat/m6EditorialWording";
 import { perkWording } from "@/domain/characters/combat/perkWording";
+import { withDamageUnits } from "./damageUnits";
+
+export const legacyCzyrakownikDescription = "Za każde 5 PŻ straty Czyrakownik zyskuje dodatkowo bonus 2 obrażeń do ataku.";
 
 const tests = new Map([
   ["fortelu", "Fortelu"], ["fechtunku", "Fechtunku"], ["refleksu", "Refleksu"], ["precyzji", "Precyzji"],
@@ -55,13 +59,10 @@ function phrase(text: string): string
     .replace(/\bpołowe\b/gu, "połowę")
     .replace(/\brange kości/gu, "rangę kości")
     .replace(/\btesty fechtunki i fortelu/gu, "testy Fechtunku i Fortelu")
-    .replace(/^Za każde 5 PŻ straty Czyrakownik zyskuje dodatkowo bonus 2 obrażeń do ataku\.?$/u,
-      "Za każde 5 utraconych PŻ dodaj +2 do obrażeń ataku.")
     .replace(/^(?:Dodaje |\+)(\d+) obrażeń\.?$/u, "Obrażenia +$1.")
     .replace(/^Dodaje (\d+) obrażeń do ataku, odejmuje (\d+) redukcji\.?$/u,
       "Obrażenia ataku +$1. Redukcja −$2.")
     .replace(/(\d+)pw\b/gu, "$1 pw")
-    .replace(/(?<![\d\p{L}])([1-4]) obrażeń\b/gu, "$1 pkt obrażeń")
     .replace(/\bKażede\b/gu, "Każde")
     .replace(/maxymalnej/gu, "maksymalnej")
     .replace(/\bna tą osobę/gu, "na tę osobę")
@@ -77,12 +78,18 @@ export function perkPatch(row: Record<string, unknown>): Record<string, unknown>
   if (typeof name !== "string" || typeof grade !== "number" || !Number.isInteger(grade) || typeof description !== "string" || !description.trim())
     throw new Error("Missing perk identity or description.");
   const text = description.normalize("NFC").trim().replace(/\s+/gu, " ");
+  const editorial = m6EditorialWording("Perk", name, grade);
+  if (editorial)
+  {
+    const source = name === "Skupienie na Broni" || name === "Czyrakownik" ? text : description;
+    const legacy = name === "Czyrakownik" &&
+      source.replace(/\b5\s*hp\b/iu, "5 PŻ").replace(/\.?$/u, ".") === legacyCzyrakownikDescription;
+    return source === editorial.original || source === editorial.m5 || legacy ? { description: editorial.revised } : {};
+  }
   const known = perkWording(name, grade);
   // A changed description in a text-sensitive family must not silently unlock a bonus.
   if (known)
     return description === known.original ? { description: known.revised } : {};
-  if (name === "Skupienie na Broni" && grade >= 1 && grade <= 3 && text === `+${grade} dmg/kość broni.`)
-    return { description: `Do obrażeń dodaj +${grade} za każdą faktycznie rzucaną kość obu broni fizycznych, także widmową lub dystansową. Pomiń kości dodatkowych obrażeń, walkę bez broni i zaklęcia.` };
   if (name === "Wyszkolenie w unikaniu" && grade >= 1 && grade <= 3 && text === `Dodaje ${Math.min(grade, 2)} unikania`)
     return { description: `Uniki +${grade}.` };
   if (name === "Trwałość Więzi" && grade >= 1 && grade <= 10 && text === `Dodaje ${55 - 5 * grade} esencji`)
@@ -94,7 +101,7 @@ export function perkPatch(row: Record<string, unknown>): Record<string, unknown>
   if (name === "Specjalizacja w Manewrach" && (grade === 1 || grade === 2) &&
     text === `Zmniejsza czas odnowienia konkretnego manewru o 1 (minimum 1//${5 - grade}).`)
     return { description: `Skróć czas odnowienia wybranego manewru o 1 rundę. Po tej zmianie możesz go użyć najwyżej raz na ${5 - grade} rundy.` };
-  const proposal = (simpleBonus(text) ?? phrase(text)).replace(/\s+([,.])/gu, "$1").replace(/([^\d])\s*,(?=\p{L})/gu, "$1, ");
+  const proposal = (simpleBonus(text) ?? withDamageUnits(phrase(text))).replace(/\s+([,.])/gu, "$1").replace(/([^\d])\s*,(?=\p{L})/gu, "$1, ");
   const revised = /[.?!…]$/u.test(proposal) ? proposal : proposal + ".";
   return description === revised ? {} : { description: revised };
 }

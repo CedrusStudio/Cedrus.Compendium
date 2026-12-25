@@ -1,3 +1,4 @@
+import { m6EditorialWording } from "@/domain/characters/combat/m6EditorialWording";
 import { reviewEffectAlignment } from "./warriorTextEffects";
 
 type DescriptionInput = {
@@ -111,21 +112,21 @@ export function reviewDescription(input: DescriptionInput): {
   const changes: string[] = [];
   // Compare a normalized view to tolerate export spacing. Keep unmatched source intact.
   const source = input.description.trim().replace(/\s+/g, " ");
-  // Owner-reviewed W3 scope applies to these ranks only. Preserve the generic
-  // review questions for any other family or changed source wording.
-  if (input.kind === "Perk" && Number.isInteger(input.grade) && input.grade > 0)
+  if (input.kind === "Perk" || input.kind === "Maneuver")
   {
-    if (input.name === "Większy Fechtunek" && input.grade <= 12 && source === `Bazowy Fechtunek +${input.grade}.`)
-      return { proposal, changes, questions: [], effectNotes: [] };
-    if (input.name === "Skupienie na Broni" && input.grade <= 3 && source === `+${input.grade} dmg/kość broni.`)
-    {
+    const wording = m6EditorialWording(input.kind, input.name, input.grade);
+    const text = input.name === "Skupienie na Broni" ? source : input.description;
+    if (wording && (text === wording.original || text === wording.m5))
       return {
-        proposal: `Obrażenia +${input.grade} za każdą rzuconą kość broni w ataku fizycznym. Liczą się obie bronie, także dystansowe, oraz kości widmowe. Premia nie obejmuje dodatkowych kości obrażeń ani zaklęć.`,
-        changes: ["Rozwinięto skrót i podano zakres kości potwierdzony przez właściciela zasad."],
-        questions: [], effectNotes: [],
+        proposal: wording.revised,
+        changes: ["Zaproponowano opis zgodny z rozstrzygnięciem dla tej rangi."],
+        questions: [],
+        effectNotes: reviewEffectAlignment(wording.revised, input.effects),
       };
-    }
   }
+  if (input.kind === "Perk" && input.name === "Większy Fechtunek" && Number.isInteger(input.grade) &&
+      input.grade >= 1 && input.grade <= 12 && source === `Bazowy Fechtunek +${input.grade}.`)
+    return { proposal, changes, questions: [], effectNotes: [] };
   const rewrite = rewrites.find(({ source: pattern }) => pattern.test(source));
   if (rewrite)
   {

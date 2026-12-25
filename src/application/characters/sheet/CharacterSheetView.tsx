@@ -5,7 +5,6 @@ import { buildSheetModel } from "@/domain/characters/sheet/sheetModel";
 import { applyActiveBuffProfile } from "@/domain/characters/buffs/applyBuffProfile";
 import { SheetOptions } from "@/domain/characters/sheet/sheetOptions";
 import CharacterSheet from "@/application/characters/sheet/CharacterSheet";
-import { readWarriorPerks } from "@/domain/characters/combat/warriorPerks";
 import SheetToolbar from "@/application/characters/sheet/SheetToolbar";
 import NotFound from "@/common/components/NotFound";
 import { displayedText } from "@/common/translations";
@@ -38,7 +37,7 @@ export default function CharacterSheetView({ options, generatedOn }: CharacterSh
     <>
       <SheetToolbar characterId={character.id} options={options} />
       <div className="sheet-preview" data-horizontal-scroll role="region" aria-label="Podgląd karty A4 — przewijanie poziome" tabIndex={0}>
-        <CharacterSheet model={model} options={options} warriorPerks={readWarriorPerks(character.perks)} />
+        <CharacterSheet model={model} options={options} />
       </div>
     </>
   );

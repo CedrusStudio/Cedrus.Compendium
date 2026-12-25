@@ -87,7 +87,7 @@ export default function ManeuversCard({ maneuvers }: ManeuversViewProps)
               </Button>
             </CollapsibleTrigger>
 
-            <CollapsibleContent className='grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-4'>
+            <CollapsibleContent className='grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-2'>
                 {
                     filteredManeuvers.map(maneuver => <CombatManeuverView key={maneuver.id} maneuver={maneuver} addManeuverToUsed={addManeuverToUsed} disabled={!combat.canUse({ ...maneuver, kind: "maneuver" })} />)
                 }
@@ -219,11 +219,11 @@ type ManeuverViewProps =
 function CombatManeuverView({ maneuver, addManeuverToUsed, disabled }: ManeuverViewProps)
 {
     return (
-        <div className='flex m-1 p-1 w-full h-full'>
+        <div className='flex min-w-0'>
 
-            <div className='flex place-items-center place-content-center p-2 border rounded-l-md flex-1'>
-                <Field value={maneuver.grade} className="gap-1">
-                    <Field.Label className='w-4xs'>{maneuver.name}</Field.Label>
+            <div className='flex min-w-0 place-items-center place-content-center p-1.5 border rounded-l-md flex-1'>
+                <Field value={maneuver.grade} className="mx-0 min-w-0 flex-wrap gap-1">
+                    <Field.Label className='min-w-0 text-center wrap-anywhere'>{maneuver.name}</Field.Label>
                     <Field.Value />
                     <Field.Info className={`${getCastTimeColors(maneuver.castTime).text}`}>
                         <InfoContentWithTags castable={maneuver} />
@@ -231,7 +231,7 @@ function CombatManeuverView({ maneuver, addManeuverToUsed, disabled }: ManeuverV
                 </Field>
             </div>
 
-            <div className='flex place-items-center place-content-center border rounded-r-md border-l-0'>
+            <div className='flex shrink-0 place-items-center place-content-center border rounded-r-md border-l-0'>
                 <Button variant="ghost" className="h-full w-full p-0" onClick={() => addManeuverToUsed(maneuver)} disabled={disabled} aria-label={`Use ${maneuver.name}`}>
                     <Badge className='flex p-2 w-15 h-full items-center justify-center rounded-l-none rounded-r-md' variant={getBadgeVariant(maneuver.castTime)}>
                         {cooldownIcon()}

@@ -64,7 +64,7 @@ export default function CharacterView({ tab }: CharacterViewProps)
     <div data-slot="character-layout" className='grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[20rem_minmax(0,1fr)]'>
 
         <aside aria-label="Statystyki postaci" className='hidden min-w-0 lg:block'>
-                        <StatisticsView character={effectiveCharacter} greaterFencing={warriorPerks.greaterFencing} />
+                        <StatisticsView character={effectiveCharacter} />
         </aside>
 
         <Tabs 
@@ -118,7 +118,7 @@ export default function CharacterView({ tab }: CharacterViewProps)
 
                     <DetailsView character={character} />
                     <div className="my-4 lg:hidden">
-                        <StatisticsView character={effectiveCharacter} greaterFencing={warriorPerks.greaterFencing} />
+                        <StatisticsView character={effectiveCharacter} />
                     </div>
                     
                 </TabsContent>

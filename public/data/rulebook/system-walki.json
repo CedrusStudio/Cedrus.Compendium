@@ -1056,12 +1056,17 @@
             {
               "type": "paragraph",
               "id": "paragraph-4",
-              "content": "**Jager I–III** obniża Precyzję tylko w teście trafienia wybranego strzału. Zachowaj podstawowe obrażenia. Przykładowo dla wybranej k10 kara do testu wynosi 3 na I randze, a 5 na II i III randze."
+              "content": "**Jager I–III** obniża Precyzję tylko w teście trafienia wybranego strzału. Zachowaj podstawowe obrażenia. W I randze dodaj do tego strzału widmową kość obrażeń od k2 do k30. Kara wynosi tyle, ile ranga kości pomniejszona o 2, ale nie mniej niż 0. Dla k2 i k4 nie ma kary. Przykładowo dla wybranej k10 kara do testu wynosi 3 na I randze, a 5 na II i III randze."
             },
             {
               "type": "paragraph",
               "id": "paragraph-profile-1",
               "content": "**Siłowa Parada** raz na walkę zwiększa pozostałą pulę redukcji ogólnej o dodatnią Siłę wraz z premią, bez modyfikatora testowego. **Świadomość Otoczenia I–III** daje 1 Niewrażliwości. Obie reakcje działają od właśnie rozliczanego ataku do końca bieżącej rundy. Wymagania sprzętowe dotyczą nauki."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-shadow-spikes",
+              "content": "**Cieniste Szpile i Masowe Cieniste Szpile** korzystają ze wspólnych znaczników na każdym celu. Po trafieniu cel testuje Wytrwałość. Do ST użytej rangi dodaj liczbę jego aktywnych znaczników. Tylko wynik poniżej ST nakłada kolejny znacznik. Każdy znacznik obniża Siłę o 1 i wygasa osobno po 10 własnych turach celu. Przykładowo cel z dwoma znacznikami przeciw ST 7 potrzebuje 9. Przy wyniku 9 obroni się i zachowa dwa dotychczasowe znaczniki."
             },
             {
               "type": "paragraph",
@@ -1084,6 +1089,11 @@
             },
             {
               "type": "paragraph",
+              "id": "paragraph-follow-up-strike",
+              "content": "**Cios za ciosem I–III** dodaje odpowiednio 1k4, 1k6 lub 1k8 obrażeń do trafionego ciosu wręcz, jeśli na dwóch zachowanych kościach broni wypadła ta sama liczba oczek. Porównaj naturalne wyniki po przerzutach, przed doliczeniem premii. Para może pochodzić z dwóch różnych broni. Trójka albo kilka par daje tylko jedną dodatkową kość. Wynik dodatkowej kości obrażeń nie tworzy kolejnego dubletu."
+            },
+            {
+              "type": "paragraph",
               "id": "paragraph-instinctive-attack",
               "content": "**Instynktowny Atak I–III** dołączasz do jednego ataku fizycznego, również strzału lub uderzenia pięścią. Po rozliczeniu Niewrażliwości, przed rzutem, wybierz jedną pozostałą kość broni lub obrażeń, także widmową albo dodatkową. Zamiast rzucać, ustaw ją na rangę kości powiększoną odpowiednio o 0, 1 albo 2, najwyżej do największej ścianki. Na k8 w II randze ustawiasz 5, na k2 w III randze ustawiasz 2. Ta kość nie może zadać krytyka, utworzyć dubletu dla Ciosu za ciosem ani zostać przerzucona."
             },
@@ -1096,6 +1106,16 @@
               "type": "paragraph",
               "id": "paragraph-3",
               "content": "**Rozpłatanie I–III** zwiększa obrażenia ciosu wręcz o 10%. Zsumuj obrażenia obu broni, premie i krytyki, potem oblicz dodatek przed redukcją. Zaokrąglij dodatek w dół. Z 29 obrażeń otrzymujesz 31. Obrońca rozlicza obronę jeden raz. Odnowienie trwa odpowiednio 5, 4 lub 3 rundy."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-wrist-grab",
+              "content": "**Błyskawiczny Chwyt Za Nadgarstki** i **Błyskawiczny Chwyt Za Nadgarstwek** są nadnatychmiastowe. Po wygraniu testu Fechtunku lub Fortelu musisz wygrać także test Walki Wręcz przeciw Refleksowi, Sile lub Walce Wręcz. Dopiero wtedy dodaj widmową kość obrażeń 1k6."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-dualist-verdict",
+              "content": "**Wyrok Dualisty I–III** nakłada na cel znacznik za każdą skierowaną w niego kość broni podczas ataku. Dopiero aktywacja znaczników zużywa akcję natychmiastową. Każdy znacznik zadaje 1 obrażenie, do łącznego limitu 5, 7 lub 9 obrażeń."
             },
             {
               "type": "paragraph",
@@ -1258,6 +1278,26 @@
         },
         {
           "type": "paragraph",
+          "id": "paragraph-falcon",
+          "content": "**Postawa Sokoła III** daje dodatkową kość broni przeciw przeciwnikowi, z którym wygrasz łącznie cztery testy sporne Fechtunku lub Fortelu albo trzy takie testy z rzędu. Zwycięstwa licz osobno dla każdego przeciwnika."
+        },
+        {
+          "type": "paragraph",
+          "id": "paragraph-alcanlor",
+          "content": "**Postawa Alcanlorów I–III** zmniejsza Inicjatywę atakującego cię przeciwnika o 1, 2 lub 3. W każdej własnej turze tracisz odpowiednio 1, 2 lub 2 Inicjatywy."
+        },
+        {
+          "type": "paragraph",
+          "id": "paragraph-virton",
+          "content": "**Postawa Virtona Lenter I–III** skraca odnowienie manewru o rundę, do minimum 4, 3 lub 2 rund. Czas równy minimum lub krótszy oraz limit jednego użycia na walkę pozostają bez zmian. W I randze odnowienie pięciorundowe skraca się do czterech rund, a trzyrundowe nadal trwa trzy."
+        },
+        {
+          "type": "paragraph",
+          "id": "paragraph-zondro",
+          "content": "**Postawa Zondro I–II** działa jak osobna Niewrażliwość na kości widmowe. Odrzuć odpowiednio jedną lub dwie widmowe kości atakującego."
+        },
+        {
+          "type": "paragraph",
           "id": "paragraph-w13-1",
           "content": "**Postawa Ofensywna I–VI** dodaje 1, 2, 4, 6, 8 lub 11 obrażeń raz do trafionego ataku fizycznego. Zmniejsz łączną dostępną redukcję o rangę postawy, do minimum zera. Przy 10 dostępnych punktach i randze III pozostaje 7, nawet jeśli premia ogólna wynosi zero. Odporność pozostaje bez zmian."
         },
@@ -1284,7 +1324,7 @@
         {
           "type": "paragraph",
           "id": "paragraph-w13-4",
-          "content": "**Akumulacja Postaw I–III** podnosi rangę aktywnej postawy o 1 w kolejnych 2, 3 lub 4 rundach. Po użyciu I rangi w pierwszej rundzie efekt obejmuje rundy drugą i trzecią. Po zmianie postawy podwyższasz rangę nowej. Bez postawy premia nie przechodzi na stan. Po upływie czasu wracasz do zwykłej rangi."
+          "content": "**Akumulacja Postaw I–III** podnosi o 1 rangę każdej Twojej aktywnej postawy w kolejnych 2, 3 lub 4 rundach. Jeśli możesz utrzymywać kilka postaw jednocześnie, premia obejmuje je wszystkie. Po użyciu I rangi w pierwszej rundzie efekt obejmuje rundy drugą i trzecią. W tym czasie działa też na nowo wybrane postawy. Nie obejmuje stanów. Po upływie tego czasu każda postawa wraca do zwykłej rangi."
         }
       ],
       "subsections": [],

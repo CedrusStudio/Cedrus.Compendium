@@ -15,6 +15,7 @@ import { reviewWithdrawal } from "./withdrawals";
 import { triageManeuver } from "./triage";
 import { readPerkEffects, verifyPerkEffectCards, writePerkEffects } from "./perkEffects";
 import { checkWarriors } from "./checkWarriors";
+import { m7UnresolvedCounts, unresolvedAssignments } from "../catalog-review/m7Scope";
 import { planMembership } from "./membership";
 
 function save(file: string, value: unknown)
@@ -113,8 +114,13 @@ async function run()
   const perkFile = join(out, "perk-effects.json");
   const { sha256 } = await writePerkEffects(target, perkFile);
   const perks = await verifyPerkEffectCards(target, await readPerkEffects(perkFile, target, sha256));
-  if (perks.summary.unknownIds || perks.summary.duplicateIds) throw new Error("Unresolved perk references.");
-  const warriors = checkWarriors(prior, target, after.hashes);
+  const missing = unresolvedAssignments(after.data);
+  const known = missing.length ? m7UnresolvedCounts(after.data) : new Map<string, number>();
+  const observed = perks.cards.flatMap(card => card.unknownIds.map(id => [card.id, "perksIds", id]));
+  const expected = missing.filter(([, field]) => field === "perksIds");
+  if (perks.summary.duplicateIds || contentHash(observed.sort()) !== contentHash(expected))
+    throw new Error("Unexpected perk references.");
+  const warriors = checkWarriors(prior, target, after.hashes, known);
   const evidence = {
     maneuvers: save(join(out, "maneuvers.json"), review.decisions),
     migration: save(join(out, "migration.json"), plan), perkEffects: sha256,

@@ -56,8 +56,14 @@ export const useCombatRolls = (
   const [rolledFollowUpStrike, setRolledFollowUpStrike] = useState<FollowUpStrikeRoll>();
   const followUpGrade = followUpStrikeDamageGrade(followUpStrikeRank);
   const rolledSecondaryWeapon = effectiveOffense.secondaryWeapon ? secondaryRolls : [];
-  const strikeTrigger = followUpGrade && hasRolled ? followUpStrikeTrigger(leadingRolls, rolledSecondaryWeapon) : 'none';
-  const followUpStrike = strikeTrigger === "single" ? rolledFollowUpStrike : undefined;
+  // A grade-zero placeholder can display 1 but has no natural die face.
+  const hasPair = (leading: [number, boolean][], secondary: [number, boolean][]) =>
+    followUpStrikeTrigger(
+      effectiveOffense.leadingWeapon.grade > 0 ? leading : [],
+      (effectiveOffense.secondaryWeapon?.grade ?? 0) > 0 ? secondary : [],
+    ) === 'single';
+  const followUpStrike = followUpGrade && hasRolled && hasPair(leadingRolls, rolledSecondaryWeapon)
+    ? rolledFollowUpStrike : undefined;
 
   function clearRolls()
   {
@@ -81,7 +87,7 @@ export const useCombatRolls = (
     setAdditionalDamageBonusRolls(additionalDamageBonusRolls);
     setLeadingRolls(leadingRolls);
     setSecondaryRolls(secondaryRolls);
-    setRolledFollowUpStrike(followUpGrade && followUpStrikeTrigger(leadingRolls, secondaryRolls) === 'single'
+    setRolledFollowUpStrike(followUpGrade && hasPair(leadingRolls, secondaryRolls)
       ? { grade: followUpGrade, roll: roll(followUpGrade) } : undefined);
   };
 
@@ -123,7 +129,7 @@ export const useCombatRolls = (
       const updateDie = (prior: [number, boolean][]) => prior.map((result, index) => index === rollIndex ? die : result);
       const leading = weaponSlot === 'leadingWeapon' ? updateDie(leadingRolls) : leadingRolls;
       const secondary = weaponSlot === 'secondaryWeapon' ? updateDie(rolledSecondaryWeapon) : rolledSecondaryWeapon;
-      if (followUpStrikeTrigger(leading, secondary) === 'single')
+      if (hasPair(leading, secondary))
       {
         setRolledFollowUpStrike({ grade: followUpGrade, roll: roll(followUpGrade) });
       }
@@ -196,19 +202,24 @@ export const useCombatRolls = (
 
   const leadingAmount = effectiveOffense.leadingWeapon.amount;
   const secondaryAmount = effectiveOffense.secondaryWeapon?.amount ?? 0;
-  const [previousModifiers, setPreviousModifiers] = useState({ appliedFocus, staggered, removedWeapon, leadingAmount, secondaryAmount, followUpGrade });
+  const leadingGrade = effectiveOffense.leadingWeapon.grade;
+  const secondaryGrade = effectiveOffense.secondaryWeapon?.grade ?? 0;
+  const modifiers = { appliedFocus, staggered, removedWeapon, leadingAmount, secondaryAmount, followUpGrade, leadingGrade, secondaryGrade };
+  const [previousModifiers, setPreviousModifiers] = useState(modifiers);
+  // A roll from a different pool cannot establish a natural pair in the edited strike.
+  const changedAmount = previousModifiers.leadingAmount !== leadingAmount || previousModifiers.secondaryAmount !== secondaryAmount;
+  const changedGrade = previousModifiers.leadingGrade !== leadingGrade || previousModifiers.secondaryGrade !== secondaryGrade;
   if (previousModifiers.appliedFocus !== appliedFocus || previousModifiers.staggered !== staggered
     || previousModifiers.removedWeapon !== removedWeapon || previousModifiers.followUpGrade !== followUpGrade
-    || (staggered && (previousModifiers.leadingAmount !== leadingAmount || previousModifiers.secondaryAmount !== secondaryAmount)))
+    || (staggered && changedAmount) || (followUpGrade && (changedGrade || changedAmount)))
   {
-    setPreviousModifiers({ appliedFocus, staggered, removedWeapon, leadingAmount, secondaryAmount, followUpGrade });
+    setPreviousModifiers(modifiers);
     clearRolls();
   }
 
   return { 
     effectiveOffense,
     followUpStrike,
-    followUpStrikePending: strikeTrigger === 'manual',
     totalResult: () => calculateDamageParts()?.total ?? 0,
     damageParts: calculateDamageParts,
     handleRoll, 

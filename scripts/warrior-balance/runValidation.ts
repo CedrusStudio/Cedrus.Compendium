@@ -44,7 +44,9 @@ function series(arm: Comparison["arms"][number], seat: Seat, maxRounds: number)
   };
   for (let seed = range.seedStart; seed < range.seedStart + range.count; seed++)
   {
-    const log = runCombat(left, right, { policyA, policyB, seed, maxRounds, legacyInitiative: true, legacyReactionWindows: true });
+    const log = runCombat(left, right, {
+      policyA, policyB, seed, maxRounds, legacyInitiative: true, legacyReactionWindows: true, legacyFollowUpStrike: true,
+    });
     const row = summarizeFight(log, a, b);
     if (log.seed !== seed || row.rounds > maxRounds) throw new Error("Unexpected duel.");
     result.outcomes += codes[row.outcome];

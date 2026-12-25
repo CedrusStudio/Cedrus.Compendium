@@ -65,7 +65,7 @@ describe("W8 saved combat replay", () =>
     };
     const restored: SavedSimulationConfiguration = JSON.parse(JSON.stringify(saved));
 
-    expect(COMBAT_RULES_VERSION).toBe("duel-22");
+    expect(COMBAT_RULES_VERSION).toBe("duel-23");
     expect(canReplay(restored)).toBe(true);
     const { events } = reproduceFight(restored, restored.seedStart);
     expect(events.find(event => event.kind === "maneuver")).toMatchObject({ maneuverId: legacyZeal.id });
@@ -237,7 +237,7 @@ describe("W8 saved combat replay", () =>
     }
   });
 
-  it.each([undefined, "duel-5", "duel-23"])("does not replay the unsupported version %s", rulesVersion =>
+  it.each([undefined, "duel-5", "duel-24"])("does not replay the unsupported version %s", rulesVersion =>
   {
     expect(canReplay({ ...legacyConfiguration(), rulesVersion })).toBe(false);
   });

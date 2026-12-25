@@ -65,8 +65,8 @@ and its [boundary tests](../src/__tests__/scripts/warriorQualification.test.ts).
   Pełna Defensywna blocks attacks but the duel has no rest action.
   A neutral fixture does not establish a selectable exit to neutral in
   the current repertoire. Check untagged debuffs and opaque plugins manually.
-* The 17 partial perk assignments comprise nine Cios za ciosem and eight
-  Defensywna walka wręcz. Check recorded parry values before adjusting
+* The historical 17 partial perk assignments comprise nine Cios za ciosem and eight
+  Defensywna walka wręcz. [M6](warrior-rulings.md#m6-weapon-pairs-and-catalog-rulings) supersedes the earlier pair restriction for new attacks. Check recorded parry values before adjusting
   the latter. No warrior card contains talent data. A default k6 for
   balance remains an assumption.
 

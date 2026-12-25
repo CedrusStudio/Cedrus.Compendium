@@ -17,18 +17,21 @@ character present in the export stays in place and is reported for review.
 
 The guard checks both the original and proposed arrays before writing.
 A repair may retain repeated reverse-only references in their existing
-order. It cannot introduce or multiply a duplicate. Direct arrays must be
-unique after repair. Rollback uses the full original arrays.
+order. It cannot introduce or multiply a duplicate. Missing direct IDs
+keep their original occurrences and relative order. Valid direct duplicates
+collapse to the first occurrence. A direct array that would still contain a
+duplicate cannot be written. Stop for review in that case. Rollback uses
+the full original arrays.
 
 The report quarantines each direct link whose target is absent. It records
 the character, the absent ID, its occurrence count, the historical identity
-when available, and candidates or conflicting ranks. The active arrays keep
-only existing targets. This lets a later owner review grant a specific rank
-with the historical evidence still available. A different rank or an absent
-record stays a historical finding even if the name suggests a counterpart.
+when available, and candidates or conflicting ranks. Each finding records
+its disposition. A missing target remains in the source array unless an
+exact decision permits removal or replacement. The UI and Lab can only use
+resolved targets. M7 retains 12 maneuver and 27 perk references this way.
 
 The owner confirmed rank II of **Potężne Uderzenie** for **Pięściarz**. The
-absent rank III is in the quarantine. The owner confirmed the current rank I
+obsolete rank III is removed only for that card while II is assigned. The owner confirmed the current rank I
 of **Czyrakownik** for **Mumia**, which gives +2 damage per 5 HP lost in its
 current description. The planner checks that exact character, obsolete rank
 ID, current rank ID, name and rank before replacing Mumia's obsolete link. It
@@ -38,11 +41,10 @@ adds Mumia to the current rank's inverse array.
 
 The separate report section checks equipment, races, magic projections and
 profile selections. It removes inverse `characterIds` entries to absent
-characters in equipment and magic catalogs and quarantines absent direct
-targets when there is no corresponding embedded power reference. The flat
-absent spell on **Mag Ognia** has no embedded assignment and no target in the
-checked older exports. The plan removes that flat link and preserves the 24
-spells assigned to the Ogień power.
+characters in equipment and magic catalogs. Missing direct targets are
+reported and retained. The flat missing spell on **Mag Ognia** has no
+embedded assignment and no target in the checked older exports. M7 retains
+that link and the 24 spells assigned to the Ogień power.
 
 Global power and spell lists can contain independent legacy links. A live
 global link survives even when no embedded power uses it. See the

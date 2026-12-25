@@ -37,10 +37,9 @@ it("binds the fourteen W1 rewrites to the original perk records without approvin
   expect(focused.map(row => row.identityAssertions.grade)).toEqual([1, 2, 3]);
   for (const row of focused)
   {
-    expect(row.proposed.description).toContain(`+${row.identityAssertions.grade} za każdą rzuconą kość broni`);
-    expect(row.proposed.description).toContain("obie bronie");
-    expect(row.proposed.description).toContain("kości widmowe");
-    expect(row.proposed.description).toContain("nie obejmuje dodatkowych kości obrażeń ani zaklęć");
+    expect(row.proposed.description).toBe(
+      `Zyskujesz +${row.identityAssertions.grade} do obrażeń za każdą rzuconą kość broni. Premia nie obejmuje walki bez broni.`,
+    );
     expect(row.mechanics.unknowns).toEqual([]);
   }
   for (const row of bundle.rows)

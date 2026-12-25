@@ -142,8 +142,8 @@ a review. Only the two families below have W3 behavior in the application.
 
 Use the highest valid rank held on the character for each exact family name.
 The application cannot tell which bonuses went into a manual total. Only enable
-the comparison for a profile missing the entire perk. The character card and
-Combat Lab each have their own temporary choice. Switching attack profiles
+the comparison for a profile missing the entire perk. On the character card open *Rozbicie obrażeń* beside *Ofensywa*
+to enable the optional comparison. Combat Lab has a separate temporary choice. Switching attack profiles
 clears the choice. A missing or ambiguous profile cannot receive the extra
 bonus. The stored character and the printed profile keep the entered values.
 

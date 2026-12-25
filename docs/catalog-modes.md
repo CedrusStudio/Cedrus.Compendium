@@ -38,10 +38,10 @@ The manual assessment records a reason with an empty effect list. Typical
 gaps are changes to initiative over time, critical effects across more than
 the main weapon, alternate dice and repeated tests, defense only against
 spells, Harmonia and PL, and interactions with allies or positioning.
-The source leaves the second initiative target of Postawa Alcanlorów,
-the exact meaning of Postawa Virtona Lenter's `1//N` minimum, and the die
-behind Postawa Zondro's reduction open. The proposal preserves those limits
-and uncertainties for rule review.
+The [M6 rulings](warrior-rulings.md#m6-weapon-pairs-and-catalog-rulings)
+clarify the initiative cost of Postawa Alcanlorów, the cooldown floor of
+Postawa Virtona Lenter and the phantom dice affected by Postawa Zondro.
+Their revised descriptions retain manual resolution in the duel.
 
 The [description standard](warrior-description-standard.md) governs the text.
 Use the [guarded content procedure](../scripts/README.md#guarded-content-change-sets)

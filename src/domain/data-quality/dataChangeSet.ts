@@ -74,7 +74,7 @@ export const dataChangeSetSchema = z.strictObject({
     if (targets.has(target)) ctx.addIssue({ code: "custom", path: ["rows", index, "id"], message: "Duplicate target." });
     if (reviewIds.has(row.reviewId)) ctx.addIssue({ code: "custom", path: ["rows", index, "reviewId"], message: "Duplicate review ID." });
     if ((row.changeKind === "timing" || Object.hasOwn(row.proposed, "castTime")) &&
-        (row.changeKind !== "timing" || !isTimingPatch(row.collection, row.expectedHash, row.proposed)))
+        (row.changeKind !== "timing" || !isTimingPatch(row.collection, row.expectedHash, row.proposed, "archive")))
       ctx.addIssue({ code: "custom", path: ["rows", index, "proposed"], message: "Only the reviewed timing corrections may change castTime." });
     targets.add(target);
     reviewIds.add(row.reviewId);

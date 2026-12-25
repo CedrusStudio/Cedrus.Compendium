@@ -82,9 +82,11 @@ export type CombatOptions =
   legacyReactionWindows?: boolean;
   /** Through duel-21, the value policy estimated Aegis from the default offense. */
   legacySpellEstimate?: boolean;
+  /** Through duel-22, only one exact pair from the same weapon rolled another die. */
+  legacyFollowUpStrike?: boolean;
 };
 
-type TurnRules = { distanceST: number; legacyDuel: boolean; legacyManeuverInterruptions: boolean; legacyInitiative: boolean; legacyReactionWindows: boolean; legacySpellEstimate: boolean };
+type TurnRules = { distanceST: number; legacyDuel: boolean; legacyManeuverInterruptions: boolean; legacyInitiative: boolean; legacyReactionWindows: boolean; legacySpellEstimate: boolean; legacyFollowUpStrike: boolean };
 
 export function runCombat(
   snapshotA: CombatantSnapshot,
@@ -99,6 +101,7 @@ export function runCombat(
     legacyInitiative: !!options.legacyInitiative,
     legacyReactionWindows: !!options.legacyReactionWindows,
     legacySpellEstimate: !!options.legacySpellEstimate,
+    legacyFollowUpStrike: !!options.legacyFollowUpStrike,
     legacyDuel: !!options.legacyDuel,
     legacyManeuverInterruptions: !!options.legacyDuel || !!options.legacyManeuverInterruptions,
   };
@@ -385,6 +388,7 @@ function executeAttack(
       temporaryReductionCapacity: steelResistance?.rank,
       rollMods,
       legacyW16: actor.legacyW16,
+      legacyFollowUpStrike: rules.legacyFollowUpStrike,
       ...strike?.modifiers,
       suppressCrit,
     });

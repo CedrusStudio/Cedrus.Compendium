@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Prisma } from "@prisma/client";
 import { describe, expect, it } from "vitest";
+import { m6EditorialWording } from "@/domain/characters/combat/m6EditorialWording";
 import { perkEffectCatalogSchema, perkEffectSchema } from "@/domain/characters/combat/perkEffects";
 import { perkWording } from "@/domain/characters/combat/perkWording";
 import { compilePerkEffects, readPerkEffects, verifyPerkEffectCards, writePerkEffects } from "../../../scripts/catalog-local/perkEffects";
@@ -50,16 +51,34 @@ describe("reviewed perk rank effects", () => {
     expect(compile("Defensywna walka wręcz", 4, rev("Defensywna walka wręcz", 4))).toEqual([expect.objectContaining({
       kind: "unarmedParry", when: "bothUnarmed", enteredByDefault: true, amount: 4,
     })]);
-    expect(compile("Cios za ciosem", 3, rev("Cios za ciosem", 3))).toEqual([
-      expect.objectContaining({ kind: "followUpStrike", count: 1, sides: 8, resolution: "addToSameAttack", otherRepeats: "manual" }),
-      expect.objectContaining({ application: "unsupported" }),
-    ]);
+    const strike = m6EditorialWording("Perk", "Cios za ciosem", 3)!;
+    for (const description of [strike.original, strike.m5])
+      expect(compile("Cios za ciosem", 3, description)).toEqual([
+        expect.objectContaining({ kind: "followUpStrike", trigger: "singlePairOnSameMeleeWeapon",
+          count: 1, sides: 8, resolution: "addToSameAttack", otherRepeats: "manual" }),
+        expect.objectContaining({ application: "unsupported" }),
+      ]);
+    expect(compile("Cios za ciosem", 3, strike.revised)).toEqual([expect.objectContaining({ application: "unsupported" })]);
     const altered = rev("Riposta", 2).replace("przeciw niemu", "przeciw każdemu");
     expect(compile("Riposta", 2, altered)).toEqual([expect.objectContaining({ application: "unsupported" })]);
     expect(compile("Riposta", 4, "Parowanie +4.")).toEqual([expect.objectContaining({ application: "unsupported" })]);
-    expect(compile("Czyrakownik", 1, "Za każde 5 utraconych PŻ dodaj +2 do obrażeń ataku.")).toEqual([{
-      kind: "damagePerHealthLost", application: "event", healthLostPerStep: 5, damagePerStep: 2, resolution: "manual",
-    }]);
+    const health = m6EditorialWording("Perk", "Czyrakownik", 1)!;
+    for (const description of [health.m5, health.revised])
+      expect(compile("Czyrakownik", 1, description)).toEqual([{
+        kind: "damagePerHealthLost", application: "event", healthLostPerStep: 5, damagePerStep: 2, resolution: "manual",
+      }]);
+    expect(compile("Czyrakownik", 1, health.original)).toEqual([expect.objectContaining({ application: "unsupported" })]);
+  });
+
+  it("preserves the explicit weapon focus profile choice across approved wordings", () => {
+    const { original, m5, revised } = m6EditorialWording("Perk", "Skupienie na Broni", 2)!;
+    for (const description of [original, m5, revised])
+      expect(compile("Skupienie na Broni", 2, description)).toEqual([{
+        kind: "weaponFocus", application: "choice", amountPerDie: 2, subject: "offenseProfile", default: "alreadyEntered",
+        eligible: "armedPhysicalIncludingPhantom", excludes: ["unarmed", "spell", "additionalDamageDice"],
+      }]);
+    expect(compile("Skupienie na Broni", 2, revised + " Także przy zaklęciach."))
+      .toEqual([expect.objectContaining({ application: "unsupported" })]);
   });
 
   it("requires a maneuver choice and rejects loose schema fields and applications", () => {

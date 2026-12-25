@@ -1,4 +1,6 @@
+import { m6EditorialWording } from "@/domain/characters/combat/m6EditorialWording";
 import { reviewDescription } from "@/domain/data-quality/warriorDescriptions";
+import { withDamageUnits } from "./damageUnits";
 
 const typographicalCorrections = [
   [/(?<!\p{L})vs\.?(?!\p{L})/giu, "kontra"],
@@ -117,10 +119,13 @@ const initialActions = [
 /** Rewrite the wording without deciding scope, targets or duration from prose fragments. */
 export function normalizeManeuverDescription(name: string, grade: number, description: string): string
 {
+  const wording = m6EditorialWording("Maneuver", name, grade);
+  if (wording && (description === wording.original || description === wording.m5))
+    return wording.revised;
   const text = simpleSentence(normalizeNotation(description));
   if (!text) return description;
   const { proposal } = reviewDescription({ kind: "Maneuver", name, grade, description: text });
   let result = proposal[0]!.toLocaleUpperCase("pl") + proposal.slice(1);
   for (const [pattern, replacement] of initialActions) result = result.replace(pattern, replacement);
-  return /[.?!…]$/u.test(result) ? result : result + ".";
+  return withDamageUnits(/[.?!…]$/u.test(result) ? result : result + ".");
 }

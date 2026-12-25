@@ -79,7 +79,7 @@ export default function GroupedItemsList<T extends { id: string; name: string; g
                 <div className="min-w-0 flex-1">
                   <AccordionTrigger className="items-center px-4 hover:no-underline hover:bg-accent/50">
                     <span className="flex min-w-0 flex-wrap items-center gap-2">
-                      <span className="font-semibold">{group.name}</span>
+                      <span className="min-w-0 wrap-anywhere font-semibold">{group.name}</span>
                       <span className="flex flex-wrap gap-1">
                         {group.items.map((item) => (
                           <Badge key={item.id} variant="secondary" className="text-xs">

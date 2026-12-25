@@ -11,7 +11,7 @@ function fixture()
 {
   const data: LinkData = new Map(linkModels.map(key => [key, []]));
   data.get("Character")!.push({
-    id: "c", name: "Karta", perksIds: ["bad", "p", "p"], maneuversIds: [], stancesIds: [], statesIds: [], spellsIds: [],
+    id: "c", name: "Karta", perksIds: ["held", "p", "old", "second-held", "p"], maneuversIds: [], stancesIds: [], statesIds: [], spellsIds: [],
     weaponsIds: [], powerSpecificationsIds: [], powers: [], apiKeys: ["private"],
   });
   data.get("Perk")!.push({
@@ -19,7 +19,7 @@ function fixture()
   });
   const result = structuredClone(data);
   const rows = project(result, [
-    { model: "Character", id: "c", patch: { perksIds: ["p"] } },
+    { model: "Character", id: "c", patch: { perksIds: ["held", "p", "replacement", "second-held"] } },
     { model: "Perk", id: "p", patch: { characterIds: ["reverse-only", "reverse-only", "c"] } },
   ]);
   const batch = { format: "catalog-links-1", before: graphHash(data), after: graphHash(result), changes: rows,
@@ -52,6 +52,7 @@ describe("catalog membership migration", () => {
     const before = structuredClone(data);
     expect(JSON.stringify(plan)).not.toContain("private");
     expect((await executeMembership(plan, transaction, "apply")).status).toBe("applied");
+    expect(data.get("Character")![0]!.perksIds).toEqual(["held", "p", "replacement", "second-held"]);
     expect(data.get("Perk")![0]!.characterIds).toEqual(["reverse-only", "reverse-only", "c"]);
     expect((await executeMembership(plan, transaction, "apply", true)).status).toBe("already_applied");
     expect(writes).toEqual(["Character", "Perk"]);
