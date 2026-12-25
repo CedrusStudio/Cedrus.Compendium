@@ -409,8 +409,8 @@ private. Use a new directory after an interrupted run.
 
 ## Warrior catalog and card review
 
-Use the [consolidated review](../docs/catalog-review.md) on the original
-source and the qualified candidate. Then run the [card rehearsal](../docs/warrior-data.md)
+Use the [M7 review](../docs/catalog-review.md#m7-migration-scope) on the original
+export, the pinned qualification and both historical exports. Then run the [card rehearsal](../docs/warrior-data.md)
 on the resulting catalog copy. Both commands write private files only.
 The [recovery procedure](../docs/catalog-migration.md) separates the card
 proposal, catalog changes and code deployment.

@@ -1,6 +1,7 @@
 # Guarded warrior catalog review
 
-The current command builds the M6 review copy. Use the [pinned M5 revision](catalog-m5.md) to reproduce the previous review.
+The current command builds the [M7 candidate](#m7-migration-scope).
+Use `bbd7ed56` for the M6 comparison and the [pinned M5 revision](catalog-m5.md) for M5.
 For the corrected [M4 owner revision](catalog-m4.md) use `20c10b0`.
 For the exact M2.1 wording use the [M3 commit](catalog-m3.md#what-was-tested).
 
@@ -65,12 +66,29 @@ remains readable for archive verification and rollback. Applying it to a
 source record is blocked. A mixed pair fails validation. The reviewed
 current action patch still needs both approvals.
 
-**Pending scope.** M6 keeps the full comparison set so differences from M5
-can be counted. It does not clear the 19 editorial rows that overlap older
-open rules or authorize removal of the 40 remaining historical references.
-Resolve or isolate these before rebuilding the final plan. Keep the two
-owner decisions on Pięściarz and Mumia separate from the other references
-on those cards. See [open work](../ROADMAP.md#wojownicy-i-combat-lab).
+## M7 migration scope
+
+The [scope check](../scripts/catalog-review/m7Scope.ts) rebuilds the M6
+comparison in memory. It verifies the [19 deferred descriptions](../scripts/catalog-review/m7Editorial.ts)
+against the prior editorial proposals and omits those edits entirely. The
+original wording survives. Inverse membership on the same record may still
+need repair. The [link planner](catalog-links.md) keeps 40 missing references
+on 24 cards while honoring two explicit decisions. The new journal contains
+464 link rows and 1,475 content rows in 76 content batches. Of those content
+rows, 954 are editorial, 512 cover mappings, five change action timing and
+four implement reviewed duel rules. All approvals remain pending.
+
+The scope binds the ordered before and after arrays, the original content
+hash and proposed fields of every retained content patch, and the tuples
+of card, field and missing target. A change to any of these inputs stops
+the review. Eleven warriors still have 27 unresolved references. They are
+reported separately from usable abilities. The remaining missing references
+belong to other cards. No additional abilities are inferred from names.
+
+Use the original export as the only base. Earlier packages and their deltas
+are historical evidence. Appending them would restore excluded operations.
+Use the [migration procedure](catalog-migration.md) and check the
+[remaining decisions](../ROADMAP.md#wojownicy-i-combat-lab).
 
 ## Rehearse from the verified exports
 
@@ -78,19 +96,20 @@ Run from the feature checkout using the installed dependencies and the
 [qualification inputs](catalog-qualification.md#reproduce-the-private-candidate).
 Set `$source` to the verified original export and `$qualified` to the
 qualification root that contains `complete.json`, `maneuvers.json` and
-`catalog/`. Set `$output` to an unused directory under a private, ignored
-backup folder outside both inputs.
+`catalog/` from the exact pinned qualification. Use the same `$w1` and
+`$w16` history exports in that order. Set `$output` to a new directory
+under a private ignored backup folder outside every input.
 
 ```powershell
-node --import ./scripts/ts-alias-hooks.mjs scripts/catalog-review/run.ts --source "$source" --qualified "$qualified" --out "$output"
+node --import ./scripts/ts-alias-hooks.mjs scripts/catalog-review/run.ts --source "$source" --qualified "$qualified" --history "$w1" --history "$w16" --out "$output"
 if ($LASTEXITCODE) { throw 'Incomplete catalog review' }
 ```
 
 Require `complete.json` at the output root. The command verifies collection and
 evidence hashes, the earlier guarded batches and the link graph before and after
-the previous link plan. It applies the new descriptions in memory, compares
-all rows and verifies that the complete and delta journals restore their
-respective inputs, including the original graph and relationship order.
+the previous link plan. It then rebuilds the narrowed batches, compares
+all rows, checks for a second link pass and reverses the M7 content and
+link changes in memory, including the original relationship order.
 The receipt records the commit, working-source checksum and Node version.
 On input or source drift, use a fresh destination after resolving the difference.
 
@@ -109,25 +128,15 @@ On input or source drift, use a fresh destination after resolving the difference
   through the engine. The other Instynktowny Atak grades are included in the
   guarded candidate for consistency within that family. The 66 ranks account
   for 103 assignments on 30 cards, with 64 ranks still manual.
-- `catalog/rehearsal/` holds the prospective read view. All collections except
-  Maneuver, Stance and Perk retain the qualified file bytes. `catalog/pending/` holds batches
-  based on the verified original export. A description already changed by an
-  earlier batch is replaced within its existing rank patch after verifying the
-  intermediate value. `migration.json` retains the earlier link plan and gives
-  the consolidated content order and reverse rollback order.
-- `delta/pending/` holds alternative batches for the exact qualified
-  rehearsal. Its plan binds those batches to the qualified input hashes. Use
-  one base for a rehearsal and honor its corresponding apply and rollback
-  order. The consolidated and delta paths produce the same prospective view.
+- `catalog/rehearsal/` holds the prospective read view. Collections outside
+  the journal retain their original bytes. `catalog/pending/` holds the
+  consolidated batches. `catalog/relationships.json` records decisions on
+  missing targets. `excluded.json` lists the deferred text targets.
+- `migration.json` binds the link plan, content order and reverse order.
+  The root receipt counts all changed descriptions against the original
+  export. M7 emits no separate delta.
 
-The verified rehearsal yields 77 consolidated batches with 1,494 content
-rows and 486 existing link rows. The M2.1 delta has 64 rows in four batches,
-including 63 changed descriptions, two action changes and four removals of
-earlier exclusions. M4 changed 64 descriptions in 64 rows. M5 adds three
-full-round corrections and three Podkulenie Ogona edits for 70 descriptions
-in 70 rows, with five action changes in total. M6 revises two of those 70
-rows and extends the delta to 98 rows in six batches. Only one delta or
-consolidated path applies to a given input. These counts overlap. The [M4 owner review](catalog-m4.md#owner-review-of-the-corrected-pair)
+The [M4 owner review](catalog-m4.md#owner-review-of-the-corrected-pair)
 covered the local examples. Both migration decisions remain pending. The
 [controlled migration and recovery procedure](catalog-migration.md) governs
 any later database operation and its authorization. Keep evidence, exports
@@ -137,7 +146,7 @@ records the database exercise, reversal, restore and remaining decisions.
 ## Checks
 
 ```powershell
-node node_modules/vitest/vitest.mjs run src/__tests__/scripts/catalogReview.test.ts src/__tests__/scripts/catalogM2.test.ts src/__tests__/scripts/catalogM21.test.ts src/__tests__/scripts/catalogPerks.test.ts src/domain/combat-lab/engine/__tests__/followUpStrike.test.ts
+node node_modules/vitest/vitest.mjs run src/__tests__/scripts/catalogM7Scope.test.ts src/__tests__/scripts/catalogM7Editorial.test.ts src/__tests__/scripts/catalogLinks.test.ts src/__tests__/scripts/catalogMembership.test.ts src/__tests__/scripts/catalogReview.test.ts src/__tests__/scripts/catalogM2.test.ts src/__tests__/scripts/catalogM21.test.ts src/__tests__/scripts/catalogPerks.test.ts src/domain/combat-lab/engine/__tests__/followUpStrike.test.ts
 ```
 
 The focused checks cover overlapping patch fields, exact source guards,

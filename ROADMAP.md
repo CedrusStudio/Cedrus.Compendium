@@ -28,10 +28,11 @@ objął pięć korekt akcji, weryfikację powiązań i kolejne odtworzenie
 lokalnej kopii. [M6](docs/catalog-review.md#m6-wording-and-compatibility)
 uściśla 30 opisów i wprowadza wspólną regułę dubletów na karcie i w `duel-23`.
 
-- **M7** — uzgodnić 40 historycznych odsyłaczy i zakres 19 odłożonych
-  zmian redakcyjnych, zbudować ostateczny pakiet i powtórzyć próbę
-  zastosowania, cofnięcia i odtworzenia na odizolowanej kopii. Sprawdzić
-  karty, pojedynki i dostęp, przeprowadzić odbiór właścicielski.
+- **[M7](docs/catalog-review.md#m7-migration-scope)** — pakiet zachowuje 40
+  historycznych odsyłaczy na 24 kartach i pomija 19 odłożonych korekt.
+  Oddzielnie sprawdzić zastosowanie, cofnięcie i odtworzenie na izolowanej
+  kopii oraz karty, pojedynki i dostęp. Odbiór właścicielski tej wersji
+  pozostaje otwarty.
 - **M8** — [operacja na danych](docs/catalog-migration.md) po osobnej zgodzie
   właściciela na konkretny pakiet i termin, potwierdzeniu bazy, zabezpieczeniu
   kopii i wstrzymaniu zapisów. Zmiana kodu sama nie uruchamia migracji.

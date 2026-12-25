@@ -1,10 +1,9 @@
 # Controlled catalog migration and recovery
 
-**Status on December 24, 2026** — local rehearsal only. The [qualification](catalog-qualification.md)
-had 76 pending content batches. The [consolidated review](catalog-review.md)
-has 77 pending batches for 1,494 content changes and retains the 486 link
-changes. The six M6 delta batches apply only to the qualified copy. Never
-append them to the consolidated batches. The [Dualista patch](warrior-data.md)
+**M7 scope on December 25, 2026** — local rehearsal only. The [consolidated review](catalog-review.md#m7-migration-scope)
+has 76 pending batches for 1,475 content changes plus 464 link changes.
+Check the receipt even when a historical package has the same batch count.
+Keep all earlier batches and deltas separate. The [Dualista patch](warrior-data.md)
 is a separate offline proposal, outside both plans. No production
 write, review sign-off or deployment is authorized by this document.
 The sidecar perk file is private review evidence. Do not import it into Prisma.
@@ -12,14 +11,15 @@ The sidecar perk file is private review evidence. Do not import it into Prisma.
 **Production hold.** Keep the earlier bundles as historical evidence.
 The [M2.1 candidate](catalog-review.md#description-cleanup) preserves the
 four dedicated rules and two action corrections from M2. It also removes
-15 repeated use limits. Each consolidated generation has 77 bundles.
+15 repeated use limits. M2.1 through M6 used 77 consolidated bundles.
 The [M3 rehearsal](catalog-m3.md) verified the M2.1 candidate, repeats,
 rollback and native restore on a disposable copy. The [M4 owner preview](catalog-m4.md#owner-review-of-the-corrected-pair)
 closed for the local examples after a repeat rehearsal of the revised
 candidate. [M5](catalog-m5.md) corrects three more action fields, revises
 seven descriptions and repeats recovery on the corrected candidate.
 [M6](catalog-review.md#m6-wording-and-compatibility) changes the reviewed text and engine again.
-Its file rehearsal does not establish recovery for a new database plan.
+M7 preserves unresolved assignments and excludes deferred descriptions.
+The two approved card corrections do not constitute migration approval.
 Both migration reviews and separate write authorization remain open.
 Check the revision, evidence and file hashes before using a candidate. Repeat the rehearsal
 when the scope, code or source changes.
@@ -90,8 +90,8 @@ Use this offline check **before any changes**. Select the reviewed
 `$candidate`, its separately retained root receipt SHA-256 (`$receipt`),
 the pinned original export (`$source`) and a later independent export
 (`$fresh`) taken from the verified target during the write freeze.
-Do not derive the expected hash from the files under review. The M5
-receipt is recorded in the [review report](catalog-m5.md).
+Do not derive the expected hash from the files under review. Retain the
+M7 receipt digest separately. The [M5 receipt](catalog-m5.md) applies only to M5.
 
 ```powershell
 node --import ./scripts/ts-alias-hooks.mjs scripts/catalog-review/preflight.ts --candidate "$candidate" --receipt "$receipt" --source "$source" --fresh "$fresh"
@@ -208,7 +208,7 @@ cannot establish these facts.
 
 ## Local evidence
 
-See the [current review](catalog-review.md#m6-wording-and-compatibility), [M5 results](catalog-m5.md)
+See the [current review](catalog-review.md#m7-migration-scope), [M5 results](catalog-m5.md)
 and [M3](catalog-m3.md) for the earlier recovery protocol.
 The earlier consolidated rehearsal used disposable MongoDB data, applied the 486
 link changes and 1,494 content changes, then tested the separate card

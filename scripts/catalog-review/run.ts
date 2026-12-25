@@ -16,6 +16,9 @@ import { inspect, outsideSources } from "../catalog-local/rehearse";
 import { buildCandidate, reviewDescriptions, reviewDuelRules, reviewTiming, sameCatalog, verifyEarlierPlan, type NamedBatch } from "./guardedPlan";
 import { auditDescriptions } from "./descriptionAudit";
 import { reviewM6Wording } from "./reviewM6Wording";
+import { planMembership } from "../catalog-local/membership";
+import { linkPlan } from "../catalog-local/links";
+import { scopeCandidate } from "./m7Scope";
 import { triageRemaining } from "./triage";
 
 const digest = z.string().regex(/^[a-f0-9]{64}$/u);
@@ -124,8 +127,10 @@ function readQualification(input: string, qualified: string)
 {
   const catalog = join(qualified, "catalog");
   const rehearsal = join(catalog, "rehearsal");
-  const qualification = reviewedReceipt.parse(readJson(join(qualified, "complete.json")));
-  const receipt = catalogReceipt.parse(readJson(join(catalog, "complete.json")));
+  const qualification = reviewedReceipt.parse(readJson(join(qualified, "complete.json"),
+    "e2e50fdba158028de23f8fde2a76277e6211423d30815adca7423161f4c1d96a"));
+  const receipt = catalogReceipt.parse(readJson(join(catalog, "complete.json"),
+    "34b8924374409326a15383e5b7755024012fa4104bc3f64379879f0c0c892538"));
   const original = inspect(input);
   const local = inspect(rehearsal);
   if (receipt.engineRevision !== qualification.revision ||
@@ -163,11 +168,13 @@ function readQualification(input: string, qualified: string)
 function run()
 {
   const { values } = parseArgs({ options: {
+    history: { type: "string", multiple: true },
     source: { type: "string" }, qualified: { type: "string" }, out: { type: "string" },
   } });
-  const { source: input, qualified, out } = values;
-  if (!input || !qualified || !out) throw new Error("Expected --source, --qualified and --out.");
-  outsideSources(out, [input, qualified]);
+  const { source: input, qualified, out, history } = values;
+  if (!input || !qualified || !out || history?.length !== 2)
+    throw new Error("Expected --source, --qualified, --out and both --history exports.");
+  outsideSources(out, [input, qualified, ...history]);
   const code = codeIdentity();
   loadPlugins();
   const prior = readQualification(input, qualified);
@@ -190,13 +197,18 @@ function run()
   if (rules.length !== 4) throw new Error("Unexpected M2 rank count.");
   const timings = reviewTiming(original.data, local.data);
   const wording = reviewM6Wording(original.data, local.data);
-  const result = buildCandidate(original.data, local.data, descriptions, prior.priorBatches, prior.membership,
+  const comparison = buildCandidate(original.data, local.data, descriptions, prior.priorBatches, prior.membership,
     migration, receipt.source, code.revision, qualification.revision, rules, timings, wording);
 
   const catalog = join(out, "catalog");
   const rehearsal = join(catalog, "rehearsal");
-  const delta = join(out, "delta");
-  for (const path of [out, catalog, rehearsal, delta]) mkdirSync(path, { mode: 0o700 });
+  const links = planMembership(input, history);
+  const oldReport = z.object({ additionalHistory: z.array(z.object({ hashes })) })
+    .parse(readJson(join(prior.catalog, "relationships.json"), "955d9df522f8e4b8eb87b30a226fd3ae98a159f7a8b83f4529e49e4414bff52f"));
+  if (!equal(oldReport.additionalHistory.map(item => item.hashes), links.report.additionalHistory.map(item => item.hashes)))
+    throw new Error("Link history differs from the verified exports.");
+  const result = scopeCandidate(original.data, comparison.pending, links, receipt.source, code.revision);
+  for (const path of [out, catalog, rehearsal]) mkdirSync(path, { mode: 0o700 });
   const descriptionsHash = saveJson(join(out, "diff.json"), descriptions);
   const rulesHash = saveJson(join(out, "duel-rules.json"), rules);
   const timingHash = saveJson(join(out, "timing.json"), timings);
@@ -209,28 +221,23 @@ function run()
   });
   const triageHash = saveJson(join(out, "triage.json"), triage);
   const contentOrder = writeBatches(join(catalog, "pending"), result.pending);
-  const deltaOrder = writeBatches(join(delta, "pending"), result.deltaPending);
+  const exclusionsHash = saveJson(join(out, "excluded.json"), result.excluded);
   const contentJournalHash = saveJson(join(catalog, "journal.json"), result.journal);
-  const deltaJournalHash = saveJson(join(delta, "journal.json"), result.deltaJournal);
-  const relationshipHash = save(join(catalog, "relationships.json"), readBytes(join(prior.catalog, "relationships.json")));
+  const relationshipHash = saveJson(join(catalog, "relationships.json"), links.report);
   const migrationHash = saveJson(join(out, "migration.json"), {
-    ...migration, contentOrder, rollbackOrder: contentOrder.map(item => item.name).reverse(),
+    ...result.migration, contentOrder, rollbackOrder: contentOrder.map(item => item.name).reverse(),
   });
-  const deltaPlanHash = saveJson(join(delta, "plan.json"), {
-    approval: "pending", base: local.hashes, contentOrder: deltaOrder,
-    rollbackOrder: deltaOrder.map(item => item.name).reverse(),
-  });
-  const changedModels = new Set(result.deltaJournal.map(row => row.model));
+  const changedModels = new Set(result.journal.map(row => row.model));
   for (const { model } of local.manifest.collections)
   {
     const file = model + ".json";
     save(join(rehearsal, file), changedModels.has(model) ? Buffer.from(JSON.stringify(result.full.get(model), null, 2))
-      : readBytes(join(prior.rehearsal, file)));
+      : readBytes(join(input, file)));
   }
-  save(join(rehearsal, backupManifestFile), readBytes(join(prior.rehearsal, backupManifestFile)));
+  save(join(rehearsal, backupManifestFile), readBytes(join(input, backupManifestFile)));
   const copy = inspect(rehearsal);
   sameCatalog(copy.data, result.full);
-  for (const [collection, hash] of Object.entries(local.hashes))
+  for (const [collection, hash] of Object.entries(original.hashes))
     if (!changedModels.has(collection) && copy.hashes[collection] !== hash)
       throw new Error("The review changed bytes outside the reviewed collections.");
   const reviewed = [...descriptions, ...rules, ...timings].map(row => ({ ...row, model: "Maneuver" }));
@@ -240,7 +247,8 @@ function run()
     if (!written || reviewSnapshot(written).hash !== row.proposedHash)
       throw new Error("Written rank differs from reviewed proposal.");
   }
-  const warriors = checkWarriors(input, rehearsal, copy.hashes);
+  if (linkPlan(rehearsal, history).changes.length) throw new Error("M7 links require a second pass.");
+  const warriors = checkWarriors(input, rehearsal, copy.hashes, result.unresolved);
   if (warriors.summary.warriors !== triage.warriors || warriors.summary.cardsWithLosses !== 0)
     throw new Error("Warrior cohort or available maneuver coverage regressed.");
   const warriorsHash = saveJson(join(out, "warriors.json"), warriors);
@@ -250,19 +258,19 @@ function run()
 
   const catalogHash = saveJson(join(catalog, "complete.json"), {
     source: receipt.source, engineRevision: code.revision, original: original.hashes, rehearsal: copy.hashes,
-    pendingBatches: result.pending.length, relationshipRows: prior.membership.length, rollbackChecked: true, databaseWrites: 0,
+    pendingBatches: result.pending.length, relationshipRows: links.rows.length, rollbackChecked: true, databaseWrites: 0,
   });
   const complete = {
     code, qualifiedRevision: qualification.revision, approval: "pending", databaseWrites: 0,
     profileRanks: wave.length, priorityRanks: priorities.length, duelRules: rules.length,
     shortened: shortened.length,
-    changedActions: result.deltaJournal.filter(row => "castTime" in row.after).length,
-    changedDescriptions: result.deltaJournal.filter(row => "description" in row.after).length,
+    changedActions: result.journal.filter(row => "castTime" in row.after).length,
+    changedDescriptions: result.journal.filter(row => "description" in row.after).length,
     triage: { warriors: triage.warriors, ...triage.summary }, warriorCheck: warriors.summary,
-    consolidated: { batches: contentOrder.length, contentRows: contentOrder.reduce((sum, item) => sum + item.rows, 0), linkRows: prior.membership.length },
-    delta: { batches: deltaOrder.length, rows: result.deltaJournal.length },
-    linkGraph: { before: migration.before, afterLinks: migration.after, planHash: migration.planHash },
-    evidence: { descriptionsHash, rulesHash, timingHash, wordingHash, auditHash, warriorsHash, triageHash, contentJournalHash, deltaJournalHash, relationshipHash, migrationHash, deltaPlanHash, catalogHash },
+    consolidated: { batches: contentOrder.length, contentRows: contentOrder.reduce((sum, item) => sum + item.rows, 0), linkRows: links.rows.length },
+    deferredEditorial: result.excluded.length,
+    linkGraph: { before: links.batch.before, afterLinks: links.batch.after, planHash: links.batchHash },
+    evidence: { descriptionsHash, rulesHash, timingHash, wordingHash, auditHash, warriorsHash, triageHash, contentJournalHash, exclusionsHash, relationshipHash, migrationHash, catalogHash },
     rollbackChecked: true,
   };
   saveJson(join(out, "complete.json"), complete);
