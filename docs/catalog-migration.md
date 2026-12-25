@@ -1,6 +1,7 @@
 # Controlled catalog migration and recovery
 
-**M7 on December 25, 2026** — the owner [accepted the local review](#local-owner-decision-on-december-25).
+**M7 on December 25, 2026** — the [final review candidate](#final-batch-review)
+includes 50 revised descriptions since the [local owner decision](#local-owner-decision-on-december-25).
 The [consolidated review](catalog-review.md#m7-migration-scope)
 has 76 pending batches for 1,475 content changes plus 464 link changes.
 Check the receipt even when a historical package has the same batch count.
@@ -291,6 +292,46 @@ no physical device testing or live saves.
 **M8 remains on hold.** The local decision leaves the content and application
 reviews pending. It gives no authority for production writes. Keep both receipts
 and repeat [preflight](#preflight) for the approved target and write window.
+
+### Final batch review
+
+The post-acceptance candidate was generated at
+`3d7ed78f9621d7e820ef35b4be0f83cc05c88733` using Node 26.15.0. Its private
+`complete.json` has SHA-256
+`b0a6e41a9c0de791982b74974662c5fd963221fd8bace4886c3634e0e07fde38`.
+This revision supersedes the earlier candidate for technical review.
+Keep the accepted copy and its decision separately. The owner has ruled on
+the two questions in [M7 review rulings](warrior-rulings.md#m7-review-rulings).
+The subsequent package has no new owner sign-off.
+
+| Collection | Batches | Content rows | Descriptions revised since acceptance |
+| --- | ---: | ---: | ---: |
+| Maneuver | 41 | 802 | 24 |
+| Stance | 11 | 217 | 4 |
+| State | 2 | 30 | 0 |
+| Perk | 22 | 426 | 22 |
+| Total | 76 | 1,475 | 50 |
+
+The code and batch review compared every row with its original and proposed
+values. The changes since the accepted copy affect 34 batches. All other
+record fields, the 464 link rows, 19 exclusions and the warrior comparison
+are unchanged. Both projection variants agreed for all 802 maneuver rows.
+Technical coverage includes 54 warriors and 11,448 duel cases. The cards,
+permissions and eight replay logs for seeds 0 and 1 matched the earlier
+examples in the corresponding A or B view.
+
+A fresh disposable MongoDB 7.0.26 replica rejected all 76 pending drafts.
+Synthetic review fixtures exercised every batch forward and backward,
+including repeat attempts and 11 failure or recovery cases. Checks covered
+2,679 relationships and 32 visibility queries. Logical reversal and a
+separate cold restore matched the baseline across 22 collections and
+2,950 records. No BSON differences remained. The file preflight used the
+retained December 24 export. It cannot confirm the live target.
+
+Before M8, review the [revised descriptions](catalog-review.md#m7-migration-scope),
+complete the content and application decisions against the exact proposal,
+and repeat the target and recovery checks for the approved window.
+Publishing or merging this code never grants those approvals.
 
 ## Local evidence
 

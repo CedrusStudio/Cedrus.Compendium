@@ -84,6 +84,15 @@ onto the three retained ranks after reconstructing the pinned comparison.
 All three descriptions cover simultaneous stances. Their existing single-slot
 simulation limits still apply. The previous receipt remains historical evidence.
 
+The [final batch review](catalog-migration.md#final-batch-review) changes only
+descriptions in the projected data compared with the accepted copy. Of 50 edits,
+34 clarify damage units, four follow the [new perk rulings](warrior-rulings.md#m7-review-rulings)
+and twelve clarify Wyrok Dualisty activation, Jager hit penalties, phantom
+die counts and Postawa Wojmistrza choices. The [final projection](../scripts/catalog-review/m7Wording.ts)
+keeps the existing grades and the earlier effect decisions. The stance
+reader recognizes the prior and revised wording so archived profiles keep
+their choices. Keep the pending files separate from any reviewed copies.
+
 The scope binds the ordered before and after arrays, the original content
 hash and proposed fields of every retained content patch, and the tuples
 of card, field and missing target. A change to any of these inputs stops
