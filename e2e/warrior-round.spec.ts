@@ -3,7 +3,8 @@ import { characterId, fixtureCharacter, mockApplication } from './fixtures';
 import { CreateDefaultSpell, defaultPower } from '../src/domain/characters/combat/Power';
 import { expectPageFits } from './layout';
 
-test('W4 round budget, defense, stun and determination stay local to the fight', async ({ page }, testInfo) => {
+test('W4 round budget, defense, stun and determination stay local to the fight', async ({ page, browserName }, testInfo) => {
+  test.slow(browserName === 'webkit', 'WebKit runs the full multi-step journey in one browser context');
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
   await mockApplication(page);

@@ -56,6 +56,21 @@ Remove-Item Env:E2E_PRODUCTION
 Workflow `Mobile UI` wykonuje kontrolę typów, build i testy na PR-ach oraz udostępnia artefakty przez 14 dni. Nie zastępuje oględzin obrazów ani sprawdzenia prawdziwej klawiatury, pasków przeglądarki i gestów na iOS/Androidzie. Dodatkowe warianty języka aplikacji wymagają osobnego uruchomienia z `NEXT_LANGUAGE`; zmiana locale samej przeglądarki nie zmienia etykiet aplikacji. Testy korzystają domyślnie z etykiet PL. Kontrola innych wariantów jest opisana poniżej.
 
 
+## WebKit timing and diagnostics
+
+The mobile job allows 30 minutes for installation, the build, three browser
+profiles and the report upload. The analyzer tour and the W4, W14 and W15
+journeys use Playwright's slow-test allowance on WebKit only. All other
+scenarios retain the one-minute limit. Assertions keep their own deadlines.
+WebKit failure traces keep DOM snapshots without a continuous high-resolution
+screencast. Explicit screenshots and failure screenshots remain enabled.
+
+The character save test checks the PUT and the visible success message.
+It waits for that message to clear before reloading and reading the new name.
+The original page can already be idle while the save callback is still about
+to refresh the route. An immediate reload can interrupt that refresh in WebKit.
+The test still reports every page error.
+
 ## Mobile navigation and locale checks
 
 `mobile-journey.spec.ts` covers the search-to-card round trip, character changes
