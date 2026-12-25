@@ -1,5 +1,6 @@
 import { m6EditorialWording } from "@/domain/characters/combat/m6EditorialWording";
 import { perkWording } from "@/domain/characters/combat/perkWording";
+import { withDamageUnits } from "./damageUnits";
 
 export const legacyCzyrakownikDescription = "Za każde 5 PŻ straty Czyrakownik zyskuje dodatkowo bonus 2 obrażeń do ataku.";
 
@@ -62,7 +63,6 @@ function phrase(text: string): string
     .replace(/^Dodaje (\d+) obrażeń do ataku, odejmuje (\d+) redukcji\.?$/u,
       "Obrażenia ataku +$1. Redukcja −$2.")
     .replace(/(\d+)pw\b/gu, "$1 pw")
-    .replace(/(?<![\d\p{L}])([1-4]) obrażeń\b/gu, "$1 pkt obrażeń")
     .replace(/\bKażede\b/gu, "Każde")
     .replace(/maxymalnej/gu, "maksymalnej")
     .replace(/\bna tą osobę/gu, "na tę osobę")
@@ -101,7 +101,7 @@ export function perkPatch(row: Record<string, unknown>): Record<string, unknown>
   if (name === "Specjalizacja w Manewrach" && (grade === 1 || grade === 2) &&
     text === `Zmniejsza czas odnowienia konkretnego manewru o 1 (minimum 1//${5 - grade}).`)
     return { description: `Skróć czas odnowienia wybranego manewru o 1 rundę. Po tej zmianie możesz go użyć najwyżej raz na ${5 - grade} rundy.` };
-  const proposal = (simpleBonus(text) ?? phrase(text)).replace(/\s+([,.])/gu, "$1").replace(/([^\d])\s*,(?=\p{L})/gu, "$1, ");
+  const proposal = (simpleBonus(text) ?? withDamageUnits(phrase(text))).replace(/\s+([,.])/gu, "$1").replace(/([^\d])\s*,(?=\p{L})/gu, "$1, ");
   const revised = /[.?!…]$/u.test(proposal) ? proposal : proposal + ".";
   return description === revised ? {} : { description: revised };
 }

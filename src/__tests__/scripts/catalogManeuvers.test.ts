@@ -59,7 +59,7 @@ describe("offline catalog maneuver proposals", () =>
   {
     const name = "Wyrok Dualisty";
     const { original, m5 } = m6EditorialWording("Maneuver", name, grade)!;
-    const revised = `Podczas ataku dodaj celowi jeden znacznik za każdą skierowaną w niego kość broni. Gdy aktywujesz znaczniki, zadaj celowi po 1 obrażeniu za każdy znacznik, maksymalnie ${cap} obrażeń.`;
+    const revised = `Podczas ataku dodaj celowi jeden znacznik za każdą skierowaną w niego kość broni. Akcję zużywasz dopiero przy aktywacji znaczników. Zadaj wtedy celowi po 1 obrażeniu za każdy znacznik, maksymalnie ${cap} obrażeń.`;
     for (const description of [original, m5])
     {
       const row = source(name, description, { grade, castTime: "Natychmiastowa" });

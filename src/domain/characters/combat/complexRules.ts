@@ -54,7 +54,7 @@ export function reviewComplexRule(kind: Kind, record: Source): ComplexRule | und
     case "Stance":
       switch (name)
       {
-        case "Postawa Wojmistrza": return { area: "variant", support: "partial", reason: grade === 1 ? "Stała premia do obrażeń i redukcji." : "Przed wejściem trzeba wybrać jeden wariant obrażeń i redukcji." };
+        case "Postawa Wojmistrza": return { area: "variant", support: "partial", reason: grade === 1 ? "Stała premia do obrażeń i redukcji." : "Wybierz wariant przy wejściu lub awansie z I na II. Przy kolejnych zmianach rangi zachowaj wybór." };
         case "Ściana z tarcz": return { area: "cover", support: "manual", reason: "Brak lewej i prawej osłony oraz ustawienia tarczy. Lab pomija premię obronną, unieruchomienie i zmianę obrony przed ostrzałem." };
         case "Postawa Balansu": return { area: "cost", support: "manual", reason: "Lab nie rozlicza kosztu manewrów Harmonii. Zniżka wymaga ręcznego rozliczenia." };
       }

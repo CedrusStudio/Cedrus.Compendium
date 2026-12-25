@@ -1,7 +1,7 @@
 import { contentHash } from "@/domain/data-quality/dataChangeSet";
 import type { Source } from "../catalog-local/drafts";
 import type { MembershipPlan } from "../catalog-local/membership";
-import { accumulationDescription } from "../catalog-local/maneuvers-rules";
+import { m7Description } from "./m7Wording";
 import { project } from "../catalog-local/rehearse";
 import { applyJournal, draftBatches, sameCatalog, verifyEarlierPlan, type CatalogData, type NamedBatch } from "./guardedPlan";
 import { m7EditorialExclusions } from "./m7Editorial";
@@ -9,8 +9,8 @@ import { m7EditorialExclusions } from "./m7Editorial";
 // The independent M5 projection binds the complete ordered before and after arrays.
 // The quarantine pin binds every retained occurrence to its card, field and absent ID.
 const linkProjection = "28a4b9c59e2aaf8515ea97913fc5e1269987e5e4d69db21dd9e01ed76a9eec2e";
-// Includes the three corrected Akumulacja Postaw descriptions from owner review.
-const reviewedContent = "3f0cc635fe11c3b0ff832e09bf03c29455cc8438031b49867ae3a9224e27f55b";
+// Binds the owner rulings and final wording to the exact reviewed catalog.
+const reviewedContent = "ff2c82321c95c0612fe66411f7b10431875561ce26cdc76bfe6fbff89cead53c";
 const retainedLinks = "75df59472f962a91a55cf520471cb6b4079bb68609512c98f145d5e5ac106242";
 const fields = {
   Maneuver: "maneuversIds", Perk: "perksIds", Stance: "stancesIds", State: "statesIds", Spell: "spellsIds",
@@ -67,11 +67,8 @@ export function scopeCandidate(
   const changes = comparison.flatMap(({ batch }) => batch.rows)
     .filter(row => !excluded.has(row.collection + "/" + row.id))
     .map(row => {
-      // The pinned M6 comparison retains its original wording. Carry only the reviewed text into M7.
-      const { name, grade } = row.identityAssertions;
-      const patch = row.collection === "Maneuver" && name === "Akumulacja Postaw"
-        ? { ...row.proposed, description: accumulationDescription(grade) }
-        : row.proposed;
+      const description = m7Description(row);
+      const patch = description ? { ...row.proposed, description } : row.proposed;
       return { model: row.collection, id: row.id, patch };
     });
   const full = structuredClone(original);

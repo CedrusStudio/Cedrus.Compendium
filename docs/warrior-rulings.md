@@ -7,6 +7,23 @@ changes, update its chapter, the relevant row here, its example and its test
 in the same change. A different simulation result also needs a replay decision.
 Keep the original catalog description and any proposal separately reviewable.
 
+## M7 review rulings
+
+The final batch review resolved two source ambiguities. The
+[offline projection](../scripts/catalog-review/m7Wording.ts) applies these
+rules to the pinned descriptions. It leaves rank identifiers, purchase
+prices, mappings and character assignments intact.
+
+- **Specjalizacja Użytkowa I** reduces the cost of utility perks and guardian
+  spells by B, with a minimum of B. It increases the cost of offensive and
+  defensive maneuvers and spells by B. The source copied the defensive
+  specialization at rank II. Do not copy its category or its BB adjustment.
+- **Choroba** triggers a Wytrwałość test after an attack actually removes
+  health. Its ST is twice the HP lost in that attack. Losing five HP gives
+  ST 10. Preserve the three stored grades 0, II and III, the respective
+  k4/k6/k8 durations, 1/2/3 markers and post-combat thresholds of 6+/7+/8+.
+  This wording does not automate the disease or the GM's decisions.
+
 ## M6 weapon pairs and catalog rulings
 
 The [weapon pair test](../src/domain/characters/combat/followUpStrike.ts) is

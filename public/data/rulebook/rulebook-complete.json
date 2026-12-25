@@ -3003,7 +3003,7 @@
         {
           "type": "paragraph",
           "id": "paragraph-w13-4",
-          "content": "**Akumulacja Postaw I–III** podnosi rangę aktywnej postawy o 1 w kolejnych 2, 3 lub 4 rundach. Po użyciu I rangi w pierwszej rundzie efekt obejmuje rundy drugą i trzecią. Po zmianie postawy podwyższasz rangę nowej. Bez postawy premia nie przechodzi na stan. Po upływie czasu wracasz do zwykłej rangi."
+          "content": "**Akumulacja Postaw I–III** podnosi o 1 rangę każdej Twojej aktywnej postawy w kolejnych 2, 3 lub 4 rundach. Jeśli możesz utrzymywać kilka postaw jednocześnie, premia obejmuje je wszystkie. Po użyciu I rangi w pierwszej rundzie efekt obejmuje rundy drugą i trzecią. W tym czasie działa też na nowo wybrane postawy. Nie obejmuje stanów. Po upływie tego czasu każda postawa wraca do zwykłej rangi."
         }
       ],
       "subsections": [],
@@ -4635,5 +4635,5 @@
     }
   ],
   "version": "1.0",
-  "lastUpdated": "2026-12-24T17:00:55.662Z"
+  "lastUpdated": "2026-12-25T10:33:42.622Z"
 }

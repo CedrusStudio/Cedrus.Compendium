@@ -23,7 +23,7 @@ export function m6EditorialWording(kind: "Perk" | "Maneuver", name: string, grad
       return {
         original: `${trigger} Można aktywować stacki aby zadać 1 dmg za każdy stack (max ${cap} dmg).`,
         m5: `${trigger} Można aktywować stacki aby zadać 1 obrażenie za każdy stack (maks. ${cap} obrażeń).`,
-        revised: `Podczas ataku dodaj celowi jeden znacznik za każdą skierowaną w niego kość broni. Gdy aktywujesz znaczniki, zadaj celowi po 1 obrażeniu za każdy znacznik, maksymalnie ${cap} obrażeń.`,
+        revised: `Podczas ataku dodaj celowi jeden znacznik za każdą skierowaną w niego kość broni. Akcję zużywasz dopiero przy aktywacji znaczników. Zadaj wtedy celowi po 1 obrażeniu za każdy znacznik, maksymalnie ${cap} obrażeń.`,
       };
     }
     return;
