@@ -227,7 +227,10 @@ function OffenseCardContent({ offenses, baseOffenses, profileSources = [], defau
                 Broń do walki wręcz
               </label>
             )}
-            <p className="text-sm">Cios za ciosem · dodatkowa kość k{followUpGrade * 2} raz na cios za dublet, także między broniami</p>
+            <p className="text-sm">
+              Cios za ciosem · dodatkowa kość k{followUpGrade * 2} raz na cios za dublet, także między broniami
+              {meleeAttack && '. Zmiana liczby lub rangi kości broni czyści wynik rzutu.'}
+            </p>
             {rolledFollowUpStrike && <p className="text-sm">Dodatkowe obrażenia z dubletu +{rolledFollowUpStrike.roll}</p>}
           </div>
         )}

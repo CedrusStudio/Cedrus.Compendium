@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
+import { CreateEmptyCharacter } from "@/domain/characters/Character";
+import { defaultPerk } from "@/domain/characters/Perk";
+import { perkWording } from "@/domain/characters/combat/perkWording";
 import { makeDefense, makeOffense, makeSnapshot } from "@/domain/combat-lab/engine/__tests__/engineFixtures";
+import { toCombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import { resolveAttack } from "@/domain/combat-lab/engine/resolveAttack";
 import { resolveRangedAttack } from "@/domain/combat-lab/engine/resolveRangedAttack";
 import { reproduceFight } from "@/domain/combat-lab/persistence/reproduceFight";
@@ -147,6 +151,24 @@ describe("Cios za ciosem", () =>
     expect(legacy).toMatchObject({ raw: damage, followUpStrikePending: true });
     expect(legacy).not.toHaveProperty("followUpStrike");
     expect(random).toHaveBeenCalledTimes(2);
+  });
+
+  it("warns about a grade-zero placeholder in the starting profile without disabling a later pair", () =>
+  {
+    const offense = makeOffense("sword", 1, 1);
+    offense.secondaryWeapon = { ...offense.leadingWeapon, grade: 0 };
+    const character = CreateEmptyCharacter({ name: "Fighter", shortName: "Fighter", description: "", tags: [] });
+    const name = "Cios za ciosem";
+    const perk = { ...defaultPerk, id: "follow-up", name, grade: 1, description: perkWording(name, 1)!.revised };
+    const attacker = toCombatantSnapshot({ ...character, offenses: [offense], perks: [perk] }, { attackKind: "melee" });
+
+    expect(attacker.followUpStrike).toBe(1);
+    expect(attacker.eventNotes).toMatchObject([
+      { name, support: "partial", reason: expect.stringContaining("mniej niż dwie rzucane kości broni") },
+    ]);
+    expect(resolveAttack(attacker, defender, () => 0)).not.toHaveProperty("followUpStrike");
+    const afterExtraDie = resolveAttack(attacker, defender, () => 0, { knightWeapon: "leadingWeapon" });
+    expect(afterExtraDie.followUpStrike).toEqual({ grade: 2, roll: 1 });
   });
 
   it("discards the lowest face before checking for a pair on a Furious Charge", () =>

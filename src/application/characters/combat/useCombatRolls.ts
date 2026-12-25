@@ -202,12 +202,18 @@ export const useCombatRolls = (
 
   const leadingAmount = effectiveOffense.leadingWeapon.amount;
   const secondaryAmount = effectiveOffense.secondaryWeapon?.amount ?? 0;
-  const [previousModifiers, setPreviousModifiers] = useState({ appliedFocus, staggered, removedWeapon, leadingAmount, secondaryAmount, followUpGrade });
+  const leadingGrade = effectiveOffense.leadingWeapon.grade;
+  const secondaryGrade = effectiveOffense.secondaryWeapon?.grade ?? 0;
+  const modifiers = { appliedFocus, staggered, removedWeapon, leadingAmount, secondaryAmount, followUpGrade, leadingGrade, secondaryGrade };
+  const [previousModifiers, setPreviousModifiers] = useState(modifiers);
+  // A roll from a different pool cannot establish a natural pair in the edited strike.
+  const changedAmount = previousModifiers.leadingAmount !== leadingAmount || previousModifiers.secondaryAmount !== secondaryAmount;
+  const changedGrade = previousModifiers.leadingGrade !== leadingGrade || previousModifiers.secondaryGrade !== secondaryGrade;
   if (previousModifiers.appliedFocus !== appliedFocus || previousModifiers.staggered !== staggered
     || previousModifiers.removedWeapon !== removedWeapon || previousModifiers.followUpGrade !== followUpGrade
-    || (staggered && (previousModifiers.leadingAmount !== leadingAmount || previousModifiers.secondaryAmount !== secondaryAmount)))
+    || (staggered && changedAmount) || (followUpGrade && (changedGrade || changedAmount)))
   {
-    setPreviousModifiers({ appliedFocus, staggered, removedWeapon, leadingAmount, secondaryAmount, followUpGrade });
+    setPreviousModifiers(modifiers);
     clearRolls();
   }
 
