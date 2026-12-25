@@ -78,6 +78,11 @@ on 24 cards while honoring two explicit decisions. The new journal contains
 rows, 954 are editorial, 512 cover mappings, five change action timing and
 four implement reviewed duel rules. All approvals remain pending.
 
+For the owner revision, project the [Akumulacja Postaw ruling](warrior-rulings.md)
+onto the three retained ranks after reconstructing the pinned comparison.
+All three descriptions cover simultaneous stances. Their existing single-slot
+simulation limits still apply. The previous receipt remains historical evidence.
+
 The scope binds the ordered before and after arrays, the original content
 hash and proposed fields of every retained content patch, and the tuples
 of card, field and missing target. A change to any of these inputs stops

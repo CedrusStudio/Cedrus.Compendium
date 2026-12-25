@@ -260,6 +260,12 @@ changed when B used Raptowna Napaść II. At seed 0 the first attack by Mumia
 dealt 27 instead of 24. Record owner observations and any exceptions against
 this specific package. Operational approval for M8 remains separate.
 
+During review the owner flagged the singular wording of Akumulacja Postaw
+I–III in this B snapshot. The [ruling](warrior-rulings.md) covers every
+active stance. The generator now uses the plural. Keep the original receipt
+for comparison and qualify a fresh package before approval. The older checks
+do not qualify the corrected text or subsequent UI changes.
+
 ## Local evidence
 
 See the [current review](catalog-review.md#m7-migration-scope), [M5 results](catalog-m5.md)

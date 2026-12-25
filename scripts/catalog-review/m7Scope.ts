@@ -1,6 +1,7 @@
 import { contentHash } from "@/domain/data-quality/dataChangeSet";
 import type { Source } from "../catalog-local/drafts";
 import type { MembershipPlan } from "../catalog-local/membership";
+import { accumulationDescription } from "../catalog-local/maneuvers-rules";
 import { project } from "../catalog-local/rehearse";
 import { applyJournal, draftBatches, sameCatalog, verifyEarlierPlan, type CatalogData, type NamedBatch } from "./guardedPlan";
 import { m7EditorialExclusions } from "./m7Editorial";
@@ -8,7 +9,8 @@ import { m7EditorialExclusions } from "./m7Editorial";
 // The independent M5 projection binds the complete ordered before and after arrays.
 // The quarantine pin binds every retained occurrence to its card, field and absent ID.
 const linkProjection = "28a4b9c59e2aaf8515ea97913fc5e1269987e5e4d69db21dd9e01ed76a9eec2e";
-const reviewedContent = "78a769eaa01fd9f81230a68f18c1999a3b325f786fc4250e0416ac4ccbdb582e";
+// Includes the three corrected Akumulacja Postaw descriptions from owner review.
+const reviewedContent = "3f0cc635fe11c3b0ff832e09bf03c29455cc8438031b49867ae3a9224e27f55b";
 const retainedLinks = "75df59472f962a91a55cf520471cb6b4079bb68609512c98f145d5e5ac106242";
 const fields = {
   Maneuver: "maneuversIds", Perk: "perksIds", Stance: "stancesIds", State: "statesIds", Spell: "spellsIds",
@@ -64,7 +66,14 @@ export function scopeCandidate(
   const excluded = m7EditorialExclusions(comparison);
   const changes = comparison.flatMap(({ batch }) => batch.rows)
     .filter(row => !excluded.has(row.collection + "/" + row.id))
-    .map(row => ({ model: row.collection, id: row.id, patch: row.proposed }));
+    .map(row => {
+      // The pinned M6 comparison retains its original wording. Carry only the reviewed text into M7.
+      const { name, grade } = row.identityAssertions;
+      const patch = row.collection === "Maneuver" && name === "Akumulacja Postaw"
+        ? { ...row.proposed, description: accumulationDescription(grade) }
+        : row.proposed;
+      return { model: row.collection, id: row.id, patch };
+    });
   const full = structuredClone(original);
   applyJournal(full, links.rows, "forward");
   const pending = draftBatches(full, changes, source, revision, "catalog-m7");

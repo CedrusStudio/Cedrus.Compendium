@@ -215,7 +215,7 @@ benefit against that opponent without accumulating it.
 | Riposta I–III | Strict loss using Fechtunek. Add rank to each landed physical attack against that opponent on the next own turn. Even a skipped turn expires it. |
 | Stalowy Opór I–III | Strict win using Siła. Apply rank after resistance and before ordinary layers against that opponent's next eligible attack, including the current shield blow, a separate maneuver, shot or spell. A miss consumes it. Periodic damage and bypasses do not. |
 | Postawa Wojmistrza | Once per landed physical attack and a general round reduction pool. Choose each time the stance is entered at II–V, keep the variant during rank changes and choose at promotion from I. The Lab can plan the choice in advance. |
-| Akumulacja Postaw | Raise the active stance in the next 2, 3 or 4 rounds. Follow replacement in that slot. No active stance means no bonus to a state. |
+| Akumulacja Postaw | Raise every active stance by one rank in each of the next 2, 3 or 4 rounds, including concurrent and replacement stances. Never raise a state. The card selector and Combat Lab model one active stance at a time. Do not use that projection to assess a build with several simultaneous stances. |
 | Exclusion | Only an explicit ban forces exit. A defensive ban includes a stance with both tags. The stance does not return on its own. |
 | Offensive and full defensive stances | Ofensywna lowers total available reduction with a floor of zero, leaving resistance intact. Pełna Defensywna prevents offensive actions and permits defensive reactions. |
 | Manual values | In Lab apply only explicit mode selections. Ignore active sheet stance and state modifier profiles, preserve other active bonuses and entered sums. |
