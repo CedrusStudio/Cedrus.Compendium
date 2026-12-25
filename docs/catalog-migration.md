@@ -206,6 +206,60 @@ export against the baseline. Verify the source, target ownership, actual
 operation receipts and native storage independently. Comparing JSON
 cannot establish these facts.
 
+## M7 recovery and owner review
+
+The December 25 local exercise used commit
+`ca49352e8b4d8171edada520fad2df66530df5ce`. The SHA-256 of the private
+`complete.json` is
+`da3ebaa285b3324d07afc95ef45be7bc42e80e5d03bc031f2732c90a7382e893`.
+The link plan hash is
+`02ef3078f4bc5c4d0060a679f0772783e1b87cbdcbc73a230338eb5697ac0f37`.
+Use this revision to reproduce the receipt. Later documentation edits have
+their own revision. The candidate binds the original export and both
+history inputs. This is a review candidate with pending decisions.
+
+- The original and M7 views each had 2,950 records across 22 collections.
+  The file comparison against the December 24 export at 16:40:42 UTC found
+  no differences. This observation does not verify a live target.
+- MongoDB 7.0.26 ran on loopback with Prisma 6.17.1 and technical access
+  aliases. Each of the 76 unapproved bundles failed the approval gate.
+  Separate local fixtures exercised all 464 link and 1,475 content changes
+  in both directions. Repeats, injected failures, stale inputs, wrong
+  backups and recovery of a missing completion record were checked.
+- The applied export matched the expected journal. The 2,679 resolved joins
+  and 40 held occurrences matched the reviewed identities. All 32 visibility
+  queries across four phases matched, including two restricted cards.
+  Logical rollback restored all application data and matched native
+  collection and index hashes. An independent cold copy of this local
+  instance restored the same baseline. The measured 2.793 seconds covers
+  local copy, election and verification only. The original source was a
+  Prisma JSON export, so this cannot establish production restore time
+  or fidelity of unexported BSON.
+- On 54 warriors the historical selection and the qualified selection
+  each covered 11,448 ordered cases. With the same `duel-23` engine, the
+  qualified profiles matched M6. Compared with original data, 31 end
+  states changed, including eight winners. Five cards gained usable
+  maneuvers and none lost one. The historical selection separately changed
+  132 end states including 24 winners. Keep these cohorts separate.
+  Designer replayed three 128-pair files from `duel-20` through `duel-22`.
+- Both local apps used the same compiled runtime from `bbd7ed56`.
+  Runtime sources, schema and dependencies were unchanged. All 48 browser
+  checks passed across two data versions and viewport widths 320 and 1280.
+  They covered public and restricted access, owner lists, card details,
+  action metadata, combat and replay. The browser intercepted simulation
+  saves in memory. Database persistence of a new saved run and physical
+  devices were outside the browser check.
+
+**Owner review remains open.** Use A for the original export and B for the
+applied local copy. Inspect Pięściarz, Mumia and Dualista, the five action
+corrections, the four dedicated rules and the 41 withdrawals from the
+generic simulator. Review the [deferred scope](catalog-review.md#m7-migration-scope)
+separately. With default selections, three fights and replay seeds 0 and 1,
+Dualista against Wężolud kept identical event logs. Pięściarz against Mumia
+changed when B used Raptowna Napaść II. At seed 0 the first attack by Mumia
+dealt 27 instead of 24. Record owner observations and any exceptions against
+this specific package. Operational approval for M8 remains separate.
+
 ## Local evidence
 
 See the [current review](catalog-review.md#m7-migration-scope), [M5 results](catalog-m5.md)

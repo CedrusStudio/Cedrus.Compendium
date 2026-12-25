@@ -30,9 +30,10 @@ uściśla 30 opisów i wprowadza wspólną regułę dubletów na karcie i w `due
 
 - **[M7](docs/catalog-review.md#m7-migration-scope)** — pakiet zachowuje 40
   historycznych odsyłaczy na 24 kartach i pomija 19 odłożonych korekt.
-  Oddzielnie sprawdzić zastosowanie, cofnięcie i odtworzenie na izolowanej
-  kopii oraz karty, pojedynki i dostęp. Odbiór właścicielski tej wersji
-  pozostaje otwarty.
+  [Próba techniczna](docs/catalog-migration.md#m7-recovery-and-owner-review)
+  objęła 1 939 zmian, ich cofnięcie, odtworzenie odrębnej kopii, karty,
+  uprawnienia, pojedynki i powtórki. Pozostaje odbiór właścicielski
+  konkretnego pakietu oraz przegląd treści i zastosowania.
 - **M8** — [operacja na danych](docs/catalog-migration.md) po osobnej zgodzie
   właściciela na konkretny pakiet i termin, potwierdzeniu bazy, zabezpieczeniu
   kopii i wstrzymaniu zapisów. Zmiana kodu sama nie uruchamia migracji.

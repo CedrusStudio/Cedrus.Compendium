@@ -87,7 +87,7 @@ belong to other cards. No additional abilities are inferred from names.
 
 Use the original export as the only base. Earlier packages and their deltas
 are historical evidence. Appending them would restore excluded operations.
-Use the [migration procedure](catalog-migration.md) and check the
+See the [local rehearsal and owner checklist](catalog-migration.md#m7-recovery-and-owner-review) and the
 [remaining decisions](../ROADMAP.md#wojownicy-i-combat-lab).
 
 ## Rehearse from the verified exports
