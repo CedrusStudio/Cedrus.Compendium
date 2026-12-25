@@ -1,6 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { createHash } from "node:crypto";
-import { lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -19,12 +18,11 @@ import { reviewM6Wording } from "./reviewM6Wording";
 import { planMembership } from "../catalog-local/membership";
 import { linkPlan } from "../catalog-local/links";
 import { scopeCandidate } from "./m7Scope";
+import { digest, readBytes, readJson, readMigration, sha256 } from "./readMigration";
 import { triageRemaining } from "./triage";
 
-const digest = z.string().regex(/^[a-f0-9]{64}$/u);
 const revision = z.string().regex(/^[a-f0-9]{40}$/u);
 const model = z.string().regex(/^[A-Z][A-Za-z0-9]*$/u);
-const filename = z.string().regex(/^\d{3}-(Maneuver|Stance|State|Perk)\.json$/u);
 const hashes = z.record(z.string(), digest);
 const source = z.object({ exportCreatedAt: z.iso.datetime(), sourceRevision: revision });
 const reviewedReceipt = z.object({
@@ -35,12 +33,6 @@ const catalogReceipt = z.object({
   source, engineRevision: revision, original: hashes, rehearsal: hashes,
   rollbackChecked: z.literal(true), databaseWrites: z.literal(0),
 });
-const migrationSchema = z.object({
-  direction: z.literal("apply"), approval: z.literal("pending"),
-  planHash: digest, before: digest, after: digest, changes: z.int().positive(),
-  contentOrder: z.array(z.object({ name: filename, hash: digest, rows: z.int().positive() })),
-  rollbackOrder: z.array(filename),
-});
 const journalSchema = z.array(z.object({
   model, id: z.ulid(), before: z.record(z.string(), z.json()), after: z.record(z.string(), z.json()),
 }));
@@ -48,21 +40,7 @@ const decisionsSchema = z.array(z.object({
   id: z.ulid(), name: z.string().min(1), grade: z.int(), category: z.string(), sourceHash: digest, expectedHash: digest,
 }));
 const repo = fileURLToPath(new URL("../../", import.meta.url));
-const sha256 = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
 const equal = (first: unknown, second: unknown) => canonicalJson(first) === canonicalJson(second);
-
-function readBytes(file: string)
-{
-  if (!lstatSync(file).isFile()) throw new Error("Review inputs must be regular files.");
-  return readFileSync(file);
-}
-
-function readJson(file: string, expected?: string): unknown
-{
-  const bytes = readBytes(file);
-  if (expected !== undefined && sha256(bytes) !== expected) throw new Error("Review evidence hash differs.");
-  return JSON.parse(bytes.toString("utf8"));
-}
 
 function save(file: string, bytes: Buffer)
 {
@@ -96,19 +74,6 @@ function codeIdentity()
   };
 }
 
-function readBatches(path: string, order: z.infer<typeof migrationSchema>["contentOrder"]): NamedBatch[]
-{
-  const names = order.map(item => item.name);
-  if (new Set(names).size !== names.length || !equal(readdirSync(path).sort(), [...names].sort()))
-    throw new Error("Guarded content file set differs from the verified order.");
-  return order.map(item => {
-    const batch = dataChangeSetSchema.parse(readJson(join(path, item.name)));
-    if (contentHash(batch) !== item.hash || batch.rows.length !== item.rows)
-      throw new Error("Guarded batch hash or row count differs.");
-    return { ...item, batch };
-  });
-}
-
 function writeBatches(path: string, batches: readonly NamedBatch[])
 {
   mkdirSync(path, { mode: 0o700 });
@@ -140,10 +105,7 @@ function readQualification(input: string, qualified: string)
   for (const commit of [receipt.source.sourceRevision, receipt.engineRevision])
     git("--no-lazy-fetch", "cat-file", "-e", commit + "^{commit}");
 
-  const migration = migrationSchema.parse(readJson(join(qualified, "migration.json"), qualification.evidence.migration));
-  if (!equal(migration.rollbackOrder, migration.contentOrder.map(item => item.name).reverse()))
-    throw new Error("Existing migration rollback order differs.");
-  const priorBatches = readBatches(join(catalog, "pending"), migration.contentOrder);
+  const { migration, batches: priorBatches } = readMigration(qualified, qualification.evidence.migration);
   const priorJournal = journalSchema.parse(readJson(join(catalog, "journal.json")));
   const { membership } = verifyEarlierPlan(original.data, local.data, priorJournal, priorBatches, migration, receipt.source);
   const { _manifest, ...collectionHashes } = original.hashes;

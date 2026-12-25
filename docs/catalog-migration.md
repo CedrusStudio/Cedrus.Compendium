@@ -99,8 +99,11 @@ node --import ./scripts/ts-alias-hooks.mjs scripts/catalog-review/preflight.ts -
 if ($LASTEXITCODE) { throw 'Stop and reconcile the exports before any operation.' }
 ```
 
-The check binds the root and catalog receipts to the source files and
-compares every exported model by ID. Document order and object key order
+The check verifies the pinned migration plan and proposal journal, the
+reverse order, the exact set of pending files and each draft's hash and
+row count. Keep the original drafts in place. Store reviewed copies
+separately. The check binds both receipts to the source files and compares
+every exported model by ID. Document order and object key order
 are immaterial. Array order matters. Record the observed export hash and
 counts privately. The comparison rejects older, equal-time or future
 exports and reports changed counts without record data. A later timestamp
