@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Maneuver } from '../src/domain/characters/combat/Maneuver';
 import { characterId, characterName, fixtureCharacter, mockApplication, opponentId } from './fixtures';
+import { runScriptedDuel } from './scriptedDuel';
 import { expectPageFits } from './layout';
 
 const maneuver: Maneuver = {
@@ -110,11 +111,7 @@ test('W9 carries Przebijające Uderzenie from a character into the worker, saved
   await expect(page.getByText(maneuver.name, { exact: true }).first()).toBeVisible();
   await expect(page.getByText('brak efektów (nie zostanie użyty)', { exact: false })).toHaveCount(0);
 
-  await page.getByRole('combobox', { name: 'Strategia A', exact: true }).click();
-  await page.getByRole('option', { name: 'Skryptowana (sekwencja manewrów)', exact: true }).click();
-  await page.getByPlaceholder('Manewry po przecinku…').fill(maneuver.name);
-  await page.getByRole('spinbutton', { name: 'Liczba walk', exact: true }).fill('1');
-  await page.getByRole('button', { name: 'Uruchom symulację', exact: true }).click();
+  await runScriptedDuel(page, maneuver.name);
   await expect(page.getByText('Wyniki (1 walk)', { exact: true })).toBeVisible({ timeout: 30_000 });
   await expectPiercingReplay(page);
 

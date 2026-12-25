@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { characterId, characterName, fixtureCharacter, mockApplication, opponentId } from './fixtures';
+import { runScriptedDuel } from './scriptedDuel';
 import { expectPageFits } from './layout';
 import { w12WarriorManeuverReviews } from '../src/domain/combat-lab/engine/warriorManeuvers';
 
@@ -54,11 +55,7 @@ test('W13 carries an explicit stance and state and a forced Riposta into the wor
   await page.getByRole('button', { name: /^Postawa Wojmistrza/ }).last().click();
   await page.getByLabel('Wariant Postawy Wojmistrza na wejście').selectOption('attack');
   await page.getByRole('button', { name: /^Ostrość Umysłu/ }).last().click();
-  await page.getByRole('combobox', { name: 'Strategia A', exact: true }).click();
-  await page.getByRole('option', { name: 'Skryptowana (sekwencja manewrów)', exact: true }).click();
-  await page.getByPlaceholder('Manewry po przecinku…').fill('Finta');
-  await page.getByRole('spinbutton', { name: 'Liczba walk', exact: true }).fill('1');
-  await page.getByRole('button', { name: 'Uruchom symulację', exact: true }).click();
+  await runScriptedDuel(page, 'Finta');
   await expect(page.getByText('Wyniki (1 walk)', { exact: true })).toBeVisible({ timeout: 30_000 });
   const events = page.getByRole('listitem');
   const strike = events.filter({ hasText: `${opponentName} atakuje ${characterName}` }).first();

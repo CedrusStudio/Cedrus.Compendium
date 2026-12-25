@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Maneuver } from '../src/domain/characters/combat/Maneuver';
 import { characterId, characterName, fixtureCharacter, mockApplication, opponentId } from './fixtures';
+import { runScriptedDuel } from './scriptedDuel';
 import { expectPageFits } from './layout';
 import { w12WarriorManeuverReviews } from '../src/domain/combat-lab/engine/warriorManeuvers';
 
@@ -87,11 +88,7 @@ test('W12 shows the two contests, single hit and saved replay in Combat Lab', as
   for (const m of maneuvers) await expect(page.getByText(m.name, { exact: true }).first()).toBeVisible();
   await expect(page.getByText('brak efektów (nie zostanie użyty)', { exact: false })).toHaveCount(0);
 
-  await page.getByRole('combobox', { name: 'Strategia A', exact: true }).click();
-  await page.getByRole('option', { name: 'Skryptowana (sekwencja manewrów)', exact: true }).click();
-  await page.getByPlaceholder('Manewry po przecinku…').fill(maneuvers.map(m => m.name).join(', '));
-  await page.getByRole('spinbutton', { name: 'Liczba walk', exact: true }).fill('1');
-  await page.getByRole('button', { name: 'Uruchom symulację', exact: true }).click();
+  await runScriptedDuel(page, maneuvers.map(m => m.name).join(', '));
   await expect(page.getByText('Wyniki (1 walk)', { exact: true })).toBeVisible({ timeout: 30_000 });
   await checkReplay(page);
 

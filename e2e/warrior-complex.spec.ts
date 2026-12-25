@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { characterId, characterName, fixtureCharacter, mockApplication, opponentId } from './fixtures';
+import { runScriptedDuel } from './scriptedDuel';
 import { expectPageFits } from './layout';
 
 test('W5 complex rules stay visible from preview through the saved duel report', async ({ page }, testInfo) => {
@@ -109,11 +110,7 @@ test('Grasping Claws follow the confirmed melee profile from selection to replay
   await expect(claws).toBeChecked();
   await expectPageFits(page);
 
-  await page.getByRole('combobox', { name: 'Strategia A', exact: true }).click();
-  await page.getByRole('option', { name: 'Skryptowana (sekwencja manewrów)', exact: true }).click();
-  await page.getByPlaceholder('Manewry po przecinku…').fill(clawManeuver.name);
-  await page.getByRole('spinbutton', { name: 'Liczba walk', exact: true }).fill('1');
-  await page.getByRole('button', { name: 'Uruchom symulację', exact: true }).click();
+  await runScriptedDuel(page, clawManeuver.name);
   await expect(page.getByText('Wyniki (1 walk)', { exact: true })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText(/Chwytne Szpony · kości własne 3, przeciwnika 3 → \+6 obr\. do ciosu/).first()).toBeVisible();
   const savedRun = page.waitForRequest(request =>

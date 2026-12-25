@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { characterId, characterName, fixtureCharacter, mockApplication, opponentId } from './fixtures';
+import { runScriptedDuel } from './scriptedDuel';
 import { expectPageFits } from './layout';
 import { restoredRanks } from '../src/domain/combat-lab/engine/restoredManeuvers';
 
@@ -38,11 +39,7 @@ test('M1 shares essence with spells and shows the cost of the declared defense',
   await expect(warning).toBeVisible();
   await essence.fill('13');
   await expect(warning).toHaveCount(0);
-  await page.getByRole('combobox', { name: 'Strategia A', exact: true }).click();
-  await page.getByRole('option', { name: 'Skryptowana (sekwencja manewrów)', exact: true }).click();
-  await page.getByPlaceholder('Manewry po przecinku…').fill(maneuver.name);
-  await page.getByRole('spinbutton', { name: 'Liczba walk', exact: true }).fill('1');
-  await page.getByRole('button', { name: 'Uruchom symulację', exact: true }).click();
+  await runScriptedDuel(page, maneuver.name);
   await expect(page.getByText('Wyniki (1 walk)', { exact: true })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole('listitem').filter({ hasText: 'koszt 10 es., pozostało 3 es.' })).toHaveCount(1);
   await expectPageFits(page);
