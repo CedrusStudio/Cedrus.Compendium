@@ -163,7 +163,9 @@ export function CombatRoundControls({ children, passives }: { children?: ReactNo
           <Button type="button" size="sm" className="flex-1" variant="outline" onClick={combat.endTurn} disabled={combat.turnEnded}>
             Zakończ turę
           </Button>
-          <Button type="button" size="sm" className="flex-1" onClick={combat.next}>Następna runda<ChevronRight aria-hidden /></Button>
+          <Button type="button" size="sm" className="flex-1" onClick={combat.next}>
+            Następna runda<ChevronRight className="hidden @min-[22rem]:block" aria-hidden />
+          </Button>
         </div>
         <div className="flex items-center gap-0.5">
           {combat.round > 1 && <PreviousRounds entries={combat.entries} />}

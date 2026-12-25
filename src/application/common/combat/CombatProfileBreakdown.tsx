@@ -28,8 +28,6 @@ function signed(value: number): string
 
 type Presentation = "details" | "popover";
 
-const profileNote = "Zapisany profil zawiera już premie wpisane w jego wartościach.";
-
 function Breakdown({ title, presentation, children }: { title: string; presentation?: Presentation; children: ReactNode })
 {
   if (presentation === "popover")
@@ -44,7 +42,6 @@ function Breakdown({ title, presentation, children }: { title: string; presentat
         <PopoverContent align="end" sideOffset={6} className="w-88 rounded-xl p-0 shadow-lg" aria-label={title}>
           <div className="space-y-1 border-b bg-muted/60 px-4 py-3">
             <h3 className="text-sm font-semibold">{title}</h3>
-            <p className="text-xs text-muted-foreground">{profileNote}</p>
           </div>
           <div className="space-y-3 break-words px-4 py-3 text-sm">{children}</div>
         </PopoverContent>
