@@ -16,14 +16,21 @@ test('W4 round budget, defense, stun and determination stay local to the fight',
   await page.goto(`/characters/${characterId}`);
   await page.getByRole('tab', { name: /^walka$/i }).click();
   const button = (name: string) => page.getByRole('button', { name, exact: true });
-  const attack = button('Zapisz atak');
+  const attack = button('Zapisz w rundzie');
+  const offense = page.locator('[data-slot="card"]').filter({ has: attack });
+  const roll = offense.getByRole('button', { name: /^(Rzut|Rzuć|Roll)$/i });
   const full = page.getByRole('button', { name: /^(Use|Użyj) Manewr 1$/ });
   const react = page.getByRole('button', { name: /^(Use|Użyj) Manewr 2$/ });
   await full.click();
   await expect(attack).toBeDisabled();
   await expect(react).toBeDisabled();
   await button('Cofnij').click();
+  await roll.click();
+  await expect(attack).toBeEnabled();
+  await expect(full).toBeEnabled();
   await attack.click();
+  await expect(attack).toBeDisabled();
+  await roll.click();
   await expect(full).toBeDisabled();
   await button('Zakończ turę').click();
   await react.click();
@@ -44,10 +51,37 @@ test('W4 round budget, defense, stun and determination stay local to the fight',
   await expect(stagger).not.toBeChecked();
   await button('Następna runda').click();
   await expect(react).toBeEnabled();
-  const hit = async (value: number, dealt: number) => {
-    await page.getByRole('spinbutton', { name: 'Obrażenia przed redukcją' }).fill(String(value));
-    await button('Rozlicz trafienie').click();
-    await expect(page.getByText('Obrażenia po redukcji: ' + dealt, { exact: true })).toBeVisible();
+  const defenseInfo = button('Rozbicie obrony');
+  if ((page.viewportSize()?.width ?? 0) >= 1024) {
+    const cards = page.locator('[data-slot="card"]');
+    const [health, barrier, defense] = await Promise.all([
+      cards.filter({ has: page.getByText(/^zdrowie$/i) }).boundingBox(),
+      cards.filter({ has: page.getByText(/^bariera$/i) }).boundingBox(),
+      cards.filter({ has: defenseInfo }).boundingBox(),
+    ]);
+    if (!health || !barrier || !defense) throw new Error('Expected three visible vital cards');
+    expect(Math.abs(health.y - defense.y)).toBeLessThan(1);
+    expect(Math.abs(barrier.y + barrier.height - defense.y - defense.height)).toBeLessThan(1);
+    expect(Math.abs(health.height - barrier.height)).toBeLessThan(1);
+  }
+  await defenseInfo.click();
+  await expect(page.getByRole('dialog', { name: 'Rozbicie obrony' })).toBeVisible();
+  await expectPageFits(page);
+  await page.keyboard.press('Escape');
+  await expect(defenseInfo).toBeFocused();
+  const openHit = button('Otwórz rozliczenie trafienia');
+  const hitSheet = page.getByRole('dialog', { name: 'Rozliczenie trafienia' });
+  const hit = async (value: number, dealt: number, damageType?: string) => {
+    await openHit.click();
+    await expect(hitSheet).toBeVisible();
+    if (damageType) await hitSheet.getByLabel('Rodzaj obrażeń').selectOption(damageType);
+    await hitSheet.getByRole('spinbutton', { name: 'Obrażenia przed redukcją' }).fill(String(value));
+    await hitSheet.getByRole('button', { name: 'Rozlicz trafienie' }).click();
+    await expect(hitSheet.getByText('Obrażenia po redukcji: ' + dealt, { exact: true })).toBeVisible();
+    await expectPageFits(page);
+    await page.keyboard.press('Escape');
+    await expect(hitSheet).toBeHidden();
+    await expect(openHit).toBeFocused();
   };
   await hit(10, 0);
   await attack.click();
@@ -56,9 +90,15 @@ test('W4 round budget, defense, stun and determination stay local to the fight',
   await page.getByRole('tab', { name: /^walka$/i }).click();
   await expect(attack).toBeDisabled();
   await expect(page.getByText('Runda 3', { exact: true })).toBeVisible();
+  await button('Historia rund').click();
+  const previous = page.getByRole('dialog', { name: 'Historia rund' });
+  await expect(previous.getByRole('heading', { name: 'Runda 1' })).toBeVisible();
+  await expect(previous.getByRole('heading', { name: 'Runda 2' })).toBeVisible();
+  await expectPageFits(page);
+  await page.keyboard.press('Escape');
+  await expect(previous).toBeHidden();
   await hit(21, 19);
-  await page.getByLabel('Rodzaj obrażeń').selectOption('śmiertelne');
-  await hit(36, 36);
+  await hit(36, 36, 'śmiertelne');
   await expect(page.getByText('Pozostałe tury walki: 2')).toBeVisible();
   await expect(attack).toBeDisabled();
   await button('Następna runda').click();

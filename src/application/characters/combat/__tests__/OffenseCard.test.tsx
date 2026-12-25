@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import type { Offense, WeaponOffense } from '@/domain/characters/combat/Offense';
@@ -40,13 +40,17 @@ vi.mock('@/application/characters/combat/offense/OffenseHeader', () => ({
     disableInfo?: boolean;
     handleRoll: () => void;
     totalResult: () => number;
+    rollAction?: React.ReactNode;
   }) => {
     offenseHeaderSpy(props);
 
     return (
       <div>
-        <button type='button' onClick={props.handleRoll}>Roll damage</button>
-        <output>{props.totalResult()}</output>
+        <div role='group' aria-label='Damage roll'>
+          <button type='button' onClick={props.handleRoll}>Roll damage</button>
+          <output>{props.totalResult()}</output>
+          {props.rollAction}
+        </div>
         {
           props.offenses.length > 1 && (
             <div data-testid='offense-select'>
@@ -88,6 +92,10 @@ vi.mock('@/application/characters/combat/offense/DamageBonusSubcard', () => ({
 }));
 
 import OffenseCard from '@/application/characters/combat/offense/OffenseCard';
+import { CombatRoundControls, CombatRoundProvider } from '@/application/characters/combat/CombatRound';
+
+const breakdownButton = () => screen.getByRole('button', { name: 'Rozbicie obrażeń' });
+const focusButton = () => screen.getByRole('button', { name: /Dolicz Skupienie na Broni/ });
 
 function createOffense(overrides: Partial<Offense> = {}): Offense
 {
@@ -130,7 +138,7 @@ describe('OffenseCard', () => {
     expect(screen.getByText('Precise melee attack.')).toBeInTheDocument();
     const toggleButton = screen.getByRole('button', { name: 'Hide description' });
 
-    expect(toggleButton).toHaveClass('absolute', 'right-0');
+    expect(toggleButton).toHaveAttribute('aria-expanded', 'true');
     expect(screen.queryByText('Hide description')).not.toBeInTheDocument();
     expect(offenseHeaderSpy.mock.calls[0][0]).toEqual(expect.objectContaining({ disableInfo: true }));
   });
@@ -143,7 +151,7 @@ describe('OffenseCard', () => {
     await user.click(screen.getByRole('button', { name: 'Hide description' }));
 
     expect(screen.queryByText('Precise melee attack.')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Show description' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Show description' })).toHaveAttribute('aria-expanded', 'false');
 
     await user.click(screen.getByRole('button', { name: 'Show description' }));
 
@@ -180,18 +188,22 @@ describe('OffenseCard', () => {
     render(<OffenseCard offenses={[first, second]} weaponFocus={3} />);
 
     const latest = () => offenseHeaderSpy.mock.lastCall?.[0];
-    const toggle = () => screen.getByRole('checkbox', { name: /Dolicz Skupienie na Broni/ });
     const selectedBonus = () => latest().preset.pools[0].bonus;
 
-    expect(toggle()).not.toBeChecked();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Dolicz Skupienie na Broni/ })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Rozpiska Skupienia na Broni')).not.toBeInTheDocument();
     expect(selectedBonus()).toBe(2);
-    expect(screen.getByText('Domyślnie uwzględnione Skupienie na Broni +3 na kość × 1 = +3')).toBeInTheDocument();
 
-    await user.click(toggle());
-    expect(toggle()).toBeChecked();
+    await user.click(breakdownButton());
+    expect(screen.getByRole('dialog', { name: 'Rozbicie obrażeń' })).toBeVisible();
+    expect(focusButton()).toHaveAttribute('aria-pressed', 'false');
+    await user.click(focusButton());
+    expect(focusButton()).toHaveAttribute('aria-pressed', 'true');
     expect(selectedBonus()).toBe(5);
     expect(first.leadingWeapon.bonus).toBe(2);
-    expect(screen.getByText('Doliczone Skupienie na Broni +3 na kość × 1 = +3')).toBeInTheDocument();
+    expect(screen.getByText(/Profil do rzutu: 1k8\+5/)).toBeVisible();
+    await user.keyboard('{Escape}');
 
     const random = vi.spyOn(Math, 'random').mockReturnValue(0);
     try
@@ -204,17 +216,47 @@ describe('OffenseCard', () => {
       random.mockRestore();
     }
 
-    await user.click(toggle());
+    await user.click(breakdownButton());
+    await user.click(focusButton());
     expect(selectedBonus()).toBe(2);
-    await user.click(toggle());
+    expect(screen.getByRole('status')).toHaveTextContent(/^0$/);
+    await user.click(focusButton());
     expect(selectedBonus()).toBe(5);
+    await user.keyboard('{Escape}');
 
     await user.click(screen.getByRole('button', { name: 'Bow Shot' }));
-    expect(toggle()).not.toBeChecked();
     expect(selectedBonus()).toBe(2);
     await user.click(screen.getByRole('button', { name: 'Sword Strike' }));
-    expect(toggle()).not.toBeChecked();
     expect(selectedBonus()).toBe(2);
+    await user.click(breakdownButton());
+    expect(focusButton()).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('lets rolls and round records be used independently and records a single action', async () => {
+    const user = userEvent.setup();
+    render(
+      <CombatRoundProvider>
+        <CombatRoundControls />
+        <OffenseCard offenses={[createOffense()]} />
+      </CombatRoundProvider>,
+    );
+
+    const roll = within(screen.getByRole('group', { name: 'Damage roll' }));
+    const attack = roll.getByRole('button', { name: 'Zapisz w rundzie' });
+    const history = within(screen.getByRole('region', { name: 'Historia akcji' }));
+    await user.click(roll.getByRole('button', { name: 'Roll damage' }));
+    expect(attack).toBeEnabled();
+    expect(history.queryByText('Sword Strike · Standardowa')).not.toBeInTheDocument();
+
+    await user.dblClick(attack);
+    expect(history.getAllByText('Sword Strike · Standardowa')).toHaveLength(1);
+    expect(attack).toBeDisabled();
+    await user.click(roll.getByRole('button', { name: 'Roll damage' }));
+    expect(history.getAllByText('Sword Strike · Standardowa')).toHaveLength(1);
+
+    await user.click(history.getByRole('button', { name: 'Cofnij' }));
+    expect(attack).toBeEnabled();
+    expect(history.queryByText('Sword Strike · Standardowa')).not.toBeInTheDocument();
   });
 
   it('previews Cios za ciosem and resets the explicit melee choice when changing profiles', async () => {
@@ -273,16 +315,17 @@ describe('OffenseCard', () => {
     const first = createOffense();
     const duplicate = createOffense({ name: 'Bow Shot' });
     const { rerender } = render(<OffenseCard offenses={[first]} weaponFocus={3} />);
-    await user.click(screen.getByRole('checkbox', { name: /Dolicz Skupienie na Broni/ }));
+    await user.click(breakdownButton());
+    await user.click(focusButton());
     expect(offenseHeaderSpy.mock.lastCall?.[0].preset.pools[0].bonus).toBe(5);
 
     rerender(<OffenseCard offenses={[first, duplicate]} weaponFocus={3} />);
-    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
-    expect(screen.getByText(/Kilka profili ma ten sam identyfikator/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Dolicz Skupienie na Broni/ })).not.toBeInTheDocument();
+    expect(screen.getByText(/Doliczanie Skupienia wymaga unikalnego identyfikatora/)).toBeVisible();
     expect(offenseHeaderSpy.mock.lastCall?.[0].preset.pools[0].bonus).toBe(2);
 
     rerender(<OffenseCard offenses={[first]} weaponFocus={3} />);
-    expect(screen.getByRole('checkbox', { name: /Dolicz Skupienie na Broni/ })).not.toBeChecked();
+    expect(focusButton()).toHaveAttribute('aria-pressed', 'false');
     expect(offenseHeaderSpy.mock.lastCall?.[0].preset.pools[0].bonus).toBe(2);
   });
 
@@ -294,17 +337,16 @@ describe('OffenseCard', () => {
     });
     render(<OffenseCard offenses={[twoWeapons]} weaponFocus={3} />);
 
-    expect(screen.getByText(/Liczba kości 1 .* łączna premia na kość \+2/)).toBeInTheDocument();
-    expect(screen.getByText(/Liczba kości 2 .* łączna premia na kość -1/)).toBeInTheDocument();
+    const weaponPools = () => offenseHeaderSpy.mock.lastCall?.[0].preset.pools.slice(0, 2);
+    expect(weaponPools()).toMatchObject([{ amount: 1, bonus: 2 }, { amount: 2, bonus: -1 }]);
 
-    await user.click(screen.getByRole('checkbox', { name: /Dolicz Skupienie na Broni/ }));
-    expect(screen.getByText(/Liczba kości 1 .* łączna premia na kość \+5/)).toBeInTheDocument();
-    expect(screen.getByText(/Liczba kości 2 .* łączna premia na kość \+2/)).toBeInTheDocument();
-    expect(screen.getByText('Doliczone Skupienie na Broni +3 na kość × 2 = +6')).toBeInTheDocument();
+    await user.click(breakdownButton());
+    await user.click(focusButton());
+    expect(weaponPools()).toMatchObject([{ amount: 1, bonus: 5 }, { amount: 2, bonus: 2 }]);
+    await user.keyboard('{Escape}');
 
     await user.click(screen.getByRole('button', { name: 'Edit Secondary' }));
-    expect(screen.getByText(/Liczba kości 3 .* łączna premia na kość \+3/)).toBeInTheDocument();
-    expect(screen.getByText('Doliczone Skupienie na Broni +3 na kość × 3 = +9')).toBeInTheDocument();
+    expect(weaponPools()).toMatchObject([{ amount: 1, bonus: 5 }, { amount: 3, bonus: 3 }]);
   });
 
   it('retains a flat pool when no weapon dice are rolled', async () => {
@@ -313,7 +355,9 @@ describe('OffenseCard', () => {
     profile.leadingWeapon.amount = 0;
     profile.damageBonus = { amount: 0, grade: 4, bonus: 5, isPhantom: false };
     render(<OffenseCard offenses={[profile]} weaponFocus={2} />);
-    await user.click(screen.getByRole('checkbox', { name: /Dolicz Skupienie na Broni/ }));
+    await user.click(breakdownButton());
+    await user.click(focusButton());
+    await user.keyboard('{Escape}');
     expect(screen.getByRole('status')).toHaveTextContent(/^0$/);
     await user.click(screen.getByRole('button', { name: 'Roll damage' }));
     expect(screen.getByRole('status')).toHaveTextContent(/^5$/);
@@ -322,27 +366,29 @@ describe('OffenseCard', () => {
   it('keeps the explicit increment separate from an edited weapon bonus and preserves die count', async () => {
     const user = userEvent.setup();
     render(<OffenseCard offenses={[createOffense()]} weaponFocus={2} />);
-    const toggle = screen.getByRole('checkbox', { name: /Dolicz Skupienie na Broni/ });
     const latestPool = () => offenseHeaderSpy.mock.lastCall?.[0].preset.pools[0];
 
-    await user.click(toggle);
+    await user.click(breakdownButton());
+    await user.click(focusButton());
+    await user.keyboard('{Escape}');
     await user.click(screen.getByRole('button', { name: 'Edit Leading' }));
     await user.click(screen.getByRole('button', { name: 'Zero Leading bonus' }));
-    expect(latestPool().bonus).toBe(2);
-    expect(screen.getByText('Doliczone Skupienie na Broni +2 na kość × 2 = +4')).toBeInTheDocument();
+    expect(latestPool()).toMatchObject({ amount: 2, bonus: 2 });
 
     const random = vi.spyOn(Math, 'random').mockReturnValue(0);
     try
     {
       await user.click(screen.getByRole('button', { name: 'Roll damage' }));
       expect(screen.getByRole('status')).toHaveTextContent('7');
-      await user.click(toggle);
+      await user.click(breakdownButton());
+      await user.click(focusButton());
+      await user.keyboard('{Escape}');
       expect(latestPool().bonus).toBe(0);
       await user.click(screen.getByRole('button', { name: 'Roll damage' }));
       expect(screen.getByRole('status')).toHaveTextContent('3');
-      await user.click(toggle);
-      expect(latestPool().bonus).toBe(2);
-      expect(screen.getByText('Doliczone Skupienie na Broni +2 na kość × 2 = +4')).toBeInTheDocument();
+      await user.click(breakdownButton());
+      await user.click(focusButton());
+      expect(latestPool()).toMatchObject({ amount: 2, bonus: 2 });
     }
     finally
     {

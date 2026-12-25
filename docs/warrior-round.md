@@ -23,11 +23,17 @@ Older summaries remain readable. Start a new selection for current rules.
    or withdrawing a linked profile saves that profile's activation on the character.
    Switching a selection suppresses bonuses linked to the previous selection
    in the combat view.
-2. Roll as needed. *Zapisz atak* commits a weapon attack. Record a power
-   attack, maneuver or spell through its own control. The history shows each
-   component and its slot. *Cofnij* removes the latest action in the current
+2. The round bar follows the stance and state selectors. Set *Oszołomienie*
+   or *Ogłuszenie* there and open *Pasywy* for perks on this character.
+   A listed conditional perk does not imply that it triggered. Roll as needed.
+   *Zapisz w rundzie* beside the dice records the attack once. Rolling alone
+   leaves the action available. Record a power
+   attack, maneuver or spell through its own control. The bar shows the current round.
+   *Historia rund* lists earlier rounds with their actions and slots. *Cofnij* removes the latest action in the current
    phase. It does not undo a hit or roll back a completed turn.
-3. Before each separate hit, resolve the defender's response. Enter the damage
+3. Before each separate hit, resolve the defender's response. Open the hit
+   panel at *Defensywa*. Information buttons at *Defensywa* and *Ofensywa*
+   show the corresponding breakdowns. Enter the damage
    before reduction, including critical damage. To reduce a critical, identify
    its contribution in the expandable section. Select the damage type and
    press *Rozlicz trafienie* once. The result updates the remaining layers,

@@ -1,8 +1,10 @@
 "use client";
 
 import { createContext, useContext, useState, type ReactNode } from "react";
+import { ChevronRight, History, RotateCcw, Undo2 } from "lucide-react";
 import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/ui/sheet";
 import { actionCostLabel, canUseCombatAction, type CombatAction } from "@/domain/characters/combat/CombatActions";
 
 type RecordedAction = CombatAction &
@@ -94,32 +96,86 @@ export function useCombatRound()
   return { ...(shared ?? local), shared: shared !== null };
 }
 
-export function CombatRoundControls()
+function RoundEntries({ entries }: { entries: Entry[] })
 {
-  const combat = useCombatRound();
+  return (
+    <ol className="flex flex-wrap gap-1">
+      {entries.map((entry, index) => (
+        <li key={index} className="min-w-0 max-w-full [overflow-wrap:anywhere]">
+          <Badge className="max-w-full whitespace-normal break-words" variant={typeof entry === "string" ? "secondary" : "outline"}>
+            {typeof entry === "string" ? "Koniec tury" : (
+              <span>{entry.label}{entry.essenceCost !== undefined && ` (${entry.essenceCost} es.)`} · {actionCostLabel(entry)}</span>
+            )}
+          </Badge>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function PreviousRounds({ entries }: { entries: Entry[] })
+{
+  const rounds: Entry[][] = [];
+  let start = 0;
+  entries.forEach((entry, index) => {
+    if (entry !== "end") return;
+    rounds.push(entries.slice(start, index));
+    start = index + 1;
+  });
 
   return (
-    <section aria-label="Historia akcji" className="flex flex-col gap-2 rounded-md border p-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="font-semibold">Runda {combat.round}</span>
-        <Button type="button" onClick={combat.endTurn} disabled={combat.turnEnded}>Zakończ turę</Button>
-        <Button type="button" onClick={combat.next}>Następna runda</Button>
-        <Button type="button" variant="outline" onClick={combat.undo} disabled={!combat.canUndo}>Cofnij</Button>
-        <Button type="button" variant="outline" onClick={combat.reset}>Reset walki</Button>
-      </div>
-      {combat.entries.length > 0 && (
-        <ol className="flex flex-wrap gap-1">
-          {combat.entries.map((entry, index) => (
-            <li key={index}>
-              <Badge className="max-w-full whitespace-normal break-words" variant={typeof entry === "string" ? "secondary" : "outline"}>
-                {entry === "end" ? "Koniec rundy" : entry === "turnEnd" ? "Koniec tury" : (
-                  <span>{entry.label}{entry.essenceCost !== undefined && ` (${entry.essenceCost} es.)`} · {actionCostLabel(entry)}</span>
-                )}
-              </Badge>
-            </li>
+    <Sheet>
+      <SheetTrigger asChild>
+        <Button type="button" size="icon" className="size-8" variant="ghost" aria-label="Historia rund" title="Historia rund">
+          <History aria-hidden />
+        </Button>
+      </SheetTrigger>
+      <SheetContent>
+        <SheetHeader>
+          <SheetTitle>Historia rund</SheetTitle>
+          <SheetDescription>Akcje z zakończonych rund, od najnowszej.</SheetDescription>
+        </SheetHeader>
+        <div className="space-y-4 px-4 pb-6">
+          {rounds.reverse().map((round, index) => (
+            <section key={rounds.length - index}>
+              <h3 className="mb-1 text-sm font-semibold">Runda {rounds.length - index}</h3>
+              <RoundEntries entries={round} />
+            </section>
           ))}
-        </ol>
-      )}
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+export function CombatRoundControls({ children, passives }: { children?: ReactNode; passives?: ReactNode })
+{
+  const combat = useCombatRound();
+  const current = combat.entries.slice(combat.entries.lastIndexOf("end") + 1);
+
+  return (
+    <section aria-label="Historia akcji" className="@container min-w-0 space-y-2 rounded-xl border bg-card px-2 py-2 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-1">
+        <span className="px-1 text-sm font-semibold whitespace-nowrap tabular-nums" aria-live="polite">Runda {combat.round}</span>
+        {children && <div className="order-3 w-full @min-[34rem]:order-none @min-[34rem]:w-auto">{children}</div>}
+        {passives}
+        <div className="order-4 flex w-full flex-wrap gap-1 @min-[48rem]:order-none @min-[48rem]:ml-auto @min-[48rem]:w-auto">
+          <Button type="button" size="sm" className="flex-1" variant="outline" onClick={combat.endTurn} disabled={combat.turnEnded}>
+            Zakończ turę
+          </Button>
+          <Button type="button" size="sm" className="flex-1" onClick={combat.next}>Następna runda<ChevronRight aria-hidden /></Button>
+        </div>
+        <div className="flex items-center gap-0.5">
+          {combat.round > 1 && <PreviousRounds entries={combat.entries} />}
+          <Button type="button" size="icon" className="size-8" variant="ghost" aria-label="Cofnij" title="Cofnij ostatnią akcję" onClick={combat.undo} disabled={!combat.canUndo}>
+            <Undo2 aria-hidden />
+          </Button>
+          <Button type="button" size="icon" className="size-8 text-muted-foreground" variant="ghost" aria-label="Reset walki" title="Reset walki" onClick={combat.reset}>
+            <RotateCcw aria-hidden />
+          </Button>
+        </div>
+      </div>
+      {current.length > 0 && <RoundEntries entries={current} />}
     </section>
   );
 }

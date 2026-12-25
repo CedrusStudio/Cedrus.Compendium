@@ -1,10 +1,11 @@
-import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import type { Defense } from '@/domain/characters/combat/Defense';
+import { RESISTANCE_SOURCE_LIMIT } from '@/domain/characters/combat/DefenseResolution';
 import { createDefaultBuffProfile } from '@/domain/characters/buffs/BuffProfile';
 import { applyDefenseBuff } from '@/domain/characters/buffs/applyBuffProfile';
+import DefenseCard from '@/application/characters/combat/DefenseCard';
 
 const selectOneOfSpy = vi.fn();
 
@@ -16,64 +17,6 @@ vi.mock('@/common/translations', () => ({
     hideDescription: 'Hide description',
     showDescription: 'Show description',
   },
-}));
-
-vi.mock('@/ui/card', () => ({
-  Card: ({ children, className }: React.HTMLAttributes<HTMLDivElement>) => <section className={className}>{children}</section>,
-  CardHeader: ({ children, className }: React.HTMLAttributes<HTMLDivElement>) => <div className={className}>{children}</div>,
-  CardContent: ({ children, className }: React.HTMLAttributes<HTMLDivElement>) => <div className={className}>{children}</div>,
-  CardTitle: ({ children, className }: React.HTMLAttributes<HTMLHeadingElement>) => <h2 className={className}>{children}</h2>,
-}));
-
-vi.mock('@/ui/button', () => ({
-  Button: ({ children, ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) => <button {...props}>{children}</button>,
-}));
-
-vi.mock('@/ui/label', () => ({
-  Label: ({ children, className }: React.LabelHTMLAttributes<HTMLLabelElement>) => <label className={className}>{children}</label>,
-}));
-
-vi.mock('@/ui/select', () => ({
-  Select: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  SelectContent: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-  SelectItem: ({ children, value }: { children: React.ReactNode; value: string }) => <div data-value={value}>{children}</div>,
-  SelectTrigger: ({ children, className }: React.ButtonHTMLAttributes<HTMLButtonElement>) => <button type='button' className={className}>{children}</button>,
-  SelectValue: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
-}));
-
-vi.mock('@/common/components/fields', () => {
-  const Field = ({ children }: { children: React.ReactNode }) => <div>{children}</div>;
-
-  Field.Label = function Label({ children, className }: React.HTMLAttributes<HTMLDivElement>) { return <div className={className}>{children}</div>; };
-  Field.Value = function Value() { return <div data-testid='field-value' />; };
-  Field.Info = function Info({ children, className }: React.HTMLAttributes<HTMLDivElement>) { return <div className={className}>{children}</div>; };
-
-  return { Field };
-});
-
-vi.mock('@/common/components/buttons/ChangeButtons', () => ({
-  __esModule: true,
-  default: () => <div data-testid='change-buttons' />,
-}));
-
-vi.mock('@/common/components/buttons/VerticalChangeButtons', () => ({
-  __esModule: true,
-  default: () => <div data-testid='vertical-change-buttons' />,
-}));
-
-vi.mock('@/common/components/buttons/ResetButton', () => ({
-  __esModule: true,
-  default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-}));
-
-vi.mock('@/common/components/fields/FieldWithTooltip', () => ({
-  __esModule: true,
-  default: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-}));
-
-vi.mock('@/application/characters/combat/DefenseReductionInfoContent', () => ({
-  __esModule: true,
-  default: () => <div data-testid='defense-reduction-info' />,
 }));
 
 vi.mock('@/common/components/selects/SelectOneOf', () => ({
@@ -95,21 +38,6 @@ vi.mock('@/common/components/selects/SelectOneOf', () => ({
     );
   },
 }));
-
-vi.mock('@/common/icons', () => ({
-  gainIcon: () => <span>gain-icon</span>,
-  immunityIcon: () => <span>immunity-icon</span>,
-  lossIcon: () => <span>loss-icon</span>,
-  reductionIcons: {
-    full: 'full',
-    block: 'block',
-    direct: 'direct',
-  },
-  resistanceIcon: () => <span>resistance-icon</span>,
-  showHideIcon: (isHidden: boolean) => <span>{isHidden ? 'show-icon' : 'hide-icon'}</span>,
-}));
-
-import DefenseCard from '@/application/characters/combat/DefenseCard';
 
 function createDefense(overrides: Partial<Defense> = {}): Defense
 {
@@ -134,6 +62,10 @@ describe('DefenseCard', () => {
     const onApplyDamage = vi.fn();
     const defenses = [createDefense({ resistance: 0, protection: 12, block: 0, parry: 0, dodge: 0, bonus: 0 })];
     const { rerender } = render(<DefenseCard defenses={defenses} round={1} onApplyDamage={onApplyDamage} />);
+    expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Źródła objęte limitem odporności/)).not.toBeInTheDocument();
+    const sheetTrigger = screen.getByRole('button', { name: 'Otwórz rozliczenie trafienia' });
+    await user.click(sheetTrigger);
     const damage = screen.getByRole('spinbutton', { name: 'Obrażenia przed redukcją' });
     const apply = screen.getByRole('button', { name: 'Rozlicz trafienie' });
 
@@ -148,6 +80,10 @@ describe('DefenseCard', () => {
     rerender(<DefenseCard defenses={defenses} round={2} onApplyDamage={onApplyDamage} />);
     await user.click(apply);
     expect(onApplyDamage).toHaveBeenLastCalledWith(9, false);
+
+    await user.keyboard('{Escape}');
+    expect(sheetTrigger).toHaveFocus();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('applies the critical bonus cap and status changes with the current round pool', async () => {
@@ -155,6 +91,7 @@ describe('DefenseCard', () => {
     const onApplyDamage = vi.fn();
     const defenses = [createDefense({ resistance: 0, protection: 0, block: 0, parry: 7, dodge: 0, bonus: 0 })];
     const { rerender } = render(<DefenseCard defenses={defenses} round={1} staggered onApplyDamage={onApplyDamage} />);
+    await user.click(screen.getByRole('button', { name: 'Otwórz rozliczenie trafienia' }));
     await user.click(screen.getByText('Redukcja obrażeń krytycznych'));
     for (const [label, amount] of [
       ['Obrażenia przed redukcją', '10'],
@@ -179,6 +116,35 @@ describe('DefenseCard', () => {
     expect(onApplyDamage).toHaveBeenLastCalledWith(6, false);
   });
 
+  it('applies manual corrections within the same resistance and reduction limits', async () => {
+    const user = userEvent.setup();
+    const onApplyDamage = vi.fn();
+    const defenses = [createDefense({ resistance: 1, protection: 0, block: 0, parry: 0, dodge: 0, bonus: 0 })];
+    render(<DefenseCard defenses={defenses} round={1} onApplyDamage={onApplyDamage} />);
+
+    await user.click(screen.getByRole('button', { name: 'Zwiększ Resistance' }));
+    await user.click(screen.getByRole('button', { name: 'Otwórz rozliczenie trafienia' }));
+    const raw = screen.getByRole('spinbutton', { name: 'Obrażenia przed redukcją' });
+    const bonus = screen.getByRole('spinbutton', { name: 'Premia ogólna do redukcji' });
+    await user.clear(raw);
+    await user.type(raw, '5');
+    await user.clear(bonus);
+    await user.type(bonus, '2');
+
+    const apply = screen.getByRole('button', { name: 'Rozlicz trafienie' });
+    await user.click(apply);
+    expect(onApplyDamage).toHaveBeenLastCalledWith(1, false);
+    for (let source = 1; source < RESISTANCE_SOURCE_LIMIT; source++)
+    {
+      await user.click(apply);
+      expect(onApplyDamage).toHaveBeenLastCalledWith(3, false);
+    }
+    await user.click(apply);
+    expect(onApplyDamage).toHaveBeenLastCalledWith(5, false);
+    await user.click(screen.getByRole('button', { name: 'Wyzeruj premię do redukcji' }));
+    expect(bonus).toHaveValue(0);
+  });
+
   it('shows the saved defense, its stance modifier and the actual incoming-hit spending', async () => {
     const user = userEvent.setup();
     const base = createDefense({ resistance: 2, parry: 3, protection: 0, block: 0, dodge: 0, bonus: 0 });
@@ -193,16 +159,27 @@ describe('DefenseCard', () => {
       round={1}
     />);
 
-    await user.click(screen.getByText('Rozbicie obrony'));
-    expect(screen.getByText(/Profil zapisany .*odporność 2.*parowanie 3/)).toBeVisible();
-    expect(screen.getByText(/Postawa Wojmistrza 1 · parowanie \+2 · premia ogólna \+1 · odporność \+1/)).toBeVisible();
+    const infoTrigger = screen.getByRole('button', { name: 'Rozbicie obrony' });
+    expect(screen.queryByText('Profil zapisany')).not.toBeInTheDocument();
+    infoTrigger.focus();
+    await user.keyboard('{Enter}');
+    const breakdown = within(screen.getByRole('dialog', { name: 'Rozbicie obrony' }));
+    expect(breakdown.getByText('Profil zapisany')).toBeVisible();
+    expect(breakdown.getByText(/odporność 2.*parowanie 3/)).toBeVisible();
+    expect(breakdown.getByText('Postawa Wojmistrza 1')).toBeVisible();
+    expect(breakdown.getByText(/parowanie \+2 · premia ogólna \+1 · odporność \+1/)).toBeVisible();
+    await user.keyboard('{Escape}');
+    expect(infoTrigger).toHaveFocus();
 
+    await user.click(screen.getByRole('button', { name: 'Otwórz rozliczenie trafienia' }));
     const raw = screen.getByRole('spinbutton', { name: 'Obrażenia przed redukcją' });
     await user.clear(raw);
     await user.type(raw, '12');
     await user.click(screen.getByRole('button', { name: 'Rozlicz trafienie' }));
     expect(screen.getByRole('status')).toHaveTextContent('Wejściowe 12 − redukcja krytyków 0 − odporność 3 − redukcja 6 (parowanie 5) = 3');
-    expect(screen.getByText(/dostępna redukcja 0/)).toBeVisible();
+    await user.keyboard('{Escape}');
+    await user.click(infoTrigger);
+    expect(within(screen.getByRole('dialog', { name: 'Rozbicie obrony' })).getByText('0', { exact: true })).toBeVisible();
   });
 
   it('renders nothing when there are no defenses', () => {
@@ -220,7 +197,7 @@ describe('DefenseCard', () => {
     const toggleButton = screen.getByRole('button', { name: 'Hide description' });
 
     expect(toggleButton).toBeInTheDocument();
-    expect(toggleButton).toHaveClass('absolute', 'right-0');
+    expect(toggleButton).toHaveAttribute('aria-expanded', 'true');
     expect(screen.queryByText('Hide description')).not.toBeInTheDocument();
   });
 

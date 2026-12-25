@@ -1,4 +1,7 @@
 import type { ReactNode } from "react";
+import { Info } from "lucide-react";
+import { Button } from "@/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/ui/popover";
 import { applyDefenseBuff, applyOffenseBuff } from "@/domain/characters/buffs/applyBuffProfile";
 import { calculateSelectedReduction, type Defense, type ReductionType } from "@/domain/characters/combat/Defense";
 import { toDamageOffenseString, toOffenseString, type Offense } from "@/domain/characters/combat/Offense";
@@ -23,8 +26,32 @@ function signed(value: number): string
   return value >= 0 ? `+${value}` : String(value);
 }
 
-function Breakdown({ title, children }: { title: string; children: ReactNode })
+type Presentation = "details" | "popover";
+
+const profileNote = "Zapisany profil zawiera już premie wpisane w jego wartościach.";
+
+function Breakdown({ title, presentation, children }: { title: string; presentation?: Presentation; children: ReactNode })
 {
+  if (presentation === "popover")
+  {
+    return (
+      <Popover>
+        <PopoverTrigger asChild>
+          <Button type="button" variant="ghost" size="icon" className="size-11 text-muted-foreground" aria-label={title} title={title}>
+            <Info className="size-4" aria-hidden="true" />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="end" sideOffset={6} className="w-88 rounded-xl p-0 shadow-lg" aria-label={title}>
+          <div className="space-y-1 border-b bg-muted/60 px-4 py-3">
+            <h3 className="text-sm font-semibold">{title}</h3>
+            <p className="text-xs text-muted-foreground">{profileNote}</p>
+          </div>
+          <div className="space-y-3 break-words px-4 py-3 text-sm">{children}</div>
+        </PopoverContent>
+      </Popover>
+    );
+  }
+
   return (
     <details className="w-full space-y-1 rounded-md border p-2 text-left text-xs">
       <summary className="cursor-pointer font-medium">{title}</summary>
@@ -34,11 +61,12 @@ function Breakdown({ title, children }: { title: string; children: ReactNode })
   );
 }
 
-export function OffenseProfileBreakdown({ base, preparation, sources, effective, children }: {
+export function OffenseProfileBreakdown({ base, preparation, sources, effective, presentation, children }: {
   base: Offense;
   preparation?: { offense: Offense; label: string };
   sources: readonly CombatProfileSource[];
   effective: Offense;
+  presentation?: Presentation;
   children?: ReactNode;
 })
 {
@@ -70,7 +98,7 @@ export function OffenseProfileBreakdown({ base, preparation, sources, effective,
   const result = formatCombatOffense(effective);
 
   return (
-    <Breakdown title="Rozbicie obrażeń">
+    <Breakdown title="Rozbicie obrażeń" presentation={presentation}>
       <p>Profil zapisany ({base.name}): {formatCombatOffense(base)}</p>
       {preparation && <p>{preparation.label} → {formatCombatOffense(preparation.offense)}</p>}
       {changes.map(({ label, lifetime, details }, index) => (
@@ -93,10 +121,14 @@ const layersByReduction: Record<ReductionType, readonly (typeof defenseLayers)[n
   direct: defenseLayers.slice(3),
 };
 
+function defenseLayerSummary(defense: Defense, type: ReductionType): string
+{
+  return layersByReduction[type].map(([key, label]) => `${label} ${defense[key]}`).join(" + ");
+}
+
 function defenseSummary(defense: Defense, type: ReductionType): string
 {
-  const layers = layersByReduction[type].map(([key, label]) => `${label} ${defense[key]}`).join(" + ");
-  return `odporność ${defense.resistance} · redukcja ${layers} = ${calculateSelectedReduction(defense, type)}`;
+  return `odporność ${defense.resistance} · redukcja ${defenseLayerSummary(defense, type)} = ${calculateSelectedReduction(defense, type)}`;
 }
 
 function defenseChanges(before: Defense, after: Defense): string
@@ -106,11 +138,13 @@ function defenseChanges(before: Defense, after: Defense): string
     before[key] !== after[key] ? [`${label} ${signed(after[key] - before[key])}`] : []).join(" · ");
 }
 
-export function DefenseProfileBreakdown({ base, sources, effective, type = "full", children }: {
+export function DefenseProfileBreakdown({ base, sources, effective, type = "full", presentation, bypassed, children }: {
   base: Defense;
   sources: readonly CombatProfileSource[];
   effective: Defense;
   type?: ReductionType;
+  presentation?: Presentation;
+  bypassed?: boolean;
   children?: ReactNode;
 })
 {
@@ -122,6 +156,48 @@ export function DefenseProfileBreakdown({ base, sources, effective, type = "full
     const details = defenseChanges(current, next);
     if (details) changes.push({ label, lifetime, details });
     current = next;
+  }
+
+  if (presentation === "popover")
+  {
+    return (
+      <Breakdown title="Rozbicie obrony" presentation={presentation}>
+        <div className="space-y-1">
+          <p className="text-xs font-medium text-muted-foreground">Profil zapisany</p>
+          <p className="font-medium">{base.name}</p>
+          <p className="text-xs text-muted-foreground">{defenseSummary(base, "full")}</p>
+        </div>
+        {changes.length > 0 && (
+          <ul className="space-y-2 border-t pt-3">
+            {changes.map(({ label, lifetime, details }, index) => (
+              <li key={index}>
+                <p className="font-medium">{label}</p>
+                <p className="text-xs text-muted-foreground">{[details, lifetime].filter(Boolean).join(" · ")}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="space-y-2 rounded-lg border bg-muted/50 p-3">
+          <p className="font-semibold">Obrona do rozliczenia</p>
+          {bypassed ? <p className="text-xs text-muted-foreground">Ten rodzaj obrażeń pomija odporność i redukcję.</p> : (
+            <>
+              <dl className="grid grid-cols-2 gap-2">
+                <div>
+                  <dt className="text-xs text-muted-foreground">Odporność</dt>
+                  <dd className="font-semibold tabular-nums">{effective.resistance}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">Redukcja</dt>
+                  <dd className="font-semibold tabular-nums">{Math.max(0, calculateSelectedReduction(effective, type))}</dd>
+                </div>
+              </dl>
+              <p className="text-xs text-muted-foreground">{defenseLayerSummary(effective, type)}</p>
+            </>
+          )}
+          {children && <div className="space-y-1 border-t pt-2 text-xs text-muted-foreground">{children}</div>}
+        </div>
+      </Breakdown>
+    );
   }
 
   return (

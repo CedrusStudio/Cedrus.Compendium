@@ -10,7 +10,6 @@ import { WeaponDamageWithCriticalSubcard } from '@/application/characters/combat
 import { useState } from 'react';
 import { canFocusOffense } from '@/domain/characters/combat/warriorPerks';
 import { followUpStrikeDamageGrade } from '@/domain/characters/combat/followUpStrike';
-import { WeaponFocusBreakdown } from '@/application/common/combat/WeaponFocusBreakdown';
 import { OffenseProfileBreakdown } from '@/application/common/combat/CombatProfileBreakdown';
 import type { CombatProfileSource } from '@/application/common/combat/combatProfileSources';
 import { Button } from '@/ui/button';
@@ -18,6 +17,8 @@ import { showHideIcon } from '@/common/icons';
 import { offensePreset } from '@/domain/diceRoller';
 import { useCombatRound } from '@/application/characters/combat/CombatRound';
 import { dicePoolNames } from '@/application/dice-roller/DiceRollerPanel';
+
+const attackRecordDescription = 'Zapis ataku zużywa akcję standardową w bieżącej rundzie. Rzut kośćmi oblicza obrażenia.';
 
 type OffenseCardProps = 
 {
@@ -96,6 +97,7 @@ function OffenseCardContent({ offenses, baseOffenses, profileSources = [], defau
   const secondaryOffense = selectedOffense.secondaryWeapon;
   const damageBonus = selectedOffense.damageBonus;
   const additionalDamageBonus = selectedOffense.additionalDamageBonus;
+  const attack = { kind: 'attack', label: selectedOffense.name } as const;
   const [isDescriptionVisible, setIsDescriptionVisible] = useState<boolean>(true);
 
   const offenseDescription = selectedOffense.description?.trim();
@@ -116,20 +118,46 @@ function OffenseCardContent({ offenses, baseOffenses, profileSources = [], defau
   }
 
   return (
-    <Card className='bg-muted w-full'>
+    <Card className='w-full gap-3 bg-muted'>
 
-      <CardHeader className='flex flex-col gap-3 items-center justify-center'>
-        <div className='relative flex w-full items-center justify-center'>
-          <CardTitle className='font-bold'>
-            <span className='capitalize text-2xl'>{displayedText.offense}</span>
-          </CardTitle>
-
-          {
-            hasDescription && (
+      <CardHeader className='flex min-w-0 flex-col items-center gap-1 px-3 sm:px-6'>
+        <div className='flex w-full flex-wrap items-center justify-center gap-x-1'>
+          <CardTitle className='text-center text-2xl font-bold text-primary capitalize'>{displayedText.offense}</CardTitle>
+          <div className='flex items-center'>
+            <OffenseProfileBreakdown base={baseOffense} sources={profileSources} effective={effectiveOffense} presentation='popover'>
+              {parts && (
+                <p>Rzut (z premiami i krytykami): {parts.leading} broń wiodąca + {parts.secondary} broń dodatkowa
+                  {' + '}{parts.bonus} obrażenia + {parts.additional} dodatkowe obrażenia + {parts.followUp} Cios za ciosem = {parts.total}</p>
+              )}
+              {combat.shared && <p className='text-muted-foreground'>{attackRecordDescription}</p>}
+              {weaponFocus > 0 && (
+                <div className='space-y-2 border-t pt-2'>
+                  {canCompareFocus ? (
+                    <>
+                      <p className='text-muted-foreground'>Dla profilu bez wpisanego Skupienia na Broni. Zmiana czyści wynik rzutu.</p>
+                      <Button
+                        type='button'
+                        size='sm'
+                        variant={focusApplied ? 'secondary' : 'outline'}
+                        className='h-auto min-h-9 whitespace-normal text-left'
+                        aria-pressed={focusApplied}
+                        onClick={() => setFocusOffenseId(focusApplied ? undefined : selectedOffense.id)}
+                      >
+                        Dolicz Skupienie na Broni (+{weaponFocus} na kość broni)
+                      </Button>
+                    </>
+                  ) : (
+                    <p className='text-muted-foreground'>Doliczanie Skupienia wymaga unikalnego identyfikatora profilu.</p>
+                  )}
+                </div>
+              )}
+            </OffenseProfileBreakdown>
+            {hasDescription && (
               <Button
                 type='button'
                 variant='ghost'
-                className='absolute right-0 h-8 w-8 p-0 text-muted-foreground'
+                size='icon'
+                className='size-11 text-muted-foreground'
                 onClick={toggleDescriptionVisibility}
                 aria-expanded={isDescriptionVisible}
                 aria-label={descriptionToggleLabel}
@@ -137,13 +165,14 @@ function OffenseCardContent({ offenses, baseOffenses, profileSources = [], defau
               >
                 {showHideIcon(!isDescriptionVisible, 'h-4 w-4')}
               </Button>
-            )
-          }
+            )}
+          </div>
         </div>
 
         <OffenseHeader 
           offenses={offenses}
           selectedOffenseIndex={selectedOffenseIndex}
+          className='w-full flex-wrap gap-2'
           setSelectedOffenseIndex={index =>
           {
             setFocusOffenseId(undefined);
@@ -154,16 +183,22 @@ function OffenseCardContent({ offenses, baseOffenses, profileSources = [], defau
           totalResult={totalResult}
           handleRoll={handleRoll}
           preset={offensePreset(effectiveOffense, dicePoolNames)}
+          rollAction={combat.shared && (
+            <Button
+              type='button'
+              variant='outline'
+              className='min-h-11 px-3'
+              disabled={!combat.canUse(attack)}
+              onClick={() => combat.useAction(attack)}
+              title={attackRecordDescription}
+            >
+              Zapisz w rundzie
+            </Button>
+          )}
           disableInfo
         />
-        <OffenseProfileBreakdown base={baseOffense} sources={profileSources} effective={effectiveOffense}>
-          {parts && (
-            <p>Rzut (z premiami i krytykami): {parts.leading} broń wiodąca + {parts.secondary} broń dodatkowa
-              {' + '}{parts.bonus} obrażenia + {parts.additional} dodatkowe obrażenia + {parts.followUp} Cios za ciosem = {parts.total}</p>
-          )}
-        </OffenseProfileBreakdown>
         {staggered && (
-          <label className="flex items-center gap-2 text-sm">
+          <label className="flex flex-wrap items-center justify-center gap-2 text-center text-sm">
             Oszołomienie · bez krytyków · utracona kość broni
             <select
               className="rounded border bg-background px-2 py-1"
@@ -178,16 +213,6 @@ function OffenseCardContent({ offenses, baseOffenses, profileSources = [], defau
               {currentLeadingOffense.amount <= 0 && !currentSecondaryOffense?.amount && <option value="secondaryWeapon">Brak</option>}
             </select>
           </label>
-        )}
-        {combat.shared && (
-          <Button
-            type="button"
-            variant="outline"
-            disabled={!combat.canUse({ kind: "attack" })}
-            onClick={() => combat.useAction({ kind: "attack", label: selectedOffense.name })}
-          >
-            Zapisz atak
-          </Button>
         )}
         {followUpGrade && (
           <div className="w-full space-y-1">
@@ -206,43 +231,13 @@ function OffenseCardContent({ offenses, baseOffenses, profileSources = [], defau
             {rolledFollowUpStrike && <p className="text-sm">Dodatkowe obrażenia z dubletu +{rolledFollowUpStrike.roll}</p>}
           </div>
         )}
-        {weaponFocus > 0 && (
-          <div className="w-full space-y-2">
-            {canCompareFocus ? (
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  className="size-4 shrink-0"
-                  checked={focusApplied}
-                  onChange={event => setFocusOffenseId(event.target.checked ? selectedOffense.id : undefined)}
-                />
-                Dolicz Skupienie na Broni (+{weaponFocus} obrażeń na kość broni)
-              </label>
-            ) : (
-              <p className="text-xs text-muted-foreground">
-                Kilka profili ma ten sam identyfikator. Doliczanie premii jest niedostępne.
-              </p>
-            )}
-            {canCompareFocus && (
-              <p className="text-xs text-muted-foreground">
-                Dolicz premię tylko wtedy, gdy profil jej nie zawiera. Zmiana czyści wynik rzutu.
-              </p>
-            )}
-            <WeaponFocusBreakdown
-              leading={effectiveOffense.leadingWeapon}
-              secondary={effectiveOffense.secondaryWeapon}
-              grade={weaponFocus}
-              applied={focusApplied}
-            />
-          </div>
-        )}
       </CardHeader>
 
-      <CardContent className='flex flex-col flex-1 gap-5 place-items-center place-content-center'>
+      <CardContent className='flex min-w-0 flex-1 flex-col items-center justify-center gap-4 px-3 sm:px-6'>
 
         {
           hasDescription && isDescriptionVisible && (
-            <p className='w-full max-w-md text-center text-sm italic text-muted-foreground'>
+            <p className='w-full max-w-md break-words text-center text-sm italic text-muted-foreground'>
               {offenseDescription}
             </p>
           )
@@ -252,7 +247,6 @@ function OffenseCardContent({ offenses, baseOffenses, profileSources = [], defau
 
         <WeaponDamageWithCriticalSubcard 
           name={displayedText.leading}
-          showBonusBeforeFocus={focusApplied}
           weaponOffense={currentLeadingOffense}
           baseWeaponOffense={leadingOffense}
           rolls={leadingRolls}
@@ -266,7 +260,6 @@ function OffenseCardContent({ offenses, baseOffenses, profileSources = [], defau
           currentSecondaryOffense && (
             <WeaponDamageWithCriticalSubcard 
               name={displayedText.secondary}
-              showBonusBeforeFocus={focusApplied}
               weaponOffense={currentSecondaryOffense}
               baseWeaponOffense={secondaryOffense as WeaponOffense}
               rolls={secondaryRolls}
