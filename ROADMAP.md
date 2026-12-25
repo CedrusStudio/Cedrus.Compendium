@@ -32,8 +32,10 @@ uściśla 30 opisów i wprowadza wspólną regułę dubletów na karcie i w `due
   historycznych odsyłaczy na 24 kartach i pomija 19 odłożonych korekt.
   [Próba techniczna](docs/catalog-migration.md#m7-recovery-and-owner-review)
   objęła 1 939 zmian, ich cofnięcie, odtworzenie odrębnej kopii, karty,
-  uprawnienia, pojedynki i powtórki. Pozostaje odbiór właścicielski
-  konkretnego pakietu oraz przegląd treści i zastosowania.
+  uprawnienia, pojedynki i powtórki. Właściciel [przyjął lokalny odbiór](docs/catalog-migration.md#local-owner-decision-on-december-25)
+  po poprawie trzech opisów Akumulacji Postaw i widoków aplikacji.
+  Karta i Lab nadal obsługują jedną aktywną postawę naraz.
+  Pozostają osobne przeglądy treści i zastosowania zmian.
 - **M8** — [operacja na danych](docs/catalog-migration.md) po osobnej zgodzie
   właściciela na konkretny pakiet i termin, potwierdzeniu bazy, zabezpieczeniu
   kopii i wstrzymaniu zapisów. Zmiana kodu sama nie uruchamia migracji.

@@ -76,7 +76,8 @@ need repair. The [link planner](catalog-links.md) keeps 40 missing references
 on 24 cards while honoring two explicit decisions. The new journal contains
 464 link rows and 1,475 content rows in 76 content batches. Of those content
 rows, 954 are editorial, 512 cover mappings, five change action timing and
-four implement reviewed duel rules. All approvals remain pending.
+four implement reviewed duel rules. The [local owner decision](catalog-migration.md#local-owner-decision-on-december-25)
+leaves the content and application reviews pending.
 
 For the owner revision, project the [Akumulacja Postaw ruling](warrior-rulings.md)
 onto the three retained ranks after reconstructing the pinned comparison.

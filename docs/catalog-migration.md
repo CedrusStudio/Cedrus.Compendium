@@ -1,6 +1,7 @@
 # Controlled catalog migration and recovery
 
-**M7 scope on December 25, 2026** — local rehearsal only. The [consolidated review](catalog-review.md#m7-migration-scope)
+**M7 on December 25, 2026** — the owner [accepted the local review](#local-owner-decision-on-december-25).
+The [consolidated review](catalog-review.md#m7-migration-scope)
 has 76 pending batches for 1,475 content changes plus 464 link changes.
 Check the receipt even when a historical package has the same batch count.
 Keep all earlier batches and deltas separate. The [Dualista patch](warrior-data.md)
@@ -208,7 +209,7 @@ cannot establish these facts.
 
 ## M7 recovery and owner review
 
-The December 25 local exercise used commit
+The initial December 25 local exercise used commit
 `ca49352e8b4d8171edada520fad2df66530df5ce`. The SHA-256 of the private
 `complete.json` is
 `da3ebaa285b3324d07afc95ef45be7bc42e80e5d03bc031f2732c90a7382e893`.
@@ -216,7 +217,8 @@ The link plan hash is
 `02ef3078f4bc5c4d0060a679f0772783e1b87cbdcbc73a230338eb5697ac0f37`.
 Use this revision to reproduce the receipt. Later documentation edits have
 their own revision. The candidate binds the original export and both
-history inputs. This is a review candidate with pending decisions.
+history inputs. This receipt identifies the original review pair. Use the
+corrected receipt below for the owner decision.
 
 - The original and M7 views each had 2,950 records across 22 collections.
   The file comparison against the December 24 export at 16:40:42 UTC found
@@ -250,21 +252,42 @@ history inputs. This is a review candidate with pending decisions.
   saves in memory. Database persistence of a new saved run and physical
   devices were outside the browser check.
 
-**Owner review remains open.** Use A for the original export and B for the
-applied local copy. Inspect Pięściarz, Mumia and Dualista, the five action
-corrections, the four dedicated rules and the 41 withdrawals from the
-generic simulator. Review the [deferred scope](catalog-review.md#m7-migration-scope)
-separately. With default selections, three fights and replay seeds 0 and 1,
-Dualista against Wężolud kept identical event logs. Pięściarz against Mumia
-changed when B used Raptowna Napaść II. At seed 0 the first attack by Mumia
-dealt 27 instead of 24. Record owner observations and any exceptions against
-this specific package. Operational approval for M8 remains separate.
+### Local owner decision on December 25
 
-During review the owner flagged the singular wording of Akumulacja Postaw
-I–III in this B snapshot. The [ruling](warrior-rulings.md) covers every
-active stance. The generator now uses the plural. Keep the original receipt
-for comparison and qualify a fresh package before approval. The older checks
-do not qualify the corrected text or subsequent UI changes.
+The owner accepted the local M7 review in the scope checked. The corrected
+private `complete.json` has SHA-256
+`14ee644f0ed332b18702cd2eeb2c9c4cbccc10890e8ff22f1c4e1667f282d6e0`.
+Use `4ed95e6ccf6c6b16afb9e86e1c5a4771ab5b2172` to reproduce this data receipt.
+Against the initial M7 projection, the only field changes across 22 collections
+were the three descriptions of Akumulacja Postaw. The owner confirmed that
+every active stance gains a rank, including simultaneous stances. The
+[card selector and Lab](warrior-rulings.md) still represent one at a time.
+
+The owner checked Mumia, Pięściarz and the unchanged Dualista profile,
+the five action corrections, four dedicated rule descriptions and M6 wording.
+The owner accepted the withdrawal of 41 generic effects, preservation of 40
+unresolved references and deferral of 19 descriptions. The three corrected
+descriptions were checked separately. Both replay examples were accepted
+with three fights and seeds 0 and 1. Technical comparison found identical
+logs for Dualista against Wężolud. Raptowna Napaść II increased the first
+hit by Mumia against Pięściarz by three in both replays.
+
+The corrected package passed a new isolated forward, reverse and native
+restore exercise for 1,939 changes on 2,950 records. All 76 unapproved
+bundles remained blocked outside test fixtures. Independent checks verified
+the ordered journals, preserved references and access results. The historical
+file comparison cannot establish current production state.
+
+Subsequent commits through `8fa8aa1f` changed layout and a browser test only.
+The owner accepted the [combat view](warrior-round.md#running-a-fight) and
+the maneuver card layout. The editor preview used test permissions. The final
+build passed 70 browser scenarios plus 52 checks against the local A/B copies.
+Vitest passed 4,516 tests with 60 skipped. These were browser profiles, with
+no physical device testing or live saves.
+
+**M8 remains on hold.** The local decision leaves the content and application
+reviews pending. It gives no authority for production writes. Keep both receipts
+and repeat [preflight](#preflight) for the approved target and write window.
 
 ## Local evidence
 
