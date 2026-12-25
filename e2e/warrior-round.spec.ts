@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { characterId, fixtureCharacter, mockApplication } from './fixtures';
+import { CreateDefaultSpell, defaultPower } from '../src/domain/characters/combat/Power';
 import { expectPageFits } from './layout';
 
 test('W4 round budget, defense, stun and determination stay local to the fight', async ({ page }, testInfo) => {
@@ -114,4 +115,28 @@ test('W4 round budget, defense, stun and determination stay local to the fight',
   await expect(page.getByText('Runda 1', {exact:true})).toBeVisible();
   await expect(page.getByText('Postać nie może walczyć')).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+test('long maneuver and spell names leave room for their action controls', async ({ page }) => {
+  await mockApplication(page);
+  const c = fixtureCharacter();
+  const spells = [1, 2, 3, 4].map(grade => ({
+    ...CreateDefaultSpell(), grade, name: 'WielowymiaroweRozproszenieEnergii ' + grade,
+  }));
+  const spellsIds = spells.map(spell => spell.id);
+  const maneuvers = c.maneuvers.map(m => ({ ...m, name: 'Błyskawiczny Chwyt Za Nadgarstki ' + m.name }));
+  await page.route(`**/api/search/${characterId}*`, route => route.fulfill({ json: {
+    ...c, maneuvers, spells, spellsIds, powers: [{ ...defaultPower, id: 'magic', spellsIds }],
+  } }));
+  await page.goto(`/characters/${characterId}?tab=combat`);
+  for (const width of [320, 1024]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const item of [maneuvers[0], spells[0]]) {
+      const action = page.getByRole('button', { name: 'Use ' + item.name, exact: true });
+      await expect(action).toBeVisible();
+      const bounds = await action.boundingBox();
+      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
+    }
+    await expectPageFits(page);
+  }
 });
