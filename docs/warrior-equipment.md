@@ -126,9 +126,9 @@ W10 introduced `duel-9`. [W11](warrior-rulings.md) introduced `duel-10`.
 [W14](warrior-decisions.md#replay-boundary) introduced `duel-13`.
 [W16](warrior-rulings.md#w16-qualification) introduced `duel-14`.
 [S1](warrior-stabilization.md) introduced `duel-15`.
-[New runs](warrior-profile-study.md#storage-and-replay) use `duel-22`.
+[New runs](warrior-profile-study.md#storage-and-replay) use `duel-23`.
 [Replay](../src/domain/combat-lab/persistence/reproduceFight.ts) accepts
-compatible frozen `duel-6` through `duel-21` snapshots. It preserves their
+compatible frozen `duel-6` through `duel-22` snapshots. It preserves their
 previous interruption behavior and the pre-W10 shot strategy and incapacity
 rules where applicable. W11 comparison and omission markers require at least
 `duel-10`. Rebuild from the card to apply the new rules. Check the

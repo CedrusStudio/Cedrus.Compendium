@@ -18,13 +18,19 @@ function warlordDescriptions(grade: number)
   if (!pair) return;
   const original = grade === 1 ? "Dodaje 1 obrażenie i 1 redukcji."
     : `Dodaje ${pair.damage} obrażeń i ${pair.reduction} redukcji lub ${pair.damage} redukcji i ${pair.reduction} obrażeń. Ustalane przed wejściem w postawę.`;
-  const revised = grade === 1
-    ? "Obrażenia +1 raz na trafiony atak fizyczny. Ogólna pula redukcji +1 na rundę."
-    : "Przed wejściem w postawę wybierz jeden wariant. " +
-      `Wariant obrażeń daje +${pair.damage} do obrażeń i +${pair.reduction} do redukcji. ` +
-      `Wariant redukcji daje +${pair.reduction} do obrażeń i +${pair.damage} do redukcji. ` +
-      "Premia do obrażeń działa raz na trafiony atak fizyczny. Premia do redukcji zwiększa ogólną pulę na rundę.";
-  return { original, revised };
+  if (grade === 1)
+  {
+    const revised = "Obrażenia +1 raz na trafiony atak fizyczny. Ogólna pula redukcji +1 na rundę.";
+    return { original, prior: revised, revised };
+  }
+  const bonuses =
+    ` Wariant obrażeń daje +${pair.damage} do obrażeń i +${pair.reduction} do redukcji. ` +
+    `Wariant redukcji daje +${pair.reduction} do obrażeń i +${pair.damage} do redukcji. ` +
+    "Premia do obrażeń działa raz na trafiony atak fizyczny. Premia do redukcji zwiększa ogólną pulę na rundę.";
+  const prior = "Przed wejściem w postawę wybierz jeden wariant." + bonuses;
+  const revised = "Przy wejściu w postawę wybierz wariant. Przy zmianie rangi zachowaj wybór." +
+    (grade === 2 ? " Awansując z I na II, wybierz wariant w chwili awansu." : "") + bonuses;
+  return { original, prior, revised };
 }
 
 export function revisedWarlordDescription(grade: number): string | undefined
@@ -39,5 +45,5 @@ export function reviewedWarlord(rank: Pick<Perk, "name" | "grade" | "description
   const expected = warlordDescriptions(rank.grade);
   if (!expected) return false;
   const text = rank.description?.trim().replace(/\s+/g, " ");
-  return text === expected.original || text === expected.revised;
+  return text === expected.original || text === expected.prior || text === expected.revised;
 }

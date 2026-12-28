@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Maneuver } from '../src/domain/characters/combat/Maneuver';
 import { characterId, characterName, fixtureCharacter, mockApplication, opponentId } from './fixtures';
+import { runScriptedDuel } from './scriptedDuel';
 import { expectPageFits } from './layout';
 
 const maneuver: Maneuver = {
@@ -110,11 +111,7 @@ test('W9 carries Przebijające Uderzenie from a character into the worker, saved
   await expect(page.getByText(maneuver.name, { exact: true }).first()).toBeVisible();
   await expect(page.getByText('brak efektów (nie zostanie użyty)', { exact: false })).toHaveCount(0);
 
-  await page.getByRole('combobox', { name: 'Strategia A', exact: true }).click();
-  await page.getByRole('option', { name: 'Skryptowana (sekwencja manewrów)', exact: true }).click();
-  await page.getByPlaceholder('Manewry po przecinku…').fill(maneuver.name);
-  await page.getByRole('spinbutton', { name: 'Liczba walk', exact: true }).fill('1');
-  await page.getByRole('button', { name: 'Uruchom symulację', exact: true }).click();
+  await runScriptedDuel(page, maneuver.name);
   await expect(page.getByText('Wyniki (1 walk)', { exact: true })).toBeVisible({ timeout: 30_000 });
   await expectPiercingReplay(page);
 
@@ -124,7 +121,7 @@ test('W9 carries Przebijające Uderzenie from a character into the worker, saved
     request.method() === 'POST' && new URL(request.url()).pathname === '/api/combat-lab/simulations');
   await page.getByRole('button', { name: 'Zapisz bieg', exact: true }).click();
   const { configuration, result } = (await savedRun).postDataJSON();
-  expect(configuration.rulesVersion).toBe('duel-22');
+  expect(configuration.rulesVersion).toBe('duel-23');
   expect(configuration.a.maneuvers).toMatchObject([{
     id: maneuver.id, warrior: 'piercingStrike', structuredRequirements: maneuver.structuredRequirements, effects: [],
   }]);
@@ -146,7 +143,7 @@ test('W9 carries Przebijające Uderzenie from a character into the worker, saved
   await expect(report).toHaveAttribute('href', '/combat-lab/report/mobile-run');
   await page.goto('/combat-lab/report/mobile-run');
   await expect(page.getByRole('heading', { name: runName, exact: true })).toBeVisible();
-  await expect(page.getByText('Wersja reguł: duel-22', { exact: true })).toBeVisible();
+  await expect(page.getByText('Wersja reguł: duel-23', { exact: true })).toBeVisible();
   await expect(page.getByText('Przebijające Uderzenie · strona A · manewr: 1', { exact: true })).toBeVisible();
   await expectPageFits(page);
 });

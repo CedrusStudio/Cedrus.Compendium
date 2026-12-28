@@ -18,7 +18,15 @@ export default defineConfig({
     { name: 'phone-390', use: { ...devices['iPhone 13'], defaultBrowserType: 'chromium' } },
     { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
     { name: 'firefox', use: { ...devices['Desktop Firefox'], viewport: { width: 1440, height: 900 } } },
-    { name: 'webkit', use: { ...devices['iPhone 13'] } },
+    {
+      name: 'webkit',
+      use: {
+        ...devices['iPhone 13'],
+        // Avoid recording a high-DPI screencast throughout the run. Keep DOM
+        // snapshots, explicit screenshots and the screenshot on failure.
+        trace: { mode: 'retain-on-failure', screenshots: false, snapshots: true },
+      },
+    },
   ],
   webServer: {
     command: `"${process.execPath}" node_modules/next/dist/bin/next ${process.env.E2E_PRODUCTION === '1' ? 'start' : 'dev'} --port 3101`,

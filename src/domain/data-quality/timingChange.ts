@@ -1,3 +1,6 @@
+import { wristGrabDescription } from "@/domain/characters/combat/m6EditorialWording";
+import { shadowSpikesTest, shadowSpikesUnsupportedReason } from "./shadowSpikesReview";
+
 /** Only these two owner-confirmed rank I corrections may modify action context. */
 export const timingCorrections = [
   {
@@ -5,7 +8,7 @@ export const timingCorrections = [
     name: "Błyskawiczny Chwyt Za Nadgarstki",
     original: "b0fb727f3078d677d971666be8c1bd41c44266e3ce69c0754e6edc24d49368eb",
     qualified: "cac851535fd6621963580a30598bf4ac3261f3b54450210c961ccb865d862aed",
-    description: "Po wygranym teście Fechtunku lub Fortelu wykonaj test Walki Wręcz przeciw Refleksowi, Sile lub Walce Wręcz. Jeśli wygrasz także ten test, dodaj widmową kość obrażeń 1k6.",
+    description: wristGrabDescription,
   },
   {
     grade: 1, castTime: "Nadnatychmiastowa",
@@ -16,7 +19,7 @@ export const timingCorrections = [
   },
 ] as const;
 
-const areaReason = "Reguła zależy od położenia albo obszaru. Pojedynek nie ustala relacji przestrzennych potrzebnych do tego manewru.";
+const previousAreaReason = "Reguła zależy od położenia albo obszaru. Pojedynek nie ustala relacji przestrzennych potrzebnych do tego manewru.";
 
 /** These three manual ranks also require the exact withdrawal of any legacy effect. */
 export const fullRoundCorrections = [
@@ -24,15 +27,23 @@ export const fullRoundCorrections = [
     name: "Masowe Cieniste Szpile", grade: 1, castTime: "Pełnorundowa",
     original: "1d2573271289fe285f75d97a6bef9e0adf22c0e79ca871a54202be232c45b035",
     qualified: "a5ed33c575b1c0966790e35815017b5d539fc27ce47d89cfbdfd34b5e0238d16",
-    description: "Atak dystansowy +3, 4 cele w zasięgu 13 kroków. Udany powoduje test wytrwałości o ST = 7+stacki. Udany powoduje obniżenie siły o 1.",
-    unsupportedReason: areaReason,
+    description: "Atak dystansowy +3, 4 cele, zasięg 13 kroków. " + shadowSpikesTest("Każdy trafiony cel", 7),
+    unsupportedReason: shadowSpikesUnsupportedReason,
+    previous: {
+      description: "Atak dystansowy +3, 4 cele w zasięgu 13 kroków. Udany powoduje test wytrwałości o ST = 7+stacki. Udany powoduje obniżenie siły o 1.",
+      unsupportedReason: previousAreaReason,
+    },
   },
   {
     name: "Masowe Cieniste Szpile", grade: 2, castTime: "Pełnorundowa",
     original: "7c9e72bd16c10241fd784042426f234c2486b47012e85bcae25015ab76a14354",
     qualified: "dafc6a6fa2fb031c543bcf0948a3a8b4cd96ca18e5e43053f322014132cc00c6",
-    description: "Atak dystansowy +4, 5 celów w zasięgu 15 kroków. Udany powoduje test wytrwałości o ST = 8+stacki. Udany powoduje obniżenie siły o 1.",
-    unsupportedReason: areaReason,
+    description: "Atak dystansowy +4, 5 celów, zasięg 15 kroków. " + shadowSpikesTest("Każdy trafiony cel", 8),
+    unsupportedReason: shadowSpikesUnsupportedReason,
+    previous: {
+      description: "Atak dystansowy +4, 5 celów w zasięgu 15 kroków. Udany powoduje test wytrwałości o ST = 8+stacki. Udany powoduje obniżenie siły o 1.",
+      unsupportedReason: previousAreaReason,
+    },
   },
   {
     name: "Szpon Cienia", grade: 2, castTime: "Pełnorundowa",
@@ -43,15 +54,21 @@ export const fullRoundCorrections = [
   },
 ] as const;
 
-export function isTimingPatch(collection: string, beforeHash: string, patch: Record<string, unknown>): boolean
+export function isTimingPatch(
+  collection: string, beforeHash: string, patch: Record<string, unknown>, scope: "current" | "archive" = "current",
+): boolean
 {
   if (collection !== "Maneuver") return false;
   const count = Object.keys(patch).length;
   return [...timingCorrections, ...fullRoundCorrections].some(item =>
-    (beforeHash === item.original || beforeHash === item.qualified) &&
-    patch.castTime === item.castTime && patch.description === item.description &&
-    ("unsupportedReason" in item
-      ? count === 5 && patch.unsupportedReason === item.unsupportedReason && patch.simulatable === false &&
-        Array.isArray(patch.effects) && patch.effects.length === 0
-      : count === 2));
+  {
+    if ((beforeHash !== item.original && beforeHash !== item.qualified) || patch.castTime !== item.castTime) return false;
+    if (!("unsupportedReason" in item)) return count === 2 && patch.description === item.description;
+    if (count !== 5 || patch.simulatable !== false || !Array.isArray(patch.effects) || patch.effects.length !== 0) return false;
+
+    // Historical receipts still require their matching description and reason.
+    return (patch.description === item.description && patch.unsupportedReason === item.unsupportedReason) ||
+      (scope === "archive" && "previous" in item && patch.description === item.previous.description &&
+        patch.unsupportedReason === item.previous.unsupportedReason);
+  });
 }

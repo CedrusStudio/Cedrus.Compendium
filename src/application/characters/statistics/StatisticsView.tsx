@@ -3,9 +3,9 @@ import { Character } from "@/domain/characters/Character";
 import { displayedText } from "@/common/translations";
 import { attributesIcons, characteristicIcons } from "@/common/icons";
 
-export default function StatisticsView(input: { character: Character; greaterFencing?: number })
+export default function StatisticsView(input: { character: Character })
 {
-  const { character, greaterFencing = 0 } = input;
+  const { character } = input;
 
   return (
     <div className="flex flex-col gap-4">
@@ -18,11 +18,6 @@ export default function StatisticsView(input: { character: Character; greaterFen
           title={displayedText.attributes} 
           statistics={Object.entries(character.attributes).map(([name, value]) => [name, value, attributesIcons[name]])} 
         />
-      {greaterFencing > 0 && (
-        <p className="text-sm text-muted-foreground">
-          Większy Fechtunek daje +{greaterFencing} do bazowego Fechtunku. Premia jest już uwzględniona w wartości wpisanej na karcie.
-        </p>
-      )}
     </div>
   );
 };

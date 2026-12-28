@@ -35,7 +35,7 @@ pool. Apply stagger and immunity first. Echo chooses among dice available
 before the roll. Advantage or disadvantage selects a candidate blow before
 the optional reroll. Recalculate criticals and the *Cios za ciosem* trigger
 on the final weapon faces. The conditional die exists only after a double.
-Multiple qualifying pairs still require the [W5 review](warrior-round.md#complex-rules-and-coverage).
+[One bonus die](warrior-round.md#complex-rules-and-coverage) covers all qualifying pairs in a blow, even across weapons.
 
 The value and greedy policies estimate immediate damage. Echo maximizes the
 expected gain from taking the higher face. Precyzyjny Cios selects only
@@ -104,7 +104,7 @@ W8 introduced `duel-7`. [W9](warrior-tactics.md#replay-compatibility) introduced
 [W14](warrior-decisions.md#replay-boundary) introduced `duel-13`.
 [W16](warrior-rulings.md#w16-qualification) introduced `duel-14`.
 [S1](warrior-stabilization.md) introduced `duel-15`.
-[New runs](warrior-profile-study.md#storage-and-replay) use `duel-22`.
+[New runs](warrior-profile-study.md#storage-and-replay) use `duel-23`.
 The [replay check](../src/domain/combat-lab/persistence/reproduceFight.ts)
 accepts existing `duel-6` snapshots with distinct valid participants and no
 warrior rule identifiers. Their old effects stay frozen, including any mistakes.

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { DamageType, Effect } from "../../effects/Effect";
 import type { ManeuverDefinition } from "../../effects/ManeuverDefinition";
+import { reproduceFight } from "../../persistence/reproduceFight";
+import { DUEL_21_RULES_VERSION, DUEL_22_RULES_VERSION } from "../../persistence/SavedSimulation";
 import { valuePolicy, type ActionPolicy } from "../ai/policy";
 import { tacticalPolicy } from "../ai/tacticalPolicy";
 import type { SnapshotSpell } from "../CombatantSnapshot";
@@ -184,6 +186,15 @@ describe("Diabelska Egida I", () => {
     const legacy = runCombat(attacker, defender, { ...options, legacySpellEstimate: true });
     expect(legacy.events.some(event => event.kind === "reaction")).toBe(false);
     expect(legacy.events.find(event => event.kind === "spellCast")).toMatchObject({ hit: true, immunityRemoved: 0 });
+
+    const saved = { a: attacker, b: defender, seedStart: 7, count: 1, maxRounds: 1,
+      policyA: { name: "greedyDamage" }, policyB: { name: "value" } };
+    const duel22 = reproduceFight({ ...saved, rulesVersion: DUEL_22_RULES_VERSION }, 7);
+    expect(duel22.events.find(event => event.kind === "reaction")).toMatchObject({
+      devilAegis: { immunity: 1, costEssence: 10, remainingEssence: 0 },
+    });
+    const duel21 = reproduceFight({ ...saved, rulesVersion: DUEL_21_RULES_VERSION }, 7);
+    expect(duel21.events.some(event => event.kind === "reaction")).toBe(false);
 
     const unreachable = { ...defender, reflex: { ...defender.reflex, value: 100 } };
     const miss = runCombat(attacker, unreachable, options);

@@ -165,6 +165,25 @@ describe("warrior modifiers in a physical attack", () =>
     expect(random).toHaveBeenCalledTimes(4);
   });
 
+  it.each([false, true])("checks a cross-weapon pair after Precise Strike with legacy pairs set to %s", legacyFollowUpStrike =>
+  {
+    const armed = { ...sword, secondaryWeapon: { ...sword.leadingWeapon } };
+    const random = legacyFollowUpStrike ? sequence(0.5, 0.25, 0.5) : sequence(0.5, 0.25, 0.5, 0);
+    const result = rollMeleeDamage(armed, 0, random, [], 1, { preciseStrike: 2 }, false, undefined, legacyFollowUpStrike);
+
+    expect(result.warriorDice?.preciseStrike?.rerolls).toMatchObject([{ pool: "secondaryWeapon", before: 2, kept: 3 }]);
+    if (legacyFollowUpStrike)
+    {
+      expect(result).toMatchObject({ total: 6, followUpStrikePending: true });
+      expect(result).not.toHaveProperty("followUpStrike");
+    }
+    else
+    {
+      expect(result).toMatchObject({ total: 7, followUpStrike: { grade: 2, roll: 1 } });
+      expect(result).not.toHaveProperty("followUpStrikePending");
+    }
+  });
+
   it("does not grant a follow-up when the reroll breaks the initial weapon pair", () =>
   {
     const random = sequence(0.25, 0.25, 0.5);

@@ -79,6 +79,7 @@ export type AttackModifiers =
   /** Roll modifiers (T2b) queued for this attack (advantage / extra die …). */
   rollMods?: RollModifierEffect[];
   legacyW16?: boolean;
+  legacyFollowUpStrike?: boolean;
   warriorDice?: WarriorDiceModifiers;
   meleeManeuver?: WarriorMeleeModifier;
   snakeMove?: boolean;
@@ -138,7 +139,7 @@ export function resolveAttack(
   const pending = prepareWarriorMeleeOffense(offense, modifiers.meleeManeuver);
   const rolled = rollMeleeDamage(
     pending.offense, defense?.immunity ?? 0, random, modifiers.rollMods ?? [], followUpStrikeRank,
-    modifiers.warriorDice, modifiers.legacyW16, pending.discardLowestWeapon,
+    modifiers.warriorDice, modifiers.legacyW16, pending.discardLowestWeapon, modifiers.legacyFollowUpStrike,
   );
   const adjustment = (modifiers.damageDelta ?? 0) + martialDamage;
   const beforeCleave = adjustment || modifiers.cleave ? Math.max(0, rolled.total + adjustment) : rolled.total;

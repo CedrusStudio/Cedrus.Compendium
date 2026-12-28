@@ -41,8 +41,8 @@ export default function CombatVitals({ character, baseDefenses, profileSources, 
   }
 
   return (
-    <div className="flex flex-col lg:grid lg:grid-cols-5 gap-3">
-      <div className="flex flex-col gap-2 lg:col-span-3">
+    <div className="grid gap-3 lg:grid-cols-5">
+      <div className="grid min-w-0 gap-3 lg:col-span-3 lg:grid-rows-2">
         <HealthCard
           health={character.health}
           constitution={character.characteristics.constitution}
@@ -60,7 +60,7 @@ export default function CombatVitals({ character, baseDefenses, profileSources, 
           onDamageTakenChange={setBarrierDamage}
         />
       </div>
-      <div className="lg:col-span-2 flex w-full">
+      <div className="flex min-w-0 lg:col-span-2">
         <DefenseCard
           defenses={character.defenses}
           baseDefenses={baseDefenses}

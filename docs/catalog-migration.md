@@ -1,10 +1,11 @@
 # Controlled catalog migration and recovery
 
-**Status on December 24, 2026** — local rehearsal only. The [qualification](catalog-qualification.md)
-had 76 pending content batches. The [consolidated review](catalog-review.md)
-has 77 pending batches for 1,494 content changes and retains the 486 link
-changes. Its four M5 delta batches apply only to the qualified copy. Never
-append them to the consolidated batches. The [Dualista patch](warrior-data.md)
+**M7 on December 25, 2026** — the [final review candidate](#final-batch-review)
+includes 50 revised descriptions since the [local owner decision](#local-owner-decision-on-december-25).
+The [consolidated review](catalog-review.md#m7-migration-scope)
+has 76 pending batches for 1,475 content changes plus 464 link changes.
+Check the receipt even when a historical package has the same batch count.
+Keep all earlier batches and deltas separate. The [Dualista patch](warrior-data.md)
 is a separate offline proposal, outside both plans. No production
 write, review sign-off or deployment is authorized by this document.
 The sidecar perk file is private review evidence. Do not import it into Prisma.
@@ -12,12 +13,15 @@ The sidecar perk file is private review evidence. Do not import it into Prisma.
 **Production hold.** Keep the earlier bundles as historical evidence.
 The [M2.1 candidate](catalog-review.md#description-cleanup) preserves the
 four dedicated rules and two action corrections from M2. It also removes
-15 repeated use limits. Each consolidated generation has 77 bundles.
+15 repeated use limits. M2.1 through M6 used 77 consolidated bundles.
 The [M3 rehearsal](catalog-m3.md) verified the M2.1 candidate, repeats,
 rollback and native restore on a disposable copy. The [M4 owner preview](catalog-m4.md#owner-review-of-the-corrected-pair)
 closed for the local examples after a repeat rehearsal of the revised
 candidate. [M5](catalog-m5.md) corrects three more action fields, revises
 seven descriptions and repeats recovery on the corrected candidate.
+[M6](catalog-review.md#m6-wording-and-compatibility) changes the reviewed text and engine again.
+M7 preserves unresolved assignments and excludes deferred descriptions.
+The two approved card corrections do not constitute migration approval.
 Both migration reviews and separate write authorization remain open.
 Check the revision, evidence and file hashes before using a candidate. Repeat the rehearsal
 when the scope, code or source changes.
@@ -88,16 +92,19 @@ Use this offline check **before any changes**. Select the reviewed
 `$candidate`, its separately retained root receipt SHA-256 (`$receipt`),
 the pinned original export (`$source`) and a later independent export
 (`$fresh`) taken from the verified target during the write freeze.
-Do not derive the expected hash from the files under review. The M5
-receipt is recorded in the [review report](catalog-m5.md).
+Do not derive the expected hash from the files under review. Retain the
+M7 receipt digest separately. The [M5 receipt](catalog-m5.md) applies only to M5.
 
 ```powershell
 node --import ./scripts/ts-alias-hooks.mjs scripts/catalog-review/preflight.ts --candidate "$candidate" --receipt "$receipt" --source "$source" --fresh "$fresh"
 if ($LASTEXITCODE) { throw 'Stop and reconcile the exports before any operation.' }
 ```
 
-The check binds the root and catalog receipts to the source files and
-compares every exported model by ID. Document order and object key order
+The check verifies the pinned migration plan and proposal journal, the
+reverse order, the exact set of pending files and each draft's hash and
+row count. Keep the original drafts in place. Store reviewed copies
+separately. The check binds both receipts to the source files and compares
+every exported model by ID. Document order and object key order
 are immaterial. Array order matters. Record the observed export hash and
 counts privately. The comparison rejects older, equal-time or future
 exports and reports changed counts without record data. A later timestamp
@@ -204,10 +211,132 @@ export against the baseline. Verify the source, target ownership, actual
 operation receipts and native storage independently. Comparing JSON
 cannot establish these facts.
 
+## M7 recovery and owner review
+
+The initial December 25 local exercise used commit
+`ca49352e8b4d8171edada520fad2df66530df5ce`. The SHA-256 of the private
+`complete.json` is
+`da3ebaa285b3324d07afc95ef45be7bc42e80e5d03bc031f2732c90a7382e893`.
+The link plan hash is
+`02ef3078f4bc5c4d0060a679f0772783e1b87cbdcbc73a230338eb5697ac0f37`.
+Use this revision to reproduce the receipt. Later documentation edits have
+their own revision. The candidate binds the original export and both
+history inputs. This receipt identifies the original review pair. Use the
+corrected receipt below for the owner decision.
+
+- The original and M7 views each had 2,950 records across 22 collections.
+  The file comparison against the December 24 export at 16:40:42 UTC found
+  no differences. This observation does not verify a live target.
+- MongoDB 7.0.26 ran on loopback with Prisma 6.17.1 and technical access
+  aliases. Each of the 76 unapproved bundles failed the approval gate.
+  Separate local fixtures exercised all 464 link and 1,475 content changes
+  in both directions. Repeats, injected failures, stale inputs, wrong
+  backups and recovery of a missing completion record were checked.
+- The applied export matched the expected journal. The 2,679 resolved joins
+  and 40 held occurrences matched the reviewed identities. All 32 visibility
+  queries across four phases matched, including two restricted cards.
+  Logical rollback restored all application data and matched native
+  collection and index hashes. An independent cold copy of this local
+  instance restored the same baseline. The measured 2.793 seconds covers
+  local copy, election and verification only. The original source was a
+  Prisma JSON export, so this cannot establish production restore time
+  or fidelity of unexported BSON.
+- On 54 warriors the historical selection and the qualified selection
+  each covered 11,448 ordered cases. With the same `duel-23` engine, the
+  qualified profiles matched M6. Compared with original data, 31 end
+  states changed, including eight winners. Five cards gained usable
+  maneuvers and none lost one. The historical selection separately changed
+  132 end states including 24 winners. Keep these cohorts separate.
+  Designer replayed three 128-pair files from `duel-20` through `duel-22`.
+- Both local apps used the same compiled runtime from `bbd7ed56`.
+  Runtime sources, schema and dependencies were unchanged. All 48 browser
+  checks passed across two data versions and viewport widths 320 and 1280.
+  They covered public and restricted access, owner lists, card details,
+  action metadata, combat and replay. The browser intercepted simulation
+  saves in memory. Database persistence of a new saved run and physical
+  devices were outside the browser check.
+
+### Local owner decision on December 25
+
+The owner accepted the local M7 review in the scope checked. The corrected
+private `complete.json` has SHA-256
+`14ee644f0ed332b18702cd2eeb2c9c4cbccc10890e8ff22f1c4e1667f282d6e0`.
+Use `4ed95e6ccf6c6b16afb9e86e1c5a4771ab5b2172` to reproduce this data receipt.
+Against the initial M7 projection, the only field changes across 22 collections
+were the three descriptions of Akumulacja Postaw. The owner confirmed that
+every active stance gains a rank, including simultaneous stances. The
+[card selector and Lab](warrior-rulings.md) still represent one at a time.
+
+The owner checked Mumia, Pięściarz and the unchanged Dualista profile,
+the five action corrections, four dedicated rule descriptions and M6 wording.
+The owner accepted the withdrawal of 41 generic effects, preservation of 40
+unresolved references and deferral of 19 descriptions. The three corrected
+descriptions were checked separately. Both replay examples were accepted
+with three fights and seeds 0 and 1. Technical comparison found identical
+logs for Dualista against Wężolud. Raptowna Napaść II increased the first
+hit by Mumia against Pięściarz by three in both replays.
+
+The corrected package passed a new isolated forward, reverse and native
+restore exercise for 1,939 changes on 2,950 records. All 76 unapproved
+bundles remained blocked outside test fixtures. Independent checks verified
+the ordered journals, preserved references and access results. The historical
+file comparison cannot establish current production state.
+
+Subsequent commits through `8fa8aa1f` changed layout and a browser test only.
+The owner accepted the [combat view](warrior-round.md#running-a-fight) and
+the maneuver card layout. The editor preview used test permissions. The final
+build passed 70 browser scenarios plus 52 checks against the local A/B copies.
+Vitest passed 4,516 tests with 60 skipped. These were browser profiles, with
+no physical device testing or live saves.
+
+**M8 remains on hold.** The local decision leaves the content and application
+reviews pending. It gives no authority for production writes. Keep both receipts
+and repeat [preflight](#preflight) for the approved target and write window.
+
+### Final batch review
+
+The post-acceptance candidate was generated at
+`3d7ed78f9621d7e820ef35b4be0f83cc05c88733` using Node 26.15.0. Its private
+`complete.json` has SHA-256
+`b0a6e41a9c0de791982b74974662c5fd963221fd8bace4886c3634e0e07fde38`.
+This revision supersedes the earlier candidate for technical review.
+Keep the accepted copy and its decision separately. The owner has ruled on
+the two questions in [M7 review rulings](warrior-rulings.md#m7-review-rulings).
+The subsequent package has no new owner sign-off.
+
+| Collection | Batches | Content rows | Descriptions revised since acceptance |
+| --- | ---: | ---: | ---: |
+| Maneuver | 41 | 802 | 24 |
+| Stance | 11 | 217 | 4 |
+| State | 2 | 30 | 0 |
+| Perk | 22 | 426 | 22 |
+| Total | 76 | 1,475 | 50 |
+
+The code and batch review compared every row with its original and proposed
+values. The changes since the accepted copy affect 34 batches. All other
+record fields, the 464 link rows, 19 exclusions and the warrior comparison
+are unchanged. Both projection variants agreed for all 802 maneuver rows.
+Technical coverage includes 54 warriors and 11,448 duel cases. The cards,
+permissions and eight replay logs for seeds 0 and 1 matched the earlier
+examples in the corresponding A or B view.
+
+A fresh disposable MongoDB 7.0.26 replica rejected all 76 pending drafts.
+Synthetic review fixtures exercised every batch forward and backward,
+including repeat attempts and 11 failure or recovery cases. Checks covered
+2,679 relationships and 32 visibility queries. Logical reversal and a
+separate cold restore matched the baseline across 22 collections and
+2,950 records. No BSON differences remained. The file preflight used the
+retained December 24 export. It cannot confirm the live target.
+
+Before M8, review the [revised descriptions](catalog-review.md#m7-migration-scope),
+complete the content and application decisions against the exact proposal,
+and repeat the target and recovery checks for the approved window.
+Publishing or merging this code never grants those approvals.
+
 ## Local evidence
 
-See [M5 results and outstanding decisions](catalog-m5.md) for the current
-candidate and [M3](catalog-m3.md) for the earlier protocol.
+See the [current review](catalog-review.md#m7-migration-scope), [M5 results](catalog-m5.md)
+and [M3](catalog-m3.md) for the earlier recovery protocol.
 The earlier consolidated rehearsal used disposable MongoDB data, applied the 486
 link changes and 1,494 content changes, then tested the separate card
 change. An injected error after the card write left the catalog intact and

@@ -409,8 +409,8 @@ private. Use a new directory after an interrupted run.
 
 ## Warrior catalog and card review
 
-Use the [consolidated review](../docs/catalog-review.md) on the original
-source and the qualified candidate. Then run the [card rehearsal](../docs/warrior-data.md)
+Use the [M7 review](../docs/catalog-review.md#m7-migration-scope) on the original
+export, the pinned qualification and both historical exports. Then run the [card rehearsal](../docs/warrior-data.md)
 on the resulting catalog copy. Both commands write private files only.
 The [recovery procedure](../docs/catalog-migration.md) separates the card
 proposal, catalog changes and code deployment.
@@ -444,7 +444,8 @@ must match. [S4](../docs/warrior-stabilization.md) reruns the same design
 under `duel-15`. The [local catalog review](../docs/catalog-rehearsal.md)
 repeated it under `duel-16` and the [qualification](../docs/catalog-qualification.md)
 under `duel-17`. This historical runner retains `duel-20` rules for comparison. The [M4 review](../docs/catalog-m4.md)
-used `duel-21` for fresh fights. [M5](../docs/catalog-m5.md) uses `duel-22`.
+used `duel-21` for fresh fights. [M5](../docs/catalog-m5.md) used `duel-22`.
+[M6](../docs/catalog-review.md#m6-wording-and-compatibility) uses `duel-23` for new fights.
 The output distinguishes source and execution rules.
 Keep the archive unchanged even after repeating the price study. Select a fresh private
 destination outside the input directory. No database or API is used.

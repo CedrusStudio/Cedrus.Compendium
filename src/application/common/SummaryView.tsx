@@ -30,7 +30,7 @@ export default function SummaryView({ entity, className, tagsVariant = "secondar
           so a long authored description shouldn't blow out every card's height. */}
       <ExpandableText
         text={entity.description}
-        className="text-sm text-muted-foreground break-words"
+        className="text-sm text-muted-foreground break-words in-[[data-slot=compendium-card]]:wrap-anywhere"
         clampClassName="line-clamp-3"
         threshold={180}
         align="start"

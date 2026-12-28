@@ -328,7 +328,11 @@ test('character details can be saved and read again after reload', async ({ page
     page.getByRole('button', { name: 'Zapisz', exact: true }).click(),
   ]);
   expect(saved.ok()).toBe(true);
-  await page.waitForLoadState('networkidle');
+  // A document can already be idle when the PUT returns. Let the editor finish
+  // its success feedback and router refresh before starting a second navigation.
+  const confirmation = page.getByText('pomyślnie zaktualizowano', { exact: true });
+  await expect(confirmation).toBeVisible();
+  await expect(confirmation).toBeHidden();
   await page.reload();
   await expect(page.locator('input[name="name"]')).toHaveValue(name);
   await expectPageFits(page);
@@ -347,7 +351,8 @@ test('creation modes, AI proposal and reference panels fit', async ({ page }) =>
   await expect(page).toHaveURL(new RegExp(`/characters/${characterId}/edit\\?tab=character$`));
 });
 
-test('every Combat Lab analyzer is reachable and fits', async ({ page }, testInfo) => {
+test('every Combat Lab analyzer is reachable and fits', async ({ page, browserName }, testInfo) => {
+  test.slow(browserName === 'webkit', 'WebKit runs the full multi-step journey in one browser context');
   await page.goto('/combat-lab');
   const mobile = (page.viewportSize()?.width ?? 1440) < 640;
   const picker = page.getByRole('combobox', { name: 'Widok laboratorium' });

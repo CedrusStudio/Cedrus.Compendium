@@ -1,3 +1,4 @@
+import { m6EditorialWording } from "@/domain/characters/combat/m6EditorialWording";
 import type { Effect } from "@/domain/combat-lab/effects/Effect";
 import { flattenEffects } from "@/domain/combat-lab/effects/Effect";
 import { effectsAuthoringSchema } from "@/domain/combat-lab/effects/effectAuthoringSchema";
@@ -70,7 +71,10 @@ export function triageManeuver(row: Record<string, unknown>): Result
     row.unsupportedReason != null || row.simulatable === false) return outsideReview();
 
   const clarification = clarifications.find(entry => entry.name === row.name && entry.grade === row.grade);
-  const original = row.description === clarification?.after ? clarification.before : row.description;
+  // Look up an exact M6 wording in the frozen triage without writing its former text back.
+  const editorial = typeof row.name === "string" ? m6EditorialWording("Maneuver", row.name, row.grade) : undefined;
+  const previous = row.description === editorial?.revised ? editorial.m5 : row.description;
+  const original = previous === clarification?.after ? clarification.before : previous;
   const source = reviewSnapshot({
     ...row, description: original, effects: null, simulatable: null, unsupportedReason: null,
   });

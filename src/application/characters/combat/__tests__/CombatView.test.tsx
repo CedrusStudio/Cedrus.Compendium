@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { Character } from '@/domain/characters/Character';
 import { useCombatRound } from '@/application/characters/combat/CombatRound';
@@ -243,15 +243,31 @@ describe('CombatView', () => {
     render(<CombatView character={character} selectedStanceId={stance.id} />);
 
     expect(screen.getByText('Postawa Wojmistrza 1')).toBeInTheDocument();
-    expect(screen.getByText('Riposta 1')).toBeInTheDocument();
-    expect(screen.getByText('Stalowy Opór 1')).toBeInTheDocument();
+    expect(screen.queryByText('Stalowy Opór 1')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Pasywy' }));
+    const panel = screen.getByRole('dialog', { name: 'Pasywy' });
+    expect(within(panel).getByText('Riposta 1')).toBeInTheDocument();
+    expect(within(panel).getByText('Stalowy Opór 1')).toBeInTheDocument();
     expect(screen.getByText(/w następnej własnej turze/)).toBeInTheDocument();
     expect(screen.getByText(/Zużywa się także przy pudle/)).toBeInTheDocument();
+    fireEvent.keyDown(panel, { key: 'Escape' });
     expect(screen.getByText(`Odporność: ${character.defenses[0].resistance}`)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Oszołomienie' }));
     expect(screen.getByText(/Korzyści postawy są zawieszone/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Pasywy' }));
     expect(screen.getByText('Riposta 1')).toBeInTheDocument();
+  });
+
+  it('groups turn conditions between the mode picker and offense, omitting empty passives', () => {
+    render(<CombatView character={createCharacter({ perks: [] })} />);
+    const toolbar = screen.getByRole('region', { name: 'Historia akcji' });
+    const picker = screen.getByRole('button', { name: 'Postawy' });
+    const attack = screen.getByRole('button', { name: 'Atak' });
+    expect(picker.compareDocumentPosition(toolbar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(toolbar.compareDocumentPosition(attack) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(toolbar).getAllByRole('checkbox')).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: 'Pasywy' })).not.toBeInTheDocument();
   });
 
   it('clears stun at the end of the player turn and tracks fighting below zero', () => {

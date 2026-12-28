@@ -12,7 +12,6 @@ import Subcard from "@/common/components/Subcard";
 type WeaponDamageWithCriticalSubcardProps =
 {
   name: string;
-  showBonusBeforeFocus?: boolean;
   weaponOffense: WeaponOffense;
   baseWeaponOffense: WeaponOffense;
   rolls: [number, boolean][];
@@ -26,16 +25,13 @@ export function WeaponDamageWithCriticalSubcard(input: WeaponDamageWithCriticalS
 {
   return (
     <Subcard className='col-span-3' name={input.name} callback={input.resetCallback} childrenInfo={<BaseWeaponDamageInfoView weaponOffense={input.baseWeaponOffense} />}>
-      <div className="flex min-w-0 flex-col items-center gap-2">
-        {input.showBonusBeforeFocus && <p className="text-center text-xs text-muted-foreground">Premia broni przed doliczeniem Skupienia</p>}
-        <WeaponDamageWithCriticalView
-          weaponOffense={input.weaponOffense}
-          rolls={input.rolls}
-          setRolls={input.setRolls}
-          setOffense={input.setOffense}
-          handleWeaponReroll={input.handleWeaponReroll}
-        />
-      </div>
+      <WeaponDamageWithCriticalView
+        weaponOffense={input.weaponOffense}
+        rolls={input.rolls}
+        setRolls={input.setRolls}
+        setOffense={input.setOffense}
+        handleWeaponReroll={input.handleWeaponReroll}
+      />
     </Subcard>
   )
 }

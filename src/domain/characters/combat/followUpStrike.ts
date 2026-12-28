@@ -2,24 +2,29 @@ type WeaponRolls = readonly (readonly [face: number, critical: boolean])[];
 
 export type FollowUpStrikeRoll = { grade: number; roll: number };
 
-/** A single exact pair within one weapon is the supported case. */
-export function followUpStrikeTrigger(leading: WeaponRolls, secondary: WeaponRolls): "none" | "single" | "manual"
+/** One natural pair anywhere among the retained weapon dice. Old fights required an exact same-weapon pair. */
+export function followUpStrikeTrigger(
+  leading: WeaponRolls, secondary: WeaponRolls, legacyPairs = false,
+): "none" | "single" | "manual"
 {
-  const occurrences = new Map<number, number[]>();
+  const firstWeapon = new Map<number, number>();
+  let foundPair = false;
   for (const [weapon, rolls] of [leading, secondary].entries())
   {
     for (const [face] of rolls)
     {
-      const matches = occurrences.get(face);
-      if (matches) matches.push(weapon);
-      else occurrences.set(face, [weapon]);
+      const previous = firstWeapon.get(face);
+      if (previous === undefined) firstWeapon.set(face, weapon);
+      else
+      {
+        if (!legacyPairs) return "single";
+        if (foundPair || previous !== weapon) return "manual";
+        foundPair = true;
+      }
     }
   }
 
-  const repeated = [...occurrences.values()].filter(matches => matches.length > 1);
-  if (!repeated.length) return "none";
-  const [pair] = repeated;
-  return repeated.length === 1 && pair.length === 2 && pair[0] === pair[1] ? "single" : "manual";
+  return foundPair ? "single" : "none";
 }
 
 /** Rank 1/2/3 grants a k4/k6/k8 damage die. */

@@ -296,10 +296,20 @@ export function toCombatantSnapshot(character: Character, options: SnapshotOptio
       note.support = "manual";
       note.reason = "Wybrany atak nie jest atakiem wręcz. Premia za dublet nie zadziała.";
     }
-    else if (!selected || selected.leadingWeapon.amount + (selected.secondaryWeapon?.amount ?? 0) < 2)
+    else if (!selected)
     {
       note.support = "manual";
-      note.reason = "Wybrany profil ma mniej niż dwie kości broni. Kości dodatkowych obrażeń nie tworzą dubletu.";
+      note.reason = "Brak wybranego profilu broni do sprawdzenia dubletu.";
+    }
+    else
+    {
+      const weaponDice = [selected.leadingWeapon, selected.secondaryWeapon]
+        .reduce((count, weapon) => count + (weapon && weapon.grade > 0 ? weapon.amount : 0), 0);
+      if (weaponDice < 2)
+      {
+        note.support = "partial";
+        note.reason = "Profil początkowy ma mniej niż dwie rzucane kości broni. Lab sprawdzi dublet, jeśli w ciosie zostaną co najmniej dwie takie kości.";
+      }
     }
   }
   const focusOffenseId = options.attackKind !== "rangedMagic" && perks.weaponFocus > 0

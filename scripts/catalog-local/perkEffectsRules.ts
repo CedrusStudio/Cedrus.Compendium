@@ -1,8 +1,9 @@
 import { followUpStrikeDamageGrade } from "@/domain/characters/combat/followUpStrike";
+import { m6EditorialWording } from "@/domain/characters/combat/m6EditorialWording";
 import { acceptsPerkWording, perkWording } from "@/domain/characters/combat/perkWording";
 import type { Perk } from "@/domain/characters/Perk";
 import type { PerkEffect, PerkSheetContribution } from "@/domain/characters/combat/perkEffects";
-import { perkPatch } from "./perks";
+import { legacyCzyrakownikDescription, perkPatch } from "./perks";
 
 type Source = Pick<Perk, "name" | "description" | "grade">;
 type Attribute = Extract<PerkSheetContribution, { target: "attribute" }>["attribute"];
@@ -27,9 +28,9 @@ function exactReviewed({ name, grade, description }: Source, original: string): 
 
 function reviewed(source: Source): PerkEffect[] | undefined
 {
-  const { name, grade } = source;
-  const { description } = source;
-  if (perkWording(name, grade))
+  const { name, grade, description } = source;
+  const wording = perkWording(name, grade);
+  if (wording)
   {
     if (!acceptsPerkWording(name, grade, description)) return [missing("The wording differs from the reviewed trigger or scope.")];
     switch (name)
@@ -43,6 +44,8 @@ function reviewed(source: Source): PerkEffect[] | undefined
         return [{ kind: "steelResistance", application: "event", amount: grade, trigger: "winForcedStrengthContest", target: "sameOpponent",
           window: "nextAttackEligibleForReductionIncludingCurrent", order: "afterResistanceBeforeOtherReduction", stacking: "refresh", consumedOnMiss: true }];
       case "Cios za ciosem": {
+        if (description.trim().replace(/\s+/gu, " ") === wording.revised)
+          return [missing("Version 1 does not represent the rule for matching retained natural dice across weapons.")];
         const dieGrade = followUpStrikeDamageGrade(grade);
         if (dieGrade === undefined) break;
         const sides = dieGrade * 2;
@@ -54,6 +57,8 @@ function reviewed(source: Source): PerkEffect[] | undefined
     }
   }
 
+  const editorial = m6EditorialWording("Perk", name, grade);
+  const reviewedEditorial = editorial && [editorial.original, editorial.m5, editorial.revised].includes(description);
   switch (name)
   {
     case "Defensywna walka wręcz":
@@ -62,7 +67,7 @@ function reviewed(source: Source): PerkEffect[] | undefined
     case "Cios za ciosem":
       break;
     case "Skupienie na Broni":
-      if (grade >= 1 && grade <= 3 && exactReviewed(source, `+${grade} dmg/kość broni.`))
+      if (reviewedEditorial)
         return [{ kind: "weaponFocus", application: "choice", amountPerDie: grade, subject: "offenseProfile", default: "alreadyEntered",
           eligible: "armedPhysicalIncludingPhantom", excludes: ["unarmed", "spell", "additionalDamageDice"] }];
       break;
@@ -88,7 +93,7 @@ function reviewed(source: Source): PerkEffect[] | undefined
       }
       break;
     case "Czyrakownik":
-      if (grade === 1 && exactReviewed(source, "Za każde 5 PŻ straty Czyrakownik zyskuje dodatkowo bonus 2 obrażeń do ataku."))
+      if (grade === 1 && (description === editorial?.m5 || description === editorial?.revised || description === legacyCzyrakownikDescription))
         return [{ kind: "damagePerHealthLost", application: "event", healthLostPerStep: 5, damagePerStep: 2, resolution: "manual" }];
       break;
     default:

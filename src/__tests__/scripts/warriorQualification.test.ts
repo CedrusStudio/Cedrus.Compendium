@@ -133,7 +133,7 @@ describe("offline warrior qualification", () => {
     const byId = Object.fromEntries(report(source).rows.map(row => [row.id, row]));
     expect(byId.riposte).toMatchObject({ status: "automatic", basis: "reviewed-rule" });
     expect(byId.steel.status).toBe("manual");
-    expect(byId.doubles).toMatchObject({ status: "partial", basis: "reviewed-rule" });
+    expect(byId.doubles).toMatchObject({ status: "automatic", basis: "reviewed-rule" });
     expect(byId.focus).toMatchObject({ status: "partial", basis: "reviewed-rule" });
     expect(byId.fencing).toMatchObject({ status: "partial", basis: "hand-entered" });
     expect(byId.cunning).toMatchObject({ status: "manual", basis: "hand-entered" });

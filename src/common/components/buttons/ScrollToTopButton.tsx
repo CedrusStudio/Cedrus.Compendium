@@ -32,7 +32,7 @@ export default function ScrollToTopButton()
         aria-label="Scroll to top"
         variant="ghost"
         className="
-          group fixed bottom-8 right-8 z-999 flex size-12 items-center justify-center 
+          group fixed bottom-8 right-8 z-30 flex size-12 items-center justify-center
           rounded-lg bg-blue shadow-xl backdrop-blur-sm transition-all duration-300 
           hover:scale-110 hover:bg-blue-dark hover:shadow-2xl active:scale-95"
       >

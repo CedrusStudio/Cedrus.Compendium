@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Prisma } from "@prisma/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { inspect } from "../../../scripts/catalog-local/rehearse";
+import { draftBatches } from "../../../scripts/catalog-review/guardedPlan";
 import { sourceDrift, verifySource } from "../../../scripts/catalog-review/verifySource";
 
 let root: string;
@@ -37,15 +38,27 @@ function example(time = later)
   const source = snapshot("source", originalDate);
   const fresh = snapshot("fresh", time);
   const catalog = join(root, "catalog");
-  mkdirSync(catalog);
+  const drafts = join(catalog, "pending");
+  mkdirSync(drafts, { recursive: true });
+  const rank = { id: "01K9Z6YGZ7MY8R4WC53999TK97", name: "Test", grade: 1, description: "Before" };
+  const change = { model: "Perk", id: rank.id, patch: { description: "After" } };
+  const sourceInfo = { exportCreatedAt: originalDate, sourceRevision: revision };
+  const draft = draftBatches(new Map([["Perk", [rank]]]), [change], sourceInfo, revision, "example")[0]!;
+  const file = join(drafts, draft.name);
+  writeFileSync(file, JSON.stringify(draft.batch));
+  const contentJournalHash = write(catalog, "journal", [change]);
+  const migrationHash = write(root, "migration", {
+    direction: "apply", approval: "pending", planHash: draft.hash, before: draft.hash, after: draft.hash, changes: 1,
+    contentOrder: [{ name: draft.name, hash: draft.hash, rows: 1 }], rollbackOrder: [draft.name],
+  });
   const catalogHash = write(catalog, "complete", {
-    original: inspect(source).hashes, engineRevision: revision, source: { exportCreatedAt: originalDate },
+    original: inspect(source).hashes, engineRevision: revision, source: sourceInfo, pendingBatches: 1, relationshipRows: 1,
   });
   const pin = write(root, "complete", {
-    code: { revision, dirty: false }, evidence: { catalogHash },
+    code: { revision, dirty: false }, evidence: { catalogHash, migrationHash, contentJournalHash },
     approval: "pending", databaseWrites: 0, rollbackChecked: true,
   });
-  return { source, fresh, pin, verify: () => verifySource(root, pin, source, fresh) };
+  return { source, fresh, pin, file, verify: () => verifySource(root, pin, source, fresh) };
 }
 
 beforeEach(() => { root = mkdtempSync(join(tmpdir(), "catalog-preflight-")); });
@@ -56,7 +69,7 @@ describe("file-only catalog preflight", () => {
     const { fresh, verify } = example();
     write(fresh, "Character", [{ id: "y" }, { perks: [1, 2], apiKeys: ["private"], id: "x" }]);
     expect(verify()).toMatchObject({
-      matchesSource: true, drift: [], authorized: false, targetVerified: false, databaseWrites: 0, records: 2,
+      batches: 1, contentRows: 1, linkRows: 1, matchesSource: true, drift: [], authorized: false, targetVerified: false, databaseWrites: 0, records: 2,
     });
   });
 
@@ -82,6 +95,19 @@ describe("file-only catalog preflight", () => {
     write(join(root, "catalog"), "complete", {});
     expect(verify).toThrow(/receipt/);
   });
+
+  it.each(["missing", "extra", "modified", "normalized", "plan", "journal"])(
+    "stops on %s draft evidence even when both receipts and exports still match", problem => {
+      const { verify, file } = example();
+      if (problem === "missing") rmSync(file);
+      if (problem === "extra") write(join(root, "catalog", "pending"), "002-Perk", {});
+      if (problem === "modified") writeFileSync(file, readFileSync(file, "utf8").replace("After", "Other"));
+      if (problem === "normalized") writeFileSync(file, readFileSync(file, "utf8").replace("example-Perk", " example-Perk"));
+      if (problem === "plan") write(root, "migration", {});
+      if (problem === "journal") write(join(root, "catalog"), "journal", []);
+      expect(verify).toThrow(/hash|file set/);
+    },
+  );
 
   it("rejects missing or duplicate IDs and mismatched collection inventories", () => {
     const before = new Map([["Cards", [{ id: "a" }]]]);

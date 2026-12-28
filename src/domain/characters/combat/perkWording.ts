@@ -1,17 +1,13 @@
-import { followUpStrikeDamageGrade } from "./followUpStrike";
+import { m6EditorialWording } from "./m6EditorialWording";
 
-type Wording = { original: string; revised: string };
+type Wording = { original: string; m5?: string; revised: string };
 
 /** Closed list shared by the local editor and the description-sensitive readers. */
 export function perkWording(name: string, grade: number): Wording | undefined
 {
-  if (!Number.isInteger(grade) || grade < 1) return;
-  if (name === "Defensywna walka wręcz" && grade <= 4)
-    return {
-      original: `Dodaje ${grade} redukcji z parowania walcząc wręcz przeciwko przeciwnikowi używającemu walki wręcz.`,
-      revised: `Gdy walczysz bez broni, dodaj +${grade} do parowania wyłącznie przeciw atakowi bez broni.`,
-    };
-  if (grade > 3) return;
+  if (name === "Defensywna walka wręcz" || name === "Cios za ciosem")
+    return m6EditorialWording("Perk", name, grade);
+  if (!Number.isInteger(grade) || grade < 1 || grade > 3) return;
   switch (name)
   {
     case "Riposta":
@@ -24,13 +20,6 @@ export function perkWording(name: string, grade: number): Wording | undefined
         original: `Po wygranym teście siłowym wymuszonym przez przeciwnika dodaje ${grade} redukcji na najbliższy atak względem tego przeciwnika.`,
         revised: `Jeśli wygrasz wymuszony przez przeciwnika test Siły, zyskujesz +${grade} do redukcji przeciw jego najbliższemu atakowi objętemu redukcją. Może to być już bieżący cios, także po Ataku Tarczą. Najpierw rozlicz odporność. Wydaj premię przed pozostałymi warstwami redukcji. Chybienie zużywa premię. Remis jej nie daje. Kolejne wyzwolenie odświeża ją bez kumulacji.`,
       };
-    case "Cios za ciosem": {
-      const sides = 2 * followUpStrikeDamageGrade(grade)!;
-      return {
-        original: `Wyrzucając dublet na kościach broni walki wręcz dodatkowo otrzymujesz kość obrażeń k${sides}.`,
-        revised: `Gdy wyrzucisz dublet na kościach broni w walce wręcz, dodaj do ciosu dodatkową kość obrażeń 1k${sides}.`,
-      };
-    }
   }
 }
 
@@ -38,5 +27,5 @@ export function acceptsPerkWording(name: string, grade: number, description: str
 {
   const wording = perkWording(name, grade);
   const text = name === "Defensywna walka wręcz" ? description : description?.trim().replace(/\s+/gu, " ");
-  return !!wording && (text === wording.original || text === wording.revised);
+  return !!wording && text !== undefined && (text === wording.original || text === wording.m5 || text === wording.revised);
 }

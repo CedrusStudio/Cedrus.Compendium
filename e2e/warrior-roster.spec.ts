@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { characterId, characterName, fixtureCharacter, mockApplication, opponentId } from './fixtures';
+import { runScriptedDuel } from './scriptedDuel';
 import { expectPageFits } from './layout';
 
 test('W8 carries Zapał Wojownika from the character through the saved replay', async ({ page }) => {
@@ -51,11 +52,7 @@ test('W8 carries Zapał Wojownika from the character through the saved replay', 
   await expect(page.getByText('Zapał Wojownika', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('brak efektów (nie zostanie użyty)', { exact: false })).toHaveCount(0);
 
-  await page.getByRole('combobox', { name: 'Strategia A', exact: true }).click();
-  await page.getByRole('option', { name: 'Skryptowana (sekwencja manewrów)', exact: true }).click();
-  await page.getByPlaceholder('Manewry po przecinku…').fill(maneuver.name);
-  await page.getByRole('spinbutton', { name: 'Liczba walk', exact: true }).fill('1');
-  await page.getByRole('button', { name: 'Uruchom symulację', exact: true }).click();
+  await runScriptedDuel(page, maneuver.name);
   await expect(page.getByText('Wyniki (1 walk)', { exact: true })).toBeVisible({ timeout: 30_000 });
 
   const hit = page.getByRole('listitem').filter({ hasText: /atakuje .*wyrzucono 13.*zredukowano 3.*zadano 10/ });

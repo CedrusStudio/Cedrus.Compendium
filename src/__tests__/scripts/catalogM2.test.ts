@@ -1,4 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
+import { executeDataChangeSet } from "@/application/data-quality/dataChangeService";
+import { memoryContentDatabase } from "../fixtures/contentDatabase";
 import { canSpendCombatAction } from "@/domain/characters/combat/CombatActions";
 import { fullRoundCorrections, timingCorrections } from "@/domain/data-quality/timingChange";
 import { loadPlugins } from "@/domain/combat-lab/plugins/loadPlugins";
@@ -58,7 +60,7 @@ describe("action metadata", () => {
   });
 
 
-  it.each(fullRoundCorrections)("binds $name $grade to the exact manual full-round patch", rank => {
+  it.each(fullRoundCorrections)("binds $name $grade to the exact manual full-round patch", async rank => {
     const claw = rank.name === "Szpon Cienia";
     const original = {
       id: record.id, name: rank.name, grade: rank.grade, price: claw ? 4 : 3, tags: claw ? ["rdzeń", "ofensywa", "widmowy"] : ["rdzeń", "ofensywa"],
@@ -82,6 +84,35 @@ describe("action metadata", () => {
     for (const change of [{ effects: [1] }, { castTime: "Nadnatychmiastowa" }, { simulatable: true },
       { unsupportedReason: null }, { description: original.description }])
       expect(() => prepareDataChangeSet({ ...batch, rows: [{ ...row, proposed: { ...row.proposed, ...change } }] })).toThrow();
+    if ("previous" in rank)
+    {
+      const historicalPatch = { ...row.proposed, ...rank.previous };
+      const qualified = reviewSnapshot({
+        ...original, ...rank.previous, description: "Akcja Całorundowa. " + rank.previous.description,
+        effects: [], simulatable: false,
+      });
+      expect(qualified.hash).toBe(rank.qualified);
+      for (const input of [reviewSnapshot(original), qualified])
+      {
+        const reviewed = { ...row, expectedHash: input.hash, before: input.content, context: input.context };
+        const initial = { ...original, ...input.content };
+        const historical = prepareDataChangeSet({ ...batch, rows: [{ ...reviewed, proposed: historicalPatch }] });
+        const memory = memoryContentDatabase([initial]);
+        await expect(executeDataChangeSet(historical, memory.database, "apply")).rejects.toThrow("Superseded");
+        expect(memory.writes).toHaveLength(0);
+        const archived = memoryContentDatabase([{ ...initial, ...historicalPatch }]);
+        await executeDataChangeSet(historical, archived.database, "rollback");
+        expect([...archived.records.values()]).toEqual([initial]);
+        const current = prepareDataChangeSet({ ...batch, rows: [reviewed] });
+        await executeDataChangeSet(current, memory.database, "apply");
+        expect([...memory.records.values()]).toEqual([{ ...initial, ...row.proposed }]);
+        for (const proposed of [
+          { ...historicalPatch, unsupportedReason: rank.unsupportedReason },
+          { ...row.proposed, unsupportedReason: rank.previous.unsupportedReason },
+        ])
+          expect(() => prepareDataChangeSet({ ...batch, rows: [{ ...reviewed, proposed }] })).toThrow();
+      }
+    }
     row.reviewState = "ready";
     expect(() => prepareDataChangeSet(batch)).toThrow();
   });

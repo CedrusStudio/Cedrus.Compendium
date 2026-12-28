@@ -17,6 +17,7 @@ describe("CombatVitals", () =>
       defenses: [makeDefense("armor", { protection: 12 })],
     };
     const { rerender } = render(<CombatVitals character={character} round={1} onVitalsChange={onVitalsChange} />);
+    await user.click(screen.getByRole("button", { name: "Otwórz rozliczenie trafienia" }));
     const amount = screen.getByRole("spinbutton", { name: "Obrażenia przed redukcją" });
 
     async function applyDamage(value: string)
@@ -47,6 +48,7 @@ describe("CombatVitals", () =>
       defenses: [],
     };
     render(<CombatVitals character={character} round={1} onVitalsChange={onVitalsChange} />);
+    await user.click(screen.getByRole("button", { name: "Otwórz rozliczenie trafienia" }));
     const amount = screen.getByRole("spinbutton", { name: "Obrażenia przed redukcją" });
     await user.clear(amount);
     await user.type(amount, "8");

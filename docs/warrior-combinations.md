@@ -97,7 +97,7 @@ W12 introduced `duel-11`. [W13](warrior-modes.md) introduced `duel-12`.
 [W14](warrior-decisions.md#replay-boundary) introduced `duel-13`.
 [W16](warrior-rulings.md#w16-qualification) introduced `duel-14`.
 [S1](warrior-stabilization.md) introduced `duel-15`.
-[New runs](warrior-profile-study.md#storage-and-replay) use `duel-22`.
+[New runs](warrior-profile-study.md#storage-and-replay) use `duel-23`.
 Compatible frozen selections from `duel-6`
 through `duel-10` retain their rules and reject W12 markers. Rebuild a selection
 to apply W12. The sheet still relies on the player's declarations and entered

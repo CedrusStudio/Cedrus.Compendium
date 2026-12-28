@@ -3,7 +3,8 @@ import { characterId, characterName, fixtureCharacter, mockApplication, opponent
 import { expectPageFits } from './layout';
 import { warriorManeuverReviews } from '../src/domain/combat-lab/engine/warriorManeuvers';
 
-test('W14 saves tactical choices and replays their reasons at the same seed', async ({ page }) => {
+test('W14 saves tactical choices and replays their reasons at the same seed', async ({ page, browserName }) => {
+  test.slow(browserName === 'webkit', 'WebKit runs the full multi-step journey in one browser context');
   await mockApplication(page);
   const base = fixtureCharacter();
   const opponentName = 'Borowit z Południowej Strażnicy';
@@ -116,7 +117,7 @@ test('W14 saves tactical choices and replays their reasons at the same seed', as
   await page.getByRole('button', { name: 'Zapisz bieg', exact: true }).click();
   const { configuration, result } = (await saved).postDataJSON();
   expect(configuration).toMatchObject({
-    rulesVersion: 'duel-22', seedStart: 0,
+    rulesVersion: 'duel-23', seedStart: 0,
     policyA: { name: 'scripted', sequence: [probe.name] },
     policyB: { name: 'conserve' },
   });

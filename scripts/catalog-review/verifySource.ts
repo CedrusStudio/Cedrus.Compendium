@@ -1,31 +1,21 @@
-import { createHash } from "node:crypto";
-import { lstatSync, readFileSync, realpathSync } from "node:fs";
+import { realpathSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { canonicalJson, contentHash } from "@/domain/data-quality/dataChangeSet";
 import { inspect } from "../catalog-local/rehearse";
 import type { CatalogData } from "./guardedPlan";
+import { digest, readJson, readMigration } from "./readMigration";
 import { orderByRecordId } from "./verifyCandidateCopies";
 
-const digest = z.string().regex(/^[0-9a-f]{64}$/u);
 const review = z.object({
   approval: z.literal("pending"), databaseWrites: z.literal(0), rollbackChecked: z.literal(true),
   code: z.object({ dirty: z.literal(false), revision: z.string().regex(/^[0-9a-f]{40}$/u) }),
-  evidence: z.object({ catalogHash: digest }),
+  evidence: z.object({ catalogHash: digest, migrationHash: digest, contentJournalHash: digest }),
 });
 const catalog = z.object({
   engineRevision: z.string(), source: z.object({ exportCreatedAt: z.iso.datetime() }),
-  original: z.record(z.string(), digest),
+  original: z.record(z.string(), digest), pendingBatches: z.int().positive(), relationshipRows: z.int().positive(),
 });
-
-function pinned(file: string, expected: string): unknown
-{
-  if (!lstatSync(file).isFile()) throw new Error("Expected a regular receipt.");
-  const bytes = readFileSync(file);
-  if (createHash("sha256").update(bytes).digest("hex") !== digest.parse(expected))
-    throw new Error("Review receipt changed.");
-  return JSON.parse(bytes.toString("utf8"));
-}
 
 /** Compare the whole export, including access fields and models outside the link graph.
  * Return counts only. No raw fields or record identifiers belong in the operator report. */
@@ -58,8 +48,12 @@ export function sourceDrift(source: CatalogData, fresh: CatalogData)
 export function verifySource(candidate: string, receiptHash: string, source: string, fresh: string)
 {
   if (realpathSync(source) === realpathSync(fresh)) throw new Error("Select an independent export.");
-  const root = review.parse(pinned(join(candidate, "complete.json"), receiptHash));
-  const evidence = catalog.parse(pinned(join(candidate, "catalog", "complete.json"), root.evidence.catalogHash));
+  const root = review.parse(readJson(join(candidate, "complete.json"), digest.parse(receiptHash)));
+  const evidence = catalog.parse(readJson(join(candidate, "catalog", "complete.json"), root.evidence.catalogHash));
+  const { migration, batches } = readMigration(candidate, root.evidence.migrationHash);
+  readJson(join(candidate, "catalog", "journal.json"), root.evidence.contentJournalHash);
+  if (batches.length !== evidence.pendingBatches || migration.changes !== evidence.relationshipRows)
+    throw new Error("Draft inventory differs from the catalog receipt.");
   const original = inspect(source);
   if (root.code.revision !== evidence.engineRevision || evidence.source.exportCreatedAt !== original.manifest.createdAt ||
       canonicalJson(evidence.original) !== canonicalJson(original.hashes))
@@ -71,6 +65,7 @@ export function verifySource(candidate: string, receiptHash: string, source: str
   const drift = sourceDrift(original.data, observed.data);
   return {
     revision: root.code.revision, receiptHash, observedAt: observed.manifest.createdAt, observedHash: contentHash(observed.hashes),
+    batches: batches.length, contentRows: batches.reduce((total, batch) => total + batch.rows, 0), linkRows: migration.changes,
     collections: observed.data.size, records: observed.manifest.totalDocuments, drift,
     matchesSource: !drift.length, targetVerified: false, authorized: false, databaseWrites: 0,
   };

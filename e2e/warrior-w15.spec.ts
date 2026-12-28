@@ -10,8 +10,9 @@ async function openTab(page: Page, name: string)
   await page.getByRole(mobile ? "option" : "tab", { name, exact: true }).click();
 }
 
-test("W15 compares copies, follows a chart to a seed and verifies local decisions", async ({ page }, testInfo) =>
+test("W15 compares copies, follows a chart to a seed and verifies local decisions", async ({ page, browserName }, testInfo) =>
 {
+  test.slow(browserName === "webkit", "WebKit runs the full multi-step journey in one browser context");
   await mockApplication(page);
   await page.goto("/combat-lab");
   await openTab(page, "Projektant");

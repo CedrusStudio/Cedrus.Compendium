@@ -36,7 +36,7 @@ describe('saved run compatibility', () => {
     expect(screen.queryByText('Replay')).toBeNull();
   });
 
-  it.each(['duel-13', 'duel-14', COMBAT_RULES_VERSION])('offers replay for supported %s', version => {
+  it.each(['duel-13', 'duel-14', 'duel-22', COMBAT_RULES_VERSION])('offers replay for supported %s', version => {
     show(version);
     expect(screen.getByText('Replay')).toBeVisible();
   });

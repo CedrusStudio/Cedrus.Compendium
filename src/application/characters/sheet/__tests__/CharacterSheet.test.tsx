@@ -76,15 +76,15 @@ describe('CharacterSheet', () =>
     expect(screen.getByText('11')).toBeInTheDocument();   // razem
   });
 
-  it('prints warrior perk effects while retaining the existing fencing total', () =>
+  it('prints the perk once and retains the existing fencing total', () =>
   {
     const model = createModel({
       perks: [{ id: 'fencing-perk', name: 'Większy Fechtunek', grade: 4, summary: '' }],
     });
-    render(<CharacterSheet model={model} options={defaultSheetOptions} warriorPerks={{ greaterFencing: 4, weaponFocus: 3 }} />);
+    render(<CharacterSheet model={model} options={defaultSheetOptions} />);
 
-    expect(screen.getByText(/Większy Fechtunek daje \+4 do bazowego Fechtunku/)).toBeInTheDocument();
-    expect(screen.getByText(/Skupienie na Broni daje \+3 obrażeń na kość broni/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Większy Fechtunek/)).toHaveLength(1);
+    expect(screen.queryByText(/Premia jest już uwzględniona/)).not.toBeInTheDocument();
     expect(screen.getByText('11')).toBeInTheDocument();
   });
 

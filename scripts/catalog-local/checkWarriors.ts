@@ -36,7 +36,10 @@ function studyCheck(subject: CombatantSnapshot, opponent: CombatantSnapshot)
 }
 
 /** Coverage probe. Export order fixes the comparison partner and each ordered pair plays both seats. */
-export function checkWarriors(previous: string, directory: string, hashes: Record<string, string>)
+export function checkWarriors(
+  previous: string, directory: string, hashes: Record<string, string>,
+  expectedUnresolved: ReadonlyMap<string, number> = new Map(),
+)
 {
   const prior = loadBalanceProfiles(previous);
   const profiles = loadBalanceProfiles(directory, hashes);
@@ -46,7 +49,8 @@ export function checkWarriors(previous: string, directory: string, hashes: Recor
   let unarmedStudies = 0;
   const cards = profiles.map(({ position, snapshot, flags, unresolved, missingReverse, unarmed, audit }, i) => {
     const opponent = profiles[(i + 1) % profiles.length]!.snapshot;
-    if (snapshot.id !== prior[i]!.snapshot.id || unresolved || missingReverse) throw new Error("Card identity or link drift.");
+    if (snapshot.id !== prior[i]!.snapshot.id || unresolved !== (expectedUnresolved.get(snapshot.id) ?? 0) || missingReverse)
+      throw new Error("Card identity or link drift.");
     const earlier = prior[i]!.snapshot;
     const available = (s: CombatantSnapshot) => s.maneuvers.filter(m => !maneuverOmission(m, s)).map(m => m.id);
     const oldIds = new Set(available(earlier));

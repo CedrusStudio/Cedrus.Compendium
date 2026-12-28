@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { reviewCatalogManeuver, readCatalogManeuver } from "../../../scripts/catalog-local/maneuvers";
+import { m6EditorialWording } from "@/domain/characters/combat/m6EditorialWording";
 import { triageManeuver } from "../../../scripts/catalog-local/triage";
 import { availableProactiveManeuvers, availableReactiveManeuvers } from "@/domain/combat-lab/engine/actionEconomy";
 import { applyEffects } from "@/domain/combat-lab/engine/applyEffect";
@@ -18,6 +19,19 @@ function source(name: string, description: string, context: Record<string, unkno
     tags: [], ...context,
   };
 }
+
+it("recognizes reviewed M6 wording without changing the rank or expanding the frozen triage", () => {
+  const name = "Błyskawiczny Chwyt Za Nadgarstwek";
+  const wording = m6EditorialWording("Maneuver", name, 1)!;
+  const row = source(name, wording.revised, {
+    price: 6, cooldown: 6, castTime: "Nadnatychmiastowa",
+    tags: ["samotny-oręż", "fechtunek", "fortel", "widmowy", "ofensywa"],
+  });
+  expect(triageManeuver(row)).toMatchObject({ category: "model-gap", patch: {} });
+  expect(triageManeuver(row)).toEqual(triageManeuver({ ...row, description: wording.m5 }));
+  expect(triageManeuver({ ...row, description: wording.revised + "!" }).category).toBe("outside-review");
+  expect(triageManeuver({ ...row, cooldown: 5 }).category).toBe("outside-review");
+});
 
 function ash(grade: number)
 {

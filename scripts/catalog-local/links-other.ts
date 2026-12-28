@@ -83,7 +83,6 @@ export function inspectOtherLinks(directory: string, expectedHashes: Readonly<Re
       const flat = new Set(current);
       const nested = model === "Spell" ? referencedPowerSpells(card.powers)
         : model === "PowerSpecification" ? referencedPowerSpecifications(card.powers) : undefined;
-      const additions = [];
       for (const rankId of flat)
       {
         const row = byId.get(rankId);
@@ -91,7 +90,7 @@ export function inspectOtherLinks(directory: string, expectedHashes: Readonly<Re
         if (!row)
         {
           if (nested?.has(rankId)) unresolvedDirect.push(finding);
-          else additions.push(finding);
+          else quarantined.push({ ...finding, action: "preserved" as const, count: current.filter(id => id === rankId).length });
           continue;
         }
         if (!row.characterIds.includes(card.id)) missingReverse.push({ ...finding, targetName: row.name });
@@ -102,12 +101,6 @@ export function inspectOtherLinks(directory: string, expectedHashes: Readonly<Re
         const target = byId.get(rankId);
         if (!target) unresolvedNested.push({ characterId: card.id, characterName: card.name, targetId: rankId });
         else if (!flat.has(rankId)) nestedOnly.push({ characterId: card.id, characterName: card.name, targetId: rankId, targetName: target.name });
-      }
-      if (additions.length)
-      {
-        const removed = new Set(additions.map(finding => finding.targetId));
-        fields.push({ model: "Character", id: card.id, field, before: current, after: current.filter(id => !removed.has(id)) });
-        quarantined.push(...additions);
       }
     }
     const orphanReverse = [];

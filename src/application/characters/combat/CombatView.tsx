@@ -14,7 +14,7 @@ import { applyActiveBuffProfile } from "@/domain/characters/buffs/applyBuffProfi
 import { canKeepFighting } from "@/domain/characters/combat/FightingAbility";
 import { calculateTotalHealth } from "@/domain/characters/combat/Health";
 import { reviewedWarlord, warlordBonuses } from "@/domain/characters/combat/warlord";
-import { ConditionalPerks } from "@/application/common/combat/ConditionalPerks";
+import CombatPassives from "./CombatPassives";
 import { combatProfileSources, type CombatProfileSource } from "@/application/common/combat/combatProfileSources";
 import charactersClient from "@/infrastructure/clients/charactersClient";
 import { createCharacterCacheKeys } from "@/application/characters/edit/editFormConstants";
@@ -131,21 +131,11 @@ function CombatViewSession(props: CombatViewProps)
         <p className="mb-2 text-xs">Aktywny stan wyklucza postawy: {character.stances.filter(s => excluded.includes(s.id)).map(s => s.name).join(", ")}. Po zmianie stanu wybierz postawę ponownie.</p>
       )}
       {allowAction && <p className="mb-2 text-xs">Postawa wyklucza atak oraz ofensywne manewry i zaklęcia. Przy braku oznaczenia sprawdź opis. Możesz reagować obronnie.</p>}
-      <section aria-label="Stan w walce" className="mb-3 flex flex-wrap items-center gap-3">
-        <label className="flex items-center gap-1">
-          <input type="checkbox" checked={staggered} onChange={event => setStaggered(event.target.checked)} />
-          Oszołomienie
-        </label>
-        <label className="flex items-center gap-1">
-          <input type="checkbox" checked={stunned} onChange={event => setStunned(event.target.checked)} />
-          Ogłuszenie
-        </label>
-        {hp <= 0 && (
-          <span role="status">
-            {canFight ? `Pozostałe tury walki: ${Math.max(0, effectiveCharacter.health.lethalRounds - turnsAtOrBelowZero)}` : "Postać nie może walczyć"}
-          </span>
-        )}
-      </section>
+      {hp <= 0 && (
+        <p role="status" className="mb-2 text-sm font-medium">
+          {canFight ? `Pozostałe tury walki: ${Math.max(0, effectiveCharacter.health.lethalRounds - turnsAtOrBelowZero)}` : "Postać nie może walczyć"}
+        </p>
+      )}
       <CombatViewContent
         {...props}
         effectiveCharacter={effectiveCharacter}
@@ -157,6 +147,12 @@ function CombatViewSession(props: CombatViewProps)
         selectedStateId={selectedStateId}
         onSelectedStateIdChange={setState}
         staggered={staggered}
+        roundConditions={
+          <div role="group" aria-label="Stan w walce" className="flex flex-wrap gap-1">
+            <RoundCondition label="Oszołomienie" active={staggered} onChange={setStaggered} />
+            <RoundCondition label="Ogłuszenie" active={stunned} onChange={setStunned} />
+          </div>
+        }
         disabledActions={stunned || !canFight}
         onVitalsChange={handleVitalsChange}
       />
@@ -164,7 +160,18 @@ function CombatViewSession(props: CombatViewProps)
   );
 }
 
+function RoundCondition({ label, active, onChange }: { label: string; active: boolean; onChange: (value: boolean) => void })
+{
+  return (
+    <label className="flex min-h-8 cursor-pointer items-center gap-1.5 rounded-md px-2 text-xs font-medium text-muted-foreground hover:bg-accent has-checked:bg-amber-500/15 has-checked:text-foreground">
+      <input type="checkbox" className="size-3.5 accent-amber-500" checked={active} onChange={event => onChange(event.target.checked)} />
+      {label}
+    </label>
+  );
+}
+
 type CombatViewContentProps = CombatViewProps & {
+  roundConditions: React.ReactNode;
   effectiveCharacter: Character;
   profileSources: CombatProfileSource[];
   excludedStances: string[];
@@ -176,7 +183,7 @@ type CombatViewContentProps = CombatViewProps & {
 
 function CombatViewContent({
   character, effectiveCharacter, profileSources, stanceSuspended, excludedStances, weaponFocus, selectedStanceId, selectedStateId,
-  onSelectedStanceIdChange, onSelectedStateIdChange, staggered, disabledActions, onVitalsChange,
+  onSelectedStanceIdChange, onSelectedStateIdChange, staggered, disabledActions, onVitalsChange, roundConditions,
 }: CombatViewContentProps)
 {
   const { round, resetCount, hasActed, turnEnded } = useCombatRound();
@@ -233,8 +240,6 @@ function CombatViewContent({
         disabledGuards={disabledActions}
         onVitalsChange={onVitalsChange}
       />
-      <CombatRoundControls />
-      <ConditionalPerks {...eventPerks} manual />
 
       {
         (hasStances || hasStates) && (
@@ -271,6 +276,10 @@ function CombatViewContent({
       }
 
       {stance && reviewedWarlord(stance) && <WarlordNote grade={stance.grade} suspended={stanceSuspended} />}
+
+      <CombatRoundControls passives={<CombatPassives perks={character.perks} ranks={eventPerks} />}>
+        {roundConditions}
+      </CombatRoundControls>
 
       <Activity mode={effectiveCharacter.offenses.length > 0 ? "visible" : "hidden"}>
         <div className="lg:col-span-2 flex w-full">

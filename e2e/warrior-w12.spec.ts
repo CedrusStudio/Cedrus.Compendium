@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Maneuver } from '../src/domain/characters/combat/Maneuver';
 import { characterId, characterName, fixtureCharacter, mockApplication, opponentId } from './fixtures';
+import { runScriptedDuel } from './scriptedDuel';
 import { expectPageFits } from './layout';
 import { w12WarriorManeuverReviews } from '../src/domain/combat-lab/engine/warriorManeuvers';
 
@@ -87,11 +88,7 @@ test('W12 shows the two contests, single hit and saved replay in Combat Lab', as
   for (const m of maneuvers) await expect(page.getByText(m.name, { exact: true }).first()).toBeVisible();
   await expect(page.getByText('brak efektów (nie zostanie użyty)', { exact: false })).toHaveCount(0);
 
-  await page.getByRole('combobox', { name: 'Strategia A', exact: true }).click();
-  await page.getByRole('option', { name: 'Skryptowana (sekwencja manewrów)', exact: true }).click();
-  await page.getByPlaceholder('Manewry po przecinku…').fill(maneuvers.map(m => m.name).join(', '));
-  await page.getByRole('spinbutton', { name: 'Liczba walk', exact: true }).fill('1');
-  await page.getByRole('button', { name: 'Uruchom symulację', exact: true }).click();
+  await runScriptedDuel(page, maneuvers.map(m => m.name).join(', '));
   await expect(page.getByText('Wyniki (1 walk)', { exact: true })).toBeVisible({ timeout: 30_000 });
   await checkReplay(page);
 
@@ -101,7 +98,7 @@ test('W12 shows the two contests, single hit and saved replay in Combat Lab', as
     request.method() === 'POST' && new URL(request.url()).pathname === '/api/combat-lab/simulations');
   await page.getByRole('button', { name: 'Zapisz bieg', exact: true }).click();
   const { configuration, result } = (await savedRun).postDataJSON();
-  expect(configuration.rulesVersion).toBe('duel-22');
+  expect(configuration.rulesVersion).toBe('duel-23');
   expect(configuration.a.maneuvers.map((m: { warrior: string }) => m.warrior)).toEqual(['feint', 'trickKick']);
   expect(result.maneuverUses).toEqual(expect.arrayContaining(maneuvers.map(m =>
     expect.objectContaining({ name: m.name, side: 'A', kind: 'maneuver', count: 1 }))));
@@ -118,7 +115,7 @@ test('W12 shows the two contests, single hit and saved replay in Combat Lab', as
   await expect(report).toHaveAttribute('href', '/combat-lab/report/mobile-run');
   await page.goto('/combat-lab/report/mobile-run');
   await expect(page.getByRole('heading', { name: runName, exact: true })).toBeVisible();
-  await expect(page.getByText('Wersja reguł: duel-22', { exact: true })).toBeVisible();
+  await expect(page.getByText('Wersja reguł: duel-23', { exact: true })).toBeVisible();
   for (const m of maneuvers) await expect(page.getByText(`${m.name} · strona A · manewr: 1`, { exact: true })).toBeVisible();
   await expectPageFits(page);
 });

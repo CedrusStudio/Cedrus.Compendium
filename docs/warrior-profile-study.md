@@ -142,11 +142,11 @@ Group combat, movement and distance modeling remain outside this study.
 
 The results above remain tied to the recorded revision. See the later
 [card review](warrior-data.md) and [priority rules](warrior-priority.md).
-New selections use [the M5 policy in `duel-22`](warrior-rulings.md#m5-action-fields-and-spell-estimates) and the [M4 initiative rules](warrior-rulings.md#m4-initiative). The [replay adapter](../src/domain/combat-lab/persistence/reproduceFight.ts)
-retains compatible frozen fights from `duel-6` through `duel-21`, subject
+New selections use [M6 weapon pairs in `duel-23`](warrior-rulings.md#m6-weapon-pairs-and-catalog-rulings), [the M5 spell policy](warrior-rulings.md#m5-action-fields-and-spell-estimates) and the [M4 initiative rules](warrior-rulings.md#m4-initiative). The [replay adapter](../src/domain/combat-lab/persistence/reproduceFight.ts)
+retains compatible frozen fights from `duel-6` through `duel-22`, subject
 to the [script cursor limitation](warrior-decisions.md#replay-boundary).
 [Designer](warrior-designer.md) reads comparisons from `duel-13` through
-`duel-22`. A fresh selection is required to apply profile changes.
+`duel-23`. A fresh selection is required to apply profile changes.
 The study round-trips one ten-seed Designer receipt for each sheet against
 the next one, using its first eligible pair or a +2 damage adjustment.
 These receipts check reproducibility. The price results come from the

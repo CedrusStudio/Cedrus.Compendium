@@ -13,8 +13,8 @@ W4 implements the owner's rulings on [combat](../public/data/rulebook/system-wal
 [W14](warrior-decisions.md#replay-boundary) introduced `duel-13`.
 [W16](warrior-rulings.md#w16-qualification) introduced `duel-14`.
 [S1](warrior-stabilization.md) introduced `duel-15`.
-[New runs](warrior-profile-study.md#storage-and-replay) use `duel-22`. Replay supports
-compatible frozen `duel-6` through `duel-21` selections with distinct participants.
+[New runs](warrior-profile-study.md#storage-and-replay) use `duel-23`. Replay supports
+compatible frozen `duel-6` through `duel-22` selections with distinct participants.
 Older summaries remain readable. Start a new selection for current rules.
 
 ## Running a fight
@@ -23,11 +23,17 @@ Older summaries remain readable. Start a new selection for current rules.
    or withdrawing a linked profile saves that profile's activation on the character.
    Switching a selection suppresses bonuses linked to the previous selection
    in the combat view.
-2. Roll as needed. *Zapisz atak* commits a weapon attack. Record a power
-   attack, maneuver or spell through its own control. The history shows each
-   component and its slot. *Cofnij* removes the latest action in the current
+2. The round bar follows the stance and state selectors. Set *Oszołomienie*
+   or *Ogłuszenie* there and open *Pasywy* for perks on this character.
+   A listed conditional perk does not imply that it triggered. Roll as needed.
+   *Zapisz w rundzie* beside the dice records the attack once. Rolling alone
+   leaves the action available. Record a power
+   attack, maneuver or spell through its own control. The bar shows the current round.
+   *Historia rund* lists earlier rounds with their actions and slots. *Cofnij* removes the latest action in the current
    phase. It does not undo a hit or roll back a completed turn.
-3. Before each separate hit, resolve the defender's response. Enter the damage
+3. Before each separate hit, resolve the defender's response. Open the hit
+   panel at *Defensywa*. Information buttons at *Defensywa* and *Ofensywa*
+   show the corresponding breakdowns. Enter the damage
    before reduction, including critical damage. To reduce a critical, identify
    its contribution in the expandable section. Select the damage type and
    press *Rozlicz trafienie* once. The result updates the remaining layers,
@@ -120,7 +126,7 @@ saved with the run. Absence of a note does not certify every legacy effect.
 
 | Rule | Supported scenario | Limit on interpretation |
 | --- | --- | --- |
-| Cios za ciosem | One pair of equal natural results on the same melee weapon adds one damage die, k4/k6/k8 by rank. On the sheet, explicitly mark the attack as melee. | Count weapon dice that remain in the chosen roll, before bonuses. Extra damage cannot trigger another die. Triples, multiple pairs and matches across weapons require manual resolution. |
+| Cios za ciosem | [A pair of equal natural results](warrior-rulings.md#m6-weapon-pairs-and-catalog-rulings) on either or both melee weapons adds one damage die, k4/k6/k8 by rank. On the sheet, explicitly mark the attack as melee. | Count retained weapon faces after rerolls, before bonuses. With this perk active, changing the weapon die count or grade clears the sheet roll. A grade-zero placeholder cannot form a pair. Extra weapon dice may make a pair possible later. Triples and multiple pairs still add just one die. Damage dice cannot trigger another die. Through duel-22, a pair spanning weapons or a more complex repeat required manual resolution. |
 | Riposta and Stalowy Opór | [Strict opponent tests](warrior-modes.md) trigger physical damage on the next own turn or first-use reduction on the next eligible attack. | Check the actual statistic. Without a recorded effect capable of forcing the test, this matchup cannot evaluate the perk. |
 | Postawa Wojmistrza | Compare either split on each entry. Rank I gives +1/+1. Declare the preferred split for a later promotion from I. | Lab uses the planned choice for that entry or promotion. With no choice it skips the higher-rank pair. The [breakdown](warrior-modes.md) distinguishes entered values, passive changes and defense spent. |
 | Ściana z tarcz | Inspect the rank and reason for exclusion. | Cover on both sides, shield orientation, movement and incoming fire require a spatial scenario. |

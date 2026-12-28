@@ -142,6 +142,11 @@ export function reviewedDodge(maneuver: ManeuverDefinition): ReviewedChange | un
   if (maneuver.description === original || maneuver.description === description) return { description, effects };
 }
 
+export function accumulationDescription(grade: number): string
+{
+  return `Od następnej rundy wszystkie Twoje aktywne postawy mają rangę wyższą o 1 przez ${grade + 1} rundy.`;
+}
+
 export function projectedDescription(maneuver: ManeuverDefinition): string
 {
   switch (maneuver.name)
@@ -159,7 +164,7 @@ export function projectedDescription(maneuver: ManeuverDefinition): string
       return "Dodaj " + (maneuver.name === "Prawy Prosty" ? "1 obrażenie" : "2 obrażenia") +
         " do najbliższego ciosu wręcz w tej turze.";
     case "Akumulacja Postaw":
-      return "Od następnej rundy twoja postawa ma rangę wyższą o 1 przez " + (maneuver.grade + 1) + " rundy.";
+      return accumulationDescription(maneuver.grade);
     default:
       return normalizeManeuverDescription(maneuver.name, maneuver.grade, maneuver.description);
   }

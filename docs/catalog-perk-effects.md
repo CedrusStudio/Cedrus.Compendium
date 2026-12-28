@@ -15,9 +15,15 @@ Version 1 has a strict application and rule kind for each effect.
 | --- | --- |
 | Sheet contribution | The listed amount belongs to an entered statistic, pool or profile. The report shows observed fields for comparison. Their stored values are authoritative. |
 | Static | The modifier has a fixed amount and a stated condition. For Defensywna walka wręcz, the report records the parry adjustment and its usual inclusion in an unarmed profile. |
-| Event | A trigger determines scope and timing. Riposta tracks the initiating opponent and the next own turn. Stalowy Opór tracks the incoming attack and reduction order. Cios za ciosem adds a die to the same hit after a single pair on the same melee weapon. Other repeat patterns require adjudication. Czyrakownik gives the loss-based damage rule for manual resolution. |
+| Event | A trigger determines scope and timing. Riposta tracks the initiating opponent and the next own turn. Stalowy Opór tracks the incoming attack and reduction order. Version 1 represents only the historical same-weapon pair for Cios za ciosem. See the compatibility boundary below. Czyrakownik gives the loss-based damage rule for manual resolution. |
 | Choice | Specjalizacja w Manewrach needs one assigned maneuver. Skupienie na Broni normally comes from the entered value. An explicit declaration of an omitted bonus permits the per-die addition for a single armed profile. Both weapon pools count, including physical ranged and phantom dice. Fists, spells and additional damage dice are excluded. |
 | Unsupported | The row includes a reason for review. A partial rank has supported effects and a remaining unresolved clause or case. |
+
+The version 1 file remains reproducible for earlier exports. It cannot
+encode the [M6 pair rule](warrior-rulings.md#m6-weapon-pairs-and-catalog-rulings).
+The offline compiler marks the M6 description unsupported in this format.
+The current sheet and Lab use the shared weapon rule directly. The sidecar
+is outside the migration and must never override the runtime rule.
 
 The checker resolves the direct perk assignments by exact ID and keeps the
 highest assigned rank of each family. It reports repeated IDs, lower ranks
