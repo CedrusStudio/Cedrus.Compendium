@@ -38,9 +38,15 @@ uściśla 30 opisów i wprowadza wspólną regułę dubletów na karcie i w `due
   [Końcowy przegląd 76 partii](docs/catalog-migration.md#final-batch-review)
   objął też ponowną próbę odtworzenia. Po odbiorze zmieniło się 50 opisów.
   Pozostaje zatwierdzenie treści i zastosowania dla dokładnie wskazanego pakietu.
-- **M8** — [operacja na danych](docs/catalog-migration.md) po osobnej zgodzie
-  właściciela na konkretny pakiet i termin, potwierdzeniu bazy, zabezpieczeniu
-  kopii i wstrzymaniu zapisów. Zmiana kodu sama nie uruchamia migracji.
+- **[M8.1–M8.3](docs/catalog-review.md#m8-technical-review)** — właściciel przyjął
+  50 opisów i odnowienie 4 dla Kłów Jadowych I–III. Narzędzia zachowują
+  pierwotną postać pól przy wycofaniu, budują nowy pakiet i sprawdzają
+  521 wpisów w silniku. Decyzje o treści, zastosowaniu i powiązaniach
+  pozostają oddzielne od odbioru opisów.
+- **M8.4 i M9** — ponowna próba na kopii po ustaleniu ostatecznego pakietu,
+  potwierdzenie wdrożenia, bazy i odtwarzania. [Zapis danych](docs/catalog-migration.md)
+  wymaga osobnej zgody właściciela na pakiet i termin, świeżej kopii
+  oraz wstrzymania innych zapisów. Scalenie kodu nie uruchamia migracji.
 
 [Próba profili wojowników](docs/warrior-profile-study.md) obejmuje 54 karty,
 42 dodatkowe rangi w silniku, 2862 ustawienia pojedynków i 221 par w tej samej cenie.

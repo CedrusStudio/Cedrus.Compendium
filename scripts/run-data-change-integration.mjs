@@ -99,7 +99,11 @@ export async function runIntegrationAcceptance({ root = repositoryRoot, mcp = fa
     await checked(process.execPath, [prismaCli, 'db', 'push', '--schema', path.join(root, 'prisma/schema.prisma'), '--skip-generate'], 'Isolated schema preparation');
     log('Running the real MongoDB transaction/rollback/race tests...');
     receipt.stage = 'mongo-tests';
-    await checked(process.execPath, [vitestCli, 'run', mcp ? 'src/application/mcp/mcp.integration.test.ts' : 'src/persistence/data-quality/__tests__/dataChangeSet.integration.test.ts', '--reporter=json', `--outputFile=${reportPath}`], 'MongoDB acceptance tests');
+    const suites = mcp ? ['src/application/mcp/mcp.integration.test.ts'] : [
+      'src/persistence/data-quality/__tests__/dataChangeSet.integration.test.ts',
+      'src/persistence/data-quality/__tests__/catalogMembership.integration.test.ts',
+    ];
+    await checked(process.execPath, [vitestCli, 'run', ...suites, '--reporter=json', `--outputFile=${reportPath}`], 'MongoDB acceptance tests');
     const report = JSON.parse(readFileSync(reportPath, 'utf8'));
     if (!report.success || report.numPassedTests < 3 || report.numPendingTests !== 0 || report.numFailedTests !== 0 || report.numPassedTests !== report.numTotalTests) throw new Error('Acceptance requires every real test to execute and pass; skipped tests are not a pass.');
     receipt.passedTests = report.numPassedTests;

@@ -21,6 +21,7 @@ import { duelRulePatch } from "@/domain/data-quality/duelRuleChange";
 import prisma from "@/lib/prisma";
 import { prismaContentDatabase } from "../prismaContentDatabase";
 import { approvedReview, syntheticTimingReview, timingFixture } from "@/__tests__/fixtures/dataChangeSet";
+import { memoryPhysicalJournal } from "@/__tests__/fixtures/contentDatabase";
 import { prepareDataChangeSet } from "@/domain/data-quality/dataChangeSet";
 import { executeDataChangeSet, type ContentDatabase } from "@/application/data-quality/dataChangeService";
 import { databaseTargetHash, fileChangeJournal } from "@/infrastructure/data-quality/fileChangeJournal";
@@ -41,10 +42,13 @@ describe.skipIf(!testUrl)("data changes against a real local MongoDB replica set
     return { records, prepared: prepareDataChangeSet(approvedReview(records)), database: prismaContentDatabase(prisma) };
   }
 
-  it("recovers a committed review without rewriting it and rolls back to explicit BSON null", async () =>
+  it("recovers a committed review and restores missing and explicit BSON null fields", async () =>
   {
     const { records, prepared, database } = await fixture();
     const id = records[0]!.id;
+    await prisma.$runCommandRaw({ update: "maneuvers", updates: [{
+      q: { _id: id }, u: { $unset: { effects: "", unsupportedReason: "", characterIds: "" }, $set: { simulatable: null } },
+    }] });
     const batch = prepared.batch;
     batch.rows[0]!.changeKind = "mapping";
     batch.rows[0]!.proposed = { effects: [{ type: "stat", mode: "self", duration: 1, resistance: 2 }], simulatable: true, unsupportedReason: null };
@@ -65,16 +69,17 @@ describe.skipIf(!testUrl)("data changes against a real local MongoDB replica set
     })) };
     const rawEffectState = () => prisma.maneuver.aggregateRaw({ pipeline: [
       { $match: { _id: id } },
-      { $project: { _id: 0, effects: { $type: "$effects" }, simulatable: { $type: "$simulatable" }, reason: { $type: "$unsupportedReason" } } },
+      { $project: { _id: 0, effects: { $type: "$effects" }, simulatable: { $type: "$simulatable" },
+        reason: { $type: "$unsupportedReason" }, characterIds: { $type: "$characterIds" } } },
     ] });
 
     try
     {
       await expect(journal.run(mapping, lostConfirmation, "apply", backup)).rejects.toThrow("Synthetic lost transaction confirmation");
-      expect(await rawEffectState()).toEqual([{ effects: "array", simulatable: "bool", reason: "null" }]);
+      expect(await rawEffectState()).toEqual([{ effects: "array", simulatable: "bool", reason: "missing", characterIds: "missing" }]);
       expect((await journal.run(mapping, readOnlyRecovery, "apply", backup)).status).toBe("already_applied");
       expect((await journal.run(mapping, database, "rollback", backup)).status).toBe("rolled_back");
-      expect(await rawEffectState()).toEqual([{ effects: "null", simulatable: "null", reason: "null" }]);
+      expect(await rawEffectState()).toEqual([{ effects: "missing", simulatable: "null", reason: "missing", characterIds: "missing" }]);
       expect(await prisma.maneuver.findUnique({ where: { id } })).toEqual(records[0]);
       expect(await prisma.maneuver.findUnique({ where: { id: records[1]!.id } })).toEqual(records[1]);
     }
@@ -87,12 +92,50 @@ describe.skipIf(!testUrl)("data changes against a real local MongoDB replica set
     ids.push(record.id);
     const prepared = prepareDataChangeSet(syntheticTimingReview(record));
     const database = prismaContentDatabase(prisma);
+    const journal = memoryPhysicalJournal();
     const read = () => prisma.maneuver.findUnique({ where: { id: record.id } });
-    expect((await executeDataChangeSet(prepared, database, "apply")).status).toBe("applied");
+    expect((await executeDataChangeSet(prepared, database, "apply", journal)).status).toBe("applied");
     expect(await read()).toEqual({ ...record, ...prepared.rows[0]!.patch });
-    expect((await executeDataChangeSet(prepared, database, "apply")).status).toBe("already_applied");
-    expect((await executeDataChangeSet(prepared, database, "rollback")).status).toBe("rolled_back");
+    expect((await executeDataChangeSet(prepared, database, "apply", journal)).status).toBe("already_applied");
+    expect((await executeDataChangeSet(prepared, database, "rollback", journal)).status).toBe("rolled_back");
     expect(await read()).toEqual(record);
+  });
+
+  it("preserves nested BSON numeric types and key order, and rejects presence-only drift", async () =>
+  {
+    const { records, database } = await fixture();
+    const id = records[0]!.id;
+    await prisma.$runCommandRaw({ update: "maneuvers", updates: [{
+      q: { _id: id },
+      u: [{ $set: {
+        effects: [{ z: { $toLong: "1" }, a: { $toDouble: "1.1234567890123457" }, m: { $toInt: "1" }, d: { $toDouble: "-0.0" } }],
+        simulatable: false, unsupportedReason: "Legacy effect",
+      } }],
+    }] });
+    const record = await prisma.maneuver.findUniqueOrThrow({ where: { id } });
+    const batch = approvedReview([record]);
+    batch.rows[0]!.changeKind = "mapping";
+    batch.rows[0]!.proposed = { effects: [{ type: "stat", mode: "self", duration: 1, resistance: 2 }], simulatable: true, unsupportedReason: null };
+    batch.rows[0]!.verification.checks.push({ name: "synthetic engine", kind: "engine", result: "PASS", evidence: "test fixture" });
+    const prepared = prepareDataChangeSet(batch);
+    const journal = memoryPhysicalJournal();
+    const readPhysical = () => prisma.maneuver.aggregateRaw({ pipeline: [
+      { $match: { _id: id } },
+      { $project: {
+        _id: 0,
+        keys: { $map: { input: { $objectToArray: { $arrayElemAt: ["$effects", 0] } }, as: "entry", in: {
+          key: "$$entry.k", type: { $type: "$$entry.v" }, text: { $toString: "$$entry.v" },
+        } } },
+        rootKeys: { $map: { input: { $objectToArray: "$$ROOT" }, as: "entry", in: "$$entry.k" } },
+      } },
+    ] });
+    const original = await readPhysical();
+    expect(await executeDataChangeSet(prepared, database, "apply", journal)).toMatchObject({ status: "applied" });
+    expect(await executeDataChangeSet(prepared, database, "rollback", journal)).toMatchObject({ status: "rolled_back" });
+    expect(await readPhysical()).toEqual(original);
+    expect(await executeDataChangeSet(prepared, database, "apply", journal)).toMatchObject({ status: "applied" });
+    await prisma.$runCommandRaw({ update: "maneuvers", updates: [{ q: { _id: id }, u: { $unset: { unsupportedReason: "" } } }] });
+    await expect(executeDataChangeSet(prepared, database, "rollback", journal)).rejects.toThrow("presence");
   });
 
   it("stores the dedicated M2 rule without the old stat and restores the entire legacy record", async () =>
@@ -133,7 +176,7 @@ describe.skipIf(!testUrl)("data changes against a real local MongoDB replica set
       if (id === records[1]!.id) throw new Error("Synthetic later failure");
       await store.write(collection, id, patch);
     } })) };
-    await expect(executeDataChangeSet(prepared, failing, "apply")).rejects.toThrow("Synthetic later failure");
+    await expect(executeDataChangeSet(prepared, failing, "apply", memoryPhysicalJournal())).rejects.toThrow("Synthetic later failure");
     expect(await prisma.maneuver.findUnique({ where: { id: records[0]!.id } })).toEqual(records[0]);
   });
 
@@ -150,7 +193,7 @@ describe.skipIf(!testUrl)("data changes against a real local MongoDB replica set
       }
       await store.write(collection, id, patch);
     } })) };
-    await expect(executeDataChangeSet(prepared, racing, "apply")).rejects.toMatchObject({ code: "P2034" });
+    await expect(executeDataChangeSet(prepared, racing, "apply", memoryPhysicalJournal())).rejects.toMatchObject({ code: "P2034" });
     expect((await prisma.maneuver.findUniqueOrThrow({ where: { id: records[0]!.id } })).description).toBe("Concurrent owner edit");
     expect(await prisma.maneuver.findUnique({ where: { id: records[1]!.id } })).toEqual(records[1]);
   });

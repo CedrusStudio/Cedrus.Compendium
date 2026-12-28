@@ -1,7 +1,8 @@
 import { z } from "zod";
 import type { ChangeDirection, ChangeResult } from "@/application/data-quality/dataChangeService";
 import { contentHash, DataChangeBlockedError } from "@/domain/data-quality/dataChangeSet";
-import { runJournaledChange } from "@/infrastructure/data-quality/fileChangeJournal";
+import { linkApprovalSchema } from "@/domain/data-quality/linkApproval";
+import { runJournaledChange, type PhysicalJournal } from "@/infrastructure/data-quality/fileChangeJournal";
 import { backupManifestFile, readBackupSnapshot } from "@/infrastructure/data-quality/backupSnapshot";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -13,21 +14,20 @@ import { project } from "./rehearse";
 export const linkModels = ["Character", "Maneuver", "Stance", "State", "Perk", "Spell", "Weapon", "PowerSpecification"] as const;
 export type LinkModel = typeof linkModels[number];
 export type LinkData = Map<string, RecordData[]>;
+const representation = z.enum(["array", "missing", "null"]);
+export type LinkShape = Record<string, z.infer<typeof representation>>;
+const physicalEvidence = z.strictObject({
+  format: z.literal("catalog-link-fields-1"),
+  before: z.array(z.record(z.string(), representation)),
+});
 export type LinkStore = {
   read(): Promise<LinkData>;
-  update(change: MembershipChange, restoreOriginal: boolean): Promise<void>;
+  readFields(rows: MembershipChange[]): Promise<LinkShape[]>;
+  update(change: MembershipChange, restoreOriginal: boolean, original: LinkShape): Promise<void>;
 };
 export type LinkTransaction = (work: (store: LinkStore) => Promise<ChangeResult>) => Promise<ChangeResult>;
 
 const cardFields = ["perksIds", "maneuversIds", "stancesIds", "statesIds", "spellsIds", "weaponsIds", "powerSpecificationsIds", "powers"];
-const digest = z.string().regex(/^[a-f0-9]{64}$/u);
-const approval = z.strictObject({
-  decision: z.literal("approved"), reviewer: z.string().trim().min(1), evidence: z.string().trim().min(1),
-});
-const authorization = z.strictObject({
-  planHash: digest, targetHash: digest, direction: z.enum(["apply", "rollback"]),
-  content: approval, application: approval,
-});
 
 function block(message: string): never { throw new DataChangeBlockedError([message]); }
 
@@ -76,8 +76,32 @@ export function planMembership(directory: string, history: string[])
 
 export type MembershipPlan = Pick<ReturnType<typeof planMembership>, "batch" | "batchHash" | "rows">;
 
+// Prisma exposes both absent lists and explicit nulls as []. Only the original
+// transaction can tell which representation must be restored on reversal.
+function originalFields(
+  rows: MembershipChange[], journal: PhysicalJournal, observed: LinkShape[], canCapture: boolean,
+)
+{
+  const saved = journal.load();
+  if (saved === undefined && !canCapture) block("Missing original assignment evidence.");
+  const evidence = physicalEvidence.safeParse(saved === undefined
+    ? { format: "catalog-link-fields-1", before: observed } : saved);
+  if (!evidence.success || evidence.data.before.length !== rows.length) block("Invalid assignment evidence.");
+  const { before } = evidence.data;
+  for (const [index, row] of rows.entries())
+  {
+    const shape = before[index];
+    if (Object.keys(shape).length !== Object.keys(row.before).length) block("Unexpected assignment fields.");
+    for (const [key, ids] of Object.entries(row.before))
+      if (!Object.hasOwn(shape, key) || (shape[key] !== "array" && (ids as string[]).length))
+        block("Assignment evidence conflicts with the reviewed graph.");
+  }
+  if (saved === undefined) journal.save(evidence.data);
+  return before;
+}
+
 export async function executeMembership(
-  plan: MembershipPlan, transaction: LinkTransaction, direction: ChangeDirection, completed = false,
+  plan: MembershipPlan, transaction: LinkTransaction, direction: ChangeDirection, journal: PhysicalJournal, completed = false,
 ): Promise<ChangeResult>
 {
   const forward = direction === "apply";
@@ -89,11 +113,18 @@ export async function executeMembership(
   plan.rows.forEach(checkMembershipChange);
   return transaction(async store => {
     const current = graphHash(await store.read());
+    if (current !== target && (completed || current !== source)) block("Graph changed or contains mixed before/after assignments.");
+    const observed = await store.readFields(plan.rows);
+    const original = originalFields(plan.rows, journal, observed, forward && current === before && !completed);
+    const written = plan.rows.map(row => Object.fromEntries(Object.keys(row.after).map(key => [key, "array"])));
+    if (contentHash(observed) !== contentHash(current === before ? original : written))
+      block("Assignment field presence has changed.");
     if (current !== target)
     {
-      if (completed || current !== source) block("Graph changed or contains mixed before/after assignments.");
-      for (const row of plan.rows) await store.update(row, !forward);
-      if (graphHash(await store.read()) !== target) block("Stored graph failed verification.");
+      for (const [index, row] of plan.rows.entries()) await store.update(row, !forward, original[index]);
+      if (graphHash(await store.read()) !== target ||
+          contentHash(await store.readFields(plan.rows)) !== contentHash(forward ? written : original))
+        block("Stored graph failed verification.");
     }
     const status = forward ? current === target ? "already_applied" : "applied"
       : current === target ? "already_rolled_back" : "rolled_back";
@@ -107,7 +138,7 @@ export function requireMembershipApproval(
   file: unknown, plan: MembershipPlan, targetHash: string, direction: ChangeDirection,
 )
 {
-  const review = authorization.parse(file);
+  const review = linkApprovalSchema.parse(file);
   if (review.planHash !== plan.batchHash || review.targetHash !== targetHash || review.direction !== direction)
     block("Approval does not match the plan, database or direction.");
   return review;
@@ -126,5 +157,5 @@ export async function migrateMembership(options: {
     block("Required pre-operation graph absent from backup.");
   const reviewedBackup = { ...evidence, decision };
   return runJournaledChange(journal, targetHash, plan, direction, reviewedBackup,
-    completed => executeMembership(plan, transaction, direction, completed));
+    (completed, physical) => executeMembership(plan, transaction, direction, physical, completed));
 }

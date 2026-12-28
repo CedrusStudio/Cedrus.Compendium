@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { isTimingPatch } from "./timingChange";
 import { isDuelRulePatch } from "./duelRuleChange";
+import { venomFangCooldown, venomFangCorrections, venomFangName } from "./venomFangChange";
 import { effectsAuthoringSchema } from "@/domain/combat-lab/effects/effectAuthoringSchema";
 
 export const DATA_CHANGE_BATCH_LIMIT = 20;
@@ -23,6 +24,7 @@ export type ReviewedContent = z.infer<typeof reviewedContentSchema>;
 
 const proposalSchema = z.strictObject({
   castTime: z.enum(["Nadnatychmiastowa", "Pełnorundowa"]).optional(),
+  cooldown: z.literal(venomFangCooldown).optional(),
   description: z.string().min(1).max(1000).optional(),
   effects: z.json().optional(),
   simulatable: z.boolean().nullable().optional(),
@@ -76,6 +78,8 @@ export const dataChangeSetSchema = z.strictObject({
     if ((row.changeKind === "timing" || Object.hasOwn(row.proposed, "castTime")) &&
         (row.changeKind !== "timing" || !isTimingPatch(row.collection, row.expectedHash, row.proposed, "archive")))
       ctx.addIssue({ code: "custom", path: ["rows", index, "proposed"], message: "Only the reviewed timing corrections may change castTime." });
+    if (Object.hasOwn(row.proposed, "cooldown") && !isVenomFangCooldownCorrection(row))
+      ctx.addIssue({ code: "custom", path: ["rows", index, "proposed", "cooldown"], message: "Only the exact reviewed Kły Jadowe corrections may change cooldown." });
     targets.add(target);
     reviewIds.add(row.reviewId);
   });
@@ -83,6 +87,22 @@ export const dataChangeSetSchema = z.strictObject({
 
 export type DataChangeSet = z.infer<typeof dataChangeSetSchema>;
 export type DataChangeRow = DataChangeSet["rows"][number];
+
+function isVenomFangCooldownCorrection(row: DataChangeRow): boolean
+{
+  const { before, context, identityAssertions: identity, expectedHash, proposed } = row;
+  if (row.collection !== "Maneuver" || row.changeKind !== "mapping" || identity.name !== venomFangName ||
+      context.name !== identity.name || context.grade !== identity.grade || context.cooldown !== 0 ||
+      proposed.cooldown !== venomFangCooldown || typeof proposed.description !== "string" ||
+      proposed.simulatable !== false || !Array.isArray(proposed.effects) || proposed.effects.length !== 0 ||
+      typeof proposed.unsupportedReason !== "string" || Object.keys(proposed).length !== 5) return false;
+
+  const target = contentHash([row.collection, row.id]);
+  const correction = venomFangCorrections.find(item => item.grade === identity.grade && item.target === target);
+  return correction !== undefined && expectedHash === correction.before &&
+    contentHash({ content: before, context }) === correction.before &&
+    proposedSnapshot(row.before, row.context, proposed).afterHash === correction.after;
+}
 
 /** Stable JSON hashing: object key order is irrelevant; array order is retained. */
 export function canonicalJson(value: unknown): string
@@ -111,8 +131,7 @@ export function canonicalJson(value: unknown): string
 export const contentHash = (value: unknown): string => createHash("sha256").update(canonicalJson(value)).digest("hex");
 
 // Relations to characters are not game rules and must not enter review bundles.
-// Missing optional Prisma values and explicit null normalize to the same read
-// contract. Rollback restores those values, not raw BSON field absence.
+// Review snapshots normalize optional Prisma values. Raw presence is tracked by persistence.
 const contextKeys = ["name", "grade", "price", "tags", "structuredRequirements", "replaces", "castTime", "cooldown"] as const;
 export function reviewSnapshot(record: Record<string, unknown>)
 {
@@ -127,6 +146,14 @@ export function reviewSnapshot(record: Record<string, unknown>)
   const context = jsonObject.parse(rawContext);
   if (canonicalJson(rawContent) !== canonicalJson(content) || canonicalJson(rawContext) !== canonicalJson(context)) throw new DataChangeInputError("Structural validation would discard source content.");
   return { content, context, hash: contentHash({ content, context }) };
+}
+
+function proposedSnapshot(before: ReviewedContent, context: DataChangeRow["context"], patch: DataChangeRow["proposed"])
+{
+  const { castTime, cooldown, ...contentPatch } = patch;
+  const after = reviewedContentSchema.parse({ ...before, ...contentPatch });
+  const afterContext = { ...context, ...(castTime !== undefined && { castTime }), ...(cooldown !== undefined && { cooldown }) };
+  return { after, afterHash: contentHash({ content: after, context: afterContext }) };
 }
 
 export type PreparedRow = DataChangeRow & { after: ReviewedContent; afterHash: string; patch: DataChangeRow["proposed"] };
@@ -199,10 +226,7 @@ export function prepareDataChangeSet(input: unknown): PreparedChangeSet
       if (row.reviewState === "ready" && (patch.simulatable !== true || patch.unsupportedReason !== null || !parsed.success || parsed.data.length === 0)) block("Supported mapping requires complete effects, simulatable=true and no unsupported reason.");
       if (row.reviewState === "unsupported" && (patch.simulatable !== false || !patch.unsupportedReason?.trim() || !parsed.success || parsed.data.length !== 0)) block("Unsupported mapping requires empty effects, simulatable=false and a precise reason.");
     }
-    const { castTime, ...contentPatch }: DataChangeRow["proposed"] = patch;
-    const after = reviewedContentSchema.parse({ ...row.before, ...contentPatch });
-    const context = castTime ? { ...row.context, castTime } : row.context;
-    const afterHash = contentHash({ content: after, context });
+    const { after, afterHash } = proposedSnapshot(row.before, row.context, patch);
     if (afterHash === row.expectedHash) block("Proposal makes no change.");
     return { ...row, patch, after, afterHash };
   });

@@ -1,5 +1,13 @@
 # Controlled catalog migration and recovery
 
+**M8.1–M8.3** prepare the [current offline candidate](catalog-review.md#m8-technical-review).
+The owner accepted the wording of 50 descriptions, including eight revised
+entries and cooldown 4 on three ranks. The candidate still needs separate
+content and application decisions, a decision on the link plan and a fresh
+M8.4 rehearsal against the approved target before any M9 write window.
+Running the generator, accepting the wording or merging the code grants no
+write authority. Keep all pending originals and historical receipts.
+
 **M7 on December 25, 2026** — the [final review candidate](#final-batch-review)
 includes 50 revised descriptions since the [local owner decision](#local-owner-decision-on-december-25).
 The [consolidated review](catalog-review.md#m7-migration-scope)
@@ -60,8 +68,9 @@ when the scope, code or source changes.
    the four dedicated rules, the five timing corrections, the 16 mappings
    and the conditional card totals. Exclude unresolved
    material from approvals. A narrower scope needs a new reviewed plan,
-   order, hashes and rehearsal. Of the 34 earlier rule questions, 31 still need
-   adjudication. Keep their unresolved effects inactive.
+   order, hashes and rehearsal. Keep unresolved effects inactive. The
+   [original question counts](catalog-m5.md#outstanding-decisions) predate
+   the [current rulings](warrior-rulings.md#m8-owner-rulings).
 3. Match the private hashes, source identity and target configuration. Use
    the [initial comparison](#compare-the-initial-export) before the first
    link operation and a replica set with a tested recovery process. Reserve a window with other
@@ -93,7 +102,7 @@ Use this offline check **before any changes**. Select the reviewed
 the pinned original export (`$source`) and a later independent export
 (`$fresh`) taken from the verified target during the write freeze.
 Do not derive the expected hash from the files under review. Retain the
-M7 receipt digest separately. The [M5 receipt](catalog-m5.md) applies only to M5.
+M8 receipt digest separately. Earlier receipts apply only to their own packages.
 
 ```powershell
 node --import ./scripts/ts-alias-hooks.mjs scripts/catalog-review/preflight.ts --candidate "$candidate" --receipt "$receipt" --source "$source" --fresh "$fresh"
@@ -163,6 +172,38 @@ by the write tools and must survive until recovery is complete.
 
 The npm aliases are `catalog-links`, `catalog-links:apply` and
 `catalog-links:rollback`. Use direct Node arguments in PowerShell.
+
+## Physical recovery evidence
+
+The December 28 rehearsal from a native dump exposed a gap hidden by
+application-level comparisons. The former rollback materialized 1,384 nulls
+and 302 empty lists across 760 documents. A Prisma export had normalized the
+missing fields. Keep the native backup independent of the application export.
+
+The [journal](../src/infrastructure/data-quality/fileChangeJournal.ts)
+now binds `physical.json` to the target, batch and completion receipts.
+It is captured under the transaction snapshot before the first database
+write. Review the following invariants during recovery.
+
+- Content writes omit unchanged normalized values. For each changed key,
+  preserve absent fields, explicit nulls, ordered object entries, arrays,
+  strings, booleans and supported numbers. The [MongoDB adapter](../src/persistence/data-quality/mongoContentFields.ts)
+  records numeric types and rejects values it cannot safely round-trip,
+  including unsafe integers and subnormal doubles. Never coerce unsupported
+  BSON to make a review pass.
+- The [link adapter](../scripts/catalog-local/membershipPrisma.ts) records
+  actual list presence in plan order. A reversal restores the reviewed ID
+  order, including duplicates, and unsets only originally absent lists.
+  Both paths verify logical and physical postconditions before commit.
+- Retain the protected directory on reliable storage. A flushed temporary
+  file is renamed under the operation lock. Directory metadata is flushed
+  on POSIX. Windows still requires independent protection against power loss.
+  A local file and its hash cannot authenticate the operator or resist
+  replacement of the whole journal.
+- Stop if an intent, original field proof or matching apply receipt is
+  absent or inconsistent during reversal. Never backfill from the current
+  target. Older journals without this proof are incompatible. Preserve
+  their original tools and use a separately reviewed recovery procedure.
 
 ## Recovery
 
@@ -289,7 +330,7 @@ build passed 70 browser scenarios plus 52 checks against the local A/B copies.
 Vitest passed 4,516 tests with 60 skipped. These were browser profiles, with
 no physical device testing or live saves.
 
-**M8 remains on hold.** The local decision leaves the content and application
+**Production remains on hold.** The local decision leaves the content and application
 reviews pending. It gives no authority for production writes. Keep both receipts
 and repeat [preflight](#preflight) for the approved target and write window.
 
@@ -328,10 +369,9 @@ separate cold restore matched the baseline across 22 collections and
 2,950 records. No BSON differences remained. The file preflight used the
 retained December 24 export. It cannot confirm the live target.
 
-Before M8, review the [revised descriptions](catalog-review.md#m7-migration-scope),
-complete the content and application decisions against the exact proposal,
-and repeat the target and recovery checks for the approved window.
-Publishing or merging this code never grants those approvals.
+The [M8 wording decision](warrior-rulings.md#m8-owner-rulings) supersedes
+the last eight proposed texts. Use the [new technical review](catalog-review.md#m8-technical-review)
+for the next decision. Publishing or merging this code never grants those approvals.
 
 ## Local evidence
 

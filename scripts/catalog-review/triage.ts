@@ -31,7 +31,7 @@ const questions: Record<string, ReviewQuestion> = {
   "Wszystko na Jedną Kartę": ["manual-rule", "Confirm whether critical range zero retains the natural maximum and which weapon pools exchange range for power."],
   "Śmiartelna Precyzja": ["manual-rule", "Confirm legal composite defense combinations, the Artifice value used and affected critical dice."],
   "Błyskawiczny Strzał": ["manual-scope", "Requires an initiative declaration before the shot and an initiative reorder rule for an established duel."],
-  "Chłopski Zapał": ["manual-rule", "Confirm the retained-die count, including phantom and added dice, and when the flat cost applies."],
+  "Chłopski Zapał": ["manual-model", "Apply +1 per rolled weapon or damage die, including phantom and added dice, then subtract 1 once from the total hit. The duel needs both the actual dice count and the flat adjustment to that hit."],
   "Defensywny Strzał": ["manual-rule", "Confirm the accuracy penalty component and which target attack spends the damage penalty after a hit."],
   "Dwie Trajektorie": ["manual-model", "Bind separate hand-specific dice, a tie choice and single critical to the selected hit before mitigation."],
   "Gniewny Atak": ["manual-rule", "Confirm the Strength basis, half-value rounding and behavior at nonpositive die grade."],

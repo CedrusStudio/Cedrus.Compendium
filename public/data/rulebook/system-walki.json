@@ -575,10 +575,15 @@
             {
               "type": "paragraph",
               "id": "paragraph-1",
-              "content": "Mając nad przeciwnikiem przewagę wysokości otrzymujesz 1 obrażenie na każdą kość broni."
+              "content": "Gdy walczysz z wyższego terenu niż przeciwnik, zadajesz mu o 1 pkt obrażeń więcej za każdą kość broni. Do tej premii dolicz premie z atutów. Przewaga Wysokości I daje dodatkowo 1 pkt za każdą kość broni i obrażeń. Sztuka Wojenna I lub II dodaje odpowiednio 1 lub 2 pkt do całego ataku."
+            },
+            {
+              "type": "paragraph",
+              "id": "paragraph-2",
+              "content": "Przykład. Przy dwóch kościach broni i jednej kości obrażeń sam wyższy teren daje +2. Z Przewagą Wysokości I zadajesz łącznie o 5 pkt obrażeń więcej. Jeśli masz też Sztukę Wojenną II, premia wynosi łącznie +7."
             }
           ],
-          "lastModified": "2025-11-11T09:57:04.649Z"
+          "lastModified": "2026-12-28T19:16:00.000Z"
         }
       ],
       "lastModified": "2025-11-11T09:57:04.648Z"

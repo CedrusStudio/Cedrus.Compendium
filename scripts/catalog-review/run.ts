@@ -1,7 +1,5 @@
-import { execFileSync } from "node:child_process";
-import { lstatSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { z } from "zod";
 import { canonicalJson, contentHash, dataChangeSetSchema, reviewSnapshot } from "@/domain/data-quality/dataChangeSet";
@@ -20,6 +18,7 @@ import { linkPlan } from "../catalog-local/links";
 import { scopeCandidate } from "./m7Scope";
 import { digest, readBytes, readJson, readMigration, sha256 } from "./readMigration";
 import { triageRemaining } from "./triage";
+import { codeIdentity, git } from "./engineIdentity";
 
 const revision = z.string().regex(/^[a-f0-9]{40}$/u);
 const model = z.string().regex(/^[A-Z][A-Za-z0-9]*$/u);
@@ -39,7 +38,6 @@ const journalSchema = z.array(z.object({
 const decisionsSchema = z.array(z.object({
   id: z.ulid(), name: z.string().min(1), grade: z.int(), category: z.string(), sourceHash: digest, expectedHash: digest,
 }));
-const repo = fileURLToPath(new URL("../../", import.meta.url));
 const equal = (first: unknown, second: unknown) => canonicalJson(first) === canonicalJson(second);
 
 function save(file: string, bytes: Buffer)
@@ -51,27 +49,6 @@ function save(file: string, bytes: Buffer)
 function saveJson(file: string, data: unknown)
 {
   return save(file, Buffer.from(JSON.stringify(data, null, 2)));
-}
-
-function git(...args: string[])
-{
-  return execFileSync("git", args, { cwd: repo, windowsHide: true, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
-}
-
-/** A draft can be rehearsed before commit. Bind evidence to current code bytes as well as HEAD. */
-function codeIdentity()
-{
-  const scope = ["src", "scripts", "package.json", "package-lock.json", "prisma/schema.prisma"];
-  const files = git("ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", ...scope).split("\0").filter(Boolean);
-  return {
-    revision: revision.parse(git("rev-parse", "HEAD").trim()),
-    sourceHash: contentHash([...new Set(files)].sort().map(file => {
-      const path = join(repo, file);
-      return [file, lstatSync(path, { throwIfNoEntry: false })?.isFile() ? sha256(readBytes(path)) : null];
-    })),
-    dirty: git("status", "--porcelain", "--untracked-files=all", "--", ...scope).length > 0,
-    node: process.version,
-  };
 }
 
 function writeBatches(path: string, batches: readonly NamedBatch[])
@@ -209,7 +186,7 @@ function run()
     if (!written || reviewSnapshot(written).hash !== row.proposedHash)
       throw new Error("Written rank differs from reviewed proposal.");
   }
-  if (linkPlan(rehearsal, history).changes.length) throw new Error("M7 links require a second pass.");
+  if (linkPlan(rehearsal, history).changes.length) throw new Error("Candidate links require a second pass.");
   const warriors = checkWarriors(input, rehearsal, copy.hashes, result.unresolved);
   if (warriors.summary.warriors !== triage.warriors || warriors.summary.cardsWithLosses !== 0)
     throw new Error("Warrior cohort or available maneuver coverage regressed.");
@@ -227,6 +204,7 @@ function run()
     profileRanks: wave.length, priorityRanks: priorities.length, duelRules: rules.length,
     shortened: shortened.length,
     changedActions: result.journal.filter(row => "castTime" in row.after).length,
+    changedCooldowns: result.journal.filter(row => "cooldown" in row.after).length,
     changedDescriptions: result.journal.filter(row => "description" in row.after).length,
     triage: { warriors: triage.warriors, ...triage.summary }, warriorCheck: warriors.summary,
     consolidated: { batches: contentOrder.length, contentRows: contentOrder.reduce((sum, item) => sum + item.rows, 0), linkRows: links.rows.length },

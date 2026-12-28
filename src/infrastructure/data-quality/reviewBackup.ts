@@ -1,5 +1,5 @@
 import { DataChangeInputError, contentHash, contentCollections, reviewSnapshot, type PreparedChangeSet } from "@/domain/data-quality/dataChangeSet";
-import type { ChangeDirection, ContentStore } from "@/application/data-quality/dataChangeService";
+import type { ChangeDirection, ContentReader } from "@/application/data-quality/dataChangeService";
 import type { BackupEvidence } from "./fileChangeJournal";
 
 import { BackupSnapshotError, readBackupSnapshot } from "./backupSnapshot";
@@ -29,14 +29,13 @@ export function readReviewBackup(directory: string)
   }
 
   const evidence: BackupEvidence = { createdAt: manifest.createdAt, manifestHash: contentHash(manifest), collectionHashes };
-  const store: ContentStore = {
+  const store: ContentReader = {
     async read(collection, id)
     {
       const matches = collections.get(collection)?.filter(record => record.id === id) ?? [];
       if (matches.length > 1) throw new DataChangeInputError("Duplicate immutable ID in backup.");
       return matches[0] ?? null;
     },
-    async write() { throw new DataChangeInputError("Offline backup stores are read-only."); },
   };
   return { evidence, store, collections };
 }

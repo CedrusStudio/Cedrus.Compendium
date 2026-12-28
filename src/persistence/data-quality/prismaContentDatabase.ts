@@ -1,6 +1,22 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
-import { DataChangeInputError, isDescriptionOnlyPatch } from "@/domain/data-quality/dataChangeSet";
+import { z } from "zod";
+import { DataChangeBlockedError, DataChangeInputError, type ContentCollection } from "@/domain/data-quality/dataChangeSet";
 import type { ContentDatabase, ContentStore } from "@/application/data-quality/dataChangeService";
+import type { ContentWriteKey } from "@/application/data-quality/physicalContent";
+import { mongoContentValue, projectContentFields, readContentProjection } from "./mongoContentFields";
+
+const mongoModels = {
+  Maneuver: ["maneuver", "maneuvers"], Stance: ["stance", "stances"], State: ["state", "states"], Perk: ["perk", "perks"],
+} as const;
+const updateResult = z.object({ ok: z.literal(1), n: z.literal(1), writeErrors: z.array(z.unknown()).optional(), writeConcernError: z.unknown().optional() });
+
+function requireWriteFields(collection: ContentCollection, fields: readonly ContentWriteKey[])
+{
+  if (collection === "Perk" && (fields.length !== 1 || fields[0] !== "description"))
+    throw new DataChangeInputError("Perk writes require a description-only patch.");
+  if (collection !== "Maneuver" && fields.some(key => key === "castTime" || key === "cooldown"))
+    throw new DataChangeInputError("Only maneuvers have reviewed timing fields.");
+}
 
 /** Prisma 6 MongoDB interactive transactions guard the reads and writes together.
  * Never retry a write conflict internally: the operator must see a fresh plan.
@@ -18,21 +34,32 @@ export function prismaContentDatabase(prisma: PrismaClient): ContentDatabase
           if (collection === "Perk") return tx.perk.findUnique({ where: { id } });
           return tx.state.findUnique({ where: { id } });
         },
-        async write(collection, id, patch)
+        async readFields(collection, id, fields)
         {
-          if ("castTime" in patch && collection !== "Maneuver") throw new DataChangeInputError("Only maneuvers have reviewed action corrections.");
-          if (collection === "Perk")
+          requireWriteFields(collection, fields);
+          const [delegate] = mongoModels[collection];
+          const projection = await tx[delegate].aggregateRaw({ pipeline: [{ $match: { _id: id } }, projectContentFields(fields)] });
+          return readContentProjection(projection, fields);
+        },
+        async write(collection, id, fields)
+        {
+          requireWriteFields(collection, fields.map(field => field.key));
+          const set: Prisma.InputJsonObject = Object.fromEntries(fields.flatMap(({ key, value }) =>
+            value[0] === "missing" ? [] : [[key, mongoContentValue(value)]],
+          ));
+          const unset = fields.filter(({ value }) => value[0] === "missing").map(({ key }) => key);
+          const update: Prisma.InputJsonObject[] = [];
+          if (Object.keys(set).length > 0) update.push({ $set: set });
+          if (unset.length > 0) update.push({ $unset: unset });
+          if (update.length === 0) return;
+          const [, name] = mongoModels[collection];
+          const result = updateResult.safeParse(await tx.$runCommandRaw({
+            update: name, updates: [{ q: { _id: id }, u: update, multi: false, upsert: false }],
+          }));
+          if (!result.success || result.data.writeErrors?.length || result.data.writeConcernError !== undefined)
           {
-            if (!isDescriptionOnlyPatch(patch)) throw new DataChangeInputError("Perk writes require a description-only patch.");
-            await tx.perk.update({ where: { id }, data: { description: patch.description } });
-            return;
+            throw new DataChangeBlockedError(["MongoDB did not confirm the guarded content update."]);
           }
-          // MongoDB accepts literal JSON null; SQL's Prisma.DbNull is invalid here.
-          // Keep omitted effects and [] distinct from an explicit null restore.
-          if (collection === "Maneuver") { await tx.maneuver.update({ where: { id }, data: patch }); return; }
-          const data: Prisma.StanceUpdateInput = patch;
-          if (collection === "Stance") { await tx.stance.update({ where: { id }, data }); return; }
-          await tx.state.update({ where: { id }, data });
         },
       };
       return work(store);
