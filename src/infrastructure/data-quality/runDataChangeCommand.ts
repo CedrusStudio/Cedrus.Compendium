@@ -45,7 +45,11 @@ export async function runDataChangeCommand(args: string[], connect = connectLive
     batchId: prepared.batch.batchId, batchHash: prepared.batchHash,
     rows: prepared.rows.map(row => ({
       reviewId: row.reviewId, collection: row.collection,
-      before: row.changeKind === "timing" ? { ...row.before, castTime: row.context.castTime } : row.before,
+      before: {
+        ...row.before,
+        ...(row.patch.castTime !== undefined && { castTime: row.context.castTime }),
+        ...(row.patch.cooldown !== undefined && { cooldown: row.context.cooldown }),
+      },
       proposed: row.patch, beforeHash: row.expectedHash, afterHash: row.afterHash,
     })),
   };

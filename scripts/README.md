@@ -543,7 +543,10 @@ that the full export came from the intended target.
 The maintained write path covers `description`, `effects`, `simulatable` and
 `unsupportedReason` on Maneuver, Stance and State. Perk accepts only editorial
 patches to `description`. The five [reviewed action corrections](../docs/catalog-m5.md)
-also allow `castTime` on their exact Maneuver inputs only. Each bundle is one atomic batch of
+also allow `castTime` on their exact Maneuver inputs only. The three
+[Kły Jadowe corrections](../src/domain/data-quality/venomFangChange.ts) allow
+`cooldown` from 0 to 4 only for the pinned Maneuver IDs and before/after
+snapshots. The mapping remains explicitly unsupported for duels. Each bundle is one atomic batch of
 1–20 reviewed records, capped at 1 MiB. These are initial operating limits, not a measured
 throughput guarantee. No automatic splitting or retries occur. Larger work uses separate
 reviewed batches and journals; there is no cross-batch transaction.
@@ -552,8 +555,9 @@ The versioned contract lives in `src/domain/data-quality/dataChangeSet.ts`. Targ
 immutable IDs; name/rank are assertions. The canonical old-content hash also includes
 price, tags, requirements, replacements and cast/cooldown context. Character relations
 are excluded. Object key order is irrelevant; array order and null remain significant.
-Missing optional Prisma fields normalize to null. Rollback restores Prisma-visible values,
-not raw BSON types or original field absence.
+Missing optional Prisma fields normalize to null in review hashes.
+The [physical journal](../docs/catalog-migration.md#physical-recovery-evidence)
+preserves field presence and supported BSON types separately.
 
 Prepare the 13-row pilot from a complete existing export; the command refuses to overwrite
 an output file. Supply the exact code revision corresponding to the source review:
@@ -615,8 +619,9 @@ For `timing`, the [five reviewed Maneuver inputs](../src/domain/data-quality/tim
 or their exact qualified forms require the approved text and action together.
 The two over-immediate ranks require `ready`. The three full-round ranks
 require `unsupported`, the exact reason, disabled simulation and empty
-effects. The after hash includes the new action. Rollback restores the old action from
-the bound context. The generic mapping and editorial rules still apply
+effects. The after hash includes the new action or cooldown. The plan
+shows the original value alongside each proposed context change.
+The generic mapping and editorial rules still apply
 to all other rows.
 
 Default mode is plan. Use an offline export first; unresolved review questions fail before
@@ -664,7 +669,8 @@ Preserve the same journal root, connection target and immutable bundle across re
 rollback. Journals are local evidence, not server-wide idempotency across independent machines
 or deleted/copied journal roots. `operation.lock` prevents overlapping operations on a local
 journal. A crashed process leaves that lock: check that it has ended before manually removing
-only that journal's lock file. Do not delete its intent, receipts or backup to make a run pass.
+only that journal's lock file. Retain its intent, `physical.json`, receipts and backup.
+For older journals follow the [recovery boundary](../docs/catalog-migration.md#physical-recovery-evidence).
 
 Rollback uses the original apply journal and a fresh snapshot of the after state:
 
@@ -678,15 +684,18 @@ new apply; prepare a new reviewed identity if needed. Keep the compatible review
 engine source available for recovery. A backup directory alone is not a tested restore.
 
 Real-database acceptance is opt-in and separate from memory-store tests. Use only a local
-replica set whose database name starts with `cedrus_data_change_test`; the suite rejects
-other hosts/databases. Set `DATA_CHANGE_TEST_DATABASE_URL` for that isolated database, then:
+replica set on localhost or 127.0.0.1 with a generated `cedrus_data_change_test_`
+database name followed by 32 lowercase hex digits. The link test uses a
+second random database on the same disposable process so its full graph
+stays isolated. Set `DATA_CHANGE_TEST_DATABASE_URL` for the first database.
 
 ```powershell
-node node_modules/vitest/vitest.mjs run src/persistence/data-quality/__tests__/dataChangeSet.integration.test.ts
+node node_modules/vitest/vitest.mjs run src/persistence/data-quality/__tests__/dataChangeSet.integration.test.ts src/persistence/data-quality/__tests__/catalogMembership.integration.test.ts
 ```
 
 The tests exercise journal recovery after a lost confirmation, restoration of
-explicit BSON null, whole-batch rollback and rejection of a concurrent edit.
+absent fields, explicit null, empty lists and nested numeric types, whole-batch
+rollback and rejection of a concurrent edit.
 Use a fresh loopback-only process and database with no application data. Before
 schema setup or a test connection, confirm the listener belongs to that
 disposable process. Pass the connection variables only to the selected test

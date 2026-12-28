@@ -59,5 +59,10 @@ Each `fields` entry records the model, row ID, field and complete ordered
 `before` and `after` values. Before applying the plan to a copy, check that
 the source hashes and `before` lists match. After applying it, rerun the
 planner on that copy and require an empty patch list. To reverse it, check
-the `after` lists and restore the corresponding `before` lists. The outcomes
+the `after` lists and restore the corresponding `before` lists. For database
+writes the [physical journal](catalog-migration.md#physical-recovery-evidence)
+also distinguishes missing lists, explicit nulls and real empty arrays.
+Keep writers paused throughout. A transaction checks the graph at one
+snapshot and protects its write set against conflicts. Unrelated records
+can still change outside that set. The outcomes
 in the quarantine depend on this export and the cited history.

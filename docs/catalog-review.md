@@ -1,6 +1,7 @@
 # Guarded warrior catalog review
 
-The current command builds the [M7 candidate](#m7-migration-scope).
+The current command builds the [M8 candidate](#m8-technical-review).
+Use `3d7ed78f` for the [final M7 batch review](catalog-migration.md#final-batch-review).
 Use `bbd7ed56` for the M6 comparison and the [pinned M5 revision](catalog-m5.md) for M5.
 For the corrected [M4 owner revision](catalog-m4.md) use `20c10b0`.
 For the exact M2.1 wording use the [M3 commit](catalog-m3.md#what-was-tested).
@@ -105,6 +106,44 @@ are historical evidence. Appending them would restore excluded operations.
 See the [local rehearsal and owner checklist](catalog-migration.md#m7-recovery-and-owner-review) and the
 [remaining decisions](../ROADMAP.md#wojownicy-i-combat-lab).
 
+## M8 technical review
+
+Reconstruct the pinned M7 scope first. The [M8 supplement](../scripts/catalog-review/m8Wording.ts)
+updates exactly eight descriptions and the three Kły Jadowe cooldowns.
+The [owner rulings](warrior-rulings.md#m8-owner-rulings) cover all 50 texts
+revised since the accepted local M7 copy. M8 retains the 76 batches, 1,475
+content targets, 464 link rows, 19 deferred descriptions and 40 held
+references. Only the three pinned manual mappings may change cooldown.
+Check the full regenerated scope and its new batch identities.
+
+After [generating a new candidate](#rehearse-from-the-verified-exports),
+set `$receipt` to its separately recorded SHA-256 of `complete.json`.
+Use an unused private `$evidence` file outside the source and output trees.
+
+```powershell
+node --import ./scripts/ts-alias-hooks.mjs scripts/catalog-review/engine.ts --source "$source" --candidate "$output" --receipt "$receipt" --out "$evidence"
+if ($LASTEXITCODE) { throw 'Stop and inspect candidate and engine evidence.' }
+```
+
+1. Verify the clean checkout, matching revision and source hash, root
+   receipt, ordered batches, original and projected exports. Keep the
+   evidence file hash alongside the candidate receipt. An explicit
+   `--preview` always produces non-qualifying development evidence.
+2. Check 954 description-only patches against their source and projected
+   values. The remaining 521 rows cover 512 mappings, five action changes
+   and four dedicated duel rules in 53 batches. The three cooldown checks
+   are part of those mappings. A successful exclusion check demonstrates
+   why a manual rule stays out of the duel. It grants no automatic support.
+3. Match each result to the original batch hash, review ID, row hash and
+   before/after hashes. Review the expected and observed behavior, rule
+   references and exclusions. These controlled fixtures cannot establish
+   every interaction or the correctness of the authored rule itself.
+4. Preserve pending drafts with their original `NOT_RUN` markers. Only in
+   separate reviewed copies record the applicable evidence and actual
+   decisions. Recheck the approved patch against the tested input. Changing
+   mechanics, target or code requires new evidence. Keep the link review
+   separate and follow [the recovery guide](catalog-migration.md#reviews-and-order).
+
 ## Rehearse from the verified exports
 
 Run from the feature checkout using the installed dependencies and the
@@ -149,7 +188,7 @@ On input or source drift, use a fresh destination after resolving the difference
   missing targets. `excluded.json` lists the deferred text targets.
 - `migration.json` binds the link plan, content order and reverse order.
   The root receipt counts all changed descriptions against the original
-  export. M7 emits no separate delta.
+  export. M8 emits a consolidated candidate without a separate delta.
 
 The [M4 owner review](catalog-m4.md#owner-review-of-the-corrected-pair)
 covered the local examples. Both migration decisions remain pending. The

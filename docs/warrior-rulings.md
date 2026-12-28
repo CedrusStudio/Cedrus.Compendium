@@ -7,6 +7,30 @@ changes, update its chapter, the relevant row here, its example and its test
 in the same change. A different simulation result also needs a replay decision.
 Keep the original catalog description and any proposal separately reviewable.
 
+## M8 owner rulings
+
+The owner accepted the 50 revised descriptions, including eight final
+corrections and three cooldown values. The [supplement](../scripts/catalog-review/m8Wording.ts)
+is part of the private candidate. The following rulings do not enable new
+automatic duel effects.
+
+- **Precyzyjny Zwrot I** subtracts 2 damage per weapon and damage die
+  from the repeated attack. Two weapon dice and one damage die cost 6.
+- **Kły Jadowe I–III** have cooldown 4 in the action field. After HP loss
+  and failed Reflex, resolve Wytrwałość against the rank threshold plus
+  venom marks. Each missing point costs one damage per die and one dodge,
+  inflicts 1k4 lethal damage and adds one mark. Penalties and marks expire
+  at the end of combat. The [rank definitions](../src/domain/data-quality/venomFangChange.ts)
+  give the exact thresholds. Lab keeps the poison sequence manual.
+- **Chłopski Zapał I** adds one per weapon or damage die actually rolled,
+  including phantom and additional dice, then subtracts one from the whole
+  hit. Three rolled dice give a net +2.
+- **Przewaga Wysokości I** adds one per weapon and damage die to outgoing
+  damage, on top of the ordinary higher-ground bonus per weapon die.
+  **Sztuka Wojenna I–II** adds 1 or 2 once per attack. For two weapon dice
+  and one damage die the successive totals are +2, +5 and +7 with rank II.
+  Apply terrain manually as described in the combat chapter.
+
 ## M7 review rulings
 
 The final batch review resolved two source ambiguities. The

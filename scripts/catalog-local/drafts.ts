@@ -140,5 +140,6 @@ export function checkMembershipChange({ model, id, before, after }: MembershipCh
       !isRelationshipIds(previous) || !isRelationshipIds(ids) ||
       (new Set(ids).size !== ids.length && (model === "Character" || !preservesReverseDuplicates(previous, ids))))
       throw new Error("Invalid relationship field or repeated ID.");
+    if (canonicalJson(previous) === canonicalJson(ids)) throw new Error("Unchanged relationship field.");
   }
 }

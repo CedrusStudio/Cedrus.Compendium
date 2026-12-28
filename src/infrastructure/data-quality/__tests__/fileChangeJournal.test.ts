@@ -4,7 +4,7 @@ import { basename, join, resolve, sep } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { approvedReview, reviewRecords } from "@/__tests__/fixtures/dataChangeSet";
 import { memoryContentDatabase } from "@/__tests__/fixtures/contentDatabase";
-import { prepareDataChangeSet } from "@/domain/data-quality/dataChangeSet";
+import { contentHash, prepareDataChangeSet } from "@/domain/data-quality/dataChangeSet";
 import { databaseTargetHash, fileChangeJournal } from "../fileChangeJournal";
 
 const directories: string[] = [];
@@ -37,7 +37,17 @@ it("binds journals to a credential-free database identity", () =>
 it("flushes before/after evidence, tracks retries and guarded rollback, and blocks reapplication", async () =>
 {
   const { journal, prepared, memory, directory } = setup();
-  expect((await journal.run(prepared, memory.database, "apply", backup)).status).toBe("applied");
+  const checkBeforeWrite: typeof memory.database = { transaction: work => memory.database.transaction(store => work({
+    ...store,
+    async write(collection, id, fields)
+    {
+      const evidence = JSON.parse(readFileSync(join(directory, "physical.json"), "utf8"));
+      expect(evidence.value.rows[0].before).toEqual([{ key: "description", value: ["string", "Original 0"] }]);
+      expect(evidence.value.rows[0].after).toEqual([{ key: "description", value: ["string", "Corrected 0"] }]);
+      await store.write(collection, id, fields);
+    },
+  })) };
+  expect((await journal.run(prepared, checkBeforeWrite, "apply", backup)).status).toBe("applied");
   const intent = JSON.parse(readFileSync(join(directory, "intent.json"), "utf8"));
   expect(intent.batch.rows[0].before.description).toBe("Original 0");
   expect(intent.after[0].description).toBe("Corrected 0");
@@ -118,7 +128,7 @@ it("rejects completion evidence whose rows differ before opening a transaction",
   expect(memory.transactions).toBe(1);
 });
 
-it("checks target identity on new completion proofs and reads historical receipts", async () =>
+it("checks target identity and rejects historical receipts without physical proof", async () =>
 {
   const { journal, prepared, memory, directory } = setup();
   await journal.run(prepared, memory.database, "apply", backup);
@@ -134,9 +144,67 @@ it("checks target identity on new completion proofs and reads historical receipt
 
   delete receipt.targetHash;
   delete receipt.batchHash;
+  delete receipt.physicalHash;
+  rmSync(join(directory, "physical.json"));
   writeFileSync(path, JSON.stringify(receipt));
+  await expect(journal.run(prepared, memory.database, "apply", backup)).rejects.toThrow("completion proof");
+  await expect(journal.run(prepared, memory.database, "rollback", backup)).rejects.toThrow("completion proof");
+  expect(memory.transactions).toBe(1);
+  expect(memory.writes).toHaveLength(2);
+});
+
+it.each(["corrupt", "missing", "rebuilt", "missing intent"])("refuses %s journal evidence before opening another transaction", async problem =>
+{
+  const { journal, prepared, memory, directory } = setup();
+  await journal.run(prepared, memory.database, "apply", backup);
+  const path = join(directory, "physical.json");
+  if (problem === "corrupt") writeFileSync(path, "{");
+  if (problem === "missing") rmSync(path);
+  if (problem === "missing intent") rmSync(join(directory, "intent.json"));
+  if (problem === "rebuilt")
+  {
+    const evidence = JSON.parse(readFileSync(path, "utf8"));
+    evidence.value.rows[0].before = [];
+    writeFileSync(path, JSON.stringify({ ...evidence, physicalHash: contentHash(evidence.value) }));
+  }
+  await expect(journal.run(prepared, memory.database, "apply", backup)).rejects.toThrow(/evidence|proof/i);
+  expect(memory.transactions).toBe(1);
+});
+
+it("verifies the committed result when only a staged completion file survives", async () =>
+{
+  const { journal, prepared, memory, directory } = setup();
+  const lostConfirmation: typeof memory.database = { async transaction(work)
+  {
+    await memory.database.transaction(work);
+    throw new Error("Confirmation interrupted");
+  } };
+  await expect(journal.run(prepared, lostConfirmation, "apply", backup)).rejects.toThrow("Confirmation interrupted");
+  const failed = readdirSync(directory).find(file => file.endsWith("-failed.json"))!;
+  rmSync(join(directory, failed));
+  writeFileSync(join(directory, failed.replace("-failed.json", "-completed.json.interrupted.tmp")), "{");
+  await expect(journal.run(prepared, memory.database, "rollback", backup)).rejects.toThrow("uncertain operation");
   expect((await journal.run(prepared, memory.database, "apply", backup)).status).toBe("already_applied");
   expect(memory.writes).toHaveLength(2);
+});
+
+it("rejects a damaged start event before verifying a completion", async () =>
+{
+  const { journal, prepared, memory, directory } = setup();
+  await journal.run(prepared, memory.database, "apply", backup);
+  const start = readdirSync(directory).find(file => file.endsWith("-started.json"))!;
+  writeFileSync(join(directory, start), JSON.stringify({ direction: "apply" }));
+  await expect(journal.run(prepared, memory.database, "apply", backup)).rejects.toThrow("start event is invalid");
+  expect(memory.transactions).toBe(1);
+});
+
+it("requires a successful apply receipt even after a known conflict", async () =>
+{
+  const { journal, prepared, memory } = setup();
+  memory.records.values().next().value!.description = "Concurrent edit";
+  await expect(journal.run(prepared, memory.database, "apply", backup)).rejects.toThrow("Stale");
+  await expect(journal.run(prepared, memory.database, "rollback", backup)).rejects.toThrow("completed apply receipt");
+  expect(memory.transactions).toBe(1);
 });
 
 it("verifies an uncertain prior attempt without retrying its writes", async () =>

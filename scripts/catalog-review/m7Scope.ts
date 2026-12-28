@@ -5,12 +5,14 @@ import { m7Description } from "./m7Wording";
 import { project } from "../catalog-local/rehearse";
 import { applyJournal, draftBatches, sameCatalog, verifyEarlierPlan, type CatalogData, type NamedBatch } from "./guardedPlan";
 import { m7EditorialExclusions } from "./m7Editorial";
+import { m8ContentChanges } from "./m8Wording";
 
 // The independent M5 projection binds the complete ordered before and after arrays.
 // The quarantine pin binds every retained occurrence to its card, field and absent ID.
 const linkProjection = "28a4b9c59e2aaf8515ea97913fc5e1269987e5e4d69db21dd9e01ed76a9eec2e";
-// Binds the owner rulings and final wording to the exact reviewed catalog.
-const reviewedContent = "ff2c82321c95c0612fe66411f7b10431875561ce26cdc76bfe6fbff89cead53c";
+// These pins bind the owner rulings and wording to their exact source and target identities.
+const m7ReviewedContent = "ff2c82321c95c0612fe66411f7b10431875561ce26cdc76bfe6fbff89cead53c";
+const m8ReviewedContent = "083da1fe409efad15a06cbd9aec25004808275b484c6f10cfa7cae59cea8f045";
 const retainedLinks = "75df59472f962a91a55cf520471cb6b4079bb68609512c98f145d5e5ac106242";
 const fields = {
   Maneuver: "maneuversIds", Perk: "perksIds", Stance: "stancesIds", State: "statesIds", Spell: "spellsIds",
@@ -54,6 +56,14 @@ export function m7UnresolvedCounts(data: CatalogData)
   return counts;
 }
 
+function reviewedContentHash(batches: readonly NamedBatch[]): string
+{
+  const targets = batches.flatMap(({ batch }) => batch.rows.map(row =>
+    [row.collection, row.id, row.expectedHash, row.proposed] as const));
+  targets.sort(([m, id], [other, key]) => m === other && id === key ? 0 : m + "/" + id < other + "/" + key ? -1 : 1);
+  return contentHash(targets);
+}
+
 export function scopeCandidate(
   original: CatalogData, comparison: readonly NamedBatch[], links: MembershipPlan, source: Source, revision: string,
 )
@@ -64,7 +74,7 @@ export function scopeCandidate(
   });
   if (contentHash(ordered) !== linkProjection) throw new Error("Link changes differ from the M7 projection.");
   const excluded = m7EditorialExclusions(comparison);
-  const changes = comparison.flatMap(({ batch }) => batch.rows)
+  const m7Changes = comparison.flatMap(({ batch }) => batch.rows)
     .filter(row => !excluded.has(row.collection + "/" + row.id))
     .map(row => {
       const description = m7Description(row);
@@ -73,13 +83,13 @@ export function scopeCandidate(
     });
   const full = structuredClone(original);
   applyJournal(full, links.rows, "forward");
-  const pending = draftBatches(full, changes, source, revision, "catalog-m7");
-  const targets = pending.flatMap(({ batch }) => batch.rows.map(row =>
-    [row.collection, row.id, row.expectedHash, row.proposed] as const));
-  targets.sort(([m, id], [other, key]) => m === other && id === key ? 0 : m + "/" + id < other + "/" + key ? -1 : 1);
-  if (contentHash(targets) !== reviewedContent) throw new Error("M7 content differs from the reviewed scope.");
+  const m7 = draftBatches(full, m7Changes, source, revision, "catalog-m7");
+  if (reviewedContentHash(m7) !== m7ReviewedContent) throw new Error("M7 content differs from the reviewed scope.");
+  const changes = m8ContentChanges(m7);
+  const pending = draftBatches(full, changes, source, revision, "catalog-m8");
+  if (reviewedContentHash(pending) !== m8ReviewedContent) throw new Error("M8 content differs from the reviewed scope.");
   const content = project(full, changes);
-  if (content.length !== changes.length) throw new Error("Empty M7 change.");
+  if (content.length !== changes.length) throw new Error("Empty M8 change.");
   const journal = [...content, ...links.rows];
   const migration = {
     direction: "apply", approval: "pending", planHash: links.batchHash, changes: links.rows.length,

@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { executeDataChangeSet } from "@/application/data-quality/dataChangeService";
+import { contentDelta, physicalFromJson } from "@/application/data-quality/physicalContent";
 import { memoryContentDatabase } from "../fixtures/contentDatabase";
 import { canSpendCombatAction } from "@/domain/characters/combat/CombatActions";
 import { fullRoundCorrections, timingCorrections } from "@/domain/data-quality/timingChange";
@@ -98,13 +99,20 @@ describe("action metadata", () => {
         const initial = { ...original, ...input.content };
         const historical = prepareDataChangeSet({ ...batch, rows: [{ ...reviewed, proposed: historicalPatch }] });
         const memory = memoryContentDatabase([initial]);
-        await expect(executeDataChangeSet(historical, memory.database, "apply")).rejects.toThrow("Superseded");
+        await expect(executeDataChangeSet(historical, memory.database, "apply", memory.journal)).rejects.toThrow("Superseded");
         expect(memory.writes).toHaveLength(0);
         const archived = memoryContentDatabase([{ ...initial, ...historicalPatch }]);
-        await executeDataChangeSet(historical, archived.database, "rollback");
+        await expect(executeDataChangeSet(historical, archived.database, "rollback", archived.journal)).rejects.toThrow("field evidence");
+        const delta = contentDelta(historical.rows[0]!);
+        archived.journal.save({ schemaVersion: 1, rows: [{
+          reviewId: historical.rows[0]!.reviewId,
+          before: delta.map(({ key, before }) => ({ key, value: physicalFromJson(before) })),
+          after: delta.map(({ key, after }) => ({ key, value: physicalFromJson(after) })),
+        }] });
+        await executeDataChangeSet(historical, archived.database, "rollback", archived.journal);
         expect([...archived.records.values()]).toEqual([initial]);
         const current = prepareDataChangeSet({ ...batch, rows: [reviewed] });
-        await executeDataChangeSet(current, memory.database, "apply");
+        await executeDataChangeSet(current, memory.database, "apply", memory.journal);
         expect([...memory.records.values()]).toEqual([{ ...initial, ...row.proposed }]);
         for (const proposed of [
           { ...historicalPatch, unsupportedReason: rank.unsupportedReason },

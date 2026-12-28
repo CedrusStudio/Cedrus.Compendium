@@ -1152,7 +1152,7 @@ export const triageGroups: readonly ReviewGroup[] = [
   },
   {
     category: "model-gap",
-    reason: "Gracz może powtórzyć cały atak z karą liczoną osobno dla każdej kości broni i obrażeń. Wołanie przewagi zawsze porównuje pełne rzuty i nie modeluje kosztu.",
+    reason: "Gracz może powtórzyć cały atak i odjąć od wyniku powtórki 2 pkt obrażeń za każdą kość broni i obrażeń. Wołanie przewagi porównuje pełne rzuty i nie rozlicza tej kary.",
     hashes: [
       "b7d1aa90e510bdb94cc17f97ec0bea55523a17bfd6fd821cf0d82e821fa96bfa",
     ],

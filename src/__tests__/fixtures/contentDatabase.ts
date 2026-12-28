@@ -1,6 +1,17 @@
-import type { ContentDatabase, ContentStore } from "@/application/data-quality/dataChangeService";
+import type { ContentDatabase, ContentStore, PhysicalJournal } from "@/application/data-quality/dataChangeService";
+import { physicalFromJson, physicalToJson } from "@/application/data-quality/physicalContent";
 import type { ContentCollection } from "@/domain/data-quality/dataChangeSet";
+import { z } from "zod";
 import { reviewRecords } from "./dataChangeSet";
+
+export function memoryPhysicalJournal(): PhysicalJournal
+{
+  let value: unknown;
+  return {
+    load: () => structuredClone(value),
+    save(evidence) { value = structuredClone(evidence); },
+  };
+}
 
 /** Models transaction rollback only. Real MongoDB race acceptance is separate. */
 export function memoryContentDatabase(initial = reviewRecords(), collection: ContentCollection = "Maneuver")
@@ -17,11 +28,19 @@ export function memoryContentDatabase(initial = reviewRecords(), collection: Con
       const changes: typeof writes = [];
       const store: ContentStore = {
         async read(collection, id) { return structuredClone(pending.get(`${collection}/${id}`) ?? null); },
-        async write(collection, id, patch)
+        async readFields(collection, id, fields)
+        {
+          const record = pending.get(`${collection}/${id}`)!;
+          return fields.map(key => ({ key, value: Object.hasOwn(record, key) ? physicalFromJson(z.json().parse(record[key])) : ["missing"] }));
+        },
+        async write(collection, id, fields)
         {
           if (failAtWrite === changes.length + 1) throw new Error("Synthetic failure");
           const key = `${collection}/${id}`;
-          pending.set(key, { ...pending.get(key), ...structuredClone(patch) });
+          const record = pending.get(key)!;
+          const patch = Object.fromEntries(fields.filter(field => field.value[0] !== "missing").map(field => [field.key, physicalToJson(field.value)]));
+          Object.assign(record, patch);
+          for (const field of fields) if (field.value[0] === "missing") delete record[field.key];
           changes.push({ key, patch });
         },
       };
@@ -32,5 +51,5 @@ export function memoryContentDatabase(initial = reviewRecords(), collection: Con
       return result;
     },
   };
-  return { records, writes, database, get transactions() { return transactions; }, failWrite(number: number) { failAtWrite = number; } };
+  return { records, writes, database, journal: memoryPhysicalJournal(), get transactions() { return transactions; }, failWrite(number: number) { failAtWrite = number; } };
 }
