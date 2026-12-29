@@ -23,7 +23,7 @@ const capacityLabels = new Map([
   ["artifice-bonus-queued", "Premia do Fortelu"],
   ["bleeding-applied", "Nałożenie lub przedłużenie krwawienia"],
   ["critical-profile", "Zmiana parametrów krytyka"],
-  ["phantom-critical", "Krytyk na kości widmowej"],
+  ["phantom-critical", "Parametry krytyka na kości widmowej"],
 ]);
 
 export function isDefenseCapacity(detail?: string)
@@ -81,8 +81,8 @@ const receiptDetails = new Map([
   ["bleeding-hp", "Rozliczono krwawienie na początku tury celu."],
   ["phantom-critical", "Wybrana widmowa kość obrażeń przejęła parametry krytyka broni."],
   ["phantom-critical-damage", "Widmowa kość zadała dodatkowe obrażenia krytyczne."],
-  ["critical-triggered", "Zmiana krytyka zwiększyła obrażenia przed obroną."],
-  ["critical-damage-lost", "Zmiana parametrów zmniejszyła obrażenia krytyczne."],
+  ["critical-triggered", "Zmiana parametrów zwiększyła obrażenia krytyczne na co najmniej jednej kości przed obroną."],
+  ["critical-damage-lost", "Zmiana parametrów zmniejszyła obrażenia krytyczne na co najmniej jednej kości przed obroną."],
   ["sixth-sense-raised-die", "Przeciwnik rzucił podwyższoną kością obrażeń."],
   ["snake-move-critical", "Rozliczono wyższą siłę i szansę krytyka dla kości broni w tym ataku."],
   ["wing-spread-resistance", "Zwiększono odporność do końca rundy."],

@@ -28,8 +28,9 @@ entirely or spend its action without a confirmed effect.
 For a worked comparison with one maneuver removed from a full profile,
 see [the M14 loadout study](combat-lab-m14.md#reproduce-locally). A
 decisive Fortel sample shows the test with the bonus removed at the
-recorded rolls. If a matching attack immediately follows, the replay
-also shows how much HP its target lost on the entire attack.
+recorded rolls. The replay shows HP lost on the whole matching attack,
+including a shared hit with Podstępne Kopnięcie or a Precyzyjny Cios
+reroll. Any unrelated action breaks this link.
 
 ## Reading prices in W18
 

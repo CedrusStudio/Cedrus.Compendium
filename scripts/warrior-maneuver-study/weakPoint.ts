@@ -7,6 +7,7 @@ import { runStudy, type DesignerInput, type Study } from "@/domain/combat-lab/an
 import { selectDefaultDefense, type CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import { reproduceFight } from "@/domain/combat-lab/persistence/reproduceFight";
 import type { SavedSimulationConfiguration } from "@/domain/combat-lab/persistence/SavedSimulation";
+import { buildReplayFrames } from "@/domain/combat-lab/replay/buildReplayFrames";
 import { pairedScore } from "./pairedScore";
 import { loadProfiles } from "./profiles";
 
@@ -31,6 +32,7 @@ function contrast(full: CombatantSnapshot, opponent: CombatantSnapshot, rule: "w
 {
   const removed = full.maneuvers.filter(item => item.warrior === rule);
   assert.equal(removed.length, 1);
+  if (rule === "weakPoint") assert.equal(removed[0]!.price, 7);
   const label = removed[0]!.name;
   const common = { ...full, sourceCharacterId: full.id };
   return {
@@ -46,7 +48,8 @@ function checkFeint(study: Study)
   const id = actor.maneuvers.find(item => item.warrior === "cunningTurn")!.id;
   const sample = study.evidence.variant.find(row => row.combatantId === actor.id && row.id === id)?.sample;
   assert(sample?.detail === "artifice-contest-win-changed" && sample.seed === 140043);
-  const { events } = reproduceFight(study.variant, sample.seed);
+  const fight = reproduceFight(study.variant, sample.seed);
+  const { events } = fight;
   const contest = events[sample.eventIndex];
   const previous = events.slice(0, sample.eventIndex);
   assert.equal(previous.findLast(event => event.kind === "roundStart")?.round, 10);
@@ -54,6 +57,10 @@ function checkFeint(study: Study)
   assert(bonus?.kind === "artificeBonus" && bonus.change === "active" && bonus.amount === 4);
   assert(contest?.kind === "contestedTest" && contest.sourceId === actor.id && contest.warriorContest?.kind === "feint");
   assert(contest.attackerResult === 14 && contest.defenderResult === 10 && contest.warriorContest.damage === 4);
+  const hit = events[sample.eventIndex + 1];
+  assert(hit?.kind === "attack" && hit.actorId === actor.id && hit.targetId === contest.targetId && hit.raw === 16);
+  const before = buildReplayFrames(fight)[sample.eventIndex]!.combatants.find(target => target.id === hit.targetId);
+  assert(before && before.hp === hit.remainingHp);
 }
 
 function save(input: DesignerInput, file: string, note: string, check?: (study: Study) => void)
@@ -173,7 +180,8 @@ const decision = [
     for (const kind of ["gain", "loss"] as const)
     {
       const seedStart = A.examples[kind];
-      if (seedStart) save({ ...input, seedStart, count: 1 }, kind === "gain" ? "zysk" : "strata",
+      assert(seedStart !== undefined, "Missing paired example: " + kind);
+      save({ ...input, seedStart, count: 1 }, kind === "gain" ? "zysk" : "strata",
         note + " Przykład wybrany po wyniku.");
     }
   }

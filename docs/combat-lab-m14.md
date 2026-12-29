@@ -62,9 +62,9 @@ and replayed locally. Saved results exclude derived evidence.
 
 ## M14.1 · Should Skrytobójca keep Cios W Słaby Punkt I?
 
-**Recommendation for owner review.** Keep it in the current loadout for
-ordinary Tarczownik. Do not rely on it alone against Immunity 2. Keep the
-learning price. The practical criterion was a positive elimination gain
+**Owner decision, 29 December 2026.** Skrytobójca keeps Cios W Słaby Punkt I
+at its current learning price of 7. Against Immunity 2 the move alone was
+insufficient. The practical criterion was a positive elimination gain
 with both interval lower bounds above zero and verified phantom dice in
 both seats. Only the original Tarczownik comparison met that criterion.
 
@@ -90,10 +90,13 @@ Against the original Tarczownik the paired gain was **+5.7 percentage
 points** in A (150 gains, 93 reversals, approximate 95% interval +1.1 to
 +10.3) and **+6.8** in B (157 gains, 89 reversals, +2.2 to +11.4).
 The [paired intervals](../scripts/warrior-maneuver-study/pairedScore.ts)
-describe one matchup and seat at a time. Seats share seeds. Comparisons
-across rivals are descriptive. A change of action can shift later random
-draws. These trials measure a policy with the move available, including
-opportunity cost. They do not measure human play or establish a fair price.
+use Wilson bounds for gains and reversals with a Bonferroni adjustment
+for these two components within one matchup and seat. There is no adjustment
+across matchups or seats. Seats share seeds. A 0 → 0 result describes
+the 1,000 observed pairs in that seat. It does not establish zero chance
+of winning. A change of action can shift later random draws. These trials
+measure a policy with the move available, including opportunity cost.
+They do not measure human play or establish a fair price.
 
 At zero Immunity the strategy never declared the move on either profile.
 Against the level 2 Tarczownik copy, each use returned two phantom k4.
@@ -106,13 +109,17 @@ outcomes. Raw die faces are counted before defense.
 
 ## Reproduce locally
 
-Run from the task checkout with the post-M10 ledger root and a new path
-under ignored `backup/`. The [runner](../scripts/warrior-maneuver-study/weakPoint.ts)
+Run from the task checkout. Use the private post-M10 ledger directory
+containing `evidence-sha256.json` and `operation/post/`. The output directory
+must be new and its parent must exist. The [runner](../scripts/warrior-maneuver-study/weakPoint.ts)
 verifies input digests, reimports each receipt, replays both seats and checks
 the Designer totals. Keep all generated profiles and evidence local.
 
 ```powershell
-node --import ./scripts/ts-alias-hooks.mjs scripts/warrior-maneuver-study/weakPoint.ts <ledger-root> <new-directory>
+$ledgerRoot = Read-Host "Absolute path to the post-M10 ledger directory"
+$parent = New-Item -ItemType Directory -Path "./backup" -Force
+$destination = Join-Path $parent.FullName ("m14-" + [guid]::NewGuid().ToString("N"))
+node --import ./scripts/ts-alias-hooks.mjs scripts/warrior-maneuver-study/weakPoint.ts "$ledgerRoot" "$destination"
 ```
 
 Open **Combat Lab → Projektant → Odtwórz z pliku**. Choose a comparison,
@@ -125,8 +132,9 @@ the seed link for the maneuver. The two examples were selected by outcome.
 - `tarczownik-1.json`, `tarczownik-0.json`, `tarczownik-2.json`,
   `zabijaka-0.json` and `rycerz-2.json` hold the full series. At zero
   Immunity look for **Brak śladu** instead of a seed link.
-- `summary.json` contains both seats, interval components, ending reasons,
-  dice and gross HP loss. Read this file separately from Designer.
+- `summary.json` contains both seats, counts of gains and reversals,
+  the paired interval, ending reasons, dice and gross HP loss. Read this
+  file separately from Designer.
 
 All eight Designer files reproduced byte-for-byte on the repeat. Local
 browser checks opened each in desktop Chromium, 320 px Chromium and
@@ -134,6 +142,15 @@ mobile WebKit. They followed the evidence links where available and
 checked the absence of a link for zero-Immunity opponents. The Finta
 sample showed round 10, the 10–10 comparison and zero HP lost.
 
-The checks establish technical reproducibility. Independent use of the
-workflow and the owner decision remain open. Try a second loadout before
-adding another comparison mode or extending the catalog.
+## Local owner review
+
+On 29 December 2026 the owner accepted M14.0–M14.1 in five guided steps
+using the eight Designer files at `0b07cc69`. The review covered the Finta
+example, both selected duels, both seats against the original Tarczownik,
+and the four series with Immunity 0 or 2. The decision above applies to
+this loadout. Independent creation of a comparison remains untested.
+
+The subsequent review checked the labels for critical dice and the HP
+display when a second contest or a reroll precedes the same hit. These
+additional cases have technical coverage only. Try a second loadout
+before adding another comparison mode or extending the catalog.

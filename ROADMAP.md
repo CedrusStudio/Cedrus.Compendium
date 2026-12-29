@@ -18,8 +18,9 @@ i [status Combat Lab](features-to-implement/combat-lab-STATUS.md).
 Fortelu, jej użycie i wpływ na test. W lokalnym badaniu Skrytobójcy
 Cios W Słaby Punkt pomaga przeciw zwykłemu Tarczownikowi. Przy
 Niewrażliwości 2 same dodatkowe kości nie wystarczyły do eliminacji.
-Przed rozbudową Projektanta sprawdź samodzielne powtórzenie porównania
-z innym zestawem. Decyzja o zestawie pozostaje po stronie właściciela.
+Właściciel przyjął osiem lokalnych przykładów. Skrytobójca zachowuje
+Cios W Słaby Punkt I w cenie 7. Przed rozbudową Projektanta sprawdź
+samodzielne przygotowanie porównania z innym zestawem.
 
 [M13.0–M13.3](docs/combat-lab-m13.md) rozszerzają pojedynki o Fortel,
 krwawienie oraz wybór kości i krytyków. [Porównania manewrów](docs/warrior-maneuver-study.md)

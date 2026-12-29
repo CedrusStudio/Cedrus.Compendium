@@ -33,8 +33,23 @@ function contestContext(frames: ReplayFrame[], frame: ReplayFrame)
   if (bonus?.kind !== "artificeBonus" || bonus.change !== "active") return;
   const fixed = "Bez premii Podstępnego Zwrotu (+" + bonus.amount + ") przy tych samych rzutach i obronie wynik testu wyniósłby "
     + (test.attackerResult - bonus.amount) + " do " + test.defenderResult + ".";
-  // A later hit after an intervening action might be unrelated to this contest.
-  const next = frames[frame.index + 1]?.event;
+  // Only a second contest for Trick Kick and the reroll phase can intervene within this blow.
+  let index = frame.index + 1;
+  const kick = frames[index]?.event;
+  if (kick?.kind === "contestedTest" && kick.warriorContest?.kind === "trickKick"
+    && test.warriorContest?.kind !== "trickKick" && kick.sourceId === test.sourceId && kick.targetId === test.targetId)
+    index++;
+  const decision = frames[index]?.event;
+  if (decision?.kind === "decision" && decision.phase === "reroll"
+    && decision.actorId === test.sourceId && decision.targetId === test.targetId)
+  {
+    index++;
+    const reroll = frames[index]?.event;
+    if (!decision.declined && reroll?.kind === "maneuver" && decision.choice === reroll.maneuverName
+      && reroll.actorId === test.sourceId && reroll.targetId === test.targetId)
+      index++;
+  }
+  const next = frames[index]?.event;
   if (next?.kind !== "attack" && next?.kind !== "rangedAttack") return fixed;
   if (next.actorId !== test.sourceId || next.targetId !== test.targetId) return fixed;
   const before = frame.combatants.find(actor => actor.id === test.targetId);

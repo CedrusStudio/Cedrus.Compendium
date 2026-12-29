@@ -5,6 +5,8 @@ import * as comparison from "@/domain/combat-lab/analysis/designer/pairedCompari
 import { abilitySeries } from "@/domain/combat-lab/analysis/abilitySeries";
 import type { ManeuverDefinition } from "@/domain/combat-lab/effects/ManeuverDefinition";
 import type { CombatLog } from "@/domain/combat-lab/engine/CombatLog";
+import { duelManeuver } from "@/domain/combat-lab/engine/ruleCoverage";
+import { trickRanks } from "@/domain/combat-lab/engine/trickRules";
 import { makeSnapshot } from "@/domain/combat-lab/engine/__tests__/engineFixtures";
 import { COMBAT_RULES_VERSION, type SavedSimulationConfiguration } from "@/domain/combat-lab/persistence/SavedSimulation";
 import { ComparisonResults } from "./ComparisonResults";
@@ -63,6 +65,46 @@ describe("ComparisonResults", () =>
     expect(seeds).toHaveValue("8");
     expect(screen.getByText("Przebiegi dla tego ziarna są identyczne.")).toBeInTheDocument();
   });
+
+  it.each([{ barrier: 60, hpLost: 0 }, { barrier: 0, hpLost: 25 }])(
+    "links the decisive Feint through Trick Kick and a reroll to a single hit (barrier $barrier)",
+    async ({ barrier, hpLost }) =>
+    {
+      const user = userEvent.setup();
+      const rank = trickRanks.find(r => r.rule === "cunningTurn" && r.grade === 2)!;
+      const turn = duelManeuver({
+        ...rank, id: "turn", price: 4, tags: [...rank.tags], structuredRequirements: [...(rank.structuredRequirements ?? [])],
+        cost: { castTime: rank.castTime }, hardRequirements: [], effects: [],
+      });
+      const feint: ManeuverDefinition = { ...turn, id: "feint", name: "Finta", grade: 1, warrior: "feint" };
+      const kick: ManeuverDefinition = {
+        ...feint, id: "kick", name: "Podstępne Kopnięcie", warrior: "trickKick",
+        castTime: "Natychmiastowa", cost: { castTime: "Natychmiastowa" },
+      };
+      const precise: ManeuverDefinition = {
+        ...kick, id: "precise", name: "Precyzyjny Cios", grade: 2, warrior: "preciseStrike",
+        castTime: "Nadnatychmiastowa", cost: { castTime: "Nadnatychmiastowa" },
+      };
+      const maneuvers = [turn, feint, kick, precise];
+      const config: SavedSimulationConfiguration = {
+        ...baseline, seedStart: 3, count: 1,
+        a: makeSnapshot("A", { maneuvers, maxHp: 100, initiativeValue: 10 }),
+        b: makeSnapshot("B", { maxHp: 50, barrier }),
+        policyA: { name: "scripted", sequence: maneuvers.map(m => m.name) }, policyB: { name: "basicAttack" },
+      };
+      const series = abilitySeries(config.a, config.b);
+      const result = comparison.comparePairedFights(config, config, ({ variant }) => series.add(variant));
+      render(<ComparisonResults baseline={config} variant={config} result={result} labels={labels}
+        evidence={{ baseline: series.rows(), variant: series.rows() }} />);
+
+      await user.click(screen.getByText("Które zdolności zadziałały?"));
+      await user.type(screen.getByLabelText("Nazwa zdolności"), turn.name);
+      await user.click(screen.getByRole("button", { name: "Potwierdzony efekt · pokaż ziarno 3" }));
+      const receipt = screen.getByRole("region", { name: "Wybrane zdarzenie zdolności" });
+      expect(receipt).toHaveTextContent("wynik testu wyniósłby 3 do 4.");
+      expect(receipt).toHaveTextContent(`Utrata PŻ celu po całym ataku · ${hpLost}.`);
+    },
+  );
 
   it("reports the Aegis defense and cost with no confirmed damage effect", async () =>
   {
