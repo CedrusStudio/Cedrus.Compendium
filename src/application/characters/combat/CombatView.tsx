@@ -248,7 +248,6 @@ function CombatViewContent({
     character,
     character.stanceModifierProfiles,
     'activeStanceModifierProfileIds',
-    selectedStanceId,
     handleSubmit,
   );
 
@@ -257,13 +256,9 @@ function CombatViewContent({
     character,
     character.stateModifierProfiles,
     'activeStateModifierProfileIds',
-    selectedStateId,
     handleSubmit,
   );
 
-  // Mode ids that have at least one linked wzmocnienie — surfaced in the picker.
-  const stanceLinkedModeIds = collectLinkedModeIds(character.stanceModifierProfiles);
-  const stateLinkedModeIds = collectLinkedModeIds(character.stateModifierProfiles);
   const eventPerks = readEventPerks(character.perks).ranks;
   const stance = character.stances.find(mode => mode.id === selectedStanceId);
 
@@ -301,7 +296,6 @@ function CombatViewContent({
                   linkedProfiles={linkedStanceProfiles}
                   profilesPending={isPending}
                   effectsSuspended={stanceSuspended}
-                  linkedModeIds={stanceLinkedModeIds}
                 />
               )
             }
@@ -315,7 +309,6 @@ function CombatViewContent({
                   onSelectedModeIdChange={onSelectedStateIdChange}
                   linkedProfiles={linkedStateProfiles}
                   profilesPending={isPending}
-                  linkedModeIds={stateLinkedModeIds}
                 />
               )
             }
@@ -371,18 +364,13 @@ function createLinkedModeProfiles(
   character: Character,
   profiles: Character['stanceModifierProfiles'] | Character['stateModifierProfiles'],
   activeIdsFieldName: ActiveModifierProfileIdsFieldName,
-  selectedModeId: string | undefined,
   handleSubmit: (data: BuffsDto) => void,
 )
 {
-  if (!selectedModeId)
-  {
-    return [];
-  }
-
-  return profiles
-    .filter(profile => profile.linkedEntityId === selectedModeId)
-    .map(profile => ({
+  return profiles.flatMap(profile => {
+    if (!profile.linkedEntityId) return [];
+    return [{
+      modeId: profile.linkedEntityId,
       id: profile.id,
       name: profile.name,
       isActive: character[activeIdsFieldName].includes(profile.id),
@@ -396,10 +384,6 @@ function createLinkedModeProfiles(
       {
         [activeIdsFieldName]: character[activeIdsFieldName].filter(activeId => activeId !== profile.id),
       })),
-    }));
-}
-
-function collectLinkedModeIds(profiles: Character['stanceModifierProfiles'] | Character['stateModifierProfiles']): string[]
-{
-  return [...new Set(profiles.map(profile => profile.linkedEntityId).filter((id): id is string => Boolean(id)))];
+    }];
+  });
 }

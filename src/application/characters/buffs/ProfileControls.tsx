@@ -35,7 +35,7 @@ const profileStateLabels = {
   inactive: 'Wyłączony',
 };
 
-export function ProfileEffectLabel({ state }: { state: keyof typeof profileStateLabels })
+export function ProfileEffectLabel({ state, label }: { state: keyof typeof profileStateLabels; label?: string })
 {
   return (
     <span className={cn(
@@ -46,7 +46,7 @@ export function ProfileEffectLabel({ state }: { state: keyof typeof profileState
     )}>
       {state === 'effective' && <CircleCheck aria-hidden className="size-3.5" />}
       {state === 'waiting' && <Clock3 aria-hidden className="size-3.5" />}
-      {profileStateLabels[state]}
+      {label ?? profileStateLabels[state]}
     </span>
   );
 }

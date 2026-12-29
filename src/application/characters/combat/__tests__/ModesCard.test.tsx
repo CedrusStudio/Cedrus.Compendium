@@ -17,7 +17,7 @@ describe('ModesCard', () => {
         name="Postawy"
         modes={[createMode('stance-1', 'Wilk'), createMode('stance-2', 'Niedźwiedź')]}
         excluded={['stance-1']}
-        linkedModeIds={['stance-2']}
+        linkedProfiles={[{ id: 'bear', modeId: 'stance-2', name: 'Łapa', isActive: false, onApply: vi.fn(), onWithdraw: vi.fn() }]}
         onSelectedModeIdChange={onSelectedModeIdChange}
       />,
     );
@@ -27,8 +27,38 @@ describe('ModesCard', () => {
     expect(screen.getByRole('option', { name: 'Wilk 1' })).toHaveAttribute('aria-disabled', 'true');
     const linkedOption = screen.getByRole('option', { name: 'Niedźwiedź 1' });
     expect(linkedOption).toHaveAccessibleDescription('Ma profil wzmocnień');
+    expect(linkedOption).toHaveTextContent('· profil');
     fireEvent.keyDown(linkedOption, { key: 'Enter' });
     expect(onSelectedModeIdChange).toHaveBeenCalledWith('stance-2');
+  });
+
+  it('distinguishes an effective state from a saved one and updates both when switching', () => {
+    const active = { isActive: true, onApply: vi.fn(), onWithdraw: vi.fn() };
+    render(
+      <ModesCard
+        name="Stany"
+        modes={[createMode('fire', 'Ogień'), createMode('ice', 'Lód'), createMode('air', 'Wiatr')]}
+        linkedProfiles={[
+          { ...active, modeId: 'fire', id: 'flame', name: 'Płomień' },
+          { ...active, modeId: 'ice', id: 'frost', name: 'Mróz' },
+        ]}
+      />,
+    );
+    const open = () => fireEvent.keyDown(screen.getByRole('combobox', { name: 'Stany' }), { key: 'Enter' });
+    const option = (name: string) => screen.getByRole('option', { name });
+    open();
+    expect(option('Wiatr 1')).not.toHaveAttribute('aria-description');
+    expect(option('Ogień 1')).toHaveAccessibleDescription('Profil oczekuje');
+    fireEvent.keyDown(option('Ogień 1'), { key: 'Enter' });
+    expect(screen.getByText('Płomień')).toBeVisible();
+    expect(screen.queryByText('Mróz')).not.toBeInTheDocument();
+    open();
+    expect(option('Ogień 1')).toHaveAccessibleDescription('Profil działa');
+    expect(option('Lód 1')).toHaveAccessibleDescription('Profil oczekuje');
+    fireEvent.keyDown(option('Lód 1'), { key: 'Enter' });
+    open();
+    expect(option('Ogień 1')).toHaveAccessibleDescription('Profil oczekuje');
+    expect(option('Lód 1')).toHaveAccessibleDescription('Profil działa');
   });
 
   it('clears the selected mode when the none option is chosen', () => {
@@ -61,8 +91,8 @@ describe('ModesCard', () => {
         modes={[createMode('stance-1', 'Wilk')]}
         selectedModeId="stance-1"
         linkedProfiles={[
-          { id: 'apply', name: 'Wilczy krok', isActive: false, onApply, onWithdraw: vi.fn() },
-          { id: 'withdraw', name: 'Wilczy pazur', isActive: true, onApply: vi.fn(), onWithdraw },
+          { id: 'apply', modeId: 'stance-1', name: 'Wilczy krok', isActive: false, onApply, onWithdraw: vi.fn() },
+          { id: 'withdraw', modeId: 'stance-1', name: 'Wilczy pazur', isActive: true, onApply: vi.fn(), onWithdraw },
         ]}
       />,
     );
@@ -76,6 +106,8 @@ describe('ModesCard', () => {
 
     expect(onApply).toHaveBeenCalledOnce();
     expect(onWithdraw).toHaveBeenCalledOnce();
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Postawy' }), { key: 'Enter' });
+    expect(screen.getByRole('option', { name: 'Wilk 1' })).toHaveTextContent('Profil działa');
   });
 
   it('shows a saved profile as waiting when effects are suspended and locks mutations while saving', () => {
@@ -87,8 +119,8 @@ describe('ModesCard', () => {
         effectsSuspended
         profilesPending
         linkedProfiles={[
-          { id: 'active', name: 'Wilczy krok', isActive: true, onApply: vi.fn(), onWithdraw: vi.fn() },
-          { id: 'inactive', name: 'Wilczy pazur', isActive: false, onApply: vi.fn(), onWithdraw: vi.fn() },
+          { id: 'active', modeId: 'stance-1', name: 'Wilczy krok', isActive: true, onApply: vi.fn(), onWithdraw: vi.fn() },
+          { id: 'inactive', modeId: 'stance-1', name: 'Wilczy pazur', isActive: false, onApply: vi.fn(), onWithdraw: vi.fn() },
         ]}
       />,
     );
@@ -100,5 +132,7 @@ describe('ModesCard', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Zapisywanie profili');
     expect(screen.getByRole('button', { name: 'Wycofaj Wilczy krok' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Zastosuj Wilczy pazur' })).toBeDisabled();
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Postawy' }), { key: 'Enter' });
+    expect(screen.getByRole('option', { name: 'Wilk 1' })).toHaveAccessibleDescription('Profil oczekuje');
   });
 });

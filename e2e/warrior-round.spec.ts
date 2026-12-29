@@ -1,8 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { characterId, fixtureCharacter, mockApplication } from './fixtures';
 import { CreateDefaultSpell, defaultPower } from '../src/domain/characters/combat/Power';
-import { createDefaultBuffProfile, createDefaultStanceModifierProfile } from '../src/domain/characters/buffs/BuffProfile';
-import { CreateDefaultStance } from '../src/domain/characters/combat/Mode';
+import { createDefaultBuffProfile, createDefaultStanceModifierProfile, createDefaultStateModifierProfile } from '../src/domain/characters/buffs/BuffProfile';
+import { CreateDefaultStance, CreateDefaultState } from '../src/domain/characters/combat/Mode';
 import type { BuffsDto } from '../src/persistence/schemas/characters/buffs/buffsSchema';
 import { expectPageFits } from './layout';
 
@@ -322,6 +322,43 @@ test('resource controls fit, restore a single balance and preserve the last figh
   await expect(log.getByText('Koniec tury')).toHaveCount(0);
   await expect(log.getByText('Po turze')).toHaveCount(0);
   await expect(log.getByText('480 → 495')).toBeVisible();
+  await expectPageFits(page);
+});
+
+test('stance and state options distinguish effective, waiting and inactive profiles', async ({ page }, testInfo) => {
+  await mockApplication(page);
+  const stances = ['Postawa Szermierska', 'Postawa Ochronna', 'Postawa Defensywna'].map(name => ({
+    ...CreateDefaultStance(), name, grade: 1,
+  }));
+  const stanceProfiles = stances.map(stance => ({
+    ...createDefaultStanceModifierProfile(), linkedEntityId: stance.id, name: stance.name,
+  }));
+  const state = { ...CreateDefaultState(), name: 'Szarża', grade: 1 };
+  const stateProfile = { ...createDefaultStateModifierProfile(), linkedEntityId: state.id, name: 'Szarża' };
+  const character = {
+    ...fixtureCharacter(), stances, stancesIds: stances.map(s => s.id), states: [state], statesIds: [state.id],
+    stanceModifierProfiles: stanceProfiles, activeStanceModifierProfileIds: stanceProfiles.slice(0, 2).map(p => p.id),
+    stateModifierProfiles: [stateProfile], activeStateModifierProfileIds: [stateProfile.id],
+  };
+  await page.route(`**/api/search/${characterId}*`, route => route.fulfill({ json: character }));
+  await page.goto(`/characters/${characterId}?tab=combat`);
+  const stancePicker = page.getByRole('combobox', { name: 'Postawy' });
+  const option = (name: string) => page.getByRole('option', { name, exact: true });
+  await stancePicker.click();
+  await expect(option('Postawa Szermierska 1')).toContainText('Profil działa');
+  await expect(option('Postawa Ochronna 1')).toContainText('Profil oczekuje');
+  await expect(option('Postawa Defensywna 1')).toContainText('· profil');
+  const menu = page.getByRole('listbox');
+  await expect(menu.getByText('Profil działa')).toBeInViewport({ ratio: 1 });
+  await expect(menu.getByText('Profil oczekuje')).toBeInViewport({ ratio: 1 });
+  await menu.screenshot({ path: testInfo.outputPath('stance-options.png') });
+  await option('Postawa Ochronna 1').click();
+  await stancePicker.click();
+  await expect(option('Postawa Ochronna 1')).toContainText('Profil działa');
+  await expect(option('Postawa Szermierska 1')).toContainText('Profil oczekuje');
+  await page.keyboard.press('Escape');
+  await page.getByRole('combobox', { name: 'Stany' }).click();
+  await expect(option('Szarża 1')).toContainText('Profil działa');
   await expectPageFits(page);
 });
 
