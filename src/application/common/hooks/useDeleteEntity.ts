@@ -1,5 +1,6 @@
 "use client";
 
+import { onError as showDeleteError } from '@/common/global/onSaveCallbacks';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 
@@ -8,10 +9,11 @@ type UseDeleteEntityConfig =
   client: { delete: (id: string) => Promise<void> };
   queryKey: string[];
   redirectPath?: string;
+  onDeleted?: (id: string) => void;
   onOptimisticDelete?: (id: string) => void;
 };
 
-export function useDeleteEntity({ client, queryKey, redirectPath, onOptimisticDelete }: UseDeleteEntityConfig)
+export function useDeleteEntity({ client, queryKey, redirectPath, onDeleted, onOptimisticDelete }: UseDeleteEntityConfig)
 {
   const queryClient = useQueryClient();
   const router = useRouter();
@@ -26,8 +28,9 @@ export function useDeleteEntity({ client, queryKey, redirectPath, onOptimisticDe
         onOptimisticDelete(id);
       }
     },
-    onSuccess: () =>
+    onSuccess: (_, id) =>
     {
+      onDeleted?.(id);
       queryClient.invalidateQueries({ queryKey });
       if (redirectPath)
       {
@@ -36,6 +39,7 @@ export function useDeleteEntity({ client, queryKey, redirectPath, onOptimisticDe
     },
     onError: (error) => 
     {
+      showDeleteError(error);
       console.error(`Error deleting ${queryKey.join(', ')}:`, error);
       queryClient.invalidateQueries({ queryKey });
     }

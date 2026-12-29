@@ -1,3 +1,4 @@
+import { deleteCatalogRoute } from '@/app/api/deleteCatalogRoute';
 import { toCastablePersistenceModel } from "@/persistence/mappings/castableMapping";
 import { validateFormBody } from "@/app/api/validateFormBody";
 import { maneuverWithEffectsSchema } from "@/persistence/schemas/characters/combat/maneuverSchema";
@@ -30,26 +31,4 @@ export async function PUT(request: NextRequest, segmentData: { params: RoutePara
   }
 };
 
-export async function DELETE(request: NextRequest, segmentData: { params: RouteParams })
-{
-  try 
-  {
-    const { id } = await segmentData.params;
-    if (!id) return NextResponse.json({ message: 'Maneuver ID is required' }, { status: 400 });
-    try 
-    {
-      const repository = await createCommonRepository(prisma.maneuver);
-      await repository.delete(id);
-      return NextResponse.json({ status: 204 });
-    } 
-    catch 
-    {
-      return NextResponse.json({ message: 'Maneuver not found' }, { status: 404 });
-    }
-  } 
-  catch (error) 
-  {
-    console.error('Error deleting maneuver:', error);
-    return NextResponse.json({ message: 'Server error' }, { status: 500 });
-  }
-};
+export const DELETE = deleteCatalogRoute('maneuver');

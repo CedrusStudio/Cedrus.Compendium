@@ -27,6 +27,11 @@ const deferredTargets = new Set([
 // Stable across repackaging and changes to the draft's technical revision.
 const reviewedRows = "0bcafee3781d5c24a4a0f31eb90b1c6070a7522cd79042058702e70a784de4f2";
 
+export function isDeferredManeuver(id: string)
+{
+  return deferredTargets.has(contentHash(["Maneuver", id]));
+}
+
 export function m7EditorialExclusions(batches: readonly NamedBatch[]): ReadonlySet<string>
 {
   const matched = new Map<string, DataChangeRow>();

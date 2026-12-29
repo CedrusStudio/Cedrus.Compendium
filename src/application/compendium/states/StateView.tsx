@@ -37,7 +37,7 @@ export default function StateView({ state, disableEdit = false, characterScope =
     client,
     queryKey: ['states'],
     redirectPath: onDelete ? undefined : '/compendium/states',
-    onOptimisticDelete: onDelete
+    onDeleted: onDelete
   });
 
   return (

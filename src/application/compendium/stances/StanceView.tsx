@@ -37,7 +37,7 @@ export default function StanceView({ stance, disableEdit = false, characterScope
     client,
     queryKey: ['stances'],
     redirectPath: onDelete ? undefined : '/compendium/stances',
-    onOptimisticDelete: onDelete
+    onDeleted: onDelete
   });
 
   return (

@@ -35,7 +35,7 @@ export default function PerkView({ perk, disableEdit = false, characterScope = f
     client,
     queryKey: ['perks'],
     redirectPath: onDelete ? undefined : '/compendium/perks',
-    onOptimisticDelete: onDelete
+    onDeleted: onDelete
   });
 
   return (

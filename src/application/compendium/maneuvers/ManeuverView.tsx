@@ -42,7 +42,7 @@ export default function ManeuverView({ maneuver, disableEdit = false, characterS
     client,
     queryKey: ['maneuvers'],
     redirectPath: onDelete ? undefined : '/compendium/maneuvers',
-    onOptimisticDelete: onDelete
+    onDeleted: onDelete
   });
 
   return (

@@ -1,8 +1,13 @@
 # Controlled catalog migration and recovery
 
-**M8.1–M8.3** prepare the [current offline candidate](catalog-review.md#m8-technical-review).
+**M9 closed on December 28, 2026.** For the subsequent local review, use
+[M10](catalog-m10.md). The M9 window and approvals have expired.
+
+## Historical M8 and M9 preparation
+
+**M8.1–M8.3** prepared the [offline candidate](catalog-review.md#m8-technical-review).
 The owner accepted the wording of 50 descriptions, including eight revised
-entries and cooldown 4 on three ranks. The candidate still needs separate
+entries and cooldown 4 on three ranks. The candidate required separate
 content and application decisions, a decision on the link plan and a fresh
 M8.4 rehearsal against the approved target before any M9 write window.
 Running the generator, accepting the wording or merging the code grants no

@@ -40,7 +40,7 @@ export default function SpellView({ spell, disableEdit = false, characterScope =
     client,
     queryKey: ['spells'],
     redirectPath: onDelete ? undefined : '/compendium/spells',
-    onOptimisticDelete: onDelete
+    onDeleted: onDelete
   });
 
   return (
