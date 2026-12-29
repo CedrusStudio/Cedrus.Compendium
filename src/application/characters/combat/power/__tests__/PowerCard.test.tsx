@@ -257,6 +257,77 @@ describe('PowerCard', () => {
     expect(firstSpell).toBeEnabled();
   });
 
+  it('keeps the two essence pools independent and restores the prepared balance on fight reset', async () => {
+    useQueryMock.mockReturnValue({ data: createPowerSpecification() });
+    const user = userEvent.setup();
+    renderWithProviders(
+      <CombatRoundProvider powers={[{ id: 'power-1', essence: 41 }, { id: 'ice', essence: 24 }]}>
+        <CombatRoundControls />
+        <PowerCard power={createPower()} />
+        <PowerCard power={createPower({ id: 'ice', name: 'Frost', essence: 24, spells: [] })} />
+      </CombatRoundProvider>
+    );
+    const storm = within(screen.getByRole('group', { name: 'Esencja · Storm' }));
+    const frost = within(screen.getByRole('group', { name: 'Esencja · Frost' }));
+    const click = async (name: string) => user.click(screen.getByRole('button', { name }));
+    const amount = storm.getByRole('textbox', { name: 'O ile zmienić esencję' });
+    await user.clear(amount);
+    await user.type(amount, '15');
+    await user.click(storm.getByRole('button', { name: 'Odejmij esencję' }));
+    expect(amount).toHaveValue('1');
+    expect(storm.getByText('26')).toBeVisible();
+    await click('Zacznij walkę');
+    expect(screen.getByRole('button', { name: 'Cofnij' })).toBeDisabled();
+    await user.click(frost.getByRole('button', { name: 'Dodaj esencję' }));
+    expect(frost.getByText('25')).toBeVisible();
+    await click('Use Arcane Pulse');
+    expect(storm.getByText('21')).toBeVisible();
+    await click('Przywróć esencję do 41');
+    expect(storm.getAllByText('41')).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'Use Arcane Pulse' })).toBeDisabled();
+    await click('Historia rund');
+    const log = screen.getByRole('dialog', { name: 'Historia rund' });
+    expect(log).toHaveTextContent('Esencja · Storm 21 → 41');
+    expect(log).toHaveTextContent('Esencja · Frost 24 → 25');
+    expect(log).not.toHaveTextContent('41 → 26');
+    await user.keyboard('{Escape}');
+    await click('Cofnij');
+    expect(storm.getByText('21')).toBeVisible();
+    await click('Cofnij');
+    expect(storm.getByText('26')).toBeVisible();
+    expect(frost.getByText('25')).toBeVisible();
+    await click('Reset walki');
+    await click('Resetuj');
+    expect(frost.getAllByText('24')).toHaveLength(2);
+    expect(storm.getByText('26')).toBeVisible();
+    await click('Use Arcane Pulse');
+    await click('Zakończ walkę');
+    expect(storm.getByText('21')).toBeVisible();
+    await user.click(storm.getByRole('button', { name: 'Dodaj esencję' }));
+    await click('Zacznij walkę');
+    await click('Zacznij');
+    expect(storm.getByText('22')).toBeVisible();
+  });
+
+  it('restores the absolute starting essence when a refetch changes the base during combat', async () => {
+    useQueryMock.mockReturnValue({ data: createPowerSpecification() });
+    const user = userEvent.setup();
+    const card = (power: Power) => (
+      <CombatRoundProvider powers={[power]}>
+        <CombatRoundControls />
+        <PowerCard power={power} />
+      </CombatRoundProvider>
+    );
+    const { rerender } = renderWithProviders(card(createPower()));
+    await user.click(screen.getByRole('button', { name: 'Odejmij esencję' }));
+    await user.click(screen.getByRole('button', { name: 'Zacznij walkę' }));
+    await user.click(screen.getByRole('button', { name: 'Use Arcane Pulse' }));
+    rerender(card(createPower({ essence: 50 })));
+    await user.click(screen.getByRole('button', { name: 'Reset walki' }));
+    await user.click(screen.getByRole('button', { name: 'Resetuj' }));
+    expect(getEssenceSection()).toHaveTextContent('40/50');
+  });
+
   it('keeps the round budget after ending the turn and still allows reactions', async () => {
     useQueryMock.mockReturnValue({ data: createPowerSpecification() });
     const onEndTurn = vi.fn();
@@ -283,9 +354,17 @@ describe('PowerCard', () => {
     expect(onEndTurn).toHaveBeenCalledTimes(1);
     expect(standardSpell).toBeDisabled();
     expect(reaction).toBeEnabled();
+    expect(screen.queryByText('Koniec tury')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Historia rund' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent('Brak wpisów w tej rundzie.');
+    await user.keyboard('{Escape}');
 
     await user.click(reaction);
     expect(reaction).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Historia rund' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent('Po turze');
+    expect(screen.getByRole('dialog')).toHaveTextContent('Frost Step');
+    await user.keyboard('{Escape}');
 
     await user.click(screen.getByRole('button', { name: 'Następna runda' }));
     expect(onEndTurn).toHaveBeenCalledTimes(1);

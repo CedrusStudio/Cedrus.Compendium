@@ -14,10 +14,7 @@ import InfoContentWithTags from '@/common/components/tags/InfoContentWithTags';
 import { useQuery } from '@tanstack/react-query';
 import powerSpecificationsClient from '@/infrastructure/clients/powerSpecificationsClient';
 import PowerRollsCard from '@/application/characters/combat/power/PowerRollsCard';
-import ChangeButtons from '@/common/components/buttons/ChangeButtons';
-import { Label } from '@/ui/label';
-import { gainIcon, lossIcon } from '@/common/icons';
-import { DispatchSetInput, resolveSetState } from '@/common/global/resolveSetState';
+import ResourceControls from '../ResourceControls';
 import PowerOffenseSelector from '@/application/characters/combat/power/PowerOffenseSelector';
 import TagsView from '@/common/components/tags/TagsView';
 import { cn } from '@/lib/utils';
@@ -48,7 +45,7 @@ type UsedSpellAction =
   cost: number;
 };
 
-type UsedPowerAction = UsedSpellAction | UsedPowerOffense | EndTurn;
+type UsedPowerAction = UsedSpellAction | UsedPowerOffense | EndTurn | { entryType: "essence"; change: number };
 
 function isUsedSpellAction(action: UsedPowerAction): action is UsedSpellAction
 {
@@ -69,6 +66,11 @@ function renderUsedActionBadge(usedAction: UsedPowerAction, index: number)
         {nextIcon()}
       </Badge>
     );
+  }
+
+  if (usedAction.entryType === "essence")
+  {
+    return <Badge key={index} variant="outline" className="m-1">{usedAction.change > 0 && "+"}{usedAction.change} es.</Badge>;
   }
 
   if (isUsedPowerOffense(usedAction))
@@ -95,22 +97,18 @@ function renderUsedActionBadge(usedAction: UsedPowerAction, index: number)
 export default function PowerCard({ power }: PowerCardProps)
 {
   const combat = useCombatRound();
-  const usedActions = combat.history.flatMap<UsedPowerAction>(entry =>
+  const usedActions = combat.shared ? [] : combat.entries.flatMap<UsedPowerAction>(entry =>
   {
     if (entry === "end") return ["end"];
-    if (entry.powerId !== power.id || entry.essenceCost === undefined) return [];
+    if (entry === "turnEnd" || entry.kind === "vital" || entry.powerId !== power.id) return [];
+    if (entry.kind === "essence") return [{ entryType: "essence", change: entry.after - entry.before }];
+    if (entry.essenceCost === undefined) return [];
     if (entry.kind === "spell")
     {
       return [{ entryType: "spell", name: entry.label, castTime: entry.castTime, cost: entry.essenceCost }];
     }
     return [{ entryType: "power-offense", label: entry.label, cost: entry.essenceCost }];
   });
-  const essenceSpent = usedActions.reduce((total, entry) => total + (entry === "end" ? 0 : entry.cost), 0);
-  const [essenceAdjustments, setEssenceAdjustments] = useState({ resetCount: 0, increase: 0, loss: 0 });
-  const essenceIncrease = essenceAdjustments.resetCount === combat.resetCount ? essenceAdjustments.increase : 0;
-  const essenceLoss = essenceAdjustments.resetCount === combat.resetCount ? essenceAdjustments.loss : 0;
-  const [essenceIncreaseChangeAmount, setEssenceIncreaseChangeAmount] = useState<number>(1);
-  const [essenceLossChangeAmount, setEssenceLossChangeAmount] = useState<number>(1);
   const [searchInput, setSearchInput] = useState("");
   const [selectedCastTimes, setSelectedCastTimes] = useState<CastTime[]>([]);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
@@ -141,7 +139,7 @@ export default function PowerCard({ power }: PowerCardProps)
   const selectedPowerOffense = selectedPowerOffenseIndex >= 0
     ? powerSpecification?.offenses[selectedPowerOffenseIndex]
     : undefined;
-  const availableEssence = power.essence - essenceSpent + essenceIncrease - essenceLoss;
+  const availableEssence = combat.availableEssence(power);
   const powerDescription = power.description.trim();
   const spellStrength = selectedPowerOffenseIndex >= 0
     ? selectedPowerOffenseIndex + 1
@@ -176,25 +174,18 @@ export default function PowerCard({ power }: PowerCardProps)
     });
   };
 
-  function setEssenceIncreaseIfPositive(dispatchInput: DispatchSetInput<number>) 
+  function changeEssence(value: number, reset = false)
   {
-    const increase = resolveSetState(dispatchInput, essenceIncrease);
-    if (increase >= 0) setEssenceAdjustments({ resetCount: combat.resetCount, increase, loss: essenceLoss });
-  }
-
-  function setEssenceLossIfPositive(dispatchInput: DispatchSetInput<number>) 
-  {
-    const loss = resolveSetState(dispatchInput, essenceLoss);
-    if (loss >= 0) setEssenceAdjustments({ resetCount: combat.resetCount, increase: essenceIncrease, loss });
+    combat.changeEssence({ powerId: power.id, powerName: power.name, before: availableEssence, after: value, reset });
   }
 
   return (
     <Card className='bg-muted'>
       <CardHeader className='gap-4'>
         
-        <CardTitle className="flex flex-col lg:flex-row place-content-around place-item-center">
+        <CardTitle className="flex min-w-0 flex-wrap items-center justify-around gap-4">
 
-          <div className="mb-4 flex w-fit max-w-full flex-col items-center gap-3 self-center lg:mb-0 lg:items-start lg:self-auto">
+          <div className="flex min-w-0 max-w-full flex-col items-center gap-3 lg:items-start">
             <div className="flex w-fit max-w-full flex-wrap place-items-center place-content-center gap-4">
               <span className="capitalize font-bold text-2xl text-primary">{power.name}</span>
               <Badge variant="outline" className="p-2 capitalize">
@@ -225,28 +216,22 @@ export default function PowerCard({ power }: PowerCardProps)
             }
           </div>
 
-          <div className='flex flex-col sm:flex-row justify-center items-center gap-4'>
-
-            <div className="flex flex-col items-center">
-              <span className="text-xs text-muted-foreground mb-1">{displayedText.essence}</span>
-              <div className="flex items-center gap-2">
-                <span className="font-bold text-lg text-primary">{availableEssence}</span>
+          <div role="group" aria-label={`Esencja · ${power.name}`} className="flex min-w-0 max-w-full flex-wrap items-center justify-center gap-x-4 gap-y-2">
+            <div className="flex flex-col items-center gap-1">
+              <span className="text-sm font-medium text-muted-foreground capitalize">{displayedText.essence}</span>
+              <div aria-live="polite" className="flex flex-wrap items-center justify-center gap-2 text-lg font-semibold tabular-nums">
+                <span>{availableEssence}</span>
                 <span className="text-sm text-muted-foreground">/</span>
-                <span className="font-bold text-lg text-muted-foreground">{power.essence}</span>
+                <span>{power.essence}</span>
               </div>
             </div>
-
-            <div className='flex flex-col gap-y-2'>
-              <div className='flex gap-2 items-center justify-center'>
-                <Label className='text-xs text-muted-foreground'>{gainIcon("size-5")}</Label>
-                <ChangeButtons value={essenceIncreaseChangeAmount} setValue={setEssenceIncreaseIfPositive} setChangeAmount={setEssenceIncreaseChangeAmount} resetValue={0} />
-              </div>
-              <div className='flex gap-2 items-center justify-center'>
-                <Label className='text-xs text-muted-foreground'>{lossIcon("size-5")}</Label>
-                <ChangeButtons value={essenceLossChangeAmount} setValue={setEssenceLossIfPositive} setChangeAmount={setEssenceLossChangeAmount} resetValue={0} />
-              </div>
-            </div>
-            
+            <ResourceControls
+              resource="esencję"
+              value={availableEssence}
+              base={power.essence}
+              onChange={changeEssence}
+              onReset={() => changeEssence(power.essence, true)}
+            />
           </div>
 
           {

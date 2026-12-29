@@ -15,7 +15,7 @@ export default function CombatPassives({ perks, ranks }: { perks: Perk[]; ranks:
   return (
     <Sheet>
       <SheetTrigger asChild>
-        <Button type="button" size="sm" variant="ghost"><BookOpen aria-hidden />Pasywy</Button>
+        <Button type="button" size="sm" className="min-h-10 px-2" variant="ghost"><BookOpen aria-hidden />Pasywy</Button>
       </SheetTrigger>
       <SheetContent className="sm:max-w-lg">
         <SheetHeader>

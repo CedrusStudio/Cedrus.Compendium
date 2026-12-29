@@ -1,6 +1,9 @@
 import { test, expect } from '@playwright/test';
 import { characterId, fixtureCharacter, mockApplication } from './fixtures';
 import { CreateDefaultSpell, defaultPower } from '../src/domain/characters/combat/Power';
+import { createDefaultBuffProfile, createDefaultStanceModifierProfile } from '../src/domain/characters/buffs/BuffProfile';
+import { CreateDefaultStance } from '../src/domain/characters/combat/Mode';
+import type { BuffsDto } from '../src/persistence/schemas/characters/buffs/buffsSchema';
 import { expectPageFits } from './layout';
 
 test('W4 round budget, defense, stun and determination stay local to the fight', async ({ page, browserName }, testInfo) => {
@@ -265,6 +268,100 @@ test('the round bar carries attack details and local fight changes across the sh
   await confirmReset.click();
   await expect(attack).toBeEnabled();
   await expect(currentHp(baseHp - 6)).toBeVisible();
+});
+
+test('resource controls fit, restore a single balance and preserve the last fight', async ({ page }, testInfo) => {
+  await mockApplication(page);
+  const c = fixtureCharacter();
+  const power = { ...defaultPower, id: 'ice', name: 'Lód', essence: 480, spellsIds: [] };
+  await page.route(`**/api/search/${characterId}*`, route => route.fulfill({ json: {
+    ...c, powers: [power], health: { ...c.health, barrier: 7 },
+  } }));
+  await page.goto(`/characters/${characterId}?tab=combat`);
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const start = button('Zacznij walkę');
+  await expect(start).toBeVisible();
+  const hp = page.getByRole('group', { name: /^zdrowie$/i });
+  const base = Number(await hp.getByText(/^\d+$/).first().textContent());
+  const healthField = page.getByRole('textbox', { name: 'O ile zmienić zdrowie' });
+  const barrierField = page.getByRole('textbox', { name: 'O ile zmienić barierę' });
+  expect((await healthField.boundingBox())!.x).toBeCloseTo((await barrierField.boundingBox())!.x, 0);
+  if ((page.viewportSize()?.width ?? 0) >= 1200) {
+    const value = (await hp.boundingBox())!;
+    const field = (await healthField.boundingBox())!;
+    expect(value.y + value.height / 2).toBeCloseTo(field.y + field.height / 2, 0);
+  }
+  await start.click();
+  for (const [resource, value] of [['zdrowie', base], ['barierę', 7], ['esencję', 480]] as const) {
+    const field = page.getByRole('textbox', { name: `O ile zmienić ${resource}` });
+    const reset = button(`Przywróć ${resource} do ${value}`);
+    await field.fill('15');
+    await button(`Dodaj ${resource}`).click();
+    await expect(field).toHaveValue('1');
+    await expect(reset).toBeEnabled();
+    await expectPageFits(page);
+    await reset.click();
+    await expect(reset).toBeDisabled();
+  }
+  await expect(page.getByText(/^[−+] →/)).toHaveCount(0);
+  await button('Cofnij').click();
+  await expect(page.getByRole('group', { name: 'Esencja · Lód' }).getByText('495')).toBeVisible();
+  await button('Następna runda').click();
+  await button('Zakończ walkę').click();
+  await page.getByRole('group', { name: 'Esencja · Lód' }).screenshot({ path: testInfo.outputPath('resource-controls.png') });
+  await button('Ostatnia walka').click();
+  const log = page.getByRole('dialog', { name: 'Historia rund' });
+  await log.getByRole('heading', { name: 'Runda 1' }).click();
+  await expect(log.getByText('Koniec tury')).toHaveCount(0);
+  await expect(log.getByText('Po turze')).toHaveCount(0);
+  await expect(log.getByText('480 → 495')).toBeVisible();
+  await expectPageFits(page);
+});
+
+test('a linked stance write blocks overlapping profile changes across tabs', async ({ page }, testInfo) => {
+  await mockApplication(page);
+  const stance = { ...CreateDefaultStance(), id: 'guard', name: 'Postawa szermierska', grade: 1, description: 'Fechtunek +1.' };
+  const profile = { ...createDefaultStanceModifierProfile(), id: 'sword', name: 'Szermierska', linkedEntityId: stance.id };
+  const buff = { ...createDefaultBuffProfile(), id: 'power', name: 'Pełna moc' };
+  buff.health.bonus = 4;
+  const c = { ...fixtureCharacter(), stances: [stance], stancesIds: [stance.id], stanceModifierProfiles: [profile],
+    activeStanceModifierProfileIds: [profile.id], buffProfiles: [buff], activeBuffProfileIds: [] as string[] };
+  await page.route(`**/api/search/${characterId}*`, route => route.fulfill({ json: c }));
+  const writes: BuffsDto[] = [];
+  let release!: () => void;
+  const waitForSave = new Promise<void>(resolve => { release = resolve; });
+  await page.route(`**/api/characters/${characterId}/buffs*`, async route => {
+    const data: BuffsDto = route.request().postDataJSON();
+    writes.push(data);
+    await waitForSave;
+    Object.assign(c, data);
+    await route.fulfill({ json: {} });
+  });
+  await page.goto(`/characters/${characterId}?tab=combat`);
+  const withdraw = page.getByRole('button', { name: 'Wycofaj Szermierska' });
+  await expect(withdraw).toBeVisible();
+  await expectPageFits(page);
+  const stanceRegion = page.getByRole('region', { name: 'Postawy', exact: true });
+  const stateRegion = page.getByRole('region', { name: 'Stany', exact: true });
+  expect((await stanceRegion.boundingBox())!.width).toBeCloseTo((await stateRegion.boundingBox())!.width, 0);
+  await stanceRegion.screenshot({ path: testInfo.outputPath('linked-stance.png') });
+  const apply = page.getByRole('button', { name: 'Zastosuj Pełna moc' });
+  try {
+    await withdraw.click();
+    await expect.poll(() => writes.length).toBe(1);
+    await page.getByRole('tab', { name: /^wzmocnienia$/i }).click();
+    await expect(apply).toBeDisabled();
+  } finally {
+    release();
+  }
+  await expect(apply).toBeEnabled();
+  await apply.click();
+  await expect.poll(() => writes.length).toBe(2);
+  expect(writes[1].activeStanceModifierProfileIds).toEqual([]);
+  expect(writes[1].activeBuffProfileIds).toEqual([buff.id]);
+  await expect(page.getByRole('button', { name: 'Wycofaj Pełna moc' })).toBeVisible();
+  await expectPageFits(page);
+  await page.getByRole('tabpanel', { name: /wzmocnienia/i }).screenshot({ path: testInfo.outputPath('profiles.png') });
 });
 
 test('long maneuver and spell names leave room for their action controls', async ({ page }) => {

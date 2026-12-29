@@ -18,7 +18,7 @@ type CombatVitalsProps =
   staggered?: boolean;
   disabledGuards?: boolean;
   vitals: CombatVitalState;
-  onVitalsChange: (vitals: VitalTotals) => () => void;
+  onVitalsChange: (vitals: VitalTotals, reset?: keyof VitalTotals) => () => void;
 };
 
 export default function CombatVitals({ character, baseDefenses, profileSources, staggered, disabledGuards, vitals, onVitalsChange }: CombatVitalsProps)
@@ -27,15 +27,16 @@ export default function CombatVitals({ character, baseDefenses, profileSources, 
   const hp = vitals.hp.balance;
   const barrier = barrierAvailable(vitals.barrier);
 
-  function changeVital(resource: keyof VitalTotals, value: number)
+  function changeVital(resource: keyof VitalTotals, value: number, restoreBase = false)
   {
     const next = { hp, barrier, [resource]: value };
-    if (next.hp === hp && next.barrier === barrier) return;
+    if (!restoreBase && next.hp === hp && next.barrier === barrier) return;
 
-    const undo = onVitalsChange(next);
+    const reset = restoreBase ? resource : undefined;
+    const undo = onVitalsChange(next, reset);
     if (!inCombat) return;
 
-    recordVital({ source: "manual", hpBefore: hp, hpAfter: next.hp, barrierBefore: barrier, barrierAfter: next.barrier, undo });
+    recordVital({ source: "manual", hpBefore: hp, hpAfter: next.hp, barrierBefore: barrier, barrierAfter: next.barrier, reset, undo });
   }
 
   function applyDamage(hit: IncomingHitResult, bypassBarrier: boolean, undoDefense: () => void)
@@ -63,8 +64,17 @@ export default function CombatVitals({ character, baseDefenses, profileSources, 
   return (
     <div className="grid gap-3 lg:grid-cols-5">
       <div className="grid min-w-0 gap-3 lg:col-span-3 lg:grid-rows-2">
-        <HealthCard health={character.health} pool={vitals.hp} onChange={value => changeVital("hp", value)} />
-        <BarrierCard pool={vitals.barrier} onChange={value => changeVital("barrier", value)} />
+        <HealthCard
+          health={character.health}
+          pool={vitals.hp}
+          onChange={value => changeVital("hp", value)}
+          onReset={() => changeVital("hp", vitals.hp.base, true)}
+        />
+        <BarrierCard
+          pool={vitals.barrier}
+          onChange={value => changeVital("barrier", value)}
+          onReset={() => changeVital("barrier", vitals.barrier.base, true)}
+        />
       </div>
       <div className="flex min-w-0 lg:col-span-2">
         <DefenseCard

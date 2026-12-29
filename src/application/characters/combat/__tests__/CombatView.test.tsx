@@ -72,8 +72,8 @@ vi.mock('@/application/characters/combat/power/PowerCard', () => ({
   default: () => <div>Power card</div>,
 }));
 
-vi.mock('@/infrastructure/hooks/useFormMutation', () => ({
-  useFormMutation: () => ({
+vi.mock('@/application/characters/buffs/useProfileMutation', () => ({
+  useProfileMutation: () => ({
     handleSubmit: vi.fn(),
     isPending: false,
   }),
@@ -285,6 +285,20 @@ describe('CombatView', () => {
     expect(vitals.compareDocumentPosition(picker) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(toolbar).getAllByRole('checkbox')).toHaveLength(2);
     expect(screen.queryByRole('button', { name: 'Pasywy' })).not.toBeInTheDocument();
+  });
+
+  it('keeps a prepared condition for round one and restores it on reset', () => {
+    render(<CombatView character={createCharacter()} />);
+    const stun = () => screen.getByRole('checkbox', { name: 'Ogłuszenie' });
+    fireEvent.click(stun());
+    fireEvent.click(screen.getByRole('button', { name: 'Zacznij walkę' }));
+    expect(stun()).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Atak' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Następna runda' }));
+    expect(stun()).not.toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Reset walki' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Resetuj' }));
+    expect(stun()).toBeChecked();
   });
 
   it('clears stun at the end of the player turn and tracks fighting below zero', () => {

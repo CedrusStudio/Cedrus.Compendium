@@ -15,6 +15,7 @@ const { cancelQueries, handleSubmit, invalidateQueries, mutation, setQueryData, 
 }));
 
 vi.mock('@tanstack/react-query', () => ({
+  useIsMutating: () => 0,
   useQueryClient: () => ({ cancelQueries, invalidateQueries, setQueryData }),
 }));
 
@@ -47,6 +48,11 @@ function createProfile(name: string, linkedEntityId?: string)
   return { ...createDefaultBuffProfile(), id: name, name, linkedEntityId };
 }
 
+function savedProfile(name: string)
+{
+  return within(screen.getByRole('button', { name: `Wycofaj ${name}` }).closest('li')!);
+}
+
 describe('CharacterBuffsView', () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -72,7 +78,8 @@ describe('CharacterBuffsView', () => {
     expect(screen.getAllByRole('button', { name: /^(Zastosuj|Wycofaj) / }).map(button => button.getAttribute('aria-label'))).toEqual([
       'Wycofaj Furia', 'Zastosuj Tarcza', 'Zastosuj Wilczy krok',
     ]);
-    expect(screen.getByText('siła: wartość +2 · parowanie +1 · 1 więcej')).toBeVisible();
+    expect(screen.getByText('siła +2 · parowanie +1')).toBeVisible();
+    expect(screen.getByText('· 1 więcej')).toBeVisible();
 
     const details = screen.getByRole('button', { name: 'Furia' });
     expect(details).toHaveAttribute('aria-expanded', 'false');
@@ -83,7 +90,17 @@ describe('CharacterBuffsView', () => {
     expect(details).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByText('cechy')).toBeVisible();
     expect(screen.getByText('ofensywa')).toBeVisible();
-    expect(screen.getByText('Wiodąca: bonus +3')).toBeVisible();
+    expect(screen.getByText('Wiodąca · bonus +3')).toBeVisible();
+  });
+
+  it('summarizes flat offense and defense bonuses by their effect', () => {
+    const profile = createProfile('Ofensywna');
+    profile.defense.bonus = -3;
+    profile.offense.damageBonus.bonus = 4;
+    render(<CharacterBuffsView character={createCharacter({ buffProfiles: [profile] })} />);
+
+    expect(screen.getByText('Redukcja −3 · Obrażenia +4')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Zastosuj Ofensywna' })).toBeEnabled();
   });
 
   it('adds or removes exactly one profile, preserving other selections in the same and other groups', () => {
@@ -168,21 +185,25 @@ describe('CharacterBuffsView', () => {
     });
 
     const { rerender } = render(<CharacterBuffsView character={character} />);
-    expect(screen.getByText('Postawa · Wilk · Działa w walce')).toBeVisible();
-    expect(screen.getByText('Postawa · Jastrząb · Zapisany · Wymaga wyboru postawy')).toBeVisible();
+    expect(savedProfile('Wilczy krok').getByText('Działa')).toBeVisible();
+    expect(savedProfile('Wzrok jastrzębia').getByText('Oczekuje')).toBeVisible();
+    expect(screen.getByText('Jastrząb · Wymaga wyboru postawy')).toBeVisible();
 
     rerender(<CharacterBuffsView character={character} combatModes={{ stanceId: hawk.id, stanceSuspended: false }} />);
-    expect(screen.getByText('Postawa · Jastrząb · Działa w walce')).toBeVisible();
-    expect(screen.getByText('Postawa · Wilk · Zapisany · Wymaga wyboru postawy')).toBeVisible();
+    expect(savedProfile('Wzrok jastrzębia').getByText('Działa')).toBeVisible();
+    expect(savedProfile('Wilczy krok').getByText('Oczekuje')).toBeVisible();
+    expect(screen.getByText('Wilk · Wymaga wyboru postawy')).toBeVisible();
 
     rerender(<CharacterBuffsView character={character} combatModes={{ stanceId: hawk.id, stanceSuspended: true }} />);
-    expect(screen.getByText('Postawa · Jastrząb · Zapisany · Postawa zawieszona')).toBeVisible();
-    expect(screen.getByText('Postawa · Zapisany · Postawa zawieszona')).toBeVisible();
+    expect(screen.getByText('Jastrząb · Postawa zawieszona')).toBeVisible();
+    expect(screen.getByText('Postawa zawieszona')).toBeVisible();
 
     rerender(<CharacterBuffsView character={character} combatModes={{ stanceSuspended: false }} />);
-    expect(screen.getByText('Postawa · Wilk · Zapisany · Wymaga wyboru postawy')).toBeVisible();
-    expect(screen.getByText('Postawa · Jastrząb · Zapisany · Wymaga wyboru postawy')).toBeVisible();
-    expect(screen.getByText('Postawa · Działa w walce')).toBeVisible();
+    expect(savedProfile('Wilczy krok').getByText('Oczekuje')).toBeVisible();
+    expect(screen.getByText('Wilk · Wymaga wyboru postawy')).toBeVisible();
+    expect(savedProfile('Wzrok jastrzębia').getByText('Oczekuje')).toBeVisible();
+    expect(screen.getByText('Jastrząb · Wymaga wyboru postawy')).toBeVisible();
+    expect(savedProfile('Skupienie').getByText('Działa')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Wycofaj Wilczy krok' })).toBeEnabled();
   });
 
@@ -205,8 +226,9 @@ describe('CharacterBuffsView', () => {
       activeStateModifierProfileIds: [furyProfile.id],
     })} />);
 
-    expect(screen.getByText('Postawa · Garda · Zapisany · Postawa wykluczona przez stan')).toBeVisible();
-    expect(screen.getByText('Stan · Szał · Działa w walce')).toBeVisible();
+    expect(savedProfile('Osłona').getByText('Oczekuje')).toBeVisible();
+    expect(screen.getByText('Garda · Postawa wykluczona przez stan')).toBeVisible();
+    expect(savedProfile('Wściekłość').getByText('Działa')).toBeVisible();
   });
 
   it('identifies an available linked profile for the current mode without marking it active', () => {
@@ -218,8 +240,8 @@ describe('CharacterBuffsView', () => {
     })} selectedStanceId={wolf.id} />);
 
     const row = screen.getByRole('listitem');
-    expect(within(row).getByText('Wilk · Zgodny z wyborem w walce')).toBeVisible();
+    expect(within(row).getByText('Wilk · Wybrano w walce')).toBeVisible();
     expect(within(row).getByRole('button', { name: 'Zastosuj Wilczy krok' })).toBeEnabled();
-    expect(within(row).queryByText(/Działa w walce/)).not.toBeInTheDocument();
+    expect(within(row).queryByText('Działa')).not.toBeInTheDocument();
   });
 });

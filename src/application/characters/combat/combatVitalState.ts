@@ -10,11 +10,16 @@ export function combatVitalBases(character: Character): VitalTotals
   return { hp: calculateTotalHealthForCharacter(character), barrier: Math.max(0, character.health.barrier) };
 }
 
+function fullPool(base: number): VitalPool
+{
+  return { base, balance: base, increase: 0, damageTaken: 0 };
+}
+
 export function createCombatVitals(bases: VitalTotals): CombatVitalState
 {
   return {
-    hp: { base: bases.hp, balance: bases.hp, increase: 0, damageTaken: 0 },
-    barrier: { base: bases.barrier, balance: bases.barrier, increase: 0, damageTaken: 0 },
+    hp: fullPool(bases.hp),
+    barrier: fullPool(bases.barrier),
     turnsAtOrBelowZero: 0,
   };
 }
@@ -37,12 +42,13 @@ function adjustPool(pool: VitalPool, previous: number, value: number): VitalPool
   };
 }
 
-export function applyCombatVitals(state: CombatVitalState, next: VitalTotals): CombatVitalState
+export function applyCombatVitals(state: CombatVitalState, next: VitalTotals, reset?: keyof VitalTotals): CombatVitalState
 {
+  const hp = reset === "hp" ? fullPool(state.hp.base) : adjustPool(state.hp, state.hp.balance, next.hp);
   return {
-    hp: adjustPool(state.hp, state.hp.balance, next.hp),
-    barrier: adjustPool(state.barrier, barrierAvailable(state.barrier), Math.max(0, next.barrier)),
-    turnsAtOrBelowZero: next.hp > 0 ? 0 : state.turnsAtOrBelowZero,
+    hp,
+    barrier: reset === "barrier" ? fullPool(state.barrier.base) : adjustPool(state.barrier, barrierAvailable(state.barrier), Math.max(0, next.barrier)),
+    turnsAtOrBelowZero: hp.balance > 0 ? 0 : state.turnsAtOrBelowZero,
   };
 }
 

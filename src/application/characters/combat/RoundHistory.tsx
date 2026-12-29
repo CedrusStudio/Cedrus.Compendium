@@ -58,6 +58,11 @@ function Change({ entry }: { entry: VitalChange })
 {
   return (
     <>
+      {entry.reset && (
+        <p className="text-xs text-muted-foreground">
+          {entry.reset === "hp" ? "Przywrócono bazowe zdrowie" : "Przywrócono bazową barierę"}
+        </p>
+      )}
       {entry.source === "hit" && (
         <div className="flex flex-wrap items-baseline justify-between gap-x-3">
           <span className="font-medium">Przyjęte trafienie</span>
@@ -72,8 +77,17 @@ function Change({ entry }: { entry: VitalChange })
 
 function EventLine({ entry, compact = false }: { entry: RoundEvent; compact?: boolean })
 {
-  if (entry === "turnEnd") return <p className="flex items-center gap-2 text-xs text-muted-foreground">Koniec tury<span className="h-px flex-1 bg-border" /></p>;
+  if (entry === "turnEnd") return <p className="flex items-center gap-2 text-xs text-muted-foreground">Po turze<span className="h-px flex-1 bg-border" /></p>;
   if (entry.kind === "vital") return <Change entry={entry} />;
+  if (entry.kind === "essence")
+  {
+    return (
+      <>
+        {entry.reset && <p className="text-xs text-muted-foreground">Przywrócono bazową esencję</p>}
+        <ResourceDelta label={`Esencja · ${entry.powerName}`} before={entry.before} after={entry.after} />
+      </>
+    );
+  }
   return (
     <>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -87,8 +101,9 @@ function EventLine({ entry, compact = false }: { entry: RoundEvent; compact?: bo
   );
 }
 
-export function LatestEvent({ entry }: { entry?: Entry })
+export function LatestEvent({ entries }: { entries: Entry[] })
 {
+  const entry = entries.at(entries.at(-1) === "turnEnd" ? -2 : -1);
   if (!entry || entry === "end") return null;
   return (
     <div role="status" className="-mt-2 min-w-0 rounded-lg bg-muted/60 px-3 py-2 text-sm tabular-nums [overflow-wrap:anywhere]">
@@ -100,9 +115,10 @@ export function LatestEvent({ entry }: { entry?: Entry })
 function HistoryRounds({ entries, archived }: { entries: Entry[]; archived: boolean })
 {
   const rounds: RoundEvent[][] = [[]];
-  for (const entry of entries)
+  for (const [index, entry] of entries.entries())
   {
     if (entry === "end") rounds.push([]);
+    else if (entry === "turnEnd" && (index === entries.length - 1 || entries[index + 1] === "end")) continue;
     else rounds[rounds.length - 1].push(entry);
   }
 
@@ -133,7 +149,7 @@ export function RoundHistory({ entries, archived = false }: { entries: Entry[]; 
   return (
     <Sheet>
       <SheetTrigger asChild>
-        <Button type="button" size={archived ? "sm" : "icon"} className={archived ? "ml-auto min-h-10" : "size-11"} variant="ghost"
+        <Button type="button" size={archived ? "sm" : "icon"} className={archived ? "min-h-10 px-2" : "size-11"} variant="ghost"
           aria-label={archived ? "Ostatnia walka" : "Historia rund"} title={archived ? "Ostatnia walka" : "Historia rund"}>
           <History aria-hidden />{archived && "Ostatnia walka"}
         </Button>

@@ -1,17 +1,10 @@
 "use client";
 
-import { createCharacterCacheKeys } from '@/application/characters/edit/editFormConstants';
 import type { CombatModes } from '@/application/characters/combat/CombatView';
 import type { Character } from '@/domain/characters/Character';
 import type { BuffProfile } from '@/domain/characters/buffs/BuffProfile';
 import { excludedStanceIds, savedCombatModes } from '@/domain/characters/combat/sheetModeRules';
-import client from '@/infrastructure/clients/charactersClient';
-import { useFormMutation } from '@/infrastructure/hooks/useFormMutation';
-import { getStoredApiKey } from '@/lib/apiKeyStorage';
-import { createCharacterByIdKey } from '@/persistence/cacheKeys';
-import type { CharacterWithRelations } from '@/persistence/mappings/characterMapping';
-import { useQueryClient } from '@tanstack/react-query';
-import type { BuffsDto } from '@/persistence/schemas/characters/buffs/buffsSchema';
+import { createBuffsPayload, useProfileMutation } from './useProfileMutation';
 import BuffProfileRow from './BuffProfileRow';
 
 type CharacterBuffsViewProps =
@@ -71,30 +64,7 @@ export default function CharacterBuffsView
   { character, selectedStanceId, selectedStateId, combatModes }: CharacterBuffsViewProps
 )
 {
-  const queryClient = useQueryClient();
-  const [charactersKey] = createCharacterByIdKey(character.id);
-  const { handleSubmit, isPending } = useFormMutation<BuffsDto>
-  (
-    async data => {
-      const queryKey = createCharacterByIdKey(character.id, getStoredApiKey());
-      await client.updateBuffs(character.id, data);
-      // Keep the confirmed selection in the originating cache even if the follow-up read fails.
-      await queryClient.cancelQueries({ queryKey, exact: true });
-      queryClient.setQueryData<CharacterWithRelations | null>(queryKey, current => current && ({
-        ...current,
-        activeBuffProfileIds: data.activeBuffProfileIds,
-        activeStanceModifierProfileIds: data.activeStanceModifierProfileIds,
-        activeStateModifierProfileIds: data.activeStateModifierProfileIds,
-        activeOtherModifierProfileIds: data.activeOtherModifierProfileIds,
-      }));
-      await queryClient.invalidateQueries({ queryKey: [charactersKey] });
-    },
-    {
-      invalidateOnSuccess: createCharacterCacheKeys(character.id).filter(key => key !== charactersKey),
-      toastPosition: 'bottom-left',
-    }
-  );
-
+  const { handleSubmit, isPending } = useProfileMutation(character.id);
   const savedModes = combatModes ? undefined : savedCombatModes(character);
   const modes = combatModes ?? {
     stanceId: selectedStanceId ?? savedModes?.stanceId,
@@ -153,7 +123,8 @@ export default function CharacterBuffsView
   }
 
   return (
-    <section className='min-w-0 space-y-4 py-2'>
+    <section className='w-full min-w-0 max-w-3xl space-y-4 py-2'>
+      {isPending && <p role='status' className='text-sm text-muted-foreground'>Zapisywanie profili…</p>}
       {active.length > 0 ? (
         <section>
           <h2 className='font-semibold'>
@@ -219,19 +190,4 @@ function describeProfileMode
   }
 
   return { name, notice: isStance && modes.stanceSuspended ? 'Postawa zawieszona' : undefined };
-}
-
-function createBuffsPayload(character: Character, overrides: Partial<BuffsDto>): BuffsDto
-{
-  return {
-    buffProfiles: character.buffProfiles,
-    activeBuffProfileIds: character.activeBuffProfileIds,
-    stanceModifierProfiles: character.stanceModifierProfiles,
-    activeStanceModifierProfileIds: character.activeStanceModifierProfileIds,
-    stateModifierProfiles: character.stateModifierProfiles,
-    activeStateModifierProfileIds: character.activeStateModifierProfileIds,
-    otherModifierProfiles: character.otherModifierProfiles,
-    activeOtherModifierProfileIds: character.activeOtherModifierProfileIds,
-    ...overrides,
-  };
 }

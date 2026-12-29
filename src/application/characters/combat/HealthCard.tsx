@@ -7,7 +7,14 @@ import { Badge } from "@/ui/badge";
 import type { VitalPool } from "./combatVitalState";
 import VitalCard from "./VitalCard";
 
-export default function HealthCard({ health, pool, onChange }: { health: Health; pool: VitalPool; onChange: (value: number) => void })
+type HealthCardProps = {
+  health: Health;
+  pool: VitalPool;
+  onChange: (value: number) => void;
+  onReset: () => void;
+};
+
+export default function HealthCard({ health, pool, onChange, onReset }: HealthCardProps)
 {
   return (
     <VitalCard
@@ -16,6 +23,7 @@ export default function HealthCard({ health, pool, onChange }: { health: Health;
       pool={pool}
       value={pool.balance}
       onChange={onChange}
+      onReset={onReset}
       icon={
         <Badge
           variant="outline"

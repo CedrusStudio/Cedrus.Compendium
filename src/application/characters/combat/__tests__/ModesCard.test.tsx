@@ -1,54 +1,33 @@
-import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { Mode } from '@/domain/characters/combat/Mode';
-
-vi.mock('@/ui/select', async () => {
-  const ReactModule = await import('react');
-  const SelectContext = ReactModule.createContext<((value: string) => void) | null>(null);
-
-  return {
-    Select: ({ children, onValueChange }: { children: React.ReactNode; onValueChange?: (value: string) => void }) => (
-      <SelectContext.Provider value={onValueChange ?? null}>{children}</SelectContext.Provider>
-    ),
-    SelectTrigger: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-    SelectValue: ({ placeholder }: { placeholder?: string }) => <span>{placeholder}</span>,
-    SelectContent: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
-    SelectItem: ({ value, children }: { value: string; children: React.ReactNode }) => {
-      const onValueChange = ReactModule.useContext(SelectContext);
-      return <button type='button' onClick={() => onValueChange?.(value)}>{children}</button>;
-    },
-  };
-});
-
 import ModesCard from '@/application/characters/combat/ModesCard';
 
 function createMode(id: string, name: string): Mode
 {
-  return {
-    id,
-    name,
-    grade: 1,
-    description: `${name} description`,
-    price: 0,
-    tags: [],
-  };
+  return { id, name, grade: 1, description: `Opis ${name}`, price: 0, tags: [] };
 }
 
 describe('ModesCard', () => {
-  it('returns the selected mode id to the parent callback', () => {
+  it('lets the user select an available mode and identifies the options with a profile', () => {
     const onSelectedModeIdChange = vi.fn();
 
     render(
       <ModesCard
         name="Postawy"
         modes={[createMode('stance-1', 'Wilk'), createMode('stance-2', 'Niedźwiedź')]}
+        excluded={['stance-1']}
+        linkedModeIds={['stance-2']}
         onSelectedModeIdChange={onSelectedModeIdChange}
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /Niedźwiedź/i }));
+    fireEvent.keyDown(screen.getByRole('combobox', { name: 'Postawy' }), { key: 'Enter' });
 
+    expect(screen.getByRole('option', { name: 'Wilk 1' })).toHaveAttribute('aria-disabled', 'true');
+    const linkedOption = screen.getByRole('option', { name: 'Niedźwiedź 1' });
+    expect(linkedOption).toHaveAccessibleDescription('Ma profil wzmocnień');
+    fireEvent.keyDown(linkedOption, { key: 'Enter' });
     expect(onSelectedModeIdChange).toHaveBeenCalledWith('stance-2');
   });
 
@@ -64,12 +43,15 @@ describe('ModesCard', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'brak' }));
+    const picker = screen.getByRole('combobox', { name: 'Stany' });
+    expect(picker).toHaveTextContent('Ogień 1');
+    fireEvent.keyDown(picker, { key: 'Enter' });
+    fireEvent.keyDown(screen.getByRole('option', { name: 'brak' }), { key: 'Enter' });
 
     expect(onSelectedModeIdChange).toHaveBeenCalledWith(undefined);
   });
 
-  it('renders apply and withdraw buttons for linked profiles next to the selected mode', () => {
+  it('shows exactly one action and the current effect status for each profile', () => {
     const onApply = vi.fn();
     const onWithdraw = vi.fn();
 
@@ -79,30 +61,44 @@ describe('ModesCard', () => {
         modes={[createMode('stance-1', 'Wilk')]}
         selectedModeId="stance-1"
         linkedProfiles={[
-          {
-            id: 'profile-apply',
-            name: 'Wilczy krok',
-            isActive: false,
-            onApply,
-            onWithdraw,
-          },
-          {
-            id: 'profile-withdraw',
-            name: 'Wilczy pazur',
-            isActive: true,
-            onApply: vi.fn(),
-            onWithdraw,
-          },
+          { id: 'apply', name: 'Wilczy krok', isActive: false, onApply, onWithdraw: vi.fn() },
+          { id: 'withdraw', name: 'Wilczy pazur', isActive: true, onApply: vi.fn(), onWithdraw },
         ]}
       />,
     );
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'zastosuj' })[0]);
-    fireEvent.click(screen.getAllByRole('button', { name: 'wycofaj' })[1]);
+    const profiles = within(screen.getByRole('list', { name: 'Profile wzmocnień' }));
+    expect(profiles.getByText('Działa')).toBeVisible();
+    expect(profiles.getByText('Wyłączony')).toBeVisible();
+    expect(profiles.getAllByRole('button')).toHaveLength(2);
+    fireEvent.click(profiles.getByRole('button', { name: 'Zastosuj Wilczy krok' }));
+    fireEvent.click(profiles.getByRole('button', { name: 'Wycofaj Wilczy pazur' }));
 
-    expect(screen.getByText('Wilczy krok')).toBeTruthy();
-    expect(screen.getByText('Wilczy pazur')).toBeTruthy();
-    expect(onApply).toHaveBeenCalledTimes(1);
-    expect(onWithdraw).toHaveBeenCalledTimes(1);
+    expect(onApply).toHaveBeenCalledOnce();
+    expect(onWithdraw).toHaveBeenCalledOnce();
+  });
+
+  it('shows a saved profile as waiting when effects are suspended and locks mutations while saving', () => {
+    render(
+      <ModesCard
+        name="Postawy"
+        modes={[createMode('stance-1', 'Wilk')]}
+        selectedModeId="stance-1"
+        effectsSuspended
+        profilesPending
+        linkedProfiles={[
+          { id: 'active', name: 'Wilczy krok', isActive: true, onApply: vi.fn(), onWithdraw: vi.fn() },
+          { id: 'inactive', name: 'Wilczy pazur', isActive: false, onApply: vi.fn(), onWithdraw: vi.fn() },
+        ]}
+      />,
+    );
+
+    expect(screen.getByText('Postawa zawieszona.')).toBeVisible();
+    expect(screen.getByText('Oczekuje')).toBeVisible();
+    expect(screen.getByText('Wyłączony')).toBeVisible();
+    expect(screen.queryByText('Działa')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Zapisywanie profili');
+    expect(screen.getByRole('button', { name: 'Wycofaj Wilczy krok' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Zastosuj Wilczy pazur' })).toBeDisabled();
   });
 });

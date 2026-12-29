@@ -16,10 +16,8 @@ import { applyCombatVitals, combatVitalBases, createCombatVitals, rebaseCombatVi
 import { reviewedWarlord, warlordBonuses } from "@/domain/characters/combat/warlord";
 import CombatPassives from "./CombatPassives";
 import { combatProfileSources, type CombatProfileSource } from "@/application/common/combat/combatProfileSources";
-import charactersClient from "@/infrastructure/clients/charactersClient";
-import { createCharacterCacheKeys } from "@/application/characters/edit/editFormConstants";
-import { useFormMutation } from "@/infrastructure/hooks/useFormMutation";
-import { BuffsDto } from "@/persistence/schemas/characters/buffs/buffsSchema";
+import { createBuffsPayload, useProfileMutation } from "../buffs/useProfileMutation";
+import type { BuffsDto } from "@/persistence/schemas/characters/buffs/buffsSchema";
 
 type ActiveModifierProfileIdsFieldName = 'activeBuffProfileIds' | 'activeStanceModifierProfileIds' | 'activeStateModifierProfileIds' | 'activeOtherModifierProfileIds';
 
@@ -98,7 +96,9 @@ function CombatViewSession(props: CombatViewProps)
   const { effectiveCharacter, profileSources } = useSelectedProfiles(character, selectedStanceId, selectedStateId, stanceSuspended);
   const bases = combatVitalBases(effectiveCharacter);
   const [vitals, setVitals] = useState(() => createCombatVitals(bases));
-  const [startSnapshot, setStartSnapshot] = useState<{ vitals: CombatVitalState; stanceId?: string; stateId?: string }>();
+  const [startSnapshot, setStartSnapshot] = useState<{
+    vitals: CombatVitalState; stanceId?: string; stateId?: string; staggered: boolean; stunned: boolean;
+  }>();
   const { balance: hp } = vitals.hp;
   const { turnsAtOrBelowZero } = vitals;
   // Effective stat changes move the current balances by the same amount.
@@ -113,9 +113,9 @@ function CombatViewSession(props: CombatViewProps)
   const canFight = canKeepFighting(effectiveCharacter.health, hp, turnsAtOrBelowZero);
   const actionRestriction = stunned || !canFight ? "all" : staggered ? "maneuvers" : undefined;
 
-  function changeVitals(next: VitalTotals)
+  function changeVitals(next: VitalTotals, reset?: keyof VitalTotals)
   {
-    setVitals(applyCombatVitals(vitals, next));
+    setVitals(applyCombatVitals(vitals, next, reset));
     return () => setVitals(current => rebaseCombatVitals(vitals, { hp: current.hp.base, barrier: current.barrier.base }));
   }
 
@@ -131,21 +131,21 @@ function CombatViewSession(props: CombatViewProps)
     clearTurnConditions();
   }
 
-  function restoreVitals(snapshot: CombatVitalState, stanceId?: string, stateId?: string)
+  function restoreVitals(snapshot: CombatVitalState, stanceId?: string, stateId?: string, suspended = false)
   {
-    const unsuspended = applyActiveBuffProfile(selectProfiles(character, stanceId, stateId, false));
-    setVitals(rebaseCombatVitals({ ...snapshot, turnsAtOrBelowZero: 0 }, combatVitalBases(unsuspended), true));
-    clearTurnConditions();
+    const restored = applyActiveBuffProfile(selectProfiles(character, stanceId, stateId, suspended));
+    setVitals(rebaseCombatVitals({ ...snapshot, turnsAtOrBelowZero: 0 }, combatVitalBases(restored), true));
   }
 
   function startCombat()
   {
-    setStartSnapshot({ vitals, stanceId: selectedStanceId, stateId: selectedStateId });
-    restoreVitals(vitals, selectedStanceId, selectedStateId);
+    setStartSnapshot({ vitals, stanceId: selectedStanceId, stateId: selectedStateId, staggered, stunned });
+    setVitals(current => ({ ...current, turnsAtOrBelowZero: 0 }));
   }
 
   function finishCombat()
   {
+    clearTurnConditions();
     restoreVitals(vitals, selectedStanceId, selectedStateId);
     setStartSnapshot(undefined);
   }
@@ -161,12 +161,14 @@ function CombatViewSession(props: CombatViewProps)
     setStateSelection({ id: stateId });
     props.onSelectedStanceIdChange?.(stanceId);
     props.onSelectedStateIdChange?.(stateId);
-    restoreVitals(startSnapshot.vitals, stanceId, stateId);
+    setStaggered(startSnapshot.staggered);
+    setStunned(startSnapshot.stunned);
+    restoreVitals(startSnapshot.vitals, stanceId, stateId, startSnapshot.staggered || startSnapshot.stunned);
   }
 
   const allowAction = !stanceSuspended ? stanceActionFilter(character, selectedStanceId) : undefined;
   return (
-    <CombatRoundProvider actionRestriction={actionRestriction} allowAction={allowAction} onEndTurn={endTurn} onStart={startCombat} onFinish={finishCombat} onReset={resetCombat}>
+    <CombatRoundProvider powers={character.powers} actionRestriction={actionRestriction} allowAction={allowAction} onEndTurn={endTurn} onStart={startCombat} onFinish={finishCombat} onReset={resetCombat}>
       <CombatViewContent
         {...props}
         effectiveCharacter={effectiveCharacter}
@@ -179,7 +181,7 @@ function CombatViewSession(props: CombatViewProps)
         onSelectedStateIdChange={setState}
         staggered={staggered}
         roundConditions={
-          <div role="group" aria-label="Stan w walce" className="flex flex-wrap gap-1">
+          <div role="group" aria-label="Stan w walce" className="flex flex-wrap items-center justify-center gap-1.5 @min-[32rem]:justify-start">
             <RoundCondition label="Oszołomienie" active={staggered} onChange={setStaggered} />
             <RoundCondition label="Ogłuszenie" active={stunned} onChange={setStunned} />
           </div>
@@ -208,8 +210,8 @@ function CombatViewSession(props: CombatViewProps)
 function RoundCondition({ label, active, onChange }: { label: string; active: boolean; onChange: (value: boolean) => void })
 {
   return (
-    <label className="flex min-h-8 cursor-pointer items-center gap-1.5 rounded-md px-2 text-xs font-medium text-muted-foreground hover:bg-accent has-checked:bg-amber-500/15 has-checked:text-foreground">
-      <input type="checkbox" className="size-3.5 accent-amber-500" checked={active} onChange={event => onChange(event.target.checked)} />
+    <label className="flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border px-2.5 text-xs font-medium hover:bg-accent has-checked:border-amber-500/60 has-checked:bg-amber-500/15 has-focus-visible:ring-2 has-focus-visible:ring-ring">
+      <input type="checkbox" className="size-4 accent-amber-500" checked={active} onChange={event => onChange(event.target.checked)} />
       {label}
     </label>
   );
@@ -225,7 +227,7 @@ type CombatViewContentProps = CombatViewProps & {
   staggered: boolean;
   disabledActions: boolean;
   vitals: CombatVitalState;
-  onVitalsChange: (vitals: VitalTotals) => () => void;
+  onVitalsChange: (vitals: VitalTotals, reset?: keyof VitalTotals) => () => void;
 };
 
 function CombatViewContent({
@@ -239,14 +241,7 @@ function CombatViewContent({
   const hasStates = character.states.length > 0;
   const hasSplitModesLayout = hasStances && hasStates;
 
-  const { handleSubmit, isPending } = useFormMutation<BuffsDto>
-  (
-    async (data) => await charactersClient.updateBuffs(character.id, data),
-    {
-      invalidateOnSuccess: createCharacterCacheKeys(character.id),
-      toastPosition: 'bottom-left',
-    }
-  );
+  const { handleSubmit, isPending } = useProfileMutation(character.id);
 
   const linkedStanceProfiles = createLinkedModeProfiles
   (
@@ -255,7 +250,6 @@ function CombatViewContent({
     'activeStanceModifierProfileIds',
     selectedStanceId,
     handleSubmit,
-    isPending,
   );
 
   const linkedStateProfiles = createLinkedModeProfiles
@@ -265,7 +259,6 @@ function CombatViewContent({
     'activeStateModifierProfileIds',
     selectedStateId,
     handleSubmit,
-    isPending,
   );
 
   // Mode ids that have at least one linked wzmocnienie — surfaced in the picker.
@@ -306,6 +299,8 @@ function CombatViewContent({
                   disabled={modesLocked || staggered}
                   onSelectedModeIdChange={onSelectedStanceIdChange}
                   linkedProfiles={linkedStanceProfiles}
+                  profilesPending={isPending}
+                  effectsSuspended={stanceSuspended}
                   linkedModeIds={stanceLinkedModeIds}
                 />
               )
@@ -319,6 +314,7 @@ function CombatViewContent({
                   disabled={modesLocked}
                   onSelectedModeIdChange={onSelectedStateIdChange}
                   linkedProfiles={linkedStateProfiles}
+                  profilesPending={isPending}
                   linkedModeIds={stateLinkedModeIds}
                 />
               )
@@ -377,7 +373,6 @@ function createLinkedModeProfiles(
   activeIdsFieldName: ActiveModifierProfileIdsFieldName,
   selectedModeId: string | undefined,
   handleSubmit: (data: BuffsDto) => void,
-  isPending: boolean,
 )
 {
   if (!selectedModeId)
@@ -390,7 +385,7 @@ function createLinkedModeProfiles(
     .map(profile => ({
       id: profile.id,
       name: profile.name,
-      isActive: character[activeIdsFieldName].includes(profile.id) || isPending,
+      isActive: character[activeIdsFieldName].includes(profile.id),
       onApply: () => handleSubmit(createBuffsPayload(character,
       {
         [activeIdsFieldName]: character[activeIdsFieldName].includes(profile.id)
@@ -407,19 +402,4 @@ function createLinkedModeProfiles(
 function collectLinkedModeIds(profiles: Character['stanceModifierProfiles'] | Character['stateModifierProfiles']): string[]
 {
   return [...new Set(profiles.map(profile => profile.linkedEntityId).filter((id): id is string => Boolean(id)))];
-}
-
-function createBuffsPayload(character: Character, overrides: Partial<BuffsDto>): BuffsDto
-{
-  return {
-    buffProfiles: character.buffProfiles,
-    activeBuffProfileIds: character.activeBuffProfileIds,
-    stanceModifierProfiles: character.stanceModifierProfiles,
-    activeStanceModifierProfileIds: character.activeStanceModifierProfileIds,
-    stateModifierProfiles: character.stateModifierProfiles,
-    activeStateModifierProfileIds: character.activeStateModifierProfileIds,
-    otherModifierProfiles: character.otherModifierProfiles,
-    activeOtherModifierProfileIds: character.activeOtherModifierProfileIds,
-    ...overrides,
-  };
 }

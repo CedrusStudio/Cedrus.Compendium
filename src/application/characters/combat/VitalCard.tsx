@@ -1,12 +1,11 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { DataCard } from "@/common/components/cards/DataCard";
 import { Field } from "@/common/components/fields";
 import { displayedText } from "@/common/translations";
-import { Button } from "@/ui/button";
-import { Input } from "@/ui/input";
 import type { VitalPool } from "./combatVitalState";
+import ResourceControls from "./ResourceControls";
 
 type VitalCardProps = {
   title: string;
@@ -17,24 +16,13 @@ type VitalCardProps = {
   details?: ReactNode;
   icon?: ReactNode;
   onChange: (value: number) => void;
+  onReset: () => void;
 };
 
-export default function VitalCard({ title, resource, pool, value, minimum = -Infinity, details, icon, onChange }: VitalCardProps)
+export default function VitalCard({ title, resource, pool, value, minimum, details, icon, onChange, onReset }: VitalCardProps)
 {
-  const [amount, setAmount] = useState("1");
-  const delta = Number(amount);
-  const valid = /^\d+$/.test(amount) && Number.isSafeInteger(delta) && delta > 0;
-  const minus = Math.max(minimum, value - delta);
-  const plus = value + delta;
-  const canSubtract = valid && Number.isSafeInteger(minus);
-  const canAdd = valid && Number.isSafeInteger(plus);
+  const canReset = pool.balance !== pool.base || pool.increase !== 0 || pool.damageTaken !== 0;
   const correction = value - (pool.base + pool.increase - pool.damageTaken);
-
-  function apply(value: number)
-  {
-    onChange(value);
-    setAmount("1");
-  }
 
   return (
     <DataCard
@@ -43,9 +31,9 @@ export default function VitalCard({ title, resource, pool, value, minimum = -Inf
       variant="muted"
       className="gap-2 py-3"
       headerClassName="place-items-center"
-      contentClassName="flex flex-col items-center justify-center gap-2 px-3 sm:flex-row sm:gap-4"
+      contentClassName="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 px-3"
     >
-      <div role="group" aria-label={title} className="flex min-w-0 flex-wrap items-center justify-center text-lg font-semibold tabular-nums" aria-live="polite">
+      <div role="group" aria-label={title} className="flex w-36 max-w-full flex-wrap items-center justify-center text-lg font-semibold tabular-nums" aria-live="polite">
         <Field value={value} valueClassName="break-all">
           <Field.Value />
           <Field.Info>
@@ -77,27 +65,7 @@ export default function VitalCard({ title, resource, pool, value, minimum = -Inf
           {details && <Field.Info>{details}</Field.Info>}
         </Field>
       </div>
-      <div className="flex min-w-0 flex-col items-center gap-1">
-        <div className="flex min-w-0 items-center gap-1">
-          <Button type="button" variant="outline" size="icon" className="size-11" aria-label={`Odejmij ${resource}`} disabled={!canSubtract} onClick={() => apply(minus)}>−</Button>
-          <Input
-            type="text"
-            inputMode="numeric"
-            pattern="[0-9]*"
-            aria-label={`O ile zmienić ${resource}`}
-            aria-invalid={!valid}
-            className="h-11 w-16 bg-background text-center tabular-nums"
-            value={amount}
-            onFocus={event => event.currentTarget.select()}
-            onChange={event => setAmount(event.target.value)}
-          />
-          <Button type="button" variant="outline" size="icon" className="size-11" aria-label={`Dodaj ${resource}`} disabled={!canAdd} onClick={() => apply(plus)}>+</Button>
-        </div>
-        <div className="flex flex-wrap justify-center gap-x-3 break-all text-center text-xs tabular-nums text-muted-foreground" aria-live="polite">
-          {canSubtract && <span>− → {minus}</span>}
-          {canAdd && <span>+ → {plus}</span>}
-        </div>
-      </div>
+      <ResourceControls resource={resource} value={value} base={pool.base} minimum={minimum} onChange={onChange} onReset={onReset} canReset={canReset} />
     </DataCard>
   );
 }

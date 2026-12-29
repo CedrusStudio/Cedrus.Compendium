@@ -35,8 +35,8 @@ function ConfirmFightChange({ reset, onConfirm, children }: { reset?: boolean; o
           <AlertDialogTitle>{reset ? "Zresetować walkę?" : "Rozpocząć nową walkę?"}</AlertDialogTitle>
           <AlertDialogDescription>
             {reset
-              ? "Historia rund zostanie wyczyszczona. Zdrowie i bariera wrócą do stanu z początku walki."
-              : "Nowa walka zastąpi historię poprzedniej. Zachowasz bieżące zdrowie i barierę."}
+              ? "Historia rund zostanie wyczyszczona. Zdrowie, bariera i esencja wrócą do stanu z początku walki."
+              : "Nowa walka zastąpi historię poprzedniej. Zachowasz bieżące zdrowie, barierę i esencję."}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
@@ -51,16 +51,34 @@ function ConfirmFightChange({ reset, onConfirm, children }: { reset?: boolean; o
 export function CombatRoundControls({ children, passives }: { children?: ReactNode; passives?: ReactNode })
 {
   const combat = useCombatRound();
-  const hasPrevious = combat.entries.length > 0;
+  const hasPrevious = combat.entries.some(entry => typeof entry !== "string");
   const start = (
-    <Button type="button" className="min-h-11" onClick={hasPrevious ? undefined : combat.start}>
+    <Button type="button" className="min-h-11 px-5" onClick={hasPrevious ? undefined : combat.start}>
       <Swords aria-hidden />Zacznij walkę
     </Button>
   );
 
   return (
     <section aria-label="Historia akcji" className="contents">
-      {combat.inCombat ? (
+      <div className="@container min-w-0">
+        <div className={combat.inCombat
+          ? "flex flex-wrap items-center justify-between gap-1"
+          : "grid grid-cols-1 items-center gap-x-3 gap-y-1.5 @min-[32rem]:grid-cols-[1fr_auto] @min-[45rem]:grid-cols-[1fr_auto_1fr]"}>
+          {children}
+          {!combat.inCombat && (
+            <div className="order-last justify-self-center @min-[32rem]:col-span-full @min-[45rem]:order-none @min-[45rem]:col-span-1">
+              {hasPrevious ? <ConfirmFightChange onConfirm={combat.start}>{start}</ConfirmFightChange> : start}
+            </div>
+          )}
+          <div className="flex flex-wrap items-center justify-center gap-x-1 empty:hidden @min-[32rem]:justify-end">
+            {passives}
+            {combat.inCombat ? (
+              <Button type="button" variant="ghost" size="sm" className="min-h-10 px-2 text-muted-foreground" onClick={combat.finish}>Zakończ walkę</Button>
+            ) : hasPrevious && <RoundHistory entries={combat.entries} archived />}
+          </div>
+        </div>
+      </div>
+      {combat.inCombat && (
         <div className="@container sticky top-0 z-20 min-w-0 rounded-xl border bg-card p-2 shadow-sm [@media(max-height:400px)]:static">
           <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 @min-[36rem]:grid-cols-[minmax(0,1fr)_auto_auto]">
             <div className="min-w-0 pl-1" aria-live="polite">
@@ -88,19 +106,8 @@ export function CombatRoundControls({ children, passives }: { children?: ReactNo
             </div>
           </div>
         </div>
-      ) : (
-        <div className="relative flex min-w-0 flex-wrap items-center justify-center gap-1 rounded-xl border bg-card p-2 shadow-sm">
-          {hasPrevious ? <ConfirmFightChange onConfirm={combat.start}>{start}</ConfirmFightChange> : start}
-        </div>
       )}
-      <div className="-mt-2 flex min-w-0 flex-wrap items-center gap-x-1">
-        {children}
-        {passives}
-        {combat.inCombat ? (
-          <Button type="button" variant="ghost" size="sm" className="ml-auto min-h-10 text-muted-foreground" onClick={combat.finish}>Zakończ walkę</Button>
-        ) : hasPrevious && <RoundHistory entries={combat.entries} archived />}
-      </div>
-      {combat.inCombat && <LatestEvent entry={combat.entries.at(-1)} />}
+      {combat.inCombat && <LatestEvent entries={combat.entries} />}
     </section>
   );
 }
