@@ -159,7 +159,7 @@ describe("paired design studies", () =>
     expect(declaration?.kind === "maneuver" && declaration.wingSpread).toEqual({ resistance: 2, initiativeDelta: -1 });
   });
 
-  it.each(["duel-13", "duel-14", "duel-15", "duel-16", "duel-17", "duel-18", "duel-19", DUEL_20_RULES_VERSION, DUEL_21_RULES_VERSION, DUEL_22_RULES_VERSION, COMBAT_RULES_VERSION])("keeps %s receipts frozen and accepts the nested amount of a healing effect", version =>
+  it.each(["duel-13", "duel-14", "duel-15", "duel-16", "duel-17", "duel-18", "duel-19", DUEL_20_RULES_VERSION, DUEL_21_RULES_VERSION, DUEL_22_RULES_VERSION, "duel-23", COMBAT_RULES_VERSION])("keeps %s receipts frozen and accepts the nested amount of a healing effect", version =>
   {
     const healer = structuredClone(subject);
     healer.maneuvers[0].effects = [{ type: "heal", amount: { amount: 1, grade: 3, bonus: 2 } }];

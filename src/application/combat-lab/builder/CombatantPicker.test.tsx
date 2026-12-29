@@ -138,7 +138,19 @@ const caster = {
     spells: [{ ...defaultSpell, id: "caster-spell" }],
   }],
 };
-const characters = [character, clawFighter, otherClawFighter, shieldFighter, knight, preflightFighter, caster, ...shieldSpecialists];
+const devil = {
+  ...character, id: "devil", name: "Czart",
+  maneuvers: [{
+    ...defaultManeuver, name: "Diabelska Kaźń", id: "punish", cooldown: 0, grade: 1,
+    tags: ["diabelskie", "ofensywa"], description: "Jeśli masz kość obrażeń w profilu, dodaj jeszcze jedną tego samego rodzaju.",
+  }],
+  offenses: [
+    { ...makeOffense("two", 1, 3), damageBonus: { amount: 1, grade: 3, bonus: 9, isPhantom: false },
+      additionalDamageBonus: { amount: 1, grade: 4, bonus: 0, isPhantom: true } },
+    { ...makeOffense("one", 1, 3), name: "Drugi profil" },
+  ],
+};
+const characters = [character, devil, clawFighter, otherClawFighter, shieldFighter, knight, preflightFighter, caster, ...shieldSpecialists];
 
 it("keeps the picker's resolved spell offense when capturing the roster for Matchups or Designer", async () =>
 {
@@ -626,4 +638,30 @@ it("keeps an older or incomplete character projection distinguishable from a cle
 
   const incomplete = { ...preflightFighter, duelMembership: { stances: preflightFighter.duelMembership.stances } };
   expect(buildSnapshotFromSelection(incomplete, createSelection(incomplete.id, incomplete.name)).maneuvers).toHaveLength(3);
+});
+
+it("binds Diabelska Kaźń to the selected damage pool on one profile", async () =>
+{
+  const user = userEvent.setup();
+  const updates = vi.fn<(selection: CombatantSelection | null) => void>();
+  function Picker()
+  {
+    const [selection, setSelection] = useState<CombatantSelection | null>(() => createSelection(devil.id, devil.name));
+    return <CombatantPicker title="A" value={selection} onChange={next => {
+      updates(next);
+      setSelection(next);
+    }} />;
+  }
+  render(<Picker />);
+  const field = "Kość dla Diabelskiej Kaźni";
+  const latest = () => updates.mock.lastCall![0]!;
+  await user.click(screen.getByRole("combobox", { name: field }));
+  await user.click(screen.getByRole("option", { name: "Dodatkowa · k8 widmowa" }));
+  expect(buildSnapshotFromSelection(devil, latest()).devilPool).toBe("additionalDamageBonus");
+  expect(buildSnapshotFromSelection(devil, { ...latest(), attackKind: "rangedMagic" }).devilPool).toBeUndefined();
+  expect(buildSnapshotFromSelection(devil, { ...latest(), offenseId: "one" }).devilPool).toBeUndefined();
+  await user.click(screen.getByRole("combobox", { name: "Ofensywa" }));
+  await user.click(screen.getByRole("option", { name: "Drugi profil" }));
+  expect(latest().devilPool).toBeUndefined();
+  expect(screen.queryByRole("combobox", { name: field })).not.toBeInTheDocument();
 });

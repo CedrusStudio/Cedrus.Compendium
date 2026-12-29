@@ -101,6 +101,14 @@ function applyToViews(event: CombatEvent, views: Map<string, MutableView>): void
       if (view) view.hp = event.remainingHp;
       break;
     }
+    case "adrenaline":
+    {
+      const view = views.get(event.targetId);
+      if (!view) break;
+      view.hp = event.remainingHp;
+      view.maxHp = event.maxHp;
+      break;
+    }
     case "statusApplied":
       views.get(event.targetId)?.statuses.add(event.status);
       break;

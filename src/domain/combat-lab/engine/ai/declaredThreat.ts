@@ -1,8 +1,12 @@
+import { expectedDie, type Offense } from "@/domain/characters/combat/Offense";
+import { expectedBestiarySaveDamage } from "../bestiarySaves";
 import type { DamageSpec } from "../../effects/Effect";
 import { flattenEffects } from "../../effects/Effect";
 import type { ManeuverDefinition } from "../../effects/ManeuverDefinition";
 import { availableAttack, availableSpells, recordAction, type Action, type ReactionWindow } from "../actionEconomy";
 import { effectiveOffense, unarmedDamageAdjustment } from "../buffs";
+import { rendBonus, selectDevilDamageDie } from "../bestiaryDamage";
+import { expectedBestiaryAttackBonus } from "../bestiaryTraits";
 import { selectDefaultOffense } from "../CombatantSnapshot";
 import { activeBuffProfiles, canAct, isStaggered, rollModifiersAfterSpell, suppressCriticals, type CombatantRuntime } from "../CombatState";
 import { prepareMeleeOffense } from "../resolveAttack";
@@ -18,6 +22,29 @@ type Attack = Extract<Action, { kind: "attack" | "ranged" | "spell" }>;
 export type Declaration =
   | { kind: "maneuver"; maneuver: ManeuverDefinition; damage: DamageSpec }
   | { kind: "attack"; action: Attack; supplement?: ManeuverDefinition; last: boolean };
+
+function bestiaryHitBonus(
+  actor: CombatantRuntime, target: CombatantRuntime, offense: Offense, raw: number, supplement?: ManeuverDefinition,
+): number
+{
+  if (!supplement || isStaggered(actor)) return 0;
+  switch (supplement.warrior)
+  {
+    case "ferocity":
+    case "ambush":
+      return expectedBestiaryAttackBonus(actor, target, supplement);
+    case "rend":
+      return actor.snapshot.attackKind === "melee" ? rendBonus(raw) : 0;
+    case "devilPunishment":
+    {
+      const die = selectDevilDamageDie(offense, actor.snapshot.devilPool);
+      return die ? expectedDie(die.grade) : 0;
+    }
+    // Impale and Foul Breath resolve after the hit. This forecast feeds normal reduction.
+    default:
+      return 0;
+  }
+}
 
 /** A public profile estimate before mitigation. Never resolve a contest or preview a die here. */
 function profileDamage(actor: CombatantRuntime, target: CombatantRuntime, action: Attack, supplement?: ManeuverDefinition)
@@ -38,11 +65,17 @@ function profileDamage(actor: CombatantRuntime, target: CombatantRuntime, action
     const marker = supplement?.warrior;
     const addition = isAttributeBlow(marker) ? attributeAddition(actor, marker).damage
       : supplement && isWarriorMelee(marker) ? expectedWarriorMeleeValue(actor, target, marker, supplement.grade) : 0;
-    return Math.max(0, expectedOffenseDamage(prepared.offense) + addition + bonus + martialDamage - (actor.guardPenalty ?? 0) - (actor.boxerPenalty ?? 0));
+    const raw = expectedOffenseDamage(prepared.offense) + addition + bonus + martialDamage - (actor.guardPenalty ?? 0) - (actor.boxerPenalty ?? 0);
+    return Math.max(0, raw + bestiaryHitBonus(actor, target, prepared.offense, raw, supplement));
   }
   const base = action.kind === "spell" ? action.spell.offense : selectDefaultOffense(actor.snapshot);
   const kind = action.kind === "spell" ? "rangedMagic" : actor.snapshot.attackKind;
-  return base ? Math.max(0, expectedOffenseDamage(effectiveOffense(base, activeBuffProfiles(actor, kind)))) : 0;
+  if (!base) return 0;
+  const offense = effectiveOffense(base, activeBuffProfiles(actor, kind));
+  const raw = expectedOffenseDamage(offense);
+  const bonus = action.kind === "ranged" && kind === "rangedPhysical"
+    ? bestiaryHitBonus(actor, target, offense, raw, supplement) : 0;
+  return Math.max(0, raw + bonus);
 }
 
 /** Check what could still be paid for, without consulting the opponent's strategy or spending anything. */
@@ -79,6 +112,8 @@ export function declaredThreat(
 ): AttackThreat
 {
   const independent = declaration.kind === "maneuver";
+  const attached = !independent && declaration.action.kind !== "spell" && actor.snapshot.attackKind !== "rangedMagic"
+    ? declaration.supplement : undefined;
   const controlRisk = independent
     ? flattenEffects(declaration.maneuver.effects, effect => effect.type !== "chance" || effect.chance > 0)
       .some(effect => (effect.type === "control" && effect.control === "stun") ||
@@ -86,6 +121,9 @@ export function declaredThreat(
     : declaration.supplement?.warrior === "shieldAttack";
   return {
     window, controlRisk,
+    ...(attached?.warrior === "devilPunishment" && { devilPunishment: true as const }),
+    ...(attached?.warrior === "impale" && { impale: true as const }),
+    ...(attached?.warrior === "foulBreath" && { expectedBreath: expectedBestiarySaveDamage(target, "foulBreath", attached.grade) }),
     source: independent ? "maneuver" : declaration.action.kind === "spell" ? "spell" : "attack",
     expectedDamage: independent ? Math.max(0, expectedDamageSpec(declaration.damage))
       : profileDamage(actor, target, declaration.action, declaration.supplement),

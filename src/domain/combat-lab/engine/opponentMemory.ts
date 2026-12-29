@@ -146,6 +146,8 @@ export function hasForcedTest(snapshot: CombatantSnapshot, stat: ForcedTestStat)
   if (snapshot.maneuvers.some(maneuver => maneuver.simulatable !== false &&
     ((stat === "fencing" && melee && (maneuver.warrior === "piercingStrike" || maneuver.warrior === "feint" || maneuver.warrior === "trickKick")) ||
       (stat === "strength" && maneuver.warrior === "shieldAttack" && melee && snapshot.usesShield === true) ||
+      (stat === "strength" && maneuver.warrior === "ferocity" &&
+        snapshot.attackKind !== "rangedMagic" && snapshot.offenses.length > 0) ||
       (stat === "strength" &&
         (maneuver.warrior === "heavyBlow" || maneuver.warrior === "shatter" ||
           maneuver.warrior === "barrage" || maneuver.warrior === "furiousCharge") &&

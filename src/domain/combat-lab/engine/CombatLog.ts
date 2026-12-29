@@ -20,10 +20,12 @@ import type { StatusId, DamageType } from "@/domain/combat-lab/effects/Effect";
 import type { StatBuffDefenseRolls } from "@/domain/combat-lab/effects/statBuff";
 import type { WarriorContestDetails } from "./warriorContests";
 import type { AttributeAddition } from "./attributeBlows";
+import type { BestiaryContestDetails } from "./bestiaryTraits";
 import type { WarriorShotDetails } from "./warriorShots";
 import type { WarriorMeleeModifier } from "./warriorMeleeOffense";
 import type { ShotTestDetails } from "./resolveRangedAttack";
 import type { ModeContribution, ModeSource } from "./modeProvenance";
+import type { AntiCleaveReceipt, DevilDamageReceipt, ImpaleReceipt, RendReceipt } from "./bestiaryDamage";
 
 export type CombatEndReason = "knockout" | "lethal" | "timeout" | "draw";
 
@@ -35,16 +37,21 @@ export type CombatElimination =
 };
 
 type PhysicalReceipt = {
+  rend?: RendReceipt; devilPunishment?: DevilDamageReceipt; impale?: ImpaleReceipt;
   snakeMove?: { criticalPowerBonus: number; criticalRangeBonus: number };
   warriorDice?: WarriorDiceDetails; revenge?: number; guardPenalty?: number; boxerPenalty?: number };
 type ActionReceipt = { castTime?: CastTime; cooldown?: number };
 type HitReceipt = {
   defense?: DefenseTrace; staggered?: boolean; immunityRemoved?: number;
   riposte?: OpponentPerkApplication; steelResistance?: OpponentPerkApplication;
+  antiCleave?: AntiCleaveReceipt;
 };
 
 type ModeReceipt = { modeSource?: ModeSource };
 type ModeAttackReceipt = { attackModifiers?: ModeContribution[] };
+
+export type BestiarySaveMarker = "bansheeCry" | "foulBreath";
+type BestiarySaveSource = { marker: BestiarySaveMarker; maneuverId: string; maneuverName: string };
 
 export type CombatEvent = ModeReceipt & (
   | DecisionEvent
@@ -61,8 +68,10 @@ export type CombatEvent = ModeReceipt & (
     vampireBarrier?: { gained: number; remaining: number };
     devilAegis?: { immunity: number; costEssence: number; remainingEssence: number };
     elusiveness?: { dodge: number; ownTurns: number }; awareness?: true; powerReduction?: number; cunningReduction?: number; steelCost?: number; boxerParry?: number; coverBlock?: number; secretParry?: number; guardParry?: number; actorId: string; targetId: string; maneuverId: string; maneuverName: string }
-  | HitReceipt & { kind: "damage"; sourceId: string; targetId: string; amount: number; damageType: DamageType; remainingHp: number }
+  | HitReceipt & { kind: "damage"; sourceId: string; targetId: string; amount: number; damageType: DamageType; remainingHp: number;
+    bestiarySave?: BestiarySaveSource & { damageRolls?: { grade: number; faces: number[] } } }
   | { kind: "heal"; sourceId: string; targetId: string; amount: number; remainingHp: number }
+  | { kind: "adrenaline"; change: "applied" | "expired"; targetId: string; maneuverId: string; bonus: number; ownTurns: number; previousHp: number; previousMaxHp: number; remainingHp: number; maxHp: number }
   | { kind: "statusApplied"; sourceId: string; targetId: string; status: StatusId; duration: number; stacks: number }
   | HitReceipt & { kind: "statusTick"; targetId: string; status: StatusId; amount: number; remainingHp: number }
   | { kind: "statusExpired"; targetId: string; status: StatusId }
@@ -74,8 +83,10 @@ export type CombatEvent = ModeReceipt & (
   | { kind: "stanceRank"; actorId: string; delta: number; duration: number; target: "stance" | "state"; starts?: "nextRound" }
   | { kind: "stanceChange"; actorId: string; from: string | null; to: string; grade: number; timing: "roundStart" | "beforeAttack" | "afterAttack" }
   | { kind: "modeLifecycle"; actorId: string; modeSource: ModeSource; change: "entered" | "left" | "suppressed" | "resumed" | "rankChanged" | "rankExpired" | "effectExpired"; reason?: string; effect?: string }
-  | { kind: "contestedTest"; warriorContest?: WarriorContestDetails; shieldAttack?: { modifier: number; defense: "strength" | "dexterity"; damage: number }; piercing?: { modifier: number; defense: "artifice" | "fencing"; damage: number }; sourceId: string; targetId: string; attackerResult: number; defenderResult: number; margin: number; win: boolean; opponentPerk?: OpponentPerkTrigger }
-  | { kind: "saveTest"; shieldAttack?: true; balanceFallback?: true; balanceVariantBonus?: number; sourceId?: string; targetId: string; roll: number; st: number; failMargin: number; failed: boolean; opponentPerk?: OpponentPerkTrigger }
+  | { kind: "contestedTest"; warriorContest?: WarriorContestDetails; bestiaryContest?: BestiaryContestDetails; shieldAttack?: { modifier: number; defense: "strength" | "dexterity"; damage: number }; piercing?: { modifier: number; defense: "artifice" | "fencing"; damage: number }; sourceId: string; targetId: string; attackerResult: number; defenderResult: number; margin: number; win: boolean; opponentPerk?: OpponentPerkTrigger }
+  | { kind: "saveTest"; shieldAttack?: true; balanceFallback?: true; balanceVariantBonus?: number; sourceId?: string; targetId: string;
+    roll: number; st: number; failMargin: number; failed: boolean; opponentPerk?: OpponentPerkTrigger;
+    bestiarySave?: BestiarySaveSource & { skill: "willpower" | "fortitude"; grade: number; value: number } }
   | { kind: "chanceRolled"; sourceId: string; chance: number; passed: boolean }
   | { kind: "pass"; actorId: string; reason: string }
   | { kind: "turnEnd"; round: number; actorId: string; determinationLeft?: number; expiredRiposte?: OpponentPerkSource[]; elusivenessExpired?: true }
@@ -129,7 +140,7 @@ export class CombatLogBuilder
       }
       if (!("remainingHp" in event) || event.targetId !== targetId) continue;
       if (event.remainingHp > lethalHp) return causeEventIndex;
-      if (event.kind !== "heal") causeEventIndex = index;
+      if (event.kind !== "heal" && event.kind !== "adrenaline") causeEventIndex = index;
     }
     return undefined;
   }

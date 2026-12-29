@@ -18,7 +18,7 @@
 
 import type { Effect, StatBuffEffect } from "@/domain/combat-lab/effects/Effect";
 import type { BuffProfile } from "@/domain/characters/buffs/BuffProfile";
-import { activeBuffProfiles, type CombatantRuntime } from "@/domain/combat-lab/engine/CombatState";
+import { activeBuffProfiles, effectiveMaxHp, type CombatantRuntime } from "@/domain/combat-lab/engine/CombatState";
 import { effectiveSkills } from "@/domain/combat-lab/engine/buffs";
 import { selectDefaultOffense } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import { applyOffenseBuff } from "@/domain/characters/buffs/applyBuffProfile";
@@ -60,7 +60,7 @@ function effectValue(self: CombatantRuntime, opponent: CombatantRuntime, effect:
       return expectedDamageSpec(effect.damage);
     case "heal":
     {
-      const missing = Math.max(0, self.snapshot.maxHp - self.currentHp);
+      const missing = Math.max(0, effectiveMaxHp(self) - self.currentHp);
       return Math.min(expectedDamageSpec(effect.amount), missing);
     }
     case "status":

@@ -31,7 +31,11 @@ const reasons = new Map([
   ["focus-no-dice", "Nie rzucono kością objętą premią."],
   ["riposte-expired", "Premia wygasła bez potwierdzonego użycia."],
   ["steel-consumed", "Atak zużył premię bez dodatkowej redukcji."],
+  ["contest-zero", "Wygrany test dał premię równą zero."],
+  ["contest-missed", "Atak chybił po wygranym teście."],
   ["heal", "Sam rzut nie potwierdza odzyskania PŻ."],
+  ["anti-cleave-missed", "Atak chybił po deklaracji reakcji."],
+  ["devil-punishment-immunity", "Niewrażliwość usunęła dodatkową kość."],
 ]);
 
 const receiptDetails = new Map([
@@ -40,8 +44,18 @@ const receiptDetails = new Map([
   ["wing-spread-initiative", "Obniżono ustalony wynik inicjatywy. Nowa kolejność obowiązuje od następnej rundy."],
   ["vampire-barrier-capacity", "Dodano tymczasowe PŻ do końca rundy."],
   ["vampire-barrier-spent", "Tymczasowe PŻ pochłonęły obrażenia."],
+  ["adrenaline-applied", "Zwiększono aktualne i maksymalne PŻ na pięć własnych tur."],
+  ["adrenaline-expired", "Przywrócono zwykłe maksimum PŻ i obcięto nadwyżkę."],
   ["devil-aegis-immunity", "Zwiększono Niewrażliwość na jeden atak."],
   ["devil-aegis-essence", "Odjęto koszt ze wspólnej puli esencji."],
+  ["rend-bonus", "Rozliczono 20% sumy ciosu przed obroną."],
+  ["devil-punishment-die", "Rozliczono dodatkową kość z wybranej puli obrażeń."],
+  ["anti-cleave-reduction", "Odjęto 10% bieżącego ataku z zaokrągleniem w górę."],
+  ["impale-health-loss", "Rozliczono połowę pierwotnej straty PŻ z zaokrągleniem w dół."],
+  ["bestiary-save-interrupted", "Manewr przerwano przed testem obronnym."],
+  ["bestiary-save-eliminated", "Trafienie wyeliminowało cel przed testem obronnym."],
+  ["bestiary-save-barrier", "Bariera pochłonęła całe dodatkowe obrażenia."],
+  ["bestiary-save-damage", "Rozliczono dodatkowe obrażenia za punkty brakujące w teście obronnym."],
 ]);
 
 export function traceReason({ kind, detail }: Pick<AbilityObservation, "kind" | "detail">)

@@ -46,10 +46,12 @@ uściśla 30 opisów i wprowadza wspólną regułę dubletów na karcie i w `due
 - **M8.4 i M9** — po próbie na kopii i weryfikacji wdrożenia właściciel
   zatwierdził trzy zakresy. [Migrację M9](docs/catalog-migration.md)
   zamknięto 28 grudnia 2026 r.
-- **[M10](docs/catalog-m10.md)** — właściciel przyjął lokalnie wycofanie
-  40 martwych powiązań na 24 kartach i korekty 19 opisów manewrów.
-  Scalenie kodu nie uruchamia migracji. Zapis danych wymaga ponownego
-  sprawdzenia bazy, świeżych kopii, osobnej zgody i nowego okna.
+- **[M10](docs/catalog-m10.md)** zamknięto 29 grudnia 2026 r. Wycofano
+  40 martwych powiązań na 24 kartach i poprawiono 19 opisów.
+- **[M11.0–M11.3](docs/combat-lab-bestiary.md)** obejmuje automatyzację
+  14 rang w nowych pojedynkach. Pozostaje odbiór aplikacji. M11.4–M11.5
+  obejmą pięć pozostałych manewrów, w tym dwa dotyczące postaw.
+  Oddzielna decyzja dotyczy rozszerzenia o Perfekcję. M11.6 to odbiór całości.
 
 [Próba profili wojowników](docs/warrior-profile-study.md) obejmuje 54 karty,
 42 dodatkowe rangi w silniku, 2862 ustawienia pojedynków i 221 par w tej samej cenie.

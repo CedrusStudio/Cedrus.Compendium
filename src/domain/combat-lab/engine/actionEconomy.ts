@@ -1,4 +1,6 @@
 import { canUseCombatAction, type CombatAction } from "@/domain/characters/combat/CombatActions";
+import { canAntiCleave, selectDevilDamageDie } from "./bestiaryDamage";
+import { canDeclareAdrenaline } from "./bestiaryTraits";
 import type { ManeuverDefinition } from "@/domain/combat-lab/effects/ManeuverDefinition";
 import type { DamageType, ForbiddenActionKind } from "@/domain/combat-lab/effects/Effect";
 import { DEVIL_AEGIS_COST } from "./restoredRules";
@@ -59,13 +61,28 @@ export function availableProactiveManeuvers(runtime: CombatantRuntime, opponent?
   const actions: Action[] = [];
   for (const maneuver of runtime.snapshot.maneuvers)
   {
+    if (maneuver.warrior === "bansheeCry")
+    {
+      if (!isActionForbidden(runtime, "attack") && canManeuver(runtime, maneuver))
+        actions.push({ kind: "maneuver", maneuver });
+      continue;
+    }
     if (maneuver.warrior)
     {
+      if (maneuver.warrior === "adrenaline" && !canDeclareAdrenaline(runtime)) continue;
+      if (maneuver.warrior === "rend" && runtime.snapshot.attackKind !== "melee") continue;
+      if (maneuver.warrior === "devilPunishment")
+      {
+        const profile = selectDefaultOffense(runtime.snapshot);
+        if (!profile) continue;
+        const current = effectiveOffense(profile, activeBuffProfiles(runtime, runtime.snapshot.attackKind));
+        if (!selectDevilDamageDie(current, runtime.snapshot.devilPool)) continue;
+      }
       if (isReactiveManeuver(maneuver) || maneuver.warrior === "preciseStrike" || maneuver.warrior === "sweepingStrike") continue;
       if ((maneuver.warrior === "shieldAttack" || maneuver.warrior === "tailTuck") && runtime.snapshot.usesShield !== true) continue;
       if ((maneuver.warrior === "piercingStrike" || maneuver.warrior === "shieldAttack") && runtime.snapshot.attackKind !== "melee") continue;
       if (maneuver.warrior === "knightlyMove" && !knightWeapon(runtime)) continue;
-      if (maneuver.warrior !== "wingSpread" && !hasPhysicalAttack(runtime)) continue;
+      if (maneuver.warrior !== "wingSpread" && maneuver.warrior !== "adrenaline" && !hasPhysicalAttack(runtime)) continue;
       const marker = maneuver.warrior;
       if (isAttributeBlow(marker) && runtime.snapshot.attackKind !== "melee") continue;
       if (isWarriorMelee(marker) && !canUseWarriorMelee(runtime, marker)) continue;
@@ -163,6 +180,8 @@ export function availableReactiveManeuvers(
   const actions: Action[] = [];
   for (const maneuver of runtime.snapshot.maneuvers)
   {
+    if (maneuver.warrior === "antiCleave" && window && !canAntiCleave(window)) continue;
+    if (maneuver.warrior === "bansheeCry" && isActionForbidden(runtime, "attack")) continue;
     if (maneuver.warrior === "devilAegis" && (!attackRoll || !(runtime.resources.essence >= DEVIL_AEGIS_COST))) continue;
     if (maneuver.warrior === "vampireBarrier" && window && window !== "shot" && bypassesBarrier(window)) continue;
     if (maneuver.warrior === "boxerGuard" && (!unarmed || window !== "zwyczajne" ||
@@ -236,7 +255,8 @@ export function availableActions(runtime: CombatantRuntime, opponent?: Combatant
 {
   const attack = availableAttack(runtime);
   return [...(attack ? [attack] : []), ...availableProactiveManeuvers(runtime, opponent),
-    ...availableReactiveManeuvers(runtime), ...availableSpells(runtime)];
+    ...availableReactiveManeuvers(runtime).filter(a => a.kind !== "maneuver" || a.maneuver.warrior !== "bansheeCry"),
+    ...availableSpells(runtime)];
 }
 
 export function recordAction(runtime: CombatantRuntime, action: Action): void

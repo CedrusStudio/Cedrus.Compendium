@@ -37,6 +37,7 @@ export type CombatantSelection =
   /** Die category preferred by the selected armed melee profile against an unarmed foe. */
   unarmedAdvantage?: "weapon" | "damage";
   /** Hand chosen for Knightly Move, tied to the selected melee offense. */
+  devilPool?: { offenseId: string; pool: NonNullable<CombatantSnapshot["devilPool"]> };
   knightWeapon?: { offenseId: string; weapon: NonNullable<CombatantSnapshot["knightWeapon"]> };
   /** Which defense profile to guard with (defaults to the character's default). */
   defenseId?: string;
@@ -117,6 +118,7 @@ export function buildSnapshotFromSelection(character: Character, selection: Comb
     addMartialDamage: sameCharacter ? selection.addMartialDamage : undefined,
     defensiveMartialMissing: sameCharacter ? selection.defensiveMartialMissing : undefined,
     unarmedAdvantage: sameCharacter ? selection.unarmedAdvantage : undefined,
+    devilPool: sameCharacter && selection.devilPool?.offenseId === selection.offenseId ? selection.devilPool?.pool : undefined,
     knightWeapon: sameCharacter ? knightWeapon : undefined,
     usesShield: selection.usesShield,
     usesHeavyArmor: sameCharacter ? selection.usesHeavyArmor : undefined,

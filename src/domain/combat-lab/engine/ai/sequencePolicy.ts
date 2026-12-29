@@ -1,16 +1,7 @@
 import type { Action } from "../actionEconomy";
-import { isReactiveManeuver } from "../actionEconomy";
-import type { ManeuverDefinition } from "../../effects/ManeuverDefinition";
 import type { ActionPolicy } from "./policy";
 import { HOLD_REACTION } from "./policyNames";
-import { decisionPhase, type DecisionPhase } from "./decisionPhase";
-
-function maneuverPhase(maneuver: ManeuverDefinition): DecisionPhase
-{
-  if (maneuver.warrior === "trickKick") return "beforeMelee";
-  if (maneuver.warrior === "preciseStrike") return "reroll";
-  return isReactiveManeuver(maneuver) ? "reaction" : "maneuver";
-}
+import { decisionPhase, scriptedManeuverPhase } from "./decisionPhase";
 
 /** One private cursor per fight. A stance declaration cannot consume a reaction step. */
 export function createSequencePolicy(sequence: readonly string[]): ActionPolicy
@@ -42,7 +33,7 @@ export function createSequencePolicy(sequence: readonly string[]): ActionPolicy
     {
       const known = self.snapshot.maneuvers.filter(m => m.name === wanted);
       if ((context?.kind === "maneuverChoice" && context.deferred === wanted) ||
-        (known.length && !known.some(m => maneuverPhase(m) === phase)))
+        (known.length && !known.some(m => scriptedManeuverPhase(m) === phase)))
         return { action: fallback, reason: `${label} czeka na właściwy moment.` };
     }
 
@@ -57,7 +48,7 @@ export function createSequencePolicy(sequence: readonly string[]): ActionPolicy
       if (!sequence.length) return;
       const wanted = sequence[step % sequence.length]!;
       if (wanted === HOLD_REACTION) return;
-      if (!actor.snapshot.maneuvers.some(m => m.name === wanted && maneuverPhase(m) === phase)) return;
+      if (!actor.snapshot.maneuvers.some(m => m.name === wanted && scriptedManeuverPhase(m) === phase)) return;
       step++;
       return wanted;
     },

@@ -63,6 +63,7 @@ export type CombatantPickerProps =
 export function CombatantPicker({ title, value, onChange, addAction }: CombatantPickerProps)
 {
   const [search, setSearch] = useState("");
+  const devilPoolId = useId();
   const knightWeaponId = useId();
   const unarmedHelpId = useId();
   const unarmedAdvantageId = useId();
@@ -105,6 +106,10 @@ export function CombatantPicker({ title, value, onChange, addAction }: Combatant
   const hasSecondaryWeapon = hasDice(offense?.secondaryWeapon);
   const hasWeaponDice = hasLeadingWeapon || hasSecondaryWeapon;
   const hasDamageDice = hasDice(offense?.damageBonus) || hasDice(offense?.additionalDamageBonus);
+  const resolvedOffense = preview && selectDefaultOffense(preview);
+  const showDevilPool = hasUniqueOffense && resolvedOffense?.id === offenseId && value?.attackKind !== "rangedMagic" &&
+    preview?.maneuvers.some(({ warrior }) => warrior === "devilPunishment") &&
+    hasDice(resolvedOffense?.damageBonus) && hasDice(resolvedOffense?.additionalDamageBonus);
   const showKnightWeapon = hasMeleeOffense && !isUnarmed && hasKnightlyMove && hasLeadingWeapon && hasSecondaryWeapon;
   const knightWeapon = value?.offenseId === offenseId && value?.knightWeapon?.offenseId === offenseId
     ? value?.knightWeapon?.weapon : undefined;
@@ -119,7 +124,7 @@ export function CombatantPicker({ title, value, onChange, addAction }: Combatant
     if (!value) return;
     onChange({
       ...value, focusOffenseId: undefined, clawsOffenseId: undefined,
-      unarmedOffenseId: undefined, unarmedAdvantage: undefined, knightWeapon: undefined,
+      unarmedOffenseId: undefined, unarmedAdvantage: undefined, knightWeapon: undefined, devilPool: undefined,
       addMartialParry: undefined, addMartialDamage: undefined, defensiveMartialMissing: undefined,
       ...change,
     });
@@ -268,7 +273,7 @@ export function CombatantPicker({ title, value, onChange, addAction }: Combatant
                       unarmedOffenseId: checked === true ? offenseId : undefined,
                       focusOffenseId: undefined,
                       unarmedAdvantage: undefined,
-                      knightWeapon: undefined,
+                      knightWeapon: undefined, devilPool: undefined,
                       addMartialParry: undefined,
                       addMartialDamage: undefined,
                       defensiveMartialMissing: undefined,
@@ -345,6 +350,25 @@ export function CombatantPicker({ title, value, onChange, addAction }: Combatant
                   </SelectContent>
                 </Select>
               </details>
+            )}
+
+            {showDevilPool && offenseId && resolvedOffense?.additionalDamageBonus && (
+              <div className="flex flex-col gap-1">
+                <Label htmlFor={devilPoolId} className="text-xs text-muted-foreground">Kość dla Diabelskiej Kaźni</Label>
+                <Select
+                  value={value.devilPool?.offenseId === offenseId ? value.devilPool.pool : "damageBonus"}
+                  onValueChange={pool => {
+                    if (pool === "damageBonus" || pool === "additionalDamageBonus")
+                      onChange({ ...value, offenseId, devilPool: { offenseId, pool } });
+                  }}
+                >
+                  <SelectTrigger id={devilPoolId}><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="damageBonus">Podstawowa · k{resolvedOffense.damageBonus.grade * 2}{resolvedOffense.damageBonus.isPhantom && " widmowa"}</SelectItem>
+                    <SelectItem value="additionalDamageBonus">Dodatkowa · k{resolvedOffense.additionalDamageBonus.grade * 2}{resolvedOffense.additionalDamageBonus.isPhantom && " widmowa"}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             )}
 
             {showKnightWeapon && offenseId && (

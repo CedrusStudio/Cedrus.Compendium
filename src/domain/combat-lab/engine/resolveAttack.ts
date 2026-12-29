@@ -26,6 +26,10 @@ import type { RollModifierEffect } from "@/domain/combat-lab/effects/Effect";
 import { effectiveOffense, defenseForHit, unarmedDamageAdjustment, unarmedParryAdjustment } from "@/domain/combat-lab/engine/buffs";
 import type { BuffProfile } from "@/domain/characters/buffs/BuffProfile";
 import type { RandomSource } from "@/domain/combat-lab/rng/Rng";
+import {
+  rendBonus, resolveAntiCleave, selectDevilDamageDie,
+  type AntiCleaveReceipt, type DevilDamageReceipt, type RendReceipt,
+} from "./bestiaryDamage";
 
 /** How the raw roll was reduced — surfaced in the Replay so the numbers are legible. */
 export type ReductionBreakdown =
@@ -57,6 +61,9 @@ export type AttackResolution =
   martialDamage?: number;
   martialParry?: number;
   cleaveBonus?: number;
+  rend?: RendReceipt;
+  devilPunishment?: DevilDamageReceipt;
+  antiCleave?: AntiCleaveReceipt;
 };
 
 export type AttackModifiers =
@@ -70,6 +77,9 @@ export type AttackModifiers =
   defenderIncapacitated?: boolean;
   knightWeapon?: WeaponSlot;
   cleave?: boolean;
+  rend?: boolean;
+  devilPunishment?: boolean;
+  antiCleaveId?: string;
   /** Active buff/debuff profiles on the attacker (raise the offense). */
   attackerBuffs?: BuffProfile[];
   /** Active buff/debuff profiles on the defender (raise/lower the defense). */
@@ -137,15 +147,21 @@ export function resolveAttack(
   const martialDamage = unarmedDamageAdjustment(attacker, modifiers.attackerBuffs ?? []);
   const followUpStrikeRank = attacker.attackKind === "melee" ? attacker.followUpStrike : undefined;
   const pending = prepareWarriorMeleeOffense(offense, modifiers.meleeManeuver);
+  const devilDie = modifiers.devilPunishment && attacker.attackKind === "melee"
+    ? selectDevilDamageDie(pending.offense, attacker.devilPool) : undefined;
   const rolled = rollMeleeDamage(
     pending.offense, defense?.immunity ?? 0, random, modifiers.rollMods ?? [], followUpStrikeRank,
     modifiers.warriorDice, modifiers.legacyW16, pending.discardLowestWeapon, modifiers.legacyFollowUpStrike,
+    devilDie,
   );
   const adjustment = (modifiers.damageDelta ?? 0) + martialDamage;
-  const beforeCleave = adjustment || modifiers.cleave ? Math.max(0, rolled.total + adjustment) : rolled.total;
-  const cleaveBonus = modifiers.cleave && attacker.attackKind === "melee" ? Math.floor(beforeCleave / 10) : undefined;
-  const raw = beforeCleave + (cleaveBonus ?? 0);
-  const afterCritical = applyCriticalDamageReduction(raw, rolled.criticalBonus, defender.criticalReduction ?? 0);
+  const beforeBonus = adjustment || modifiers.cleave || modifiers.rend ? Math.max(0, rolled.total + adjustment) : rolled.total;
+  const cleaveBonus = modifiers.cleave && attacker.attackKind === "melee" ? Math.floor(beforeBonus / 10) : undefined;
+  const rend = modifiers.rend && attacker.attackKind === "melee" ? { before: beforeBonus, bonus: rendBonus(beforeBonus) } : undefined;
+  const raw = beforeBonus + (cleaveBonus ?? 0) + (rend?.bonus ?? 0);
+  const antiCleave = resolveAntiCleave(raw, "zwyczajne", modifiers.antiCleaveId);
+  const beforeCritical = raw - (antiCleave?.reduction ?? 0);
+  const afterCritical = applyCriticalDamageReduction(beforeCritical, rolled.criticalBonus, defender.criticalReduction ?? 0);
   const { dealt, resistance, reduction, temporaryReduction } = resolveDamageReduction(
     afterCritical, defense, "zwyczajne", modifiers.defenseSpent, modifiers.temporaryReductionCapacity,
   );
@@ -154,6 +170,12 @@ export function resolveAttack(
     raw,
     reduced: raw - dealt,
     ...(cleaveBonus !== undefined && { cleaveBonus }),
+    ...(rend && { rend }),
+    ...(devilDie && { devilPunishment: {
+      ...devilDie,
+      ...(rolled.devilDamageRoll !== undefined && { roll: rolled.devilDamageRoll }),
+    } }),
+    ...(antiCleave && { antiCleave }),
     ...(proneWeapon && { proneWeapon }),
     ...(advantageDie && { advantageDie }),
     ...(martialParry && { martialParry }),
@@ -169,7 +191,7 @@ export function resolveAttack(
       resistance,
       reduction,
       immunityDice: rolled.removedDice,
-      ...(afterCritical < raw && { criticalReduction: raw - afterCritical }),
+      ...(afterCritical < beforeCritical && { criticalReduction: beforeCritical - afterCritical }),
       ...(temporaryReduction && { temporaryReduction }),
     },
   };

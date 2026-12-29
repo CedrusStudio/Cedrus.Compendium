@@ -5,7 +5,7 @@
  * the `CombatLog`, not this object.
  */
 
-import { createRoundDefense, type RoundDefense } from "./damage";
+import { createRoundDefense, type RoundDefense } from "@/domain/characters/combat/DefenseResolution";
 import type { AttackKind, CombatantSnapshot, SnapshotMode } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { StatusId, DamageTick, RollModifierEffect, MultiplierEffect, ForbiddenActionKind } from "@/domain/combat-lab/effects/Effect";
 import type { EndTurn } from "@/domain/characters/Castable";
@@ -122,6 +122,8 @@ export type CombatantRuntime =
   legacyTargetPenalties?: boolean;
   opponentPerks?: OpponentPerkMemory;
   currentHp: number;
+  /** Temporary maximum HP from Zryw Adrenaliny, fixed at activation. */
+  adrenaline?: { bonus: number; ownTurns: number; maneuverId: string };
   defenseSpent: RoundDefense;
   barrier: number;
   /** Temporary points included in the total barrier. Damage spends them first. */
@@ -222,6 +224,11 @@ export function findRuntime(state: CombatState, id: string): CombatantRuntime | 
 export function livingCombatants(state: CombatState): CombatantRuntime[]
 {
   return state.combatants.filter(c => c.alive);
+}
+
+export function effectiveMaxHp(runtime: CombatantRuntime): number
+{
+  return runtime.snapshot.maxHp + (runtime.adrenaline?.bonus ?? 0);
 }
 
 export function suppressCriticals(runtime: CombatantRuntime): boolean

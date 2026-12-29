@@ -27,12 +27,15 @@ import { applyRestoredReaction, attackDefenseProfiles, expireTemporaryBarrier } 
 import { modeDamageContributions } from "./modeProvenance";
 import { dealDamage, resolveDamageReduction, bypassesBarrier, applyDamageMultipliers } from "@/domain/combat-lab/engine/damage";
 import { applyEffects } from "@/domain/combat-lab/engine/applyEffect";
+import { applyBansheeCry, applyFoulBreath, bestiarySaveDamageType, expectedBestiarySaveDamage } from "./bestiarySaves";
 import type { ManeuverDefinition } from "../effects/ManeuverDefinition";
 import { declareKick, resolveBlowAdditions } from "./warriorBlow";
 import { tickRelentlessBlows } from "./warriorContests";
 import { declareAttributeBlow, type AttributeAddition } from "./attributeBlows";
+import { isBestiaryRule } from "./bestiaryRules";
 import { isProfileRule } from "./profileRules";
 import { advanceElusiveness } from "./elusiveness";
+import { declareAdrenaline, finishAdrenalineTurn, resolveBestiaryAttackBonus } from "./bestiaryTraits";
 import { declareWingSpread } from "./wingSpread";
 import { isWarriorShot } from "./warriorShots";
 import type { ShotManeuver } from "./resolveRangedAttack";
@@ -47,6 +50,7 @@ import { beginOpponentPerkTurn, consumeSteelResistance, endOpponentPerkTurn, rip
 import { availableProactiveManeuvers, availableReactiveManeuvers, reactionDefenseApplies, isReactiveManeuver, availableSpells, isActionForbidden, isTagForbidden, availableAttack, recordAction, endRoundLedger, type Action, type ReactionWindow } from "@/domain/combat-lab/engine/actionEconomy";
 import { basicAttackPolicy, greedyDamagePolicy, type ActionPolicy } from "@/domain/combat-lab/engine/ai/policy";
 import { rollDamageSpec } from "@/domain/combat-lab/engine/rollOffense";
+import { canAntiCleave, dealWeaponHit } from "./bestiaryDamage";
 
 import { declaredThreat, type Declaration } from "./ai/declaredThreat";
 import { explainBlockedReaction, policyForFight, skipUnavailableManeuver } from "./ai/decisionTrace";
@@ -228,7 +232,8 @@ function takeTurn(
   let addition: AttributeAddition | undefined;
   let rollModsBeforeManeuver = actor.rollMods.length;
   let maneuverRollCount = 0;
-  const proactive = availableProactiveManeuvers(actor, opponent);
+  const proactive = availableProactiveManeuvers(actor, opponent)
+    .filter(a => a.kind !== "maneuver" || a.maneuver.warrior !== "bansheeCry");
   const kick = proactive.find(a => a.kind === "maneuver" && a.maneuver.warrior === "trickKick");
   const maneuvers = kick ? proactive.filter(a => a.kind !== "maneuver" || a.maneuver.warrior !== "trickKick") : proactive;
   if (!maneuvers.length && maxActionsPerTurn > 0) skipUnavailableManeuver(actor, opponent, policy, log);
@@ -252,14 +257,16 @@ function takeTurn(
         kind: "maneuver", actorId: actor.snapshot.id, targetId: opponent.snapshot.id,
         maneuverId: maneuver.id, maneuverName: maneuver.name, castTime: maneuver.castTime, cooldown: maneuver.cooldown,
       });
+      declareAdrenaline(actor, maneuver, log);
       applyEffects(maneuver.effects, actor, opponent, {
         random, log, maneuverAttack: true,
         reviewedClawRoll: canApplyClawRoll(maneuver, actor),
         beforeDamage(source, target, category, damage)
         {
           if (!canAct(source) || isStaggered(source)) return false;
-          reactToAttack(target, source, policies, random, log, category, { kind: "maneuver", maneuver, damage }, rules);
-          return canAct(source) && !isStaggered(source) && target.alive && !isActionForbidden(source, "maneuvers");
+          const reaction = reactToAttack(target, source, policies, random, log, category, { kind: "maneuver", maneuver, damage }, rules);
+          if (!canAct(source) || isStaggered(source) || !target.alive || isActionForbidden(source, "maneuvers")) return false;
+          return reaction.antiCleaveId ? { antiCleaveId: reaction.antiCleaveId } : true;
         },
         onDamage: target => checkLethalHealth(target, log),
       });
@@ -267,6 +274,12 @@ function takeTurn(
       checkLethalHealthForBoth(actor, opponent, log);
       if (!canAct(actor) || !opponent.alive) return;
     }
+  }
+
+  if (maxActionsPerTurn > 0 && actor.snapshot.maneuvers.some(m => m.warrior === "bansheeCry"))
+  {
+    tryBansheeCry(actor, opponent, policy, policies, random, log, rules);
+    if (!canAct(actor) || !opponent.alive) return;
   }
 
   // Only damage spells have an attack implementation. Independent instant
@@ -293,7 +306,7 @@ function takeTurn(
     const immediate = kick && chosen.kind === "attack" ? declareKick(actor, opponent, policy, log) : undefined;
     const shot = chosen.kind === "ranged" && (supplement?.warrior === "sureShot" || supplement?.warrior === "steadyShot" || isWarriorShot(supplement?.warrior))
       ? supplement.warrior : undefined;
-    const aegisActive = reactToAttack(opponent, actor, policies, random, log, window,
+    const reaction = reactToAttack(opponent, actor, policies, random, log, window,
       { kind: "attack", action: chosen, supplement, last: i + 1 >= maxActionsPerTurn }, rules,
       chosen.kind === "attack" && isUnarmedAttack(actor.snapshot), shot);
     if (!canAct(actor) || !opponent.alive) return;
@@ -310,11 +323,11 @@ function takeTurn(
       maneuverRollCount = 0;
     }
     if (supplement && (supplement.warrior === "sureBlow" || supplement.warrior === "sureShot" || supplement.warrior === "steadyShot" ||
-      supplement.warrior === "snakeMove" || isProfileRule(supplement.warrior))
+      supplement.warrior === "snakeMove" || isProfileRule(supplement.warrior) || isBestiaryRule(supplement.warrior))
       && (isActionForbidden(actor, "maneuvers") || isTagForbidden(actor, supplement.tags, "maneuvers")))
       supplement = undefined;
     const queuedRolls = actor.rollMods;
-    executeAttack(actor, opponent, chosen, random, log, rules, policy, aegisActive, supplement, immediate, addition);
+    executeAttack(actor, opponent, chosen, random, log, rules, policy, reaction, supplement, immediate, addition);
     if (chosen.kind === "spell" && maneuverRollCount && actor.rollMods.length)
     {
       // Adjust the maneuver's slice after spell-eligible rolls have been spent.
@@ -323,11 +336,41 @@ function takeTurn(
       rollModsBeforeManeuver = rollModifiersAfterSpell(actor, queuedRolls.slice(0, rollModsBeforeManeuver)).length;
     }
     else maneuverRollCount = 0;
-    if (chosen.kind !== "spell" && (supplement?.warrior === "snakeMove" || isProfileRule(supplement?.warrior))) supplement = undefined;
+    if (chosen.kind !== "spell" && (supplement?.warrior === "snakeMove" || isProfileRule(supplement?.warrior) || isBestiaryRule(supplement?.warrior))) supplement = undefined;
     recordAction(actor, chosen);
     checkLethalHealthForBoth(actor, opponent, log);
     if (!canAct(actor) || !opponent.alive) return;
   }
+}
+
+function tryBansheeCry(
+  actor: CombatantRuntime, opponent: CombatantRuntime, policy: ActionPolicy, policies: Map<string, ActionPolicy>,
+  random: () => number, log: CombatLogBuilder, rules: TurnRules,
+): void
+{
+  const choices = availableProactiveManeuvers(actor, opponent)
+    .filter(a => a.kind === "maneuver" && a.maneuver.warrior === "bansheeCry");
+  if (!choices.length)
+  {
+    skipUnavailableManeuver(actor, opponent, policy, log, "beforeAttack");
+    return;
+  }
+  const choice = policy.chooseAction(actor, opponent, [{ kind: "pass" }, ...choices], { kind: "beforeAttack" });
+  if (choice.kind !== "maneuver" || !choices.some(a => a.kind === "maneuver" && a.maneuver === choice.maneuver)) return;
+  const { maneuver } = choice;
+  recordAction(actor, choice);
+  log.push({
+    kind: "maneuver", actorId: actor.snapshot.id, targetId: opponent.snapshot.id,
+    maneuverId: maneuver.id, maneuverName: maneuver.name, castTime: maneuver.castTime, cooldown: maneuver.cooldown,
+  });
+  reactToAttack(opponent, actor, policies, random, log, bestiarySaveDamageType("bansheeCry"), {
+    kind: "maneuver", maneuver,
+    damage: { amount: 0, grade: 0, bonus: expectedBestiarySaveDamage(opponent, "bansheeCry", maneuver.grade) },
+  }, rules);
+  if (!canAct(actor) || isStaggered(actor) || !opponent.alive || isActionForbidden(actor, "maneuvers") ||
+    isActionForbidden(actor, "attack") || isTagForbidden(actor, maneuver.tags, "maneuvers")) return;
+  applyBansheeCry(actor, opponent, maneuver, random, log);
+  checkLethalHealth(opponent, log);
 }
 
 type AttackAction = Extract<Action, { kind: "attack" | "ranged" | "spell" }>;
@@ -340,7 +383,7 @@ function executeAttack(
   log: CombatLogBuilder,
   rules: TurnRules,
   policy: ActionPolicy,
-  aegisActive: boolean,
+  { aegisActive, antiCleaveId }: AttackReaction,
   supplement?: ManeuverDefinition,
   kick?: ManeuverDefinition,
   addition?: AttributeAddition,
@@ -358,12 +401,13 @@ function executeAttack(
   const incomingUnarmed = melee && isUnarmedAttack(actor.snapshot);
   const modeDefense = modeDefenseTrace(opponent, { melee, incomingUnarmed });
   const physical = melee || (action.kind === "ranged" && actor.snapshot.attackKind === "rangedPhysical");
+  const traitBonus = physical ? resolveBestiaryAttackBonus(actor, opponent, supplement, random, log) : undefined;
   const perkApplies = (opponent.opponentPerks?.steelResistance || actor.opponentPerks?.activeRiposte)
     && (action.kind === "spell" || selectDefaultOffense(actor.snapshot));
   const steelResistance = perkApplies ? consumeSteelResistance(opponent, actor) : undefined;
   const riposte = perkApplies && physical ? riposteAgainst(actor, opponent) : undefined;
   const strike = physical
-    ? prepareStrike(actor, opponent, policy, supplement, (additions?.damage ?? 0) + (attributeHit?.damage ?? 0) + (riposte?.amount ?? 0)) : undefined;
+    ? prepareStrike(actor, opponent, policy, supplement, (additions?.damage ?? 0) + (attributeHit?.damage ?? 0) + (traitBonus ?? 0) + (riposte?.amount ?? 0)) : undefined;
   if (action.kind === "attack" && additions)
   {
     const { marker, piercingBonus, shield, relentlessBonus } = additions;
@@ -377,6 +421,9 @@ function executeAttack(
       meleeManeuver: additions.meleeManeuver,
       snakeMove: marker === "snakeMove",
       cleave: marker === "cleave",
+      rend: marker === "rend",
+      devilPunishment: marker === "devilPunishment",
+      antiCleaveId,
       defenderProne: opponent.prone,
       defenderIncapacitated: !rules.legacyDuel && !canAct(opponent),
       attackerStaggered: staggered,
@@ -397,7 +444,7 @@ function executeAttack(
     const attackModifiers = modeDamageContributions(actor, "melee");
     actor.lastAttack = { critical: result.critical, dealt };
     const effects = finishStrike(strike, actor, opponent, result.warriorDice, true, log);
-    const remainingHp = dealDamage(opponent, dealt, false, actor.snapshot.id);
+    const impact = dealWeaponHit(opponent, dealt, actor.snapshot.id, marker === "impale");
     log.push({
       kind: "attack", castTime: "Standardowa",
       ...(result.snakeMove && { snakeMove: result.snakeMove }),
@@ -409,6 +456,9 @@ function executeAttack(
       ...(additions.meleeManeuver && { meleeManeuver: additions.meleeManeuver }),
       ...(relentlessBonus && { relentlessBonus }),
       ...(result.cleaveBonus !== undefined && { cleaveBonus: result.cleaveBonus }),
+      ...(result.rend && { rend: result.rend }),
+      ...(result.devilPunishment && { devilPunishment: result.devilPunishment }),
+      ...(result.antiCleave && { antiCleave: result.antiCleave }),
       ...(shield && { shieldBonus: shield.damage }),
       ...(weapon && { knightWeapon: weapon }),
       ...(result.proneWeapon && { proneWeapon: result.proneWeapon }),
@@ -428,11 +478,12 @@ function executeAttack(
       reduced: result.raw - dealt,
       dealt,
       critical: result.critical,
-      remainingHp,
+      ...impact,
       resistance: result.breakdown.resistance,
       reduction: result.breakdown.reduction,
       immunityDice: result.breakdown.immunityDice,
     });
+    applyFoulBreath(actor, opponent, supplement, random, log);
     if (shield?.knockdownSt !== undefined)
     {
       checkLethalHealth(opponent, log);
@@ -449,6 +500,8 @@ function executeAttack(
       shotManeuver: supplement?.warrior === "sureShot" || supplement?.warrior === "steadyShot" || isWarriorShot(supplement?.warrior) ? supplement?.warrior : undefined,
       shotGrade: supplement?.grade,
       snakeMove: supplement?.warrior === "snakeMove",
+      devilPunishment: supplement?.warrior === "devilPunishment",
+      antiCleaveId,
       shotReflex: activeShotReflex(opponent),
       disabledGuards: !canAct(opponent),
       defenderStaggered: isStaggered(opponent),
@@ -467,13 +520,17 @@ function executeAttack(
     const attackModifiers = result.hit ? modeDamageContributions(actor, kind) : undefined;
     actor.lastAttack = { critical: result.critical, dealt };
     const effects = finishStrike(strike, actor, opponent, result.warriorDice, result.hit, log);
-    const remainingHp = result.hit ? dealDamage(opponent, dealt, false, actor.snapshot.id) : opponent.currentHp;
+    const impact = result.hit
+      ? dealWeaponHit(opponent, dealt, actor.snapshot.id, physical && supplement?.warrior === "impale")
+      : { remainingHp: opponent.currentHp };
     log.push({
       kind: "rangedAttack", castTime: "Standardowa",
       ...(result.snakeMove && { snakeMove: result.snakeMove }),
       ...(result.stWithoutCover !== undefined && { stWithoutCover: result.stWithoutCover }),
       ...(result.shotTest && { shotTest: result.shotTest }),
       ...(result.warriorShot && { warriorShot: result.warriorShot }),
+      ...(result.devilPunishment && { devilPunishment: result.devilPunishment }),
+      ...(result.antiCleave && { antiCleave: result.antiCleave }),
       ...effects,
       ...(result.hit && riposte && { riposte }),
       ...(steelResistance && { steelResistance: { ...steelResistance, amount: result.breakdown?.temporaryReduction ?? 0 } }),
@@ -493,14 +550,16 @@ function executeAttack(
       reduced: result.hit ? result.raw - dealt : result.reduced,
       dealt,
       critical: result.critical,
-      remainingHp,
+      ...impact,
     });
+    if (result.hit && kind === "rangedPhysical") applyFoulBreath(actor, opponent, supplement, random, log);
   }
   else if (action.kind === "spell")
   {
     const result = resolveRangedAttack(actor.snapshot, opponent.snapshot, random, {
       distanceST,
       category: rangedCategory("rangedMagic"),
+      antiCleaveId,
       disabledGuards: !canAct(opponent),
       defenderStaggered: isStaggered(opponent),
       attackerStaggered: isStaggered(actor),
@@ -522,6 +581,7 @@ function executeAttack(
     const remainingEssence = actor.resources.essence - action.spell.costEssence;
     log.push({
       kind: "spellCast", castTime: action.spell.castTime, cooldown: action.spell.cooldown,
+      ...(result.antiCleave && { antiCleave: result.antiCleave }),
       ...(actor.rollMods.length > 0 && { retainedMeleeRolls: actor.rollMods.length }),
       ...(steelResistance && { steelResistance: { ...steelResistance, amount: result.breakdown?.temporaryReduction ?? 0 } }),
       ...(result.breakdown && {
@@ -547,6 +607,8 @@ function executeAttack(
   }
 }
 
+type AttackReaction = { aegisActive: boolean; antiCleaveId?: string };
+
 /** Reactions resolve before rolling an independent damaging action. */
 function reactToAttack(
   defender: CombatantRuntime,
@@ -559,12 +621,13 @@ function reactToAttack(
   { distanceST, legacyReactionWindows, legacySpellEstimate }: TurnRules,
   unarmed = false,
   shotManeuver?: ShotManeuver,
-): boolean
+): AttackReaction
 {
   // A reaction never opens another reaction window. One immediate and
   // one over-immediate maneuver may share a window if both remain legal.
   const policy = policies.get(defender.snapshot.id)!;
   let aegisActive = false;
+  let antiCleaveId: string | undefined;
   for (let i = 0; i < 2; i++)
   {
     const reactive = availableReactiveManeuvers(defender, window, unarmed, declaration.kind === "attack", legacyReactionWindows);
@@ -578,13 +641,14 @@ function reactToAttack(
     const spell = declaration.kind === "attack" && declaration.action.kind === "spell" ? declaration.action.spell : undefined;
     const aegisAvailable = reactive.some(action => action.kind === "maneuver" && action.maneuver.warrior === "devilAegis");
     const scoreDeclaredSpell = !legacySpellEstimate && !!spell && aegisAvailable;
-    const threat = policy.decide || bypassesReaction || scoreDeclaredSpell
+    const antiCleaveAvailable = reactive.some(action => action.kind === "maneuver" && action.maneuver.warrior === "antiCleave");
+    const threat = policy.decide || bypassesReaction || scoreDeclaredSpell || antiCleaveAvailable
       ? declaredThreat(attacker, defender, window, declaration, distanceST) : undefined;
     const shotGrade = shotManeuver && declaration.kind === "attack" ? declaration.supplement?.grade : undefined;
-    const magicAttack = threat && window === "blokowane" && declaration.kind === "attack" && (aegisActive || aegisAvailable ||
+    const magicAttack = threat && window === "blokowane" && declaration.kind === "attack" && (aegisActive || aegisAvailable || antiCleaveAvailable || antiCleaveId ||
       reactive.some(action => action.kind === "maneuver" && action.maneuver.warrior === "vampireBarrier"))
       ? { distanceST, ...(spell && { spell }), ...(scoreDeclaredSpell && { scoreDeclaredSpell }) } : undefined;
-    const pendingDefense = aegisActive ? { aegisActive } : {};
+    const pendingDefense = { ...(aegisActive && { aegisActive }), ...(antiCleaveId && { antiCleaveActive: true }) };
     const choice = policy.chooseAction(defender, attacker, [{ kind: "pass" }, ...reactive],
       window === "shot" ? { kind: "shotReaction", distanceST, shotManeuver, ...(shotGrade && { shotGrade }), ...(threat && { threat }), ...pendingDefense }
         : threat ? { kind: "reaction", threat, ...(magicAttack && { magicAttack }), ...pendingDefense } : undefined);
@@ -593,6 +657,7 @@ function reactToAttack(
     recordAction(defender, choice);
     const restored = applyRestoredReaction(defender, maneuver.warrior);
     if (restored.devilAegis) aegisActive = true;
+    if (maneuver.warrior === "antiCleave" && canAntiCleave(window)) antiCleaveId = maneuver.id;
     log.push({
       ...declareDefense(defender, maneuver, unarmed),
       ...restored,
@@ -602,10 +667,11 @@ function reactToAttack(
     applyEffects(maneuver.effects, defender, attacker, {
       random, log, maneuverAttack: true, onDamage: target => checkLethalHealth(target, log),
     });
+    if (maneuver.warrior === "bansheeCry") applyBansheeCry(defender, attacker, maneuver, random, log);
     checkLethalHealthForBoth(attacker, defender, log);
     if (!canAct(attacker) || !canAct(defender)) break;
   }
-  return aegisActive;
+  return { aegisActive, antiCleaveId };
 }
 
 function tickStatuses(
@@ -716,6 +782,7 @@ function finishTurn(actor: CombatantRuntime, round: number, log: CombatLogBuilde
     log.push({ kind: "statusExpired", targetId: actor.snapshot.id, status: status.status });
     return false;
   });
+  finishAdrenalineTurn(actor, log);
   const usingReserve = actor.alive && actor.currentHp <= 0;
   if (usingReserve) actor.roundsDowned++;
   const determinationLeft = actor.snapshot.lethalRounds - actor.roundsDowned;

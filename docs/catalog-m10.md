@@ -1,4 +1,11 @@
-# M10 local catalog review
+# M10 catalog review and closure
+
+The owner closed M10 on December 29, 2026. Two production transactions
+retired 40 missing references on 24 cards and changed 19 descriptions.
+The postflight compared 2,950 documents across 22 collections and 39
+indexes. No other changes were detected. The procedure below records the
+original offline proposal. It grants no further write authority.
+[Combat Lab after M10](combat-lab-bestiary.md) describes the separate engine work.
 
 M9 closed on December 28, 2026 after the owner accepted the migration.
 Its final application export and separate native backup remain sealed.
@@ -60,9 +67,9 @@ against the accepted local copy. Keep test decisions confined to rehearsal.
 
 ## Manual maneuver rulings
 
-The [wording](../scripts/catalog-review/m10Wording.ts) covers the 19 ranks
-held since M7. Only the description may change. The 30 assignments on 29
-cards still require manual adjudication. No warrior in the cohort uses
+The [wording](../src/domain/combat-lab/effects/m10Description.ts) covers the 19 ranks
+held since M7. Only the description may change. At M10 closure the 30 assignments on 29
+cards still required manual adjudication. No warrior in the cohort uses
 these maneuvers. Preserve action, cooldown and all three simulation fields.
 
 | Maneuver | Application and boundary example |

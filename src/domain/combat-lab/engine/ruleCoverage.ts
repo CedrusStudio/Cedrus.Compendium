@@ -1,4 +1,6 @@
 import { prepareStanceAccumulation } from "../effects/warriorModes";
+import { prepareBestiaryManeuver } from "./bestiaryRules";
+import { selectDevilDamageDie } from "./bestiaryDamage";
 import { prepareRestoredManeuver } from "./restoredManeuvers";
 import { DEVIL_AEGIS_COST } from "./restoredRules";
 import { createRuntime } from "./CombatState";
@@ -24,6 +26,8 @@ export function duelManeuver(maneuver: ManeuverDefinition, claws = false, catalo
   const review = reviewComplexRule("Maneuver", maneuver);
   if (review?.support !== "manual")
   {
+    const bestiary = !catalogOnly && prepareBestiaryManeuver(maneuver);
+    if (bestiary) return bestiary;
     const restored = !catalogOnly && prepareRestoredManeuver(maneuver);
     if (restored) return restored;
     const prepared = prepareClaws(reviewLegacyDamage(maneuver), claws);
@@ -38,6 +42,15 @@ export function maneuverOmission(maneuver: ManeuverDefinition, snapshot?: Combat
 {
   if (maneuver.simulatable === false)
     return maneuver.unsupportedReason || "Manewr oznaczony jako nieobsługiwany.";
+  if (maneuver.warrior === "adrenaline" || maneuver.warrior === "antiCleave" || maneuver.warrior === "bansheeCry") return;
+  if (snapshot && maneuver.warrior === "devilPunishment")
+  {
+    const offense = selectDefaultOffense(snapshot);
+    if (!offense || !selectDevilDamageDie(offense, snapshot.devilPool))
+      return "Diabelska Kaźń wymaga kości obrażeń w wybranej puli profilu.";
+  }
+  if (snapshot && maneuver.warrior === "rend" && snapshot.attackKind !== "melee")
+    return "Roztarcie wymaga ciosu wręcz.";
   if (maneuver.warrior === "suddenCover")
   {
     if (snapshot && snapshot.usesShield !== true)

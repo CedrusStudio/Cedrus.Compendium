@@ -1,6 +1,6 @@
 import { flattenEffects, type Effect } from "../../effects/Effect";
 import { availableAttack, type Action } from "../actionEconomy";
-import type { CombatantRuntime } from "../CombatState";
+import { effectiveMaxHp, type CombatantRuntime } from "../CombatState";
 import { damageScore, stanceChangeScore, valueScore, type ActionContext, type ActionPolicy, type PolicyDecision } from "./policy";
 import type { TacticalPolicyName } from "./policyNames";
 import { actionLabel } from "./actionLabel";
@@ -38,7 +38,7 @@ export function tacticalPolicy(name: TacticalPolicyName): ActionPolicy
     const reaction = context?.kind === "shotReaction" || context?.kind === "reaction"
       ? reactionEvaluation(self, opponent, context, available) : undefined;
     const distance = context?.kind === "maneuverChoice" ? context.distanceST : undefined;
-    const healthWeight = 1 + Math.max(0, 1 - self.currentHp / Math.max(1, self.snapshot.maxHp));
+    const healthWeight = 1 + Math.max(0, 1 - self.currentHp / Math.max(1, effectiveMaxHp(self)));
     const attack = availableAttack(self);
 
     function score(action: Action): { value: number; reason: string }

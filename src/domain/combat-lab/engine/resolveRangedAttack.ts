@@ -27,6 +27,9 @@ import { applyCriticalDamageReduction } from "@/domain/characters/combat/Defense
 import type { ReductionBreakdown } from "./resolveAttack";
 import type { RandomSource } from "@/domain/combat-lab/rng/Rng";
 import { SNAKE_MOVE_CRITICAL, withSnakeMove } from "./snakeMove";
+import {
+  resolveAntiCleave, selectDevilDamageDie, type AntiCleaveReceipt, type DevilDamageReceipt,
+} from "./bestiaryDamage";
 
 import {
   averageShotTests, modifyShotWeapons, prepareRangedHitTest, shotDamageBonus,
@@ -59,6 +62,8 @@ export type RangedAttackResolution =
   weaponFocus?: FocusContribution;
   warriorDice?: WarriorDiceDetails;
   snakeMove?: typeof SNAKE_MOVE_CRITICAL;
+  devilPunishment?: DevilDamageReceipt;
+  antiCleave?: AntiCleaveReceipt;
   breakdown?: ReductionBreakdown;
 };
 
@@ -77,6 +82,8 @@ export type RangedAttackOptions = RangedHitTestOptions &
   legacyW16?: boolean;
   warriorDice?: WarriorDiceModifiers;
   snakeMove?: boolean;
+  devilPunishment?: boolean;
+  antiCleaveId?: string;
   /** A flat modifier on this physical hit, applied once before defense. */
   damageDelta?: number;
   temporaryReductionCapacity?: number;
@@ -120,11 +127,14 @@ export function resolveRangedAttack(
   const offense = physical && options.attackerStaggered ? applyStaggerToOffense(buffedOffense)
     : options.suppressCrit ? stripCritical(buffedOffense) : buffedOffense;
   const defense = defenseForHit(defender, options.defenderBuffs ?? [], !!options.defenderStaggered, options.disabledGuards);
-  const { offense: rolledOffense, removedDice, survivors } = prepareDamageDice(
-    offense, defense?.immunity ?? 0, options.rollMods ?? [], false, options.legacyW16,
+  const devilDie = physical && options.devilPunishment ? selectDevilDamageDie(offense, attacker.devilPool) : undefined;
+  const { offense: rolledOffense, removedDice, survivors, grantedDie } = prepareDamageDice(
+    offense, defense?.immunity ?? 0, options.rollMods ?? [], false, options.legacyW16, devilDie,
   );
   const warriorDice = options.warriorDice?.sureBlow ? { ...options.warriorDice, sureBlow: undefined } : options.warriorDice;
-  const rolled = rollOffenseWithModifiers(rolledOffense, random, survivors, [], undefined, physical ? warriorDice : undefined);
+  const rolled = rollOffenseWithModifiers(
+    rolledOffense, random, survivors, [], undefined, physical ? warriorDice : undefined, undefined, false, grantedDie,
+  );
   const damageBonus = shotDamageBonus(modifiers, attackRoll - st, attacker, attackerBuffs);
   const damageDelta = (options.damageDelta ?? 0) + damageBonus;
   const raw = physical && damageDelta ? Math.max(0, rolled.total + damageDelta) : rolled.total;
@@ -137,7 +147,9 @@ export function resolveRangedAttack(
     ...(criticalAdjustments && modifiers?.criticalPowerBonus && { criticalPowerBonus: modifiers.criticalPowerBonus }),
     ...(criticalAdjustments && modifiers?.criticalRangeBonus && { criticalRangeBonus: modifiers.criticalRangeBonus }),
   };
-  const afterCritical = applyCriticalDamageReduction(raw, rolled.criticalBonus, defender.criticalReduction ?? 0);
+  const antiCleave = resolveAntiCleave(raw, options.category, options.antiCleaveId);
+  const beforeCritical = raw - (antiCleave?.reduction ?? 0);
+  const afterCritical = applyCriticalDamageReduction(beforeCritical, rolled.criticalBonus, defender.criticalReduction ?? 0);
   const { dealt, resistance, reduction, temporaryReduction } = resolveDamageReduction(
     afterCritical, defense, options.category, options.defenseSpent, options.temporaryReductionCapacity,
   );
@@ -147,13 +159,18 @@ export function resolveRangedAttack(
     ...test,
     raw,
     reduced: raw - dealt,
+    ...(devilDie && { devilPunishment: {
+      ...devilDie,
+      ...(rolled.devilDamageRoll !== undefined && { roll: rolled.devilDamageRoll }),
+    } }),
+    ...(antiCleave && { antiCleave }),
     ...(rolled.warriorDice && { warriorDice: rolled.warriorDice }),
     ...(snakeMove && weaponAdjustments && { snakeMove: SNAKE_MOVE_CRITICAL }),
     ...(shotDetails && { warriorShot: shotDetails }),
     dealt,
     critical: rolled.critical,
     breakdown: { resistance, reduction, immunityDice: removedDice,
-      ...(afterCritical < raw && { criticalReduction: raw - afterCritical }),
+      ...(afterCritical < beforeCritical && { criticalReduction: beforeCritical - afterCritical }),
       ...(temporaryReduction && { temporaryReduction }) },
     weaponFocus: options.offenseOverride ? undefined : focusContribution(attacker, baseOffense.id, rolled.weaponDice),
   };

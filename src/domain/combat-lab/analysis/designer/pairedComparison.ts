@@ -117,7 +117,8 @@ export function summarizeFight(log: CombatLog, a: CombatantSnapshot, b: Combatan
       const side = sides.get(event.targetId);
       if (side)
       {
-        hpLost[side] += Math.max(0, currentHp[side] - event.remainingHp);
+        if (event.kind !== "adrenaline")
+          hpLost[side] += Math.max(0, currentHp[side] - event.remainingHp);
         currentHp[side] = event.remainingHp;
       }
     }

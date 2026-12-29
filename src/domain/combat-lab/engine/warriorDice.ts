@@ -320,6 +320,7 @@ export function rollWarriorAttack(
   offense: Offense, random: RandomSource, mods: RollModifierEffect[], additions: readonly DamageSpec[],
   followUpRank: number | undefined, rules: WarriorDiceModifiers, discardLowestWeapon?: WeaponSlot,
   legacyFollowUpStrike = false,
+  grantedDie?: Pick<DieLocation, "pool" | "index">,
 )
 {
   const { dice, flatBonus } = offenseDice(offense, additions);
@@ -376,11 +377,13 @@ export function rollWarriorAttack(
     ...(zeal && { zeal }),
     ...(blow.discardedWeapon && { discardedWeapon: blow.discardedWeapon }),
   };
+  const granted = grantedDie && retained.find(die => die.pool === grantedDie.pool && die.index === grantedDie.index);
   return {
     total: result.total + (followUpStrike?.roll ?? 0) + (zeal?.bonus ?? 0),
     critical: result.criticalBonus > 0,
     criticalBonus: result.criticalBonus,
     weaponDice: result.weaponDice,
+    ...(granted && { devilDamageRoll: damageFace(granted, granted.face) }),
     ...(followUpStrike && { followUpStrike }),
     ...(trigger === "manual" && { followUpStrikePending: true as const }),
     ...((echo || reroll || zeal || sureBlow || blow.discardedWeapon || instinctiveAttack) && { warriorDice: details }),

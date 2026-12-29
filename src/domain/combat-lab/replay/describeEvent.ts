@@ -6,6 +6,7 @@
 
 import { roundWindowLabel } from "../effects/roundWindow";
 import { warriorDetails } from "./warriorDetails";
+import { adrenalineLabel, bestiaryContestLabel } from "./bestiaryDetails";
 import { actionCostLabel } from "@/domain/characters/combat/CombatActions";
 import { describeDefense } from "@/domain/combat-lab/engine/defenseTrace";
 import { describeModeContributions, modeSourceLabel } from "@/domain/combat-lab/engine/modeProvenance";
@@ -77,7 +78,22 @@ export function describeEvent(event: CombatEvent, nameOf: NameLookup): string
     const used = "hit" in event && !event.hit ? "zużyta przy chybieniu" : `wykorzystana redukcja ${amount}`;
     description += ` · Stalowy Opór (ranga ${rank}) wobec ${nameOf(initiatorId)} · ${used}`;
   }
+  if (event.kind === "contestedTest" && event.bestiaryContest)
+    description += bestiaryContestLabel(event.bestiaryContest);
   description += warriorDetails(event);
+  if ("devilPunishment" in event && event.devilPunishment)
+  {
+    const { pool, grade, isPhantom, roll } = event.devilPunishment;
+    const poolName = pool === "damageBonus" ? "kości obrażeń" : "dodatkowe kości obrażeń";
+    description += ` · Diabelska Kaźń · ${poolName} · k${grade * 2}${isPhantom ? "w" : ""}`
+      + (roll === undefined ? " · kość usunięta przez Niewrażliwość" : ` → +${roll} obr.`);
+  }
+  if ("rend" in event && event.rend)
+    description += ` · Roztarcie · 20% z ${event.rend.before} → +${event.rend.bonus} obr.`;
+  if ("antiCleave" in event && event.antiCleave)
+    description += ` · Antyrozpłatanie · 10% z ${event.antiCleave.before} → −${event.antiCleave.reduction} obr.`;
+  if ("impale" in event && event.impale)
+    description += ` · Przeszycie · utracone PŻ ${event.impale.originalHpLoss} → dodatkowe −${event.impale.extraHpLoss} PŻ`;
   if (event.modeSource && event.kind !== "modeLifecycle") description += ` · źródło: ${modeSourceLabel(event.modeSource)}`;
   if ("attackModifiers" in event) description += describeModeContributions(event.attackModifiers);
   if ("defense" in event) description += describeDefense(event.defense);
@@ -95,7 +111,7 @@ function describeBaseEvent(event: CombatEvent, nameOf: NameLookup): string
     case "decision":
     {
       const phases = { stance: "postawa", maneuver: "manewr", reaction: "reakcja", attack: "atak",
-        beforeMelee: "przed ciosem", reroll: "przerzut" };
+        beforeAttack: "przed atakiem", beforeMelee: "przed ciosem", reroll: "przerzut" };
       const parts = ["Decyzja", nameOf(event.actorId), phases[event.phase], event.choice, event.reason];
       if (event.alternative) parts.push(`Alternatywa: ${event.alternative}`);
       if (event.threat)
@@ -103,6 +119,9 @@ function describeBaseEvent(event: CombatEvent, nameOf: NameLookup): string
         const { expectedDamage, possibleFollowUp, controlRisk } = event.threat;
         const estimate = (n: number) => String(Math.round(10 * n) / 10).replace(".", ",");
         parts.push(`Szacunek przed obroną: ${estimate(expectedDamage)} obr.`);
+        if (event.threat.expectedBreath !== undefined)
+          parts.push("Plugawy Oddech po trafieniu · średnio " + estimate(event.threat.expectedBreath) + " obr. nieuchronnych");
+        if (event.threat.impale) parts.push("Przeszycie · dodatkowa utrata PŻ po obronie");
         if (possibleFollowUp > 0) parts.push(`Możliwy kolejny atak: ${estimate(possibleFollowUp)} obr.`);
         if (controlRisk) parts.push("Ryzyko utraty możliwości działania");
       }
@@ -170,9 +189,17 @@ function describeBaseEvent(event: CombatEvent, nameOf: NameLookup): string
     case "reaction":
       return `${nameOf(event.actorId)} reaguje manewrem: ${event.maneuverName}`;
     case "damage":
+      if (event.bestiarySave)
+      {
+        const { maneuverName, damageRolls } = event.bestiarySave;
+        const dice = damageRolls ? ` · ${damageRolls.faces.length}k${damageRolls.grade * 2}: ${damageRolls.faces.join(" + ")}` : "";
+        return `${maneuverName} · ${nameOf(event.targetId)} otrzymuje ${event.amount} obr. ${damageTypeLabelsPl[event.damageType]}${dice} → ${event.remainingHp} HP`;
+      }
       return `${nameOf(event.targetId)} otrzymuje ${event.amount} obr. ${damageTypeLabelsPl[event.damageType]} → ${event.remainingHp} HP`;
     case "heal":
       return `${nameOf(event.targetId)} leczy ${event.amount} → ${event.remainingHp} HP`;
+    case "adrenaline":
+      return adrenalineLabel(event, nameOf(event.targetId));
     case "statusApplied":
       if (event.status === "stun" || event.status === "stagger")
         return `${nameOf(event.targetId)}: ${statusLabelsPl[event.status]} (do końca własnej tury, liczba tur ${event.duration})`;
@@ -205,6 +232,14 @@ function describeBaseEvent(event: CombatEvent, nameOf: NameLookup): string
     case "contestedTest":
       return `Test sporny ${nameOf(event.sourceId)} vs ${nameOf(event.targetId)}: ${event.attackerResult} vs ${event.defenderResult} (margines ${event.margin >= 0 ? "+" : ""}${event.margin}) → ${event.win ? "wygrana" : "przegrana"}`;
     case "saveTest":
+      if (event.bestiarySave)
+      {
+        const { grade, value, skill, maneuverName } = event.bestiarySave;
+        const stat = skill === "willpower" ? "Wola" : "Wytrwałość";
+        const modifier = value < 0 ? ` − ${-value}` : ` + ${value}`;
+        const outcome = event.failed ? `porażka (brakuje ${event.failMargin})` : "sukces";
+        return `${maneuverName} · ${stat} · ${nameOf(event.targetId)} · k${grade * 2} (${event.roll - value}${modifier} = ${event.roll}) wobec ST ${event.st} · ${outcome}`;
+      }
       if (event.shieldAttack)
       {
         const die = event.balanceVariantBonus !== undefined ? `wariant k6 + ${event.balanceVariantBonus}`

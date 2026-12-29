@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { bestiaryRules } from "../../engine/bestiaryRules";
 import { restoredRules } from "../../engine/restoredRules";
 import { profileRuleKeys } from "../../engine/profileRules";
 import { allowedCastTimes } from "@/domain/characters/Castable";
@@ -58,7 +59,7 @@ const maneuver = maneuverDefinitionExtrasSchema.extend({
   warrior: z.enum([
     "revenge", "guard", "zeal", "echo", "preciseStrike", "suddenCover", "piercingStrike", "secretGuard",
     "sweepingStrike", "knightlyMove", "steelClad", "shieldAttack", "tailTuck", "boxerGuard", "sureBlow",
-    "sureShot", "steadyShot", "relentlessBlows", "feint", "trickKick", "cleave", "cunningMove", ...profileRuleKeys, ...restoredRules,
+    "sureShot", "steadyShot", "relentlessBlows", "feint", "trickKick", "cleave", "cunningMove", ...profileRuleKeys, ...restoredRules, ...bestiaryRules,
   ] satisfies ManeuverDefinition["warrior"][]).optional(),
 }) satisfies z.ZodType<ManeuverDefinition>;
 
@@ -79,6 +80,7 @@ export const studySnapshotSchema = z.object({
   initiative: statistic, precision: statistic, reflex: statistic, skills: z.object({ attributes, characteristics }),
   usesShield: flag, usesHeavyArmor: flag, addMartialParry: flag, addMartialDamage: flag, defensiveMartialMissing: flag,
   unarmedOffenseId: text.optional(), unarmedAdvantage: z.enum(["weapon", "damage"]).optional(),
+  devilPool: z.enum(["damageBonus", "additionalDamageBonus"]).optional(),
   knightWeapon: z.enum(["leadingWeapon", "secondaryWeapon"]).optional(),
   defensiveMartialRank: z.int().optional(), unarmedDamageDiceOmitted: z.int().optional(),
   balance: z.object({ grade: z.int().min(1), bonus: number }).optional(),

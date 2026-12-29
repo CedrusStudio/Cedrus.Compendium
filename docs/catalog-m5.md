@@ -33,7 +33,7 @@ zero recognized conflicts, repeats or copied headers in 2,213 descriptions.
 There are 35 broader references. A reference can describe another ability.
 The detector cannot establish that all descriptions are semantically correct.
 
-New fights use `duel-22`. The value policy estimates Diabelska Egida
+M5 introduced `duel-22`. The value policy estimates Diabelska Egida
 against the declared spell. [Designer](warrior-designer.md) excludes pairs
 that remove its only source of essence. Archived fights and comparisons
 retain the previous behavior for their recorded version.

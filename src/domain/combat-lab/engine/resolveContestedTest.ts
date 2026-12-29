@@ -126,6 +126,15 @@ export function resolveContestedTest(
   // Both participants choose their skills before either sees a die.
   const attack = prepareTestRoll(attackerSkills, effect.attacker);
   const defense = prepareTestRoll(defenderSkills, effect.defender, selectedDefenderSkills);
+  return resolvePreparedContest(attack, defense, random);
+}
+
+export function resolvePreparedContest(
+  attack: ReturnType<typeof prepareTestRoll>,
+  defense: ReturnType<typeof prepareTestRoll>,
+  random: RandomSource,
+): ContestedResolution
+{
   const attackerResult = rollSide(attack, random);
   const defenderResult = rollSide(defense, random);
   const margin = attackerResult - defenderResult;

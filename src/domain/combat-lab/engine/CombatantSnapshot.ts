@@ -87,6 +87,7 @@ type WarriorEquipment = {
   defensiveMartialMissing?: boolean;
   unarmedAdvantage?: "weapon" | "damage";
   knightWeapon?: WeaponSlot;
+  devilPool?: import("./bestiaryDamage").DevilDamagePool;
 };
 
 export type CombatantSnapshot = WarriorEquipment & EventPerks &
@@ -356,6 +357,9 @@ export function toCombatantSnapshot(character: Character, options: SnapshotOptio
     }),
     ...(meleeProfile && options.unarmedOffenseId !== meleeProfile.id && options.unarmedAdvantage &&
       { unarmedAdvantage: options.unarmedAdvantage }),
+    ...(selected && options.devilPool && options.attackKind !== "rangedMagic" &&
+      (!options.offenseId || options.offenseId === selected.id) && maneuvers.some(m => m.warrior === "devilPunishment") &&
+      { devilPool: options.devilPool }),
     ...(meleeProfile && !unarmed && options.knightWeapon && selected?.[options.knightWeapon]?.amount && { knightWeapon: options.knightWeapon }),
     ...(omitted > 0 && { unarmedDamageDiceOmitted: omitted }),
     ...balanceForDuel(buffed.talents, options.balanceBonusOverride),

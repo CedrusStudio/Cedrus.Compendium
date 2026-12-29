@@ -5,6 +5,7 @@
  * choice affects balance (v1.0, "dominujące strategie").
  */
 
+import { expectedAntiCleaveGain } from "./reactionProjection";
 import { warriorScore } from "../warriorRuntime";
 import { estimatedEffects } from "../graspingClaws";
 import { activeBuffProfiles, isStaggered, modeApplies, suppressCriticals, toActiveMode, type CombatantRuntime } from "@/domain/combat-lab/engine/CombatState";
@@ -29,6 +30,9 @@ export type AttackThreat = Readonly<{
   window: ReactionWindow;
   source: "maneuver" | "attack" | "spell";
   expectedDamage: number;
+  expectedBreath?: number;
+  impale?: true;
+  devilPunishment?: true;
   possibleFollowUp: number;
   controlRisk: boolean;
 }>;
@@ -36,11 +40,12 @@ export type AttackThreat = Readonly<{
 export type PolicyDecision = { action: Action; reason: string; alternative?: string };
 
 export type ActionContext =
-  | { readonly kind: "reaction"; readonly threat: AttackThreat; readonly aegisActive?: boolean;
+  | { readonly kind: "reaction"; readonly threat: AttackThreat; readonly aegisActive?: boolean; readonly antiCleaveActive?: boolean;
       readonly magicAttack?: { readonly distanceST: number; readonly spell?: SnapshotSpell; readonly scoreDeclaredSpell?: boolean } }
-  | { readonly kind: "shotReaction"; readonly threat?: AttackThreat; readonly aegisActive?: boolean;
+  | { readonly kind: "shotReaction"; readonly threat?: AttackThreat; readonly aegisActive?: boolean; readonly antiCleaveActive?: boolean;
       readonly distanceST: number; readonly shotManeuver?: ShotManeuver; readonly shotGrade?: number }
   | { readonly kind: "maneuverChoice"; readonly distanceST: number; readonly deferred?: string }
+  | { readonly kind: "beforeAttack" }
   | { readonly kind: "beforeMelee" };
 
 export interface ActionPolicy
@@ -48,7 +53,7 @@ export interface ActionPolicy
   readonly name: string;
   /** Allocate the sequence cursor per side and fight, including in a worker batch. */
   forFight?(legacy: boolean): ActionPolicy;
-  skipUnavailable?(actor: CombatantRuntime, phase: "reaction" | "maneuver"): string | undefined;
+  skipUnavailable?(actor: CombatantRuntime, phase: "reaction" | "maneuver" | "beforeAttack"): string | undefined;
   decide?(self: CombatantRuntime, opponent: CombatantRuntime, available: Action[], context?: ActionContext): PolicyDecision;
   /**
    * Choose one action from `available` (never empty — callers pass at least a
@@ -236,6 +241,9 @@ export const valuePolicy: ActionPolicy =
     return argmax(self, opponent, available, (defender, attacker, action) =>
     {
       const window = context?.kind === "shotReaction" ? "shot" : context?.kind === "reaction" ? context.threat.window : undefined;
+      if (action.kind === "maneuver" && action.maneuver.warrior === "antiCleave" &&
+        (context?.kind === "shotReaction" || context?.kind === "reaction") && context.threat)
+        return expectedAntiCleaveGain(defender, attacker, context);
       if (window && action.kind === "maneuver" && !reactionDefenseApplies(action.maneuver, window)) return -Infinity;
       if (context?.kind === "shotReaction" && action.kind === "maneuver" && action.maneuver.warrior === "suddenCover"
         && !canCoverChangeShot(defender, attacker, context.distanceST, context.shotManeuver, context.shotGrade)) return -Infinity;

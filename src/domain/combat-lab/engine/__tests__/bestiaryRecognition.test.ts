@@ -1,0 +1,158 @@
+import { describe, expect, it } from "vitest";
+import { toManeuverDefinition } from "../../effects/ManeuverDefinition";
+import { m10Description } from "../../effects/m10Description";
+import { canReplay, reproduceFight } from "../../persistence/reproduceFight";
+import { COMBAT_RULES_VERSION, DUEL_23_RULES_VERSION, type SavedSimulationConfiguration } from "../../persistence/SavedSimulation";
+import { exportStudy, replayStudy } from "../../analysis/designer/receipt";
+import { runStudy } from "../../analysis/designer/study";
+import { designerExamples } from "../../analysis/designer/examples";
+import { declaredThreat } from "../ai/declaredThreat";
+import { valuePolicy } from "../ai/policy";
+import { reactionProjection } from "../ai/reactionProjection";
+import { availableActions, availableReactiveManeuvers } from "../actionEconomy";
+import { createRuntime } from "../CombatState";
+import { duelManeuver, maneuverOmission } from "../ruleCoverage";
+import { bestiaryRanks } from "../bestiaryRules";
+import { makeDefense, makeOffense, makeSnapshot } from "./engineFixtures";
+
+function definition(row: typeof bestiaryRanks[number])
+{
+  const { name, grade, castTime, cooldown, tags, structuredRequirements } = row;
+  return toManeuverDefinition({
+    id: name + grade, name, grade, castTime, cooldown, price: 2, tags: [...tags],
+    description: m10Description(name, grade)!,
+    structuredRequirements: structuredRequirements && [...structuredRequirements],
+  });
+}
+
+function saved(): SavedSimulationConfiguration
+{
+  return {
+    a: makeSnapshot("A", { initiativeValue: 30 }), b: makeSnapshot("B"), seedStart: 4, count: 1,
+    maxRounds: 2, rulesVersion: COMBAT_RULES_VERSION, policyA: { name: "value" },
+  };
+}
+
+describe("M11 reviewed bestiary definitions", () =>
+{
+  it("limits recognition to the reviewed nine families", () =>
+  {
+    expect(bestiaryRanks).toHaveLength(14);
+    expect(new Set(bestiaryRanks.map(rank => rank.name)).size).toBe(9);
+    for (const name of ["Chwyt:Blokada", "Zgromadzenie Siły", "Szachowa Podmiana", "Przebłysk", "Strzał Dysonansu"])
+    {
+      const fixture = { ...definition(bestiaryRanks[0]!), name, description: m10Description(name, 1)! };
+      expect(maneuverOmission(duelManeuver(fixture))).toBeTruthy();
+    }
+  });
+
+  it.each(bestiaryRanks)("projects $name $grade once and protects the catalog boundary", row =>
+  {
+    const input = definition(row);
+    const copy = structuredClone(input);
+    const projected = duelManeuver(input);
+    expect(projected.warrior).toBe(row.rule);
+    expect(duelManeuver(projected)).toEqual(projected);
+    expect(input).toEqual(copy);
+    expect(duelManeuver(input, false, true).warrior).toBeUndefined();
+    for (const patch of [
+      { cooldown: 77 }, { description: input.description + " +1" }, { grade: 17 }, { tags: [] },
+      { castTime: "Pełnorundowa" as const }, { cost: { ...input.cost, essence: 1 } }, { replaces: ["another"] },
+      { structuredRequirements: [{ kind: "rankless" as const, text: "Nowe wymaganie" }] },
+      { unsupportedReason: "Ręcznie" }, { simulatable: false }, { simulatable: true },
+      { effects: [{ type: "heal" as const, amount: { amount: 0, grade: 0, bonus: 5 } }] },
+    ])
+    {
+      const candidate = duelManeuver({ ...input, ...patch });
+      expect(candidate.warrior).toBeUndefined();
+      expect(maneuverOmission(candidate)).toBeTruthy();
+    }
+  });
+
+  it("offers a single Cry in the combined menu while preserving the reaction", () =>
+  {
+    const cry = duelManeuver(definition(bestiaryRanks.find(r => r.rule === "bansheeCry")!));
+    const runtime = createRuntime(makeSnapshot("banshee", { maneuvers: [cry] }));
+    expect(availableActions(runtime).filter(a => a.kind === "maneuver")).toHaveLength(1);
+    expect(availableReactiveManeuvers(runtime)).toHaveLength(1);
+    runtime.forbiddenActions.push({ action: "attack", remaining: 1 });
+    expect(availableReactiveManeuvers(runtime)).toHaveLength(0);
+    expect(availableActions(runtime).filter(a => a.kind === "maneuver")).toHaveLength(0);
+  });
+
+  it.each(bestiaryRanks)("keeps $name $grade out of archived snapshots", row =>
+  {
+    const config = saved();
+    const raw = definition(row);
+    config.a.maneuvers = [raw];
+    config.rulesVersion = DUEL_23_RULES_VERSION;
+    expect(canReplay(config)).toBe(true);
+    expect(reproduceFight(config, 4).events.some(e => e.kind === "maneuver" || e.kind === "reaction")).toBe(false);
+    const projected = duelManeuver(raw);
+    config.a.maneuvers = [projected];
+    expect(canReplay(config)).toBe(false);
+    config.rulesVersion = COMBAT_RULES_VERSION;
+    expect(canReplay(config)).toBe(true);
+    expect(reproduceFight(JSON.parse(JSON.stringify(config)), 4)).toEqual(reproduceFight(config, 4));
+    config.a.maneuvers = [{ ...projected, cost: { ...projected.cost, essence: 1 } }];
+    expect(canReplay(config)).toBe(false);
+    config.a.maneuvers = [{ ...projected, grade: 23 }];
+    expect(canReplay(config)).toBe(false);
+  });
+
+  it("round trips a Designer comparison with both new markers and a selected damage pool", () =>
+  {
+    const [base, opponent] = designerExamples();
+    const subject = structuredClone(base);
+    subject.maneuvers = bestiaryRanks.filter(r => r.rule === "rend" || r.rule === "devilPunishment")
+      .map(row => duelManeuver(definition(row)));
+    subject.offenses[0]!.additionalDamageBonus = { amount: 1, grade: 4, bonus: 0, isPhantom: true };
+    subject.devilPool = "additionalDamageBonus";
+    const study = runStudy({
+      subject, opponent, source: "examples", policyA: "balanced", policyB: "balanced", seedStart: 201, count: 10, maxRounds: 8,
+      change: { kind: "maneuvers", firstId: subject.maneuvers[0]!.id, secondId: subject.maneuvers[1]!.id },
+    });
+    const text = exportStudy({ study, note: "M11", hypotheticalPrice: 0 });
+    expect(exportStudy(replayStudy(text))).toEqual(text);
+  });
+});
+
+describe("bestiary defense decisions", () =>
+{
+  const actor = createRuntime(makeSnapshot("actor", { attackKind: "rangedPhysical", precisionValue: -30 }));
+  const anti = duelManeuver(definition(bestiaryRanks.find(r => r.rule === "antiCleave")!));
+  const defender = createRuntime(makeSnapshot("defender", { maneuvers: [anti] }));
+
+  it("holds the cooldown against a guaranteed miss and accounts for earlier responses", () =>
+  {
+    const threat = { source: "attack", expectedDamage: 29, window: "shot", controlRisk: false, possibleFollowUp: 0 } as const;
+    const available = availableReactiveManeuvers(defender, "shot");
+    const context = { kind: "shotReaction", distanceST: 5, threat } as const;
+    expect(available).toHaveLength(1);
+    expect(valuePolicy.chooseAction(defender, actor, [{ kind: "pass" }, ...available], context).kind).toBe("pass");
+    const pending = reactionProjection(defender, actor, { ...context, antiCleaveActive: true }, 29);
+    expect(pending.projection(defender)).toEqual(pending.projection(defender, false, true));
+    expect(pending.projection(defender).dealt).toBeLessThan(reactionProjection(defender, actor, context, 29).projection(defender).dealt);
+  });
+
+  it("projects a second die before immunity and keeps unavoidable damage outside ordinary reduction", () =>
+  {
+    const offense = makeOffense("claw", 0, 0);
+    offense.damageBonus = { amount: 1, grade: 3, bonus: 0, isPhantom: false };
+    const source = createRuntime(makeSnapshot("user", { offense }));
+    const target = createRuntime(makeSnapshot("victim", { defense: makeDefense("plain", { immunity: 1 }) }));
+    function estimate(rule: "devilPunishment" | "foulBreath")
+    {
+      const supplement = duelManeuver(definition(bestiaryRanks.find(r => r.rule === rule)!));
+      const threat = declaredThreat(source, target, "zwyczajne", { kind: "attack", action: { kind: "attack" }, supplement, last: true }, 5);
+      return reactionProjection(target, source, { kind: "reaction", threat }, threat.expectedDamage);
+    }
+    const devil = estimate("devilPunishment");
+    // The defense projection rounds the surviving d6 mean to whole HP.
+    expect(devil.projection(target).wound).toBe(4);
+    expect(devil.projection(target, true).wound).toBe(0);
+    const breath = estimate("foulBreath");
+    expect(breath.projection(target).wound).toBeGreaterThan(0);
+    expect(breath.projection(target).wound).toEqual(breath.projection(target, false, true).wound);
+  });
+});
