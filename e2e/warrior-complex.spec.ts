@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { COMBAT_RULES_VERSION } from '../src/domain/combat-lab/persistence/SavedSimulation';
 import { characterId, characterName, fixtureCharacter, mockApplication, opponentId } from './fixtures';
 import { runScriptedDuel } from './scriptedDuel';
 import { expectPageFits } from './layout';
@@ -162,7 +163,7 @@ test('one cross-weapon pair rolls one bonus die in a new duel and can be replaye
     request.method() === 'POST' && new URL(request.url()).pathname === '/api/combat-lab/simulations');
   await page.getByRole('button', { name: 'Zapisz bieg', exact: true }).click();
   expect((await saved).postDataJSON().configuration).toMatchObject({
-    rulesVersion: 'duel-26', a: { followUpStrike: 1 },
+    rulesVersion: COMBAT_RULES_VERSION, a: { followUpStrike: 1 },
   });
   await expect(page.getByText('Zapisano bieg symulacji.', { exact: true }).first()).toBeVisible();
 

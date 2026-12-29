@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { COMBAT_RULES_VERSION } from '../src/domain/combat-lab/persistence/SavedSimulation';
 import { characterId, characterName, fixtureCharacter, mockApplication, opponentId } from './fixtures';
 import { runScriptedDuel } from './scriptedDuel';
 import { expectPageFits } from './layout';
@@ -70,7 +71,7 @@ test('W13 carries an explicit stance and state and a forced Riposta into the wor
     request.method() === 'POST' && new URL(request.url()).pathname === '/api/combat-lab/simulations');
   await page.getByRole('button', { name: 'Zapisz bieg', exact: true }).click();
   expect((await save).postDataJSON().configuration).toMatchObject({
-    rulesVersion: 'duel-26', b: { stance: { warlordChoice: 'attack' }, state: { name: state.name }, riposte: 2 },
+    rulesVersion: COMBAT_RULES_VERSION, b: { stance: { warlordChoice: 'attack' }, state: { name: state.name }, riposte: 2 },
   });
 });
 

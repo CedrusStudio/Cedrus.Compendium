@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { COMBAT_RULES_VERSION } from '../src/domain/combat-lab/persistence/SavedSimulation';
 import { characterId, characterName, fixtureCharacter, mockApplication, opponentId } from './fixtures';
 import { expectPageFits } from './layout';
 import { warriorManeuverReviews } from '../src/domain/combat-lab/engine/warriorManeuvers';
@@ -117,7 +118,7 @@ test('W14 saves tactical choices and replays their reasons at the same seed', as
   await page.getByRole('button', { name: 'Zapisz bieg', exact: true }).click();
   const { configuration, result } = (await saved).postDataJSON();
   expect(configuration).toMatchObject({
-    rulesVersion: 'duel-26', seedStart: 0,
+    rulesVersion: COMBAT_RULES_VERSION, seedStart: 0,
     policyA: { name: 'scripted', sequence: [probe.name] },
     policyB: { name: 'conserve' },
   });

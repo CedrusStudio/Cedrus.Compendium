@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { COMBAT_RULES_VERSION } from '../src/domain/combat-lab/persistence/SavedSimulation';
 import type { Maneuver } from '../src/domain/characters/combat/Maneuver';
 import { characterId, characterName, fixtureCharacter, mockApplication, opponentId } from './fixtures';
 import { runScriptedDuel } from './scriptedDuel';
@@ -98,7 +99,7 @@ test('W12 shows the two contests, single hit and saved replay in Combat Lab', as
     request.method() === 'POST' && new URL(request.url()).pathname === '/api/combat-lab/simulations');
   await page.getByRole('button', { name: 'Zapisz bieg', exact: true }).click();
   const { configuration, result } = (await savedRun).postDataJSON();
-  expect(configuration.rulesVersion).toBe('duel-26');
+  expect(configuration.rulesVersion).toBe(COMBAT_RULES_VERSION);
   expect(configuration.a.maneuvers.map((m: { warrior: string }) => m.warrior)).toEqual(['feint', 'trickKick']);
   expect(result.maneuverUses).toEqual(expect.arrayContaining(maneuvers.map(m =>
     expect.objectContaining({ name: m.name, side: 'A', kind: 'maneuver', count: 1 }))));
@@ -115,7 +116,7 @@ test('W12 shows the two contests, single hit and saved replay in Combat Lab', as
   await expect(report).toHaveAttribute('href', '/combat-lab/report/mobile-run');
   await page.goto('/combat-lab/report/mobile-run');
   await expect(page.getByRole('heading', { name: runName, exact: true })).toBeVisible();
-  await expect(page.getByText('Wersja reguł: duel-26', { exact: true })).toBeVisible();
+  await expect(page.getByText('Wersja reguł: ' + COMBAT_RULES_VERSION, { exact: true })).toBeVisible();
   for (const m of maneuvers) await expect(page.getByText(`${m.name} · strona A · manewr: 1`, { exact: true })).toBeVisible();
   await expectPageFits(page);
 });
