@@ -10,6 +10,7 @@ import { QuickTagsPanel, QuickTagsToggle } from "@/application/personalization/Q
 import RequirementFilter from "@/application/common/requirements/RequirementFilter";
 import TagFilterSwitcher from "@/common/components/filters/TagFilterSwitcher";
 import CastTimeFilter from "@/common/components/filters/CastTimeFilter";
+import { useOptionalCompendiumCharacterScope } from "./character-scope/CompendiumCharacterScopeProvider";
 import { CharacterOwnedFilter } from "./character-scope/CharacterOwnedFilter";
 import { useCatalogCriteria, type CatalogFilters } from "./catalogCriteria";
 
@@ -26,6 +27,8 @@ type HeaderProps = PropsWithChildren<CatalogFilters & {
 
 export default function CatalogListHeader(props: HeaderProps) {
   const { searchInput, onNameChange, ranking, children } = props;
+  // Session initialization replaces the server controls and would discard an early edit.
+  const initializing = useOptionalCompendiumCharacterScope()?.sessionReady === false;
   const [expanded, setExpanded] = useState(false);
   const panelId = useId();
   const search = useRef<HTMLInputElement>(null);
@@ -35,7 +38,7 @@ export default function CatalogListHeader(props: HeaderProps) {
   const groupAction = ranking?.isGroupedView ? "Pokaż płaską listę" : "Grupuj według nazwy";
 
   return (
-    <div data-slot="list-header" className="min-w-0 bg-background p-3 sm:px-4 lg:sticky lg:top-0 lg:z-10 lg:max-h-[50dvh] lg:overflow-y-auto">
+    <div data-slot="list-header" inert={initializing} className="min-w-0 bg-background p-3 sm:px-4 lg:sticky lg:top-0 lg:z-10 lg:max-h-[50dvh] lg:overflow-y-auto">
       <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
         <div className="flex min-w-0 basis-full items-center gap-1.5 min-[380px]:flex-[1_1_14rem] sm:gap-2">
           <div className="relative min-w-0 flex-1">
