@@ -180,8 +180,8 @@ export default function PowerCard({ power }: PowerCardProps)
   }
 
   return (
-    <Card className='bg-muted'>
-      <CardHeader className='gap-4'>
+    <Card className='gap-3 bg-muted'>
+      <CardHeader className='gap-0'>
         
         <CardTitle className="flex min-w-0 flex-wrap items-center justify-around gap-4">
 

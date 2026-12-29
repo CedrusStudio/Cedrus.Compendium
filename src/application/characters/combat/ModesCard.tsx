@@ -1,5 +1,7 @@
 "use client";
 
+import { DataCard } from "@/common/components/cards/DataCard";
+import { Separator } from "@/common/components/ui/separator";
 import type { Mode } from "@/domain/characters/combat/Mode";
 import { useId, useState } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/ui/select";
@@ -42,7 +44,6 @@ export default function ModesCard
   }: ModesCardProps
 )
 {
-  const titleId = useId();
   const profilesTitleId = useId();
   const [internalSelectedModeId, setInternalSelectedModeId] = useState<string>();
   const resolvedSelectedModeId = selectedModeId ?? internalSelectedModeId;
@@ -62,12 +63,15 @@ export default function ModesCard
   }
 
   return (
-    <section aria-labelledby={titleId} className="w-full min-w-0 self-start space-y-2 rounded-lg border px-3 py-2 sm:px-4">
-      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3">
-        <h2 id={titleId} className="text-sm font-semibold">{name}</h2>
-
+    <section aria-label={name} className="min-w-0">
+      <DataCard
+        title={name}
+        variant="muted"
+        className="h-full gap-4 py-5"
+        contentClassName="flex min-w-0 flex-col items-center gap-3 px-3 sm:px-6"
+      >
         <Select value={selectedMode?.id ?? NONE_SELECTED_MODE} onValueChange={handleSelectedModeChange} disabled={disabled}>
-          <SelectTrigger className="w-full min-h-9 text-left whitespace-normal capitalize data-[size=default]:h-auto pointer-coarse:min-h-11" aria-labelledby={titleId}>
+          <SelectTrigger className="min-h-9 w-fit max-w-full whitespace-normal text-center capitalize data-[size=default]:h-auto pointer-coarse:min-h-11" aria-label={name}>
             <SelectValue>
               <span className="min-w-0 wrap-anywhere">
                 {selectedMode ? `${selectedMode.name} ${selectedMode.grade}` : displayedText.none}
@@ -97,48 +101,45 @@ export default function ModesCard
             })}
           </SelectContent>
         </Select>
-      </div>
 
-      {selectedMode && (selectedMode.description?.trim() || selectedMode.tags.length > 0) && (
-        <div className="space-y-2">
-          {selectedMode.description?.trim() && (
+        {selectedMode && (selectedMode.description?.trim() || selectedMode.tags.length > 0) && (
+          <div className="flex w-full flex-col items-center gap-2">
+            <Separator />
             <ExpandableText
               text={selectedMode.description}
-              className="text-sm text-muted-foreground whitespace-pre-wrap wrap-anywhere"
+              className="text-center text-sm text-muted-foreground italic whitespace-pre-wrap wrap-anywhere"
               clampClassName="line-clamp-4"
               threshold={220}
-              align="start"
             />
-          )}
-          <TagsView tags={selectedMode.tags} variant="outline" align="start" />
-        </div>
-      )}
+            <TagsView tags={selectedMode.tags} variant="outline" />
+          </div>
+        )}
 
-      {selectedMode && linkedProfiles.length > 0 && (
-        <div className="border-t pt-2">
-          <h3 id={profilesTitleId} className="text-xs font-medium text-muted-foreground">Profile wzmocnień</h3>
-          {effectsSuspended && <p className="text-xs text-muted-foreground">Postawa zawieszona.</p>}
-          {profilesPending && <p role="status" className="text-xs text-muted-foreground">Zapisywanie profili…</p>}
+        {selectedMode && linkedProfiles.length > 0 && (
+          <div className="w-full border-t pt-2">
+            <h3 id={profilesTitleId} className="sr-only">Profile wzmocnień</h3>
+            {effectsSuspended && <p className="text-xs text-muted-foreground">Postawa zawieszona.</p>}
+            {profilesPending && <p role="status" className="text-xs text-muted-foreground">Zapisywanie profili…</p>}
 
-          <ul aria-labelledby={profilesTitleId} aria-busy={profilesPending} className="divide-y">
-            {linkedProfiles.map(profile => (
-              <li key={profile.id} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 py-1">
-                <div className="min-w-0 wrap-anywhere">
-                  <p className="text-sm font-medium">{profile.name}</p>
-                  <ProfileEffectLabel state={profile.isActive ? effectsSuspended ? 'waiting' : 'effective' : 'inactive'} />
-                </div>
-
-                <ProfileAction
-                  name={profile.name}
-                  active={profile.isActive}
-                  disabled={disabled || profilesPending}
-                  onClick={profile.isActive ? profile.onWithdraw : profile.onApply}
-                />
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+            <ul aria-labelledby={profilesTitleId} aria-busy={profilesPending} className="divide-y">
+              {linkedProfiles.map(profile => (
+                <li key={profile.id} className="flex items-center justify-between gap-2 py-1">
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="text-sm font-semibold wrap-anywhere">{profile.name}</span>
+                    <ProfileEffectLabel state={profile.isActive ? effectsSuspended ? 'waiting' : 'effective' : 'inactive'} />
+                  </div>
+                  <ProfileAction
+                    name={profile.name}
+                    active={profile.isActive}
+                    disabled={disabled || profilesPending}
+                    onClick={profile.isActive ? profile.onWithdraw : profile.onApply}
+                  />
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </DataCard>
     </section>
   );
 }

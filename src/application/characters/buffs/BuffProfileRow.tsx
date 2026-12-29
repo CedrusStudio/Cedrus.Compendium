@@ -30,25 +30,25 @@ export default function BuffProfileRow
   const context = [modeName ?? (modeContext ? undefined : categoryLabel), modeContext].filter(Boolean).join(' · ');
 
   return (
-    <li className='py-2'>
-      <Collapsible className='grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3'>
-        <div className='min-w-0'>
-          <div className='flex min-h-9 flex-wrap items-center gap-x-2 pointer-coarse:min-h-11'>
+    <li className='@container py-3'>
+      <Collapsible className='grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 @min-[44rem]:items-center'>
+        <div className='grid min-w-0 items-center gap-x-5 gap-y-1 @min-[44rem]:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]'>
+          <div className='flex min-h-9 min-w-0 flex-wrap items-center gap-x-2 gap-y-1 pl-5 pointer-coarse:min-h-11'>
             {hasDetails ? (
               <CollapsibleTrigger
-                className='group flex min-h-9 max-w-full items-center gap-1.5 rounded text-left text-sm font-semibold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11'
+                className='group -ml-5 flex min-h-9 min-w-0 max-w-full items-center gap-1 rounded text-left text-base font-bold text-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11'
               >
-                <ChevronRight aria-hidden='true' className='size-3.5 shrink-0 group-data-[state=open]:rotate-90' />
+                <ChevronRight aria-hidden='true' className='size-4 shrink-0 text-muted-foreground group-data-[state=open]:rotate-90' />
                 <span className='min-w-0 wrap-anywhere'>{profile.name}</span>
               </CollapsibleTrigger>
             ) : (
-              <p className='min-w-0 pl-5 text-sm font-semibold wrap-anywhere'>{profile.name}</p>
+              <p className='min-w-0 text-base font-bold text-foreground wrap-anywhere'>{profile.name}</p>
             )}
             {isSavedActive && <ProfileEffectLabel state={modeNotice ? 'waiting' : 'effective'} />}
           </div>
-          <div className='space-y-0.5 pl-5 text-xs leading-relaxed wrap-anywhere'>
+          <div className='min-w-0 space-y-0.5 pl-5 text-sm wrap-anywhere @min-[44rem]:pl-0'>
             <p>{preview || 'Brak modyfikatorów'}{remaining > 0 && <span className='text-muted-foreground'> · {remaining} więcej</span>}</p>
-            {context && <p className='text-muted-foreground'>{context}</p>}
+            {context && <p className='text-xs text-muted-foreground'>{context}</p>}
           </div>
         </div>
 

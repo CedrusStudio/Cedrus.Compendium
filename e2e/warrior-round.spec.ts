@@ -308,7 +308,14 @@ test('resource controls fit, restore a single balance and preserve the last figh
   await expect(page.getByRole('group', { name: 'Esencja · Lód' }).getByText('495')).toBeVisible();
   await button('Następna runda').click();
   await button('Zakończ walkę').click();
-  await page.getByRole('group', { name: 'Esencja · Lód' }).screenshot({ path: testInfo.outputPath('resource-controls.png') });
+  const essence = page.getByRole('group', { name: 'Esencja · Lód' });
+  const powerCard = page.locator('[data-slot="card"]').filter({ has: essence });
+  const spells = powerCard.getByRole('button', { name: /^zaklęcia$/i });
+  const pool = (await essence.boundingBox())!;
+  const gap = (await spells.boundingBox())!.y - pool.y - pool.height;
+  expect(gap).toBeGreaterThanOrEqual(8);
+  expect(gap).toBeLessThanOrEqual(16);
+  await powerCard.screenshot({ path: testInfo.outputPath('power-card.png') });
   await button('Ostatnia walka').click();
   const log = page.getByRole('dialog', { name: 'Historia rund' });
   await log.getByRole('heading', { name: 'Runda 1' }).click();
@@ -344,6 +351,9 @@ test('a linked stance write blocks overlapping profile changes across tabs', asy
   const stanceRegion = page.getByRole('region', { name: 'Postawy', exact: true });
   const stateRegion = page.getByRole('region', { name: 'Stany', exact: true });
   expect((await stanceRegion.boundingBox())!.width).toBeCloseTo((await stateRegion.boundingBox())!.width, 0);
+  if ((page.viewportSize()?.width ?? 0) >= 1024) {
+    expect((await stanceRegion.boundingBox())!.height).toBeCloseTo((await stateRegion.boundingBox())!.height, 0);
+  }
   await stanceRegion.screenshot({ path: testInfo.outputPath('linked-stance.png') });
   const apply = page.getByRole('button', { name: 'Zastosuj Pełna moc' });
   try {
@@ -361,7 +371,11 @@ test('a linked stance write blocks overlapping profile changes across tabs', asy
   expect(writes[1].activeBuffProfileIds).toEqual([buff.id]);
   await expect(page.getByRole('button', { name: 'Wycofaj Pełna moc' })).toBeVisible();
   await expectPageFits(page);
-  await page.getByRole('tabpanel', { name: /wzmocnienia/i }).screenshot({ path: testInfo.outputPath('profiles.png') });
+  const profiles = page.getByRole('tabpanel', { name: /wzmocnienia/i });
+  const activeProfile = profiles.getByRole('listitem').filter({ hasText: 'Pełna moc' });
+  await expect(activeProfile.getByText('Działa')).toBeVisible();
+  expect((await activeProfile.boundingBox())!.width).toBeCloseTo((await profiles.boundingBox())!.width, 0);
+  await profiles.screenshot({ path: testInfo.outputPath('profiles.png') });
 });
 
 test('long maneuver and spell names leave room for their action controls', async ({ page }) => {

@@ -123,14 +123,14 @@ export default function CharacterBuffsView
   }
 
   return (
-    <section className='w-full min-w-0 max-w-3xl space-y-4 py-2'>
+    <section className='w-full min-w-0 space-y-6 py-2'>
       {isPending && <p role='status' className='text-sm text-muted-foreground'>Zapisywanie profili…</p>}
       {active.length > 0 ? (
         <section>
-          <h2 className='font-semibold'>
+          <h2 className='text-lg font-bold'>
             Aktywne profile <span className='text-sm font-normal text-muted-foreground'>· {active.length}</span>
           </h2>
-          <ul className='mt-1 divide-y'>
+          <ul className='mt-2 divide-y border-t'>
             {active.map(({ category, entry }) => renderProfile(category, entry))}
           </ul>
         </section>
@@ -140,7 +140,7 @@ export default function CharacterBuffsView
 
       {available.length > 0 && (
         <section className='space-y-2'>
-          <h2 className='font-semibold'>Dostępne profile</h2>
+          <h2 className='text-lg font-bold'>Dostępne profile</h2>
           {available.map(({ category, entries }) => (
             <section key={category.profilesFieldName} className='border-t pt-2'>
               <h3 className='text-sm font-medium text-muted-foreground'>{category.title}</h3>
