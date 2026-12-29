@@ -62,6 +62,7 @@ export default function EditPerksList({ isPending, isSuccess, initialPerks, perk
   } = useDraftRemovableItems<Perk>
   ({
     items: perks,
+    catalog: 'perks',
     initialItems: initialPerks,
     isPending,
     isSuccess,

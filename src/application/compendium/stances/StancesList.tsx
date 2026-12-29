@@ -148,6 +148,7 @@ export default function StancesList()
 
   const handleDelete = useCallback((id: string) =>
   {
+    setPageNumber(1);
     setDisplayedStances(prev => prev.filter(stance => stance.id !== id));
   }, []);
 
@@ -194,7 +195,7 @@ export default function StancesList()
       {isGroupedView ? (
         <GroupedItemsList<Mode>
           items={visibleStances}
-          renderItem={stance => <StanceView characterScope key={stance.id} stance={stance} onDelete={handleDelete} />}
+          renderItem={stance => <StanceView characterScope key={stance.id} stance={stance} onDelete={handleDelete} onDeleteUncertain={() => setPageNumber(1)} />}
           triggerNext={() => {
             setPageNumber(prev => prev + 1);
           }}
@@ -211,7 +212,7 @@ export default function StancesList()
             setPageNumber(prev => prev + 1);
           }}
           hasMore={hasMore}
-          renderItem={stance => <StanceView characterScope key={stance.id} stance={stance} onDelete={handleDelete} />}
+          renderItem={stance => <StanceView characterScope key={stance.id} stance={stance} onDelete={handleDelete} onDeleteUncertain={() => setPageNumber(1)} />}
         />
       )}
     </>

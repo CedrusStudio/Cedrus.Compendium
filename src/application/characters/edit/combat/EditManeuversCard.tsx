@@ -71,6 +71,7 @@ export default function EditManeuversCard({ isPending, isSuccess, initialManeuve
   } = useDraftRemovableItems<Maneuver>
   ({
     items: watchedArray,
+    catalog: 'maneuvers',
     initialItems: initialManeuvers,
     isPending,
     isSuccess,

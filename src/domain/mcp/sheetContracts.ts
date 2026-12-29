@@ -1,11 +1,8 @@
 import { z } from 'zod';
 
-export const profileGroups = [
-  'buffProfiles',
-  'stanceModifierProfiles',
-  'stateModifierProfiles',
-  'otherModifierProfiles',
-] as const;
+import { profileGroups } from '@/domain/characters/profileLinks';
+
+export { profileGroups };
 export const activeFields = {
   buffProfiles: 'activeBuffProfileIds',
   stanceModifierProfiles: 'activeStanceModifierProfileIds',

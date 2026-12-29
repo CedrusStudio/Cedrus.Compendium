@@ -3,7 +3,7 @@
 import type { UseFormReturn } from "react-hook-form";
 import { Character } from "@/domain/characters/Character";
 import { Form } from "@/ui/form";
-import { type DetailsDto, detailsSchema } from "@/persistence/schemas/characters/headerSchema";
+import { type DetailsEditorDto as DetailsDto, detailsEditorSchema } from "@/persistence/schemas/characters/headerSchema";
 import { InputFormField } from "@/common/components/form/InputFormField";
 import AreaInputFormField from "@/common/components/form/AreaInputFormField";
 import FormTagsInput from "@/common/components/inputs/FormTagsInput";
@@ -27,7 +27,7 @@ export default function EditDetailsView(input: { character: Character })
     ({
         characterId: character.id,
         tab: "character",
-        schema: detailsSchema,
+        schema: detailsEditorSchema,
         defaultValues: 
         {
             name: character.name,

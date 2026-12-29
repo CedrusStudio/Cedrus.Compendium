@@ -1,6 +1,7 @@
 # Guarded warrior catalog review
 
-The current command builds the [M8 candidate](#m8-technical-review).
+Use [M10](catalog-m10.md) for the local follow-up to the closed M9 migration.
+The historical review command builds the [M8 candidate](#m8-technical-review).
 Use `3d7ed78f` for the [final M7 batch review](catalog-migration.md#final-batch-review).
 Use `bbd7ed56` for the M6 comparison and the [pinned M5 revision](catalog-m5.md) for M5.
 For the corrected [M4 owner revision](catalog-m4.md) use `20c10b0`.

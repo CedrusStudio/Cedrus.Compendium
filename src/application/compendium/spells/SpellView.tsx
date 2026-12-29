@@ -32,15 +32,17 @@ type SpellViewProps =
   disableEdit?: boolean;
   characterScope?: boolean;
   onDelete?: (id: string) => void;
+  onDeleteUncertain?: () => void;
 }
 
-export default function SpellView({ spell, disableEdit = false, characterScope = false, onDelete }: SpellViewProps)
+export default function SpellView({ spell, disableEdit = false, characterScope = false, onDelete, onDeleteUncertain }: SpellViewProps)
 {
   const { deleteEntity: deleteSpell, isPending } = useDeleteEntity({
     client,
     queryKey: ['spells'],
     redirectPath: onDelete ? undefined : '/compendium/spells',
-    onOptimisticDelete: onDelete
+    onDeleted: onDelete,
+    onDeleteUncertain,
   });
 
   return (

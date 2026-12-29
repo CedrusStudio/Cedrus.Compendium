@@ -63,6 +63,13 @@ export function planMembership(directory: string, history: string[])
 {
   const snapshot = linkSnapshot(directory);
   const { changes, report } = linkPlan(directory, history);
+  return { ...prepareMembership(directory, snapshot, changes), report };
+}
+
+export function prepareMembership(
+  directory: string, snapshot: ReturnType<typeof linkSnapshot>, changes: Parameters<typeof project>[1],
+)
+{
   if (!changes.length) block("No membership changes.");
   const before = graphHash(snapshot.data);
   const rows = project(snapshot.data, changes);
@@ -71,7 +78,7 @@ export function planMembership(directory: string, history: string[])
   if (rows.length !== changes.length || before === after) block("Empty membership patch.");
   if (contentHash(snapshot.evidence) !== contentHash(linkSnapshot(directory).evidence)) block("Source changed during planning.");
   const batch = { format: "catalog-links-1", source: snapshot.evidence, before, after, changes: rows };
-  return { batch, batchHash: contentHash(batch), rows, report };
+  return { batch, batchHash: contentHash(batch), rows };
 }
 
 export type MembershipPlan = Pick<ReturnType<typeof planMembership>, "batch" | "batchHash" | "rows">;

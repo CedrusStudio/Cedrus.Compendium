@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { PrismaClient } from '@prisma/client';
+import { deleteCatalogRoute } from '@/app/api/deleteCatalogRoute';
+import { createDefaultStanceModifierProfile, createDefaultStateModifierProfile } from '@/domain/characters/buffs/BuffProfile';
 import { defaultRace } from '@/domain/Race';
 import { defaultWeapon } from '@/domain/characters/equipment/Weapon';
 import { defaultArmor } from '@/domain/characters/equipment/Armor';
@@ -235,6 +237,147 @@ describe.skipIf(!testUrl)('character membership against real MongoDB', () => {
     const parsed = toCharacter(raw);
     await updateCharacterDetails(character.id, { ...data, perks: parsed.perks }, { expectedMembership: { perksIds: raw.perksIds, raceId: raw.raceId }, apiKey: key });
     expect((await prisma.character.findUniqueOrThrow({ where: { id: character.id } })).description).toBe('Changed');
+  });
+
+  it.each(['perk', 'maneuver', 'stance', 'state'] as const)('protects a %s even with a missing reverse link', async kind => {
+    const { id } = await createCharacter(['other-owner']);
+    const entry = await createEntry(kind);
+    const remove = () => deleteCatalogRoute(kind)(new Request('http://localhost'), { params: Promise.resolve({ id: entry }) });
+    const field = `${kind}sIds`;
+    await prisma.character.update({ where: { id }, data: { [field]: [entry] } });
+    const conflict = await remove();
+    expect(conflict.status).toBe(409);
+    expect(await conflict.text()).not.toContain(id);
+    await prisma.character.update({ where: { id }, data: { [field]: [] } });
+    if (kind === 'stance' || kind === 'state') {
+      const field = `${kind}ModifierProfiles`;
+      const profile = kind === 'stance' ? createDefaultStanceModifierProfile() : createDefaultStateModifierProfile();
+      await prisma.character.update({ where: { id }, data: { [field]: [{ ...profile, linkedEntityId: entry }] } });
+      expect((await remove()).status).toBe(409);
+      await prisma.character.update({ where: { id }, data: { [field]: [] } });
+    }
+    expect((await remove()).status).toBe(204);
+    const gone = await remove();
+    expect(gone.status).toBe(404);
+    expect(await gone.json()).toMatchObject({ code: 'CATALOG_ENTRY_MISSING' });
+  });
+
+  it.each(['stance', 'state'] as const)('rejects stale new %s links without dropping existing profiles', async kind => {
+    const { id } = await createCharacter();
+    const entry = await createEntry(kind);
+    const field = kind === 'stance' ? 'stanceModifierProfiles' : 'stateModifierProfiles';
+    const group = kind === 'stance' ? 'stances' : 'states';
+    const buffs = createPendingDraft().proposal!.buffs;
+    const profile = { ...createDefaultStanceModifierProfile(), linkedEntityId: entry };
+    const form = { ...buffs, [field]: [profile] };
+    const remove = () => deleteCatalogRoute(kind)(new Request('http://localhost'), { params: Promise.resolve({ id: entry }) });
+    await setCharacterMembership(id, group, entry, true, key);
+    await updateCharacterBuffs(id, form, key);
+    await setCharacterMembership(id, group, entry, false, key);
+    await updateCharacterBuffs(id, { ...form, [field]: [{ ...profile, name: 'Renamed' }] }, key);
+    expect((await remove()).status).toBe(409);
+    await updateCharacterBuffs(id, buffs, key);
+    expect((await remove()).status).toBe(204);
+    await expect(updateCharacterBuffs(id, form, key)).rejects.toMatchObject({ status: 409 });
+    const saved = await prisma.character.findUniqueOrThrow({ where: { id } });
+    expect(saved[field].some(row => row.linkedEntityId === entry)).toBe(false);
+  });
+
+  it.each(['buffProfiles', 'otherModifierProfiles'] as const)('checks links in %s before deleting a mode', async group => {
+    const { id } = await createCharacter();
+    const entry = await createEntry('state');
+    const profile = { ...createDefaultStateModifierProfile(), linkedEntityId: entry };
+    await prisma.character.update({ where: { id }, data: { [group]: [profile] } });
+    const response = await deleteCatalogRoute('state')(new Request('http://localhost'), { params: Promise.resolve({ id: entry }) });
+    expect(response.status).toBe(409);
+  });
+
+  it('blocks deletion on reverse evidence alone', async () => {
+    const id = await createEntry('perk');
+    await prisma.perk.update({ where: { id }, data: { characterIds: [randomUUID()] } });
+    const remove = deleteCatalogRoute('perk');
+    expect((await remove(new Request('http://localhost'), { params: Promise.resolve({ id }) })).status).toBe(409);
+  });
+
+  it('preserves hidden assignments on ordinary edits and rejects both forms after their retirement', async () => {
+    const { id } = await createCharacter();
+    const perk = await createEntry('perk'), maneuver = await createEntry('maneuver');
+    await setCharacterMembership(id, 'perks', perk, true, key);
+    await setCharacterMembership(id, 'maneuvers', maneuver, true, key);
+    const hidden = {
+      perksIds: [randomUUID(), perk], maneuversIds: [maneuver, randomUUID()],
+      stancesIds: [randomUUID()], statesIds: [randomUUID()], spellsIds: [randomUUID()],
+    };
+    const read = () => prisma.character.findUniqueOrThrow({ where: { id }, include: includeAllRelations });
+    await prisma.character.update({ where: { id }, data: hidden });
+    const raw = await read();
+    const parsed = toCharacter(raw);
+    const details = { name: raw.name, shortName: raw.shortName, description: 'Edited', tags: [], perks: parsed.perks };
+    const saveDetails = () => updateCharacterDetails(id, details, {
+      expectedMembership: { perksIds: raw.perksIds, raceId: raw.raceId }, apiKey: key,
+    });
+    const saveCombat = () => updateCharacterCombat(id, parsed, { expectedMembership: combatGuard(raw), apiKey: key });
+    await saveDetails();
+    await saveCombat();
+    const after = await read();
+    expect(after).toMatchObject({ ...hidden, description: 'Edited' });
+    expect(after.maneuvers[0].characterIds).toEqual([id]);
+    expect(after.perks[0].characterIds).toEqual([id]);
+    const retired = { perksIds: [perk], maneuversIds: [maneuver] };
+    await prisma.character.update({ where: { id }, data: retired });
+    await expectConflict(saveDetails());
+    await expectConflict(saveCombat());
+    expect(await read()).toMatchObject({ ...hidden, ...retired });
+  });
+
+  it.each(['perks', 'maneuvers', 'stances', 'states', 'spells'] as const)(
+    'refuses a deleted %s import while still allowing a new local entry', async kind => {
+      const { PUT: saveDetails } = await import('@/app/api/characters/[id]/details/route');
+      const { PUT: saveCombat } = await import('@/app/api/characters/[id]/combat/route');
+      const { id } = await createCharacter();
+      const raw = await prisma.character.findUniqueOrThrow({ where: { id }, include: includeAllRelations });
+      const entry = await fixtureUlid();
+      entityIds.push(entry);
+      const item = { id: entry, name: 'Test', grade: 1, description: 'Test', price: 1, tags: [], castTime: 'Standardowa', cooldown: 0 };
+      const data = kind === 'perks'
+        ? { name: 'Test', shortName: 'Test', description: 'Changed', tags: [], perks: [item],
+          expectedMembership: { raceId: null, perksIds: [] } }
+        : { ...toCharacter(raw), expectedMembership: combatGuard(raw), ...(kind === 'spells' ? {
+          powers: [{ ...powerFixtureFields((await createPowerSpecification()).id), id: await fixtureUlid(),
+            spells: [{ ...defaultSpell, id: entry, name: 'Test' }] }],
+        } : { [kind]: [item] }) };
+      const put = (imports: string[]) => (kind === 'perks' ? saveDetails : saveCombat)(
+        new Request('http://localhost', { method: 'PUT', headers: { 'x-api-key': key },
+          body: JSON.stringify({ ...data, catalogImports: { [kind]: imports } }) }),
+        { params: Promise.resolve({ id }) });
+      expect((await put([entry])).status).toBe(409);
+      expect(await prisma.character.findUniqueOrThrow({ where: { id } })).toEqual(
+        expect.objectContaining({ description: 'Test', [`${kind}Ids`]: [] }));
+      // A discarded import must not block an unrelated new item.
+      expect((await put([await fixtureUlid()])).status).toBe(200);
+      expect((await prisma.character.findUniqueOrThrow({ where: { id } }))[`${kind}Ids`]).toEqual([entry]);
+    });
+
+  it('returns HTTP 409 for details and flat spell forms opened before retirement', async () => {
+    const { PUT: saveDetails } = await import('@/app/api/characters/[id]/details/route');
+    const { PUT: saveCombat } = await import('@/app/api/characters/[id]/combat/route');
+    const { id } = await createCharacter();
+    const where = { id };
+    const previous = { perksIds: [await fixtureUlid()], spellsIds: [await fixtureUlid()] };
+    const raw = await prisma.character.update({ where, data: previous, include: includeAllRelations });
+    const details = {
+      name: raw.name, shortName: 'Test', description: 'Stale', tags: [], perks: [], apiKeys: [],
+      expectedMembership: { raceId: null, perksIds: previous.perksIds },
+    };
+    const combat = { ...toCharacter(raw), expectedMembership: combatGuard(raw) };
+    const request = (section: string, form: unknown) => new Request('http://localhost/api/characters/' + id + '/' + section, {
+      method: 'PUT', headers: { 'x-api-key': key }, body: JSON.stringify(form),
+    });
+    const ctx = { params: Promise.resolve({ id }) };
+    await prisma.character.update({ where, data: { perksIds: [], spellsIds: [] } });
+    expect((await saveDetails(request('details', details), ctx)).status).toBe(409);
+    expect((await saveCombat(request('combat', combat), ctx)).status).toBe(409);
+    expect(await prisma.character.findUniqueOrThrow({ where })).toMatchObject({ description: 'Test', perksIds: [], spellsIds: [] });
   });
 
   it('rejects a stale combat form and rolls back nested entity edits', async () => {
@@ -940,6 +1083,20 @@ describe.skipIf(!testUrl)('character membership against real MongoDB', () => {
       return PUT(new Request(path, { method: 'PUT', headers: { 'x-api-key': apiKey }, body: JSON.stringify(body) }),
         { params: Promise.resolve({ id: characterId, powerId, spellId }) });
     }
+
+    it('checks spell lists and embedded powers independently before deletion', async () => {
+      const { id } = await createCatalogSpell();
+      const { character, read } = await createSpellPowers();
+      const where = { id: character.id };
+      const remove = () => deleteCatalogRoute('spell')(new Request('http://localhost'), { params: Promise.resolve({ id }) });
+      await prisma.character.update({ where, data: { spellsIds: [id] } });
+      expect((await remove()).status).toBe(409);
+      const { powers } = await read();
+      await prisma.character.update({ where, data: { spellsIds: [], powers: powers.map(p => ({ ...p, spellsIds: [id] })) } });
+      expect((await remove()).status).toBe(409);
+      await prisma.character.update({ where, data: { powers } });
+      expect((await remove()).status).toBe(204);
+    });
 
     it('keeps the union and reverse links until the final assignment and preserves another character', async () => {
       const { character, spec, p, q, read } = await createSpellPowers();

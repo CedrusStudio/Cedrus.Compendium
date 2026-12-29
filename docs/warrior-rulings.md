@@ -7,6 +7,12 @@ changes, update its chapter, the relevant row here, its example and its test
 in the same change. A different simulation result also needs a replay decision.
 Keep the original catalog description and any proposal separately reviewable.
 
+## M10 owner rulings
+
+The [manual rulings and examples](catalog-m10.md#manual-maneuver-rulings)
+cover all 19 deferred descriptions. The separate membership review keeps
+the existing riding ranks and all manually entered combat bonuses.
+
 ## M8 owner rulings
 
 The owner accepted the 50 revised descriptions, including eight final

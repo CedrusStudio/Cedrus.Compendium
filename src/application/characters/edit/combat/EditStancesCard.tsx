@@ -56,6 +56,7 @@ export default function EditStancesCard({ isPending, isSuccess, initialStances, 
   } = useDraftRemovableItems<Mode>
   ({
     items: watchedArray,
+    catalog: 'stances',
     initialItems: initialStances,
     isPending,
     isSuccess,

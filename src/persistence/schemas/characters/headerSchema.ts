@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { catalogImportsSchema } from "@/persistence/schemas/characters/catalogImports";
 import { perksSchema } from "@/persistence/schemas/characters/perkSchema";
 import { tagsSchema } from "@/persistence/schemas/tagSchema";
 
@@ -29,4 +30,6 @@ export const detailsSchema = headerSchema.extend
 });
 
 export type DetailsDto = z.infer<typeof detailsSchema>;
+export const detailsEditorSchema = detailsSchema.extend({ catalogImports: catalogImportsSchema.optional() });
+export type DetailsEditorDto = z.infer<typeof detailsEditorSchema>;
 export type HeaderDto = z.infer<typeof headerSchema>;

@@ -1,7 +1,10 @@
+import { useFormContext } from 'react-hook-form';
+import type { CatalogImports } from '@/persistence/schemas/characters/catalogImports';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 type UseDraftRemovableItemsParams<TItem extends { id: string }> =
 {
+  catalog?: keyof CatalogImports;
   items: TItem[];
   initialItems: TItem[];
   isPending: boolean;
@@ -12,8 +15,9 @@ type UseDraftRemovableItemsParams<TItem extends { id: string }> =
 };
 
 export function useDraftRemovableItems<TItem extends { id: string }>
-({ items, initialItems, isPending, isSuccess, append, remove, cloneItem }: UseDraftRemovableItemsParams<TItem>)
+({ catalog, items, initialItems, isPending, isSuccess, append, remove, cloneItem }: UseDraftRemovableItemsParams<TItem>)
 {
+  const form = useFormContext<{ catalogImports?: CatalogImports }>();
   const [importedIds, setImportedIds] = useState<Set<string>>(new Set());
   const [removedItemsById, setRemovedItemsById] = useState<Map<string, TItem>>(new Map());
   const initialItemIdsRef = useRef(new Set(initialItems.map(item => item.id)));
@@ -33,6 +37,13 @@ export function useDraftRemovableItems<TItem extends { id: string }>
 
   const registerImportedItems = useCallback((importedItems: TItem[]) =>
   {
+    if (catalog) {
+      // Keep origin across removal/undo and across several powers in the same form.
+      const current = form.getValues('catalogImports') ?? {};
+      const ids = new Set(current[catalog]);
+      importedItems.forEach(item => ids.add(item.id));
+      form.setValue('catalogImports', { ...current, [catalog]: [...ids] });
+    }
     importedItems.forEach(item => append(cloneItem(item)));
 
     setImportedIds(prev =>
@@ -41,7 +52,7 @@ export function useDraftRemovableItems<TItem extends { id: string }>
       importedItems.forEach(item => next.add(item.id));
       return next;
     });
-  }, [append, cloneItem]);
+  }, [append, catalog, cloneItem, form]);
 
   const removeItemAtIndex = useCallback((index: number) =>
   {

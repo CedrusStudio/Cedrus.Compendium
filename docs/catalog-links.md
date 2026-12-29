@@ -7,6 +7,9 @@ and any older full exports used as evidence. It also reads the W17 history
 from pinned local Git objects. Keep the report and the original export with
 the local candidate so the affected fields can be restored.
 
+For the 40 retained direct assignments after M9, use [M10](catalog-m10.md).
+The original planner still preserves those cases for historical replay.
+
 ## Character assignments
 
 The character's direct arrays determine its maneuver, stance, state and perk

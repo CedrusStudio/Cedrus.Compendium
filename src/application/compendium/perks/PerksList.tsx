@@ -147,6 +147,7 @@ export default function PerksList()
 
   const handleDelete = useCallback((id: string) =>
   {
+    setPageNumber(1);
     setDisplayedPerks(prev => prev.filter(perk => perk.id !== id));
   }, []);
 
@@ -193,7 +194,7 @@ export default function PerksList()
       {displayedPerks.length > 0 && (isGroupedView ? (
         <GroupedItemsList<Perk>
           items={displayedPerks}
-          renderItem={perk => <PerkView characterScope key={perk.id} perk={perk} onDelete={handleDelete} />}
+          renderItem={perk => <PerkView characterScope key={perk.id} perk={perk} onDelete={handleDelete} onDeleteUncertain={() => setPageNumber(1)} />}
           triggerNext={() => {
             setPageNumber(prev => prev + 1);
           }}
@@ -210,7 +211,7 @@ export default function PerksList()
             setPageNumber(prev => prev + 1);
           }}
           hasMore={hasMore && !!searchResults && !isError}
-          renderItem={perk => <PerkView characterScope key={perk.id} perk={perk} onDelete={handleDelete} />}
+          renderItem={perk => <PerkView characterScope key={perk.id} perk={perk} onDelete={handleDelete} onDeleteUncertain={() => setPageNumber(1)} />}
         />
       ))}
       {isPending && (

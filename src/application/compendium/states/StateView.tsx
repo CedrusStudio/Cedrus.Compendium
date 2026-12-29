@@ -29,15 +29,17 @@ type StateViewProps =
   disableEdit?: boolean;
   characterScope?: boolean;
   onDelete?: (id: string) => void;
+  onDeleteUncertain?: () => void;
 }
 
-export default function StateView({ state, disableEdit = false, characterScope = false, onDelete }: StateViewProps)
+export default function StateView({ state, disableEdit = false, characterScope = false, onDelete, onDeleteUncertain }: StateViewProps)
 {
   const { deleteEntity: deleteState, isPending } = useDeleteEntity({
     client,
     queryKey: ['states'],
     redirectPath: onDelete ? undefined : '/compendium/states',
-    onOptimisticDelete: onDelete
+    onDeleted: onDelete,
+    onDeleteUncertain,
   });
 
   return (

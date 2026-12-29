@@ -1,6 +1,8 @@
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { useState } from 'react';
+import { useState, type PropsWithChildren } from 'react';
+import { FormProvider, useForm, useFormContext } from 'react-hook-form';
+import type { CatalogImports } from '@/persistence/schemas/characters/catalogImports';
 import { useDraftRemovableItems } from '../useDraftRemovableItems';
 
 type TestItem =
@@ -9,13 +11,14 @@ type TestItem =
   name: string;
 };
 
-function useDraftRemovableItemsHarness(initialItems: TestItem[])
+function useDraftRemovableItemsHarness(initialItems: TestItem[], catalog?: keyof CatalogImports)
 {
   const [items, setItems] = useState<TestItem[]>(initialItems);
   const draftState = useDraftRemovableItems<TestItem>
   ({
     items,
     initialItems,
+    catalog,
     isPending: false,
     isSuccess: false,
     append: item => setItems(prev => [...prev, item]),
@@ -31,6 +34,27 @@ function useDraftRemovableItemsHarness(initialItems: TestItem[])
 }
 
 describe('useDraftRemovableItems', () => {
+  it('keeps only catalog origins across multiple powers and removal/undo', () => {
+    type Form = { catalogImports?: CatalogImports };
+    function Wrapper({ children }: PropsWithChildren) {
+      const form = useForm<Form>();
+      return <FormProvider {...form}>{children}</FormProvider>;
+    }
+    const { result } = renderHook(() => ({
+      first: useDraftRemovableItemsHarness([], 'spells'),
+      second: useDraftRemovableItemsHarness([], 'spells'),
+      form: useFormContext<Form>(),
+    }), { wrapper: Wrapper });
+    act(() => {
+      result.current.first.registerImportedItems([{ id: 'a', name: 'A' }]);
+      result.current.second.registerImportedItems([{ id: 'b', name: 'B' }]);
+      result.current.first.addLocalItem({ id: 'local', name: 'Local' });
+    });
+    act(() => result.current.first.removeItemById('a'));
+    act(() => result.current.first.restoreRemovedItem('a'));
+    expect(result.current.form.getValues('catalogImports')).toEqual({ spells: ['a', 'b'] });
+  });
+
   it('marks deleted imported items as removed and restores them with the imported marker intact', () => {
     const { result } = renderHook(() => useDraftRemovableItemsHarness([{ id: 'persisted-1', name: 'Persisted' }]));
 

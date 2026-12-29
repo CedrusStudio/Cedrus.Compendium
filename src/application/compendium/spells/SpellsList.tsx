@@ -158,6 +158,7 @@ export default function SpellsList()
 
   const handleDelete = useCallback((id: string) =>
   {
+    setPageNumber(1);
     setDisplayedSpells(prev => prev.filter(spell => spell.id !== id));
   }, []);
 
@@ -205,7 +206,7 @@ export default function SpellsList()
       {isGroupedView ? (
         <GroupedItemsList<Spell>
           items={displayedSpells}
-          renderItem={spell => <SpellView characterScope key={spell.id} spell={spell} onDelete={handleDelete} />}
+          renderItem={spell => <SpellView characterScope key={spell.id} spell={spell} onDelete={handleDelete} onDeleteUncertain={() => setPageNumber(1)} />}
           triggerNext={() => {
             setPageNumber(prev => prev + 1);
           }}
@@ -222,7 +223,7 @@ export default function SpellsList()
             setPageNumber(prev => prev + 1);
           }}
           hasMore={hasMore}
-          renderItem={spell => <SpellView characterScope key={spell.id} spell={spell} onDelete={handleDelete} />}
+          renderItem={spell => <SpellView characterScope key={spell.id} spell={spell} onDelete={handleDelete} onDeleteUncertain={() => setPageNumber(1)} />}
         />
       )}
     </>

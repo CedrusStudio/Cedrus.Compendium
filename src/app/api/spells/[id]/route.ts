@@ -1,3 +1,4 @@
+import { deleteCatalogRoute } from '@/app/api/deleteCatalogRoute';
 import { validateFormBody } from "@/app/api/validateFormBody";
 import { spellSchema } from "@/persistence/schemas/characters/combat/powerSchema";
 import { type NextRequest, NextResponse } from 'next/server';
@@ -34,25 +35,4 @@ export async function PUT(request: NextRequest, segmentData: { params: RoutePara
   }
 };
 
-export async function DELETE(request: NextRequest, segmentData: { params: RouteParams })
-{
-  try 
-  {
-    const { id } = await segmentData.params;
-    if (!id) return NextResponse.json({ message: 'Spell ID is required' }, { status: 400 });
-    try 
-    {
-      await prisma.spell.delete({ where: { id } });
-      return NextResponse.json({ status: 204 });
-    } 
-    catch 
-    {
-      return NextResponse.json({ message: 'Spell not found' }, { status: 404 });
-    }
-  } 
-  catch (error) 
-  {
-    console.error('Error deleting spell:', error);
-    return NextResponse.json({ message: 'Server error' }, { status: 500 });
-  }
-};
+export const DELETE = deleteCatalogRoute('spell');
