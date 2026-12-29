@@ -21,3 +21,27 @@ export function adrenalineLabel(event: Extract<CombatEvent, { kind: "adrenaline"
     : "wygasa po ostatniej własnej turze";
   return `Zryw Adrenaliny · ${name} · ${change} · ${event.previousHp}/${event.previousMaxHp} → ${event.remainingHp}/${event.maxHp} PŻ`;
 }
+
+export function bestiaryHitLabel(event: Extract<CombatEvent, { kind: "attack" | "rangedAttack" }>): string
+{
+  let detail = "";
+  if (event.kind === "attack" && event.chessSwap)
+  {
+    const { pools, phantomRolls, phantomTotal } = event.chessSwap;
+    const changes = pools.map(({ pool, amount, fromGrade, grade }) => {
+      const weapon = pool === "leadingWeapon" ? "broń główna" : "broń dodatkowa";
+      return weapon + " " + amount + "k" + fromGrade * 2 + " → " + amount + "k" + grade * 2
+        + " i " + amount + "k" + grade * 2 + "w";
+    });
+    detail += " · Szachowa Podmiana · " + changes.join(", ")
+      + " · widmowe obrażenia [" + phantomRolls.join(", ") + "] → +" + phantomTotal;
+  }
+  if (event.gatherStrength)
+  {
+    const result = event.kind === "rangedAttack" && !event.hit ? "chybienie, bez obrażeń"
+      : event.raw <= 0 ? "po premiach i karach 0 obr." : "+" + event.gatherStrength.damage + " obr.";
+    detail += " · Zgromadzenie Siły · " + result
+      + " · pozostałe rundy z bieżącą: " + event.gatherStrength.rounds;
+  }
+  return detail;
+}

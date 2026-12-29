@@ -1,3 +1,4 @@
+import { m10Description } from "@/domain/combat-lab/effects/m10Description";
 import { defaultPerk } from "@/domain/characters/Perk";
 import { defaultManeuver } from "@/domain/characters/combat/Maneuver";
 import { defaultPower, defaultPowerOffense, defaultPowerSpecification, defaultSpell } from "@/domain/characters/combat/Power";
@@ -150,7 +151,21 @@ const devil = {
     { ...makeOffense("one", 1, 3), name: "Drugi profil" },
   ],
 };
-const characters = [character, devil, clawFighter, otherClawFighter, shieldFighter, knight, preflightFighter, caster, ...shieldSpecialists];
+const gloveFighter = {
+  ...character, id: "glove-fighter", name: "Wojownik z blokadą", tags: ["samotny-oręż", "rękawica"],
+  defenses: knight.defenses,
+  offenses: [character.offenses[0]!, { ...makeOffense("alternate", 1, 4), name: "Inna ofensywa" }],
+  maneuvers: [{
+    ...defaultManeuver, id: "glove", name: "Chwyt:Blokada", grade: 1, cooldown: 0,
+    price: 6, castTime: "Natychmiastowa" as const, description: m10Description("Chwyt:Blokada", 1)!,
+    tags: ["samotny-oręż", "defensywa", "siła", "zręczność"],
+    structuredRequirements: [
+      { kind: "ranked" as const, group: "perks" as const, targetKey: "Wyszkolenie w parowaniu", value: 2 },
+      { kind: "rankless" as const, text: "rękawica na drugiej ręce" },
+    ],
+  }],
+};
+const characters = [character, devil, gloveFighter, clawFighter, otherClawFighter, shieldFighter, knight, preflightFighter, caster, ...shieldSpecialists];
 
 it("keeps the picker's resolved spell offense when capturing the roster for Matchups or Designer", async () =>
 {
@@ -664,4 +679,48 @@ it("binds Diabelska Kaźń to the selected damage pool on one profile", async ()
   await user.click(screen.getByRole("option", { name: "Drugi profil" }));
   expect(latest().devilPool).toBeUndefined();
   expect(screen.queryByRole("combobox", { name: field })).not.toBeInTheDocument();
+});
+
+it("requires a declared glove and clears the trait when changing profiles or characters", async () =>
+{
+  const user = userEvent.setup();
+  const updates = vi.fn<(selection: CombatantSelection | null) => void>();
+  const initial = createSelection(gloveFighter.id, gloveFighter.name);
+  function Picker()
+  {
+    const [selection, setSelection] = useState<CombatantSelection | null>(initial);
+    return <CombatantPicker title="A" value={selection} onChange={next => {
+      updates(next);
+      setSelection(next);
+    }} />;
+  }
+  render(<Picker />);
+  const label = "Chwyt:Blokada · rękawica na drugiej ręce";
+  const field = () => screen.getByRole("combobox", { name: label });
+  const latest = () => updates.mock.lastCall![0]!;
+  expect(field()).toHaveTextContent("Bez rękawicy");
+  expect(buildSnapshotFromSelection(gloveFighter, initial).gloveGuard).toBeUndefined();
+
+  await user.click(field());
+  await user.click(screen.getByRole("option", { name: "Rękawica · Siła" }));
+  expect(buildSnapshotFromSelection(gloveFighter, latest()).gloveGuard).toBe("strength");
+  expect(buildSnapshotFromSelection(gloveFighter, { ...latest(), characterId: character.id }).gloveGuard).toBeUndefined();
+
+  await user.click(screen.getByRole("combobox", { name: "Ofensywa" }));
+  await user.click(screen.getByRole("option", { name: "Inna ofensywa" }));
+  expect(field()).toHaveTextContent("Bez rękawicy");
+
+  await user.click(field());
+  await user.click(screen.getByRole("option", { name: "Rękawica · Zręczność" }));
+  expect(buildSnapshotFromSelection(gloveFighter, latest()).gloveGuard).toBe("dexterity");
+
+  await user.click(screen.getByRole("combobox", { name: "Obrona" }));
+  await user.click(screen.getByRole("option", { name: "defense-alternate" }));
+  expect(field()).toHaveTextContent("Bez rękawicy");
+
+  await user.click(field());
+  await user.click(screen.getByRole("option", { name: "Rękawica · Zręczność" }));
+  await user.click(screen.getByRole("button", { name: /^Zmień$/ }));
+  await user.click(screen.getByRole("button", { name: gloveFighter.name }));
+  expect(field()).toHaveTextContent("Bez rękawicy");
 });

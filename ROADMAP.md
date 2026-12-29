@@ -48,9 +48,10 @@ uściśla 30 opisów i wprowadza wspólną regułę dubletów na karcie i w `due
   zamknięto 28 grudnia 2026 r.
 - **[M10](docs/catalog-m10.md)** zamknięto 29 grudnia 2026 r. Wycofano
   40 martwych powiązań na 24 kartach i poprawiono 19 opisów.
-- **[M11.0–M11.3](docs/combat-lab-bestiary.md)** obejmuje automatyzację
-  14 rang w nowych pojedynkach. Pozostaje odbiór aplikacji. M11.4–M11.5
-  obejmą pięć pozostałych manewrów, w tym dwa dotyczące postaw.
+- **[M11.0–M11.4](docs/combat-lab-bestiary.md)** obejmują automatyzację
+  17 z 19 rang w nowych pojedynkach. [M11.4](docs/combat-lab-bestiary.md#m114-equipment-and-timing)
+  dodaje Chwyt:Blokadę, Szachową Podmianę i Zgromadzenie Siły.
+  W M11.5 pozostają Przebłysk i Strzał Dysonansu.
   Oddzielna decyzja dotyczy rozszerzenia o Perfekcję. M11.6 to odbiór całości.
 
 [Próba profili wojowników](docs/warrior-profile-study.md) obejmuje 54 karty,

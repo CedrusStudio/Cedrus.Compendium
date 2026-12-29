@@ -1,5 +1,9 @@
+import type { Offense } from "@/domain/characters/combat/Offense";
+import { prepareMeleeOffense } from "../resolveAttack";
+import { prepareChessSwap } from "../chessSwap";
+import { gloveGuardReduction } from "../bestiaryRounds";
 import type { ManeuverDefinition } from "../../effects/ManeuverDefinition";
-import { activeBuffProfiles, isStaggered, type CombatantRuntime } from "../CombatState";
+import { activeBuffProfiles, canAct, isStaggered, suppressCriticals, type CombatantRuntime } from "../CombatState";
 import { selectDefaultOffense } from "../CombatantSnapshot";
 import { defenseForHit, effectiveOffense } from "../buffs";
 import { applyImmunity } from "../rollOffense";
@@ -8,7 +12,25 @@ import { prepareRangedHitTest, rangedCategory, rangedHitChance } from "../resolv
 import { adrenalineBonus, expectedBestiaryAttackBonus } from "../bestiaryTraits";
 import { expectedBestiarySaveDamage } from "../bestiarySaves";
 import { antiCleaveReduction, impaleDamage, rendBonus, selectDevilDamageDie, withDevilDamageDie } from "../bestiaryDamage";
-import { expectedOffenseDamage } from "./expectedDamage";
+import { expectedDamageSpec, expectedOffenseDamage } from "./expectedDamage";
+
+export function meleeProfileForSwap(actor: CombatantRuntime, target: CombatantRuntime)
+{
+  return prepareMeleeOffense(actor.snapshot, target.snapshot, {
+    attackerBuffs: activeBuffProfiles(actor, "melee"),
+    defenderProne: target.prone, defenderIncapacitated: !canAct(target),
+    attackerStaggered: isStaggered(actor), suppressCrit: suppressCriticals(actor),
+  })?.offense;
+}
+
+/** Immunity acts on the converted weapon dice. Their spectral partners always survive. */
+export function expectedSwapGain(profile: Offense, immunity: number): number
+{
+  const { offense, additions } = prepareChessSwap(profile);
+  const spectral = additions.reduce((sum, die) => sum + expectedDamageSpec(die), 0);
+  return expectedOffenseDamage(applyImmunity(offense, immunity)) + spectral
+    - expectedOffenseDamage(applyImmunity(profile, immunity));
+}
 
 /** Estimate the marginal gain without rolling, spending defenses or revealing the opponent's choice. */
 export function bestiaryValue(
@@ -17,6 +39,7 @@ export function bestiaryValue(
 ): number
 {
   const { warrior, grade } = maneuver;
+  if (warrior === "gloveGuard") return includeDefense ? gloveGuardReduction(self) : 0;
   if (warrior === "adrenaline") return includeDefense ? adrenalineBonus(self) : 0;
   if (warrior === "bansheeCry") return expectedBestiarySaveDamage(opponent, warrior, grade);
   if (warrior === "antiCleave")
@@ -32,6 +55,8 @@ export function bestiaryValue(
   const chance = shot ? rangedHitChance(prepareRangedHitTest(self.snapshot, opponent.snapshot, {
     distanceST, shotReflex, attackerBuffs, defenderBuffs,
   })) : 1;
+  // Score only the immediate opportunity, without assuming later attacks will happen.
+  if (warrior === "gatherStrength") return chance;
   if (warrior === "foulBreath") return chance * expectedBestiarySaveDamage(opponent, warrior, grade);
   if (warrior === "ferocity" || warrior === "ambush")
     return chance * expectedBestiaryAttackBonus(self, opponent, maneuver);
@@ -39,6 +64,11 @@ export function bestiaryValue(
   const profile = effectiveOffense(base, attackerBuffs);
   const defense = defenseForHit(opponent.snapshot, defenderBuffs, isStaggered(opponent));
   const immunity = defense?.immunity ?? 0;
+  if (warrior === "chessSwap")
+  {
+    const melee = meleeProfileForSwap(self, opponent);
+    return melee ? expectedSwapGain(melee, immunity) : 0;
+  }
   const raw = expectedOffenseDamage(applyImmunity(profile, immunity));
   if (warrior === "rend") return rendBonus(raw);
   if (warrior === "devilPunishment")

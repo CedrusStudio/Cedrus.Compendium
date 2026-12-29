@@ -80,6 +80,7 @@ export const studySnapshotSchema = z.object({
   initiative: statistic, precision: statistic, reflex: statistic, skills: z.object({ attributes, characteristics }),
   usesShield: flag, usesHeavyArmor: flag, addMartialParry: flag, addMartialDamage: flag, defensiveMartialMissing: flag,
   unarmedOffenseId: text.optional(), unarmedAdvantage: z.enum(["weapon", "damage"]).optional(),
+  gloveGuard: z.enum(["strength", "dexterity"]).optional(),
   devilPool: z.enum(["damageBonus", "additionalDamageBonus"]).optional(),
   knightWeapon: z.enum(["leadingWeapon", "secondaryWeapon"]).optional(),
   defensiveMartialRank: z.int().optional(), unarmedDamageDiceOmitted: z.int().optional(),

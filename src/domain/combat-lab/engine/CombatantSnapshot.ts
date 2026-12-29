@@ -87,6 +87,8 @@ type WarriorEquipment = {
   defensiveMartialMissing?: boolean;
   unarmedAdvantage?: "weapon" | "damage";
   knightWeapon?: WeaponSlot;
+  /** Explicit offhand glove declaration and choice for Chwyt:Blokada. */
+  gloveGuard?: import("./bestiaryRounds").GloveGuardTrait;
   devilPool?: import("./bestiaryDamage").DevilDamagePool;
 };
 
@@ -357,6 +359,7 @@ export function toCombatantSnapshot(character: Character, options: SnapshotOptio
     }),
     ...(meleeProfile && options.unarmedOffenseId !== meleeProfile.id && options.unarmedAdvantage &&
       { unarmedAdvantage: options.unarmedAdvantage }),
+    ...(options.gloveGuard && maneuvers.some(m => m.warrior === "gloveGuard") && { gloveGuard: options.gloveGuard }),
     ...(selected && options.devilPool && options.attackKind !== "rangedMagic" &&
       (!options.offenseId || options.offenseId === selected.id) && maneuvers.some(m => m.warrior === "devilPunishment") &&
       { devilPool: options.devilPool }),

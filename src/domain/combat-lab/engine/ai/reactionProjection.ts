@@ -1,3 +1,6 @@
+import { applyGloveGuard } from "../bestiaryRounds";
+import { prepareChessSwap } from "../chessSwap";
+import { meleeProfileForSwap } from "./bestiaryValue";
 import { antiCleaveReduction, impaleDamage, selectDevilDamageDie, withDevilDamageDie } from "../bestiaryDamage";
 import { canKeepFighting } from "@/domain/characters/combat/FightingAbility";
 import { stripCritical } from "@/domain/characters/combat/Offense";
@@ -32,7 +35,9 @@ export function reactionProjection(
   const attackerProfiles = baseOffense || shot ? activeBuffProfiles(opponent, spell ? "rangedMagic" : opponent.snapshot.attackKind) : [];
   const profile = baseOffense && effectiveOffense(baseOffense, attackerProfiles);
   const addedDie = profile && threat?.devilPunishment && selectDevilDamageDie(profile, opponent.snapshot.devilPool);
-  const offense = profile && addedDie ? withDevilDamageDie(profile, addedDie) : profile;
+  const swapped = threat?.chessSwap && meleeProfileForSwap(opponent, self);
+  const offense = swapped ? prepareChessSwap(swapped).offense
+    : profile && addedDie ? withDevilDamageDie(profile, addedDie) : profile;
   const baseDamage = offense ? expectedOffenseDamage(offense) : 0;
   const ranged = shot ? { distanceST: context.distanceST, shotManeuver: context.shotManeuver, shotGrade: context.shotGrade }
     : magicAttack ? { distanceST: magicAttack.distanceST, offenseOverride: spell?.offense } : undefined;
@@ -68,11 +73,15 @@ export function reactionProjection(
   return { projection, incomingUnarmed };
 }
 
-export function expectedAntiCleaveGain(self: CombatantRuntime, opponent: CombatantRuntime, context: ReactionContext): number
+export function expectedBestiaryDefenseGain(
+  self: CombatantRuntime, opponent: CombatantRuntime, context: ReactionContext, rule: "antiCleave" | "gloveGuard",
+): number
 {
   if (!context.threat) return 0;
   const { projection } = reactionProjection(self, opponent, context, context.threat.expectedDamage);
   const before = projection(self, context.aegisActive);
-  const after = projection(self, context.aegisActive, true);
+  const projected = rule === "gloveGuard" ? { ...self, activeBuffs: [...self.activeBuffs] } : self;
+  if (rule === "gloveGuard") applyGloveGuard(projected);
+  const after = projection(projected, context.aegisActive, rule === "antiCleave");
   return before.hit * (before.dealt - after.dealt);
 }

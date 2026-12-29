@@ -81,6 +81,8 @@ export function canReplay(configuration: SavedSimulationConfiguration): boolean
   if (a?.id === b?.id) return false;
   // Old runs never re-project a catalog entry. Frozen built-in rules cannot carry a second damage source.
   if ([a, b].some(snapshot => {
+    if (snapshot?.gloveGuard !== undefined && (rulesVersion !== COMBAT_RULES_VERSION ||
+      (snapshot.gloveGuard !== "strength" && snapshot.gloveGuard !== "dexterity"))) return true;
     if (snapshot?.devilPool !== undefined && (rulesVersion !== COMBAT_RULES_VERSION ||
       (snapshot.devilPool !== "damageBonus" && snapshot.devilPool !== "additionalDamageBonus"))) return true;
     return Array.isArray(snapshot?.maneuvers) && snapshot.maneuvers.some(m => {

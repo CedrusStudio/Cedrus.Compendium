@@ -36,9 +36,12 @@ export type CombatantSelection =
   defensiveMartialMissing?: boolean;
   /** Die category preferred by the selected armed melee profile against an unarmed foe. */
   unarmedAdvantage?: "weapon" | "damage";
-  /** Hand chosen for Knightly Move, tied to the selected melee offense. */
+  /** Damage pool chosen for Diabelska Kaźń on this physical profile. */
   devilPool?: { offenseId: string; pool: NonNullable<CombatantSnapshot["devilPool"]> };
+  /** Hand chosen for Knightly Move, tied to the selected melee offense. */
   knightWeapon?: { offenseId: string; weapon: NonNullable<CombatantSnapshot["knightWeapon"]> };
+  /** Glove declaration and chosen trait for the selected duel profiles. */
+  gloveGuard?: { offenseId?: string; defenseId?: string; attackKind: AttackKind; trait: NonNullable<CombatantSnapshot["gloveGuard"]> };
   /** Which defense profile to guard with (defaults to the character's default). */
   defenseId?: string;
   /** Buff-profile ids active for this simulation (overrides the character's own). */
@@ -108,6 +111,9 @@ export function buildSnapshotFromSelection(character: Character, selection: Comb
 {
   const sameCharacter = selection.characterId === character.id;
   const knightWeapon = selection.knightWeapon?.offenseId === selection.offenseId ? selection.knightWeapon?.weapon : undefined;
+  const glove = selection.gloveGuard;
+  const gloveGuard = sameCharacter && glove?.attackKind === selection.attackKind &&
+    glove.offenseId === selection.offenseId && glove.defenseId === selection.defenseId ? glove.trait : undefined;
   const snapshot = toCombatantSnapshot(duelCardAbilities(character), {
     attackKind: selection.attackKind,
     offenseId: selection.offenseId,
@@ -120,6 +126,7 @@ export function buildSnapshotFromSelection(character: Character, selection: Comb
     unarmedAdvantage: sameCharacter ? selection.unarmedAdvantage : undefined,
     devilPool: sameCharacter && selection.devilPool?.offenseId === selection.offenseId ? selection.devilPool?.pool : undefined,
     knightWeapon: sameCharacter ? knightWeapon : undefined,
+    gloveGuard,
     usesShield: selection.usesShield,
     usesHeavyArmor: sameCharacter ? selection.usesHeavyArmor : undefined,
     criticalReduction: selection.criticalReduction,

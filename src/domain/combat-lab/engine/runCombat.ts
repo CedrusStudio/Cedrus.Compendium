@@ -51,6 +51,7 @@ import { availableProactiveManeuvers, availableReactiveManeuvers, reactionDefens
 import { basicAttackPolicy, greedyDamagePolicy, type ActionPolicy } from "@/domain/combat-lab/engine/ai/policy";
 import { rollDamageSpec } from "@/domain/combat-lab/engine/rollOffense";
 import { canAntiCleave, dealWeaponHit } from "./bestiaryDamage";
+import { applyGloveGuard, prepareGatherStrength, tickGatherStrength } from "./bestiaryRounds";
 
 import { declaredThreat, type Declaration } from "./ai/declaredThreat";
 import { explainBlockedReaction, policyForFight, skipUnavailableManeuver } from "./ai/decisionTrace";
@@ -153,6 +154,7 @@ export function runCombat(
         endRoundLedger(actor);
         expireTemporaryBarrier(actor);
         tickRelentlessBlows(actor);
+        tickGatherStrength(actor);
       }
     beginRoundModes(runtimeA, runtimeB, policies, { random, log }, round);
 
@@ -401,13 +403,19 @@ function executeAttack(
   const incomingUnarmed = melee && isUnarmedAttack(actor.snapshot);
   const modeDefense = modeDefenseTrace(opponent, { melee, incomingUnarmed });
   const physical = melee || (action.kind === "ranged" && actor.snapshot.attackKind === "rangedPhysical");
+  const gatherStrength = physical ? prepareGatherStrength(actor, supplement) : undefined;
+  const gatherStrengthStarted = gatherStrength && !actor.gatherStrength;
+  if (gatherStrengthStarted) actor.gatherStrength = gatherStrength;
   const traitBonus = physical ? resolveBestiaryAttackBonus(actor, opponent, supplement, random, log) : undefined;
   const perkApplies = (opponent.opponentPerks?.steelResistance || actor.opponentPerks?.activeRiposte)
     && (action.kind === "spell" || selectDefaultOffense(actor.snapshot));
   const steelResistance = perkApplies ? consumeSteelResistance(opponent, actor) : undefined;
   const riposte = perkApplies && physical ? riposteAgainst(actor, opponent) : undefined;
   const strike = physical
-    ? prepareStrike(actor, opponent, policy, supplement, (additions?.damage ?? 0) + (attributeHit?.damage ?? 0) + (traitBonus ?? 0) + (riposte?.amount ?? 0)) : undefined;
+    ? prepareStrike(
+      actor, opponent, policy, supplement,
+      (additions?.damage ?? 0) + (attributeHit?.damage ?? 0) + (traitBonus ?? 0) + (riposte?.amount ?? 0) + (gatherStrength?.damage ?? 0),
+    ) : undefined;
   if (action.kind === "attack" && additions)
   {
     const { marker, piercingBonus, shield, relentlessBonus } = additions;
@@ -423,6 +431,7 @@ function executeAttack(
       cleave: marker === "cleave",
       rend: marker === "rend",
       devilPunishment: marker === "devilPunishment",
+      chessSwap: marker === "chessSwap",
       antiCleaveId,
       defenderProne: opponent.prone,
       defenderIncapacitated: !rules.legacyDuel && !canAct(opponent),
@@ -457,6 +466,8 @@ function executeAttack(
       ...(relentlessBonus && { relentlessBonus }),
       ...(result.cleaveBonus !== undefined && { cleaveBonus: result.cleaveBonus }),
       ...(result.rend && { rend: result.rend }),
+      ...(gatherStrength && { gatherStrength }),
+      ...(result.chessSwap && { chessSwap: result.chessSwap }),
       ...(result.devilPunishment && { devilPunishment: result.devilPunishment }),
       ...(result.antiCleave && { antiCleave: result.antiCleave }),
       ...(shield && { shieldBonus: shield.damage }),
@@ -529,6 +540,7 @@ function executeAttack(
       ...(result.stWithoutCover !== undefined && { stWithoutCover: result.stWithoutCover }),
       ...(result.shotTest && { shotTest: result.shotTest }),
       ...(result.warriorShot && { warriorShot: result.warriorShot }),
+      ...(gatherStrength && (result.hit || gatherStrengthStarted) && { gatherStrength }),
       ...(result.devilPunishment && { devilPunishment: result.devilPunishment }),
       ...(result.antiCleave && { antiCleave: result.antiCleave }),
       ...effects,
@@ -641,11 +653,12 @@ function reactToAttack(
     const spell = declaration.kind === "attack" && declaration.action.kind === "spell" ? declaration.action.spell : undefined;
     const aegisAvailable = reactive.some(action => action.kind === "maneuver" && action.maneuver.warrior === "devilAegis");
     const scoreDeclaredSpell = !legacySpellEstimate && !!spell && aegisAvailable;
-    const antiCleaveAvailable = reactive.some(action => action.kind === "maneuver" && action.maneuver.warrior === "antiCleave");
-    const threat = policy.decide || bypassesReaction || scoreDeclaredSpell || antiCleaveAvailable
+    const estimatesReduction = reactive.some(action => action.kind === "maneuver" &&
+      (action.maneuver.warrior === "antiCleave" || action.maneuver.warrior === "gloveGuard"));
+    const threat = policy.decide || bypassesReaction || scoreDeclaredSpell || estimatesReduction
       ? declaredThreat(attacker, defender, window, declaration, distanceST) : undefined;
     const shotGrade = shotManeuver && declaration.kind === "attack" ? declaration.supplement?.grade : undefined;
-    const magicAttack = threat && window === "blokowane" && declaration.kind === "attack" && (aegisActive || aegisAvailable || antiCleaveAvailable || antiCleaveId ||
+    const magicAttack = threat && window === "blokowane" && declaration.kind === "attack" && (aegisActive || aegisAvailable || estimatesReduction || antiCleaveId ||
       reactive.some(action => action.kind === "maneuver" && action.maneuver.warrior === "vampireBarrier"))
       ? { distanceST, ...(spell && { spell }), ...(scoreDeclaredSpell && { scoreDeclaredSpell }) } : undefined;
     const pendingDefense = { ...(aegisActive && { aegisActive }), ...(antiCleaveId && { antiCleaveActive: true }) };
@@ -656,11 +669,13 @@ function reactToAttack(
     const { maneuver } = choice;
     recordAction(defender, choice);
     const restored = applyRestoredReaction(defender, maneuver.warrior);
+    const gloveGuard = maneuver.warrior === "gloveGuard" ? applyGloveGuard(defender) : undefined;
     if (restored.devilAegis) aegisActive = true;
     if (maneuver.warrior === "antiCleave" && canAntiCleave(window)) antiCleaveId = maneuver.id;
     log.push({
       ...declareDefense(defender, maneuver, unarmed),
       ...restored,
+      ...(gloveGuard && { gloveGuard }),
       kind: "reaction", actorId: defender.snapshot.id, targetId: attacker.snapshot.id,
       maneuverId: maneuver.id, maneuverName: maneuver.name, castTime: maneuver.castTime, cooldown: maneuver.cooldown,
     });

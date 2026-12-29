@@ -1,3 +1,4 @@
+import { applyGloveGuard } from "../bestiaryRounds";
 import { expectedBestiarySaveDamage } from "../bestiarySaves";
 import { canUseCombatAction } from "@/domain/characters/combat/CombatActions";
 import { actionCost, availableAttack, recordAction, type Action } from "../actionEconomy";
@@ -38,6 +39,7 @@ export function reactionEvaluation(
       const projected = { ...self, activeBuffs: [...self.activeBuffs], actions: [...self.actions], resources: { ...self.resources } };
       recordAction(projected, action);
       declareDefense(projected, maneuver, incomingUnarmed);
+      if (maneuver.warrior === "gloveGuard") applyGloveGuard(projected);
       let extra = 0;
       let control = 0;
       for (const effect of maneuver.effects)

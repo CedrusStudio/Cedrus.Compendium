@@ -1,5 +1,6 @@
 import { canUseCombatAction, type CombatAction } from "@/domain/characters/combat/CombatActions";
 import { canAntiCleave, selectDevilDamageDie } from "./bestiaryDamage";
+import { gatherStrengthRounds, gloveGuardReduction } from "./bestiaryRounds";
 import { canDeclareAdrenaline } from "./bestiaryTraits";
 import type { ManeuverDefinition } from "@/domain/combat-lab/effects/ManeuverDefinition";
 import type { DamageType, ForbiddenActionKind } from "@/domain/combat-lab/effects/Effect";
@@ -69,6 +70,7 @@ export function availableProactiveManeuvers(runtime: CombatantRuntime, opponent?
     }
     if (maneuver.warrior)
     {
+      if (maneuver.warrior === "gatherStrength" && (runtime.gatherStrength || gatherStrengthRounds(runtime) <= 0)) continue;
       if (maneuver.warrior === "adrenaline" && !canDeclareAdrenaline(runtime)) continue;
       if (maneuver.warrior === "rend" && runtime.snapshot.attackKind !== "melee") continue;
       if (maneuver.warrior === "devilPunishment")
@@ -81,7 +83,7 @@ export function availableProactiveManeuvers(runtime: CombatantRuntime, opponent?
       if (isReactiveManeuver(maneuver) || maneuver.warrior === "preciseStrike" || maneuver.warrior === "sweepingStrike") continue;
       if ((maneuver.warrior === "shieldAttack" || maneuver.warrior === "tailTuck") && runtime.snapshot.usesShield !== true) continue;
       if ((maneuver.warrior === "piercingStrike" || maneuver.warrior === "shieldAttack") && runtime.snapshot.attackKind !== "melee") continue;
-      if (maneuver.warrior === "knightlyMove" && !knightWeapon(runtime)) continue;
+      if ((maneuver.warrior === "knightlyMove" || maneuver.warrior === "chessSwap") && !knightWeapon(runtime)) continue;
       if (maneuver.warrior !== "wingSpread" && maneuver.warrior !== "adrenaline" && !hasPhysicalAttack(runtime)) continue;
       const marker = maneuver.warrior;
       if (isAttributeBlow(marker) && runtime.snapshot.attackKind !== "melee") continue;
@@ -164,7 +166,7 @@ export type ReactionWindow = DamageType | "shot";
 export function reactionDefenseApplies(maneuver: ManeuverDefinition, window: ReactionWindow): boolean
 {
   if (maneuver.warrior === "elusiveness" || maneuver.warrior === "secretGuard") return window === "zwyczajne";
-  if (maneuver.warrior === "powerParry" || maneuver.warrior === "cunningMove")
+  if (maneuver.warrior === "powerParry" || maneuver.warrior === "cunningMove" || maneuver.warrior === "gloveGuard")
     return window === "shot" || !bypassesDefense(window);
   return true;
 }
@@ -188,6 +190,7 @@ export function availableReactiveManeuvers(
       martialValue(effectiveSkills(runtime.snapshot.skills, activeBuffProfiles(runtime)).attributes.martialArt) <= 0)) continue;
     if (legacyReactionWindows && window && !reactionDefenseApplies(maneuver, window)) continue;
     if (maneuver.warrior === "powerParry" && powerParryValue(runtime) <= 0) continue;
+    if (maneuver.warrior === "gloveGuard" && gloveGuardReduction(runtime) <= 0) continue;
     if (maneuver.warrior === "cunningMove" && cunningValue(runtime) <= 0) continue;
     if (maneuver.warrior === "steelClad" && !canTradeArmor(runtime)) continue;
     if (maneuver.warrior === "suddenCover")

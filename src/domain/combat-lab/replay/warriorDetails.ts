@@ -7,6 +7,7 @@ const pools: Record<WarriorDicePool, string> = {
   secondaryWeapon: "broń dodatkowa",
   damageBonus: "obrażenia",
   additionalDamageBonus: "dodatkowe obrażenia",
+  chessSwapDamage: "widmowe obrażenia podmiany",
   maneuverDamage: "obrażenia manewru",
   extraDie: "dodatkowa kość",
   followUpStrike: "Cios za Ciosem",

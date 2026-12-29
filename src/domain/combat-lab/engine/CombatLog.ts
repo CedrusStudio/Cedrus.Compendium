@@ -26,6 +26,8 @@ import type { WarriorMeleeModifier } from "./warriorMeleeOffense";
 import type { ShotTestDetails } from "./resolveRangedAttack";
 import type { ModeContribution, ModeSource } from "./modeProvenance";
 import type { AntiCleaveReceipt, DevilDamageReceipt, ImpaleReceipt, RendReceipt } from "./bestiaryDamage";
+import type { GatherStrengthReceipt, GloveGuardReceipt } from "./bestiaryRounds";
+import type { ChessSwapReceipt } from "./chessSwap";
 
 export type CombatEndReason = "knockout" | "lethal" | "timeout" | "draw";
 
@@ -37,6 +39,7 @@ export type CombatElimination =
 };
 
 type PhysicalReceipt = {
+  gatherStrength?: GatherStrengthReceipt;
   rend?: RendReceipt; devilPunishment?: DevilDamageReceipt; impale?: ImpaleReceipt;
   snakeMove?: { criticalPowerBonus: number; criticalRangeBonus: number };
   warriorDice?: WarriorDiceDetails; revenge?: number; guardPenalty?: number; boxerPenalty?: number };
@@ -60,11 +63,12 @@ export type CombatEvent = ModeReceipt & (
   | { kind: "initiative"; tieBreakDie?: 6; order: { id: string; roll: number; tieBreaks?: number[] }[] }
   | { kind: "roundStart"; round: number }
   | { kind: "turnStart"; round: number; actorId: string }
-  | HitReceipt & PhysicalReceipt & ActionReceipt & ModeAttackReceipt & { kind: "attack"; attributeHit?: AttributeAddition; meleeManeuver?: WarriorMeleeModifier; cleaveBonus?: number; relentlessBonus?: number; knightWeapon?: WeaponSlot; advantageDie?: AdvantagePool; martialParry?: number; martialDamage?: number; proneWeapon?: WeaponSlot; shieldBonus?: number; piercingBonus?: number; claws?: { own: number; opponent: number }; weaponFocus?: FocusContribution; followUpStrike?: FollowUpStrikeRoll; followUpStrikePending?: true; actorId: string; targetId: string; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number; resistance: number; reduction: number; immunityDice: number }
+  | HitReceipt & PhysicalReceipt & ActionReceipt & ModeAttackReceipt & { kind: "attack"; chessSwap?: ChessSwapReceipt; attributeHit?: AttributeAddition; meleeManeuver?: WarriorMeleeModifier; cleaveBonus?: number; relentlessBonus?: number; knightWeapon?: WeaponSlot; advantageDie?: AdvantagePool; martialParry?: number; martialDamage?: number; proneWeapon?: WeaponSlot; shieldBonus?: number; piercingBonus?: number; claws?: { own: number; opponent: number }; weaponFocus?: FocusContribution; followUpStrike?: FollowUpStrikeRoll; followUpStrikePending?: true; actorId: string; targetId: string; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number; resistance: number; reduction: number; immunityDice: number }
   | HitReceipt & PhysicalReceipt & ActionReceipt & ModeAttackReceipt & { kind: "rangedAttack"; warriorShot?: WarriorShotDetails; shotTest?: ShotTestDetails; stWithoutCover?: number; weaponFocus?: FocusContribution; actorId: string; targetId: string; hit: boolean; attackRoll: number; st: number; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number }
   | HitReceipt & ActionReceipt & ModeAttackReceipt & { kind: "spellCast"; actorId: string; targetId: string; spellId: string; spellName: string; hit: boolean; attackRoll: number; st: number; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number; costEssence: number; remainingEssence: number; retainedMeleeRolls?: number }
   | ActionReceipt & { kind: "maneuver"; wingSpread?: { resistance: number; initiativeDelta: number; resetsOnStandUp?: true }; reductionChange?: number; tailBlock?: number; actorId: string; targetId: string; maneuverId: string; maneuverName: string }
   | ActionReceipt & { kind: "reaction";
+    gloveGuard?: GloveGuardReceipt;
     vampireBarrier?: { gained: number; remaining: number };
     devilAegis?: { immunity: number; costEssence: number; remainingEssence: number };
     elusiveness?: { dodge: number; ownTurns: number }; awareness?: true; powerReduction?: number; cunningReduction?: number; steelCost?: number; boxerParry?: number; coverBlock?: number; secretParry?: number; guardParry?: number; actorId: string; targetId: string; maneuverId: string; maneuverName: string }

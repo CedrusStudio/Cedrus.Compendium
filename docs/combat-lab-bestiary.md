@@ -1,10 +1,11 @@
 # Bestiary maneuvers in Combat Lab
 
-M11.0–M11.3 add 14 ranks across nine families to new duels. The [M10
+M11.0–M11.4 add 17 ranks across twelve families to new duels. The [M10
 rulings](catalog-m10.md#manual-maneuver-rulings) own the accepted text
 and examples. At M10 closure these ranks covered all 30 assignments on
 29 cards, including one card with two of them. Plugawy Oddech I, III and
-IV had no assignments. Use controlled profiles to check those ranks.
+IV had no assignments. The three M11.4 ranks also had no assignments.
+Use controlled profiles to check those six ranks.
 
 ## Try a duel
 
@@ -41,6 +42,35 @@ can remove a pending effect without restoring the cost. The value strategy
 considers defense and temporary health. A damage-only strategy may pass on
 both. Estimates use the public profile and do not consume random rolls.
 
+## M11.4 equipment and timing
+
+All three maneuvers have one use per fight. The following decisions
+supplement the M10 descriptions. Equipment and trait choices belong
+to the duel setup and do not change the character sheet.
+
+- **Chwyt:Blokada I.** Explicitly confirm a glove on the other hand
+  and choose Strength or Dexterity. Without confirmation the reaction is
+  unavailable. At the reaction, add the current positive trait including
+  ordinary bonuses, excluding test-only bonuses, to remaining general
+  reduction until round end. The reaction can precede a hit that bypasses
+  reduction. That hit spends none of the new pool. A later eligible hit
+  in the same round can use it.
+- **Szachowa Podmiana I.** Requires an armed melee attack. For each weapon
+  die in the attack, halve its rank, round down with a d2 minimum, preserve
+  weapon bonuses and critical rules, and add a spectral damage die of the
+  resulting size. The added die carries no weapon bonus or critical.
+  Form the pairs after die loss from stagger and before immunity. A d6
+  and a d8 yield d2 and d4 plus spectral d2 and d4. Both spectral dice
+  survive even when immunity removes one or both ordinary weapon dice.
+  Interruption of the declared maneuver still cancels the entire swap.
+- **Zgromadzenie Siły I.** Requires positive Strength. Read Strength
+  including ordinary bonuses and excluding test-only modifiers when
+  executing the first physical attack. A miss starts the clock. Interruption
+  before the attack cancels the effect. Each physical hit during the window
+  gets +1 once, including fists and physical shots. Strength 3 in round 2
+  covers rounds 2 through 4. Lost turns do not extend the window. Spells
+  and unclassified damage sources receive no bonus.
+
 ## Recognition and compatibility
 
 The [rank registry](../src/domain/combat-lab/engine/bestiaryRules.ts)
@@ -54,6 +84,7 @@ A current catalog selection can therefore differ from an archived fight.
 use duel-24. The saved version governs replay. Earlier snapshots cannot
 acquire these markers, and duel-23 retains its cross-weapon pair rule.
 Selecting a different offense clears the explicit damage-pool choice.
+The optional glove choice is part of the frozen duel and Designer inputs.
 
 ## Local verification on the M10 export
 
@@ -79,9 +110,33 @@ The [browser test](../e2e/warrior-m11.spec.ts) selects a spectral die
 from a second pool and checks its roll in the worker result. It passed
 on desktop and at 320 and 390 CSS pixels. Owner review remains separate.
 
+## Checking M11.4 without editing a character
+
+The M11.4 checks use the same local M10 definitions as the catalog
+mapper. For each rank, compare a sample attacker with a copy that knows
+the maneuver against a matching opponent without it. Use both starting
+sides, the value strategy, seeds 0 through 99 and a 20-round limit.
+No character in the M10 export gets a new assignment.
+
+| Rank | Profile | What to inspect at seed 0 |
+| --- | --- | --- |
+| Chwyt:Blokada I | Glove on the second hand, Dexterity 5 | The reaction increases the pool by 5. Capacity alone does not prove that all 5 points were spent. |
+| Szachowa Podmiana I | One d6 and one d8, immunity 1 | Compare both converted pools and both spectral rolls with the weapon die removed by immunity. |
+| Zgromadzenie Siły I | Strength 3 | Follow the bonus on the first three hits and check the fourth round without it. |
+
+In **Projektant**, choose **Plik porównania** to replay a local comparison.
+The worker recomputes the results. Keep the two seat orders separate.
+The three samples each test one mechanic against one opponent. Changing
+the dice pool can also change the later random draws for a shared seed.
+
+[Engine checks](../src/domain/combat-lab/engine/__tests__/bestiaryRounds.test.ts)
+also cover a missed first shot followed by two hits, an interrupted
+maneuver and zero damage. [Dice checks](../src/domain/combat-lab/engine/__tests__/chessSwap.test.ts)
+cover immunity and spectral dice. The [browser scenario](../e2e/warrior-m114.spec.ts)
+verifies the chosen trait and the resulting reaction in the replay.
+
 ## Remaining scope
 
-Chwyt:Blokada, Zgromadzenie Siły and Szachowa Podmiana remain manual.
 Przebłysk and Strzał Dysonansu need a separate stance review. The current
 duel has one active stance and one independent state. Multiple simultaneous
 stances via Perfekcja require a separate scope decision. See the

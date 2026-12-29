@@ -7,6 +7,7 @@ type Rank = Pick<WarriorManeuverReview, "name" | "grade" | "castTime" | "cooldow
 
 export const bestiaryRules = [
   "ferocity", "ambush", "adrenaline", "rend", "antiCleave", "devilPunishment", "impale", "bansheeCry", "foulBreath",
+  "gloveGuard", "chessSwap", "gatherStrength",
 ] as const;
 export type BestiaryRule = typeof bestiaryRules[number];
 
@@ -36,6 +37,28 @@ export const bestiaryRanks: readonly Rank[] = [
   {
     name: "Krzyk Banshiee", grade: 1, castTime: "Natychmiastowa", cooldown: 4, rule: "bansheeCry",
     tags: ["nieumarli", "eteryczni", "ofensywa"],
+  },
+  {
+    ...standard, name: "Chwyt:Blokada", castTime: "Natychmiastowa", rule: "gloveGuard",
+    tags: ["samotny-oręż", "defensywa", "siła", "zręczność"],
+    structuredRequirements: [
+      { kind: "ranked", group: "perks", targetKey: "Wyszkolenie w parowaniu", value: 2 },
+      { kind: "rankless", text: "rękawica na drugiej ręce" },
+    ],
+  },
+  {
+    ...standard, name: "Szachowa Podmiana", rule: "chessSwap", tags: ["widmowy", "ofensywa"],
+    structuredRequirements: [
+      { kind: "anyOf", options: [
+        { kind: "ranked", group: "attributes", targetKey: "fencing", value: 4 },
+        { kind: "ranked", group: "attributes", targetKey: "artifice", value: 4 },
+      ] },
+      { kind: "ranked", group: "characteristics", targetKey: "mind", value: 2 },
+    ],
+  },
+  {
+    ...standard, name: "Zgromadzenie Siły", rule: "gatherStrength", tags: ["dwuręczny", "siła", "ofensywa"],
+    structuredRequirements: [{ kind: "ranked", group: "characteristics", targetKey: "strength", value: 2 }],
   },
   ...[1, 2, 3, 4].map(grade => ({
     ...standard, name: "Plugawy Oddech", grade, cooldown: 8, rule: "foulBreath" as const, tags: ["demoniczne", "ofensywa"],

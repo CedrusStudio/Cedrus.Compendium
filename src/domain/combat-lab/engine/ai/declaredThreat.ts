@@ -1,4 +1,6 @@
 import { expectedDie, type Offense } from "@/domain/characters/combat/Offense";
+import { prepareGatherStrength } from "../bestiaryRounds";
+import { expectedSwapGain } from "./bestiaryValue";
 import { expectedBestiarySaveDamage } from "../bestiarySaves";
 import type { DamageSpec } from "../../effects/Effect";
 import { flattenEffects } from "../../effects/Effect";
@@ -33,6 +35,8 @@ function bestiaryHitBonus(
     case "ferocity":
     case "ambush":
       return expectedBestiaryAttackBonus(actor, target, supplement);
+    case "chessSwap":
+      return expectedSwapGain(offense, 0);
     case "rend":
       return actor.snapshot.attackKind === "melee" ? rendBonus(raw) : 0;
     case "devilPunishment":
@@ -49,6 +53,8 @@ function bestiaryHitBonus(
 /** A public profile estimate before mitigation. Never resolve a contest or preview a die here. */
 function profileDamage(actor: CombatantRuntime, target: CombatantRuntime, action: Attack, supplement?: ManeuverDefinition)
 {
+  const physical = action.kind === "attack" || (action.kind === "ranged" && actor.snapshot.attackKind === "rangedPhysical");
+  const strength = physical ? prepareGatherStrength(actor, supplement)?.damage ?? 0 : 0;
   if (action.kind === "attack")
   {
     const attackerBuffs = activeBuffProfiles(actor, "melee");
@@ -65,14 +71,14 @@ function profileDamage(actor: CombatantRuntime, target: CombatantRuntime, action
     const marker = supplement?.warrior;
     const addition = isAttributeBlow(marker) ? attributeAddition(actor, marker).damage
       : supplement && isWarriorMelee(marker) ? expectedWarriorMeleeValue(actor, target, marker, supplement.grade) : 0;
-    const raw = expectedOffenseDamage(prepared.offense) + addition + bonus + martialDamage - (actor.guardPenalty ?? 0) - (actor.boxerPenalty ?? 0);
+    const raw = expectedOffenseDamage(prepared.offense) + addition + bonus + strength + martialDamage - (actor.guardPenalty ?? 0) - (actor.boxerPenalty ?? 0);
     return Math.max(0, raw + bestiaryHitBonus(actor, target, prepared.offense, raw, supplement));
   }
   const base = action.kind === "spell" ? action.spell.offense : selectDefaultOffense(actor.snapshot);
   const kind = action.kind === "spell" ? "rangedMagic" : actor.snapshot.attackKind;
   if (!base) return 0;
   const offense = effectiveOffense(base, activeBuffProfiles(actor, kind));
-  const raw = expectedOffenseDamage(offense);
+  const raw = expectedOffenseDamage(offense) + strength;
   const bonus = action.kind === "ranged" && kind === "rangedPhysical"
     ? bestiaryHitBonus(actor, target, offense, raw, supplement) : 0;
   return Math.max(0, raw + bonus);
@@ -121,6 +127,7 @@ export function declaredThreat(
     : declaration.supplement?.warrior === "shieldAttack";
   return {
     window, controlRisk,
+    ...(attached?.warrior === "chessSwap" && { chessSwap: true as const }),
     ...(attached?.warrior === "devilPunishment" && { devilPunishment: true as const }),
     ...(attached?.warrior === "impale" && { impale: true as const }),
     ...(attached?.warrior === "foulBreath" && { expectedBreath: expectedBestiarySaveDamage(target, "foulBreath", attached.grade) }),

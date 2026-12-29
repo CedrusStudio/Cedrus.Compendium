@@ -25,6 +25,7 @@ import type { DamageSpec, RollModifierEffect } from "@/domain/combat-lab/effects
 import { rollWarriorAttack, type WarriorDiceDetails, type WarriorDiceModifiers } from "@/domain/combat-lab/engine/warriorDice";
 import type { RandomSource } from "@/domain/combat-lab/rng/Rng";
 import { withDevilDamageDie, type DevilDamageDie } from "./bestiaryDamage";
+import { prepareChessSwap, type ChessSwapPreparation, type ChessSwapReceipt } from "./chessSwap";
 
 export { applyStaggerToOffense, stripCritical } from "@/domain/characters/combat/Offense";
 
@@ -142,6 +143,7 @@ type ModifiedOffenseRoll = Pick<OffenseRollBreakdown, "total" | "critical" | "cr
   followUpStrike?: FollowUpStrikeRoll;
   followUpStrikePending?: true;
   warriorDice?: WarriorDiceDetails;
+  chessSwap?: ChessSwapReceipt;
 };
 
 type DamageDieLocation = Pick<DevilDamageDie, "pool"> & { index: number };
@@ -150,7 +152,7 @@ type DamageDieLocation = Pick<DevilDamageDie, "pool"> & { index: number };
  * roll once, after choosing a blow, even with advantage or disadvantage. */
 export function prepareDamageDice(
   offense: Offense, immunity: number, mods: readonly RollModifierEffect[], melee: boolean, legacyW16 = false,
-  devilDie?: DevilDamageDie,
+  devilDie?: DevilDamageDie, chessSwap = false,
 )
 {
   const additions = mods.flatMap(mod => melee && mod.modifier === "meleeDamage"
@@ -159,7 +161,12 @@ export function prepareDamageDice(
   const late = legacyW16 ? [] : mods.flatMap(mod => mod.modifier === "extraDie"
     ? [{ amount: 1, grade: Math.max(1, mod.grade ?? 3), bonus: 0, isPhantom: false }]
     : []);
-  const pending = devilDie ? withDevilDamageDie(offense, devilDie) : offense;
+  // The shortened weapon dice compete for immunity. The phantom copies
+  // are already granted and stay outside that selection.
+  const conversion = chessSwap && melee ? prepareChessSwap(offense) : undefined;
+  const swapped = conversion?.pools.length ? conversion : undefined;
+  const weaponOffense = swapped?.offense ?? offense;
+  const pending = devilDie ? withDevilDamageDie(weaponOffense, devilDie) : weaponOffense;
   const result = removeDice(pending, immunity, [...additions, ...late]);
   // Immunity removes from the front of a pool of identical dice. The added
   // die is the last surviving roll in its pool, if any remain.
@@ -167,20 +174,20 @@ export function prepareDamageDice(
   const grantedDie = devilDie && surviving > 0 ? { pool: devilDie.pool, index: surviving - 1 } : undefined;
   let next = 0;
   const survivors = mods.filter(mod => legacyW16 || mod.modifier !== "extraDie" || late[next++]!.amount > 0);
-  return { ...result, additions, survivors, grantedDie };
+  return { ...result, additions, survivors, grantedDie, chessSwap: swapped };
 }
 
 export function rollMeleeDamage(
   offense: Offense, immunity: number, random: RandomSource, mods: RollModifierEffect[], followUpStrikeRank?: number,
   warriorDice?: WarriorDiceModifiers, legacyW16 = false, discardLowestWeapon?: WeaponSlot,
-  legacyFollowUpStrike = false, devilDie?: DevilDamageDie,
+  legacyFollowUpStrike = false, devilDie?: DevilDamageDie, chessSwap = false,
 ): ModifiedOffenseRoll & { removedDice: number }
 {
-  const effective = prepareDamageDice(offense, immunity, mods, true, legacyW16, devilDie);
+  const effective = prepareDamageDice(offense, immunity, mods, true, legacyW16, devilDie, chessSwap);
   return {
     ...rollOffenseWithModifiers(
       effective.offense, random, effective.survivors, effective.additions, followUpStrikeRank, warriorDice, discardLowestWeapon, legacyFollowUpStrike,
-      effective.grantedDie,
+      effective.grantedDie, effective.chessSwap,
     ),
     removedDice: effective.removedDice,
   };
@@ -204,11 +211,12 @@ export function rollOffenseWithModifiers(
   discardLowestWeapon?: WeaponSlot,
   legacyFollowUpStrike = false,
   grantedDie?: DamageDieLocation,
+  chessSwap?: ChessSwapPreparation,
 ): ModifiedOffenseRoll
 {
-  if (discardLowestWeapon || warriorDice?.echo || warriorDice?.preciseStrike || warriorDice?.zeal || warriorDice?.sureBlow || warriorDice?.instinctiveAttack)
+  if (chessSwap || discardLowestWeapon || warriorDice?.echo || warriorDice?.preciseStrike || warriorDice?.zeal || warriorDice?.sureBlow || warriorDice?.instinctiveAttack)
     return rollWarriorAttack(
-      offense, random, rollMods, additions, followUpStrikeRank, warriorDice ?? {}, discardLowestWeapon, legacyFollowUpStrike, grantedDie,
+      offense, random, rollMods, additions, followUpStrikeRank, warriorDice ?? {}, discardLowestWeapon, legacyFollowUpStrike, grantedDie, chessSwap,
     );
   const hasAdvantage = rollMods.some(m => m.modifier === "advantage");
   const hasDisadvantage = rollMods.some(m => m.modifier === "disadvantage");

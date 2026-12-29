@@ -43,6 +43,9 @@ export function maneuverOmission(maneuver: ManeuverDefinition, snapshot?: Combat
   if (maneuver.simulatable === false)
     return maneuver.unsupportedReason || "Manewr oznaczony jako nieobsługiwany.";
   if (maneuver.warrior === "adrenaline" || maneuver.warrior === "antiCleave" || maneuver.warrior === "bansheeCry") return;
+  if (maneuver.warrior === "gloveGuard")
+    return snapshot && !snapshot.gloveGuard
+      ? "Chwyt:Blokada wymaga rękawicy na drugiej ręce. Wybierz Siłę lub Zręczność." : undefined;
   if (snapshot && maneuver.warrior === "devilPunishment")
   {
     const offense = selectDefaultOffense(snapshot);
@@ -73,11 +76,11 @@ export function maneuverOmission(maneuver: ManeuverDefinition, snapshot?: Combat
     return `${maneuver.name} wymaga używanej tarczy. Aby włączyć manewr, wybierz „Używa tarczy”.`;
   if (snapshot && maneuver.warrior === "shieldAttack" && snapshot.attackKind !== "melee")
     return "Atak Tarczą wymaga ciosu wręcz.";
-  if (snapshot && maneuver.warrior === "knightlyMove")
+  if (snapshot && (maneuver.warrior === "knightlyMove" || maneuver.warrior === "chessSwap"))
   {
     const offense = selectDefaultOffense(snapshot);
     if (snapshot.attackKind !== "melee" || isUnarmedAttack(snapshot) || !offense || !chooseWeapon(offense))
-      return "Rycerski Ruch wymaga ciosu wręcz z kością broni.";
+      return maneuver.name + " wymaga ciosu wręcz z kością broni.";
   }
   if (maneuver.warrior === "cunningMove" || maneuver.warrior === "powerParry" || maneuver.warrior === "awareness" || maneuver.warrior === "elusiveness") return;
   if (snapshot && isAttributeBlow(maneuver.warrior) && snapshot.attackKind !== "melee")
@@ -149,6 +152,12 @@ export function ruleNotes(snapshot: CombatantSnapshot, opponent?: CombatantSnaps
       notes.push({
         name: maneuver.name, grade: maneuver.grade, area: "cost", support: "partial",
         reason: "Pewny Strzał wymaga kości Precyzji powyżej k2 w chwili deklaracji.",
+      });
+    const trait = maneuver.warrior === "gatherStrength" ? "strength" : maneuver.warrior === "gloveGuard" ? snapshot.gloveGuard : undefined;
+    if (!reason && trait && martialValue(snapshot.skills.characteristics[trait]) <= 0)
+      notes.push({
+        name: maneuver.name, grade: maneuver.grade, area: "cost", support: "partial",
+        reason: trait === "strength" ? "Siła z premią musi być dodatnia." : "Zręczność z premią musi być dodatnia.",
       });
     if (!reason && maneuver.warrior === "cunningMove" && martialValue(snapshot.skills.attributes.artifice) <= 0)
       notes.push({

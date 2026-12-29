@@ -6,7 +6,7 @@
 
 import { roundWindowLabel } from "../effects/roundWindow";
 import { warriorDetails } from "./warriorDetails";
-import { adrenalineLabel, bestiaryContestLabel } from "./bestiaryDetails";
+import { adrenalineLabel, bestiaryContestLabel, bestiaryHitLabel } from "./bestiaryDetails";
 import { actionCostLabel } from "@/domain/characters/combat/CombatActions";
 import { describeDefense } from "@/domain/combat-lab/engine/defenseTrace";
 import { describeModeContributions, modeSourceLabel } from "@/domain/combat-lab/engine/modeProvenance";
@@ -81,6 +81,7 @@ export function describeEvent(event: CombatEvent, nameOf: NameLookup): string
   if (event.kind === "contestedTest" && event.bestiaryContest)
     description += bestiaryContestLabel(event.bestiaryContest);
   description += warriorDetails(event);
+  if (event.kind === "attack" || event.kind === "rangedAttack") description += bestiaryHitLabel(event);
   if ("devilPunishment" in event && event.devilPunishment)
   {
     const { pool, grade, isPhantom, roll } = event.devilPunishment;
@@ -187,6 +188,12 @@ function describeBaseEvent(event: CombatEvent, nameOf: NameLookup): string
     case "maneuver":
       return `${nameOf(event.actorId)} używa: ${event.maneuverName}`;
     case "reaction":
+      if (event.gloveGuard)
+      {
+        const trait = event.gloveGuard.trait === "strength" ? "Siła" : "Zręczność";
+        return nameOf(event.actorId) + " reaguje manewrem: " + event.maneuverName + " · " + trait
+          + " → +" + event.gloveGuard.reduction + " redukcji do końca rundy";
+      }
       return `${nameOf(event.actorId)} reaguje manewrem: ${event.maneuverName}`;
     case "damage":
       if (event.bestiarySave)

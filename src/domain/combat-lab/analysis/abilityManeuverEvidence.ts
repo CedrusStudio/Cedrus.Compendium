@@ -137,6 +137,7 @@ export function maneuverEvidenceReader(
   const pending = new Map<Warrior, Frame>();
   const relentless = new Map<string, RelentlessWindow>();
   const hp = new Map<string, number>();
+  const strengthWindows = new Map<string, Frame>();
   const adrenalineWindows = new Map<string, Frame>();
   const guardCosts = new Map<string, { frame: Frame; amount: number }[]>();
   const temporaryBarriers = new Map<string, TemporaryBarrier>();
@@ -342,6 +343,7 @@ export function maneuverEvidenceReader(
             "elusiveness-dodge-capacity": event.elusiveness?.dodge,
             "power-reduction-capacity": event.powerReduction,
             "awareness-immunity": event.awareness ? 1 : undefined,
+            "glove-guard-capacity": event.gloveGuard?.reduction,
             "cunning-reduction-capacity": event.cunningReduction,
             "boxer-parry-capacity": event.boxerParry,
             "cover-block-capacity": event.coverBlock,
@@ -421,6 +423,25 @@ export function maneuverEvidenceReader(
           report("impale", "failed", "shot-missed");
         }
         const hit = event.kind === "attack" || event.hit;
+        if (event.kind === "attack" && event.chessSwap)
+          report("chessSwap", "effect", "chess-swap-dice");
+        if (event.gatherStrength)
+        {
+          const declaration = pending.get("gatherStrength");
+          if (declaration?.source.id === actorId && declaration.maneuver.id === event.gatherStrength.maneuverId)
+          {
+            declaration.resolutionSeen = true;
+            strengthWindows.set(actorId, declaration);
+            observe(declaration, index, "active", "gather-strength-active");
+          }
+          const frame = strengthWindows.get(actorId);
+          if (frame && frame.maneuver.id === event.gatherStrength.maneuverId)
+          {
+            if (!hit) observe(frame, index, "failed", "shot-missed");
+            else if (event.raw <= 0) observe(frame, index, "limited", "gather-strength-clamped");
+            else observe(frame, index, "effect", "gather-strength-hit");
+          }
+        }
         const breath = pending.get("foulBreath");
         if (breath?.source.id === actorId && breath.targetId === targetId)
         {

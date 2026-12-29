@@ -79,7 +79,9 @@ analizatorów i zapisanych biegów prowadzi `/combat-lab`.
   [cztery reakcje](../docs/warrior-rulings.md#m4-defensive-reactions)
   i zachowują kolejność przypisań z karty.
   [Manewry bestiariusza M11](../docs/combat-lab-bestiary.md) działają
-  w nowych walkach. Starsze powtórki zachowują reguły z chwili zapisu.
+  w nowych walkach. [M11.4](../docs/combat-lab-bestiary.md#m114-equipment-and-timing)
+  obejmuje rękawicę w Chwycie:Blokadzie, kości Szachowej Podmiany i czas
+  Zgromadzenia Siły. Starsze powtórki zachowują reguły z chwili zapisu.
   [Cztery manewry M1](../docs/catalog-m1.md) działają w nowych walkach `duel-24`
   z [korektą Inicjatywy](../docs/warrior-rulings.md#m4-initiative) i [oceną Egidy wobec zadeklarowanego czaru](../docs/warrior-rulings.md#m5-action-fields-and-spell-estimates). Lab odtwarza zgodne zapisy od `duel-6` do
   `duel-23`. Od [M6](../docs/warrior-rulings.md#m6-weapon-pairs-and-catalog-rulings) para między broniami, trójka lub kilka par daje jedną kość Ciosu za ciosem. W seriach skryptowanych do `duel-12` nie zapisano pozycji sekwencji

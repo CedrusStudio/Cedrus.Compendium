@@ -5,7 +5,7 @@
  * choice affects balance (v1.0, "dominujące strategie").
  */
 
-import { expectedAntiCleaveGain } from "./reactionProjection";
+import { expectedBestiaryDefenseGain } from "./reactionProjection";
 import { warriorScore } from "../warriorRuntime";
 import { estimatedEffects } from "../graspingClaws";
 import { activeBuffProfiles, isStaggered, modeApplies, suppressCriticals, toActiveMode, type CombatantRuntime } from "@/domain/combat-lab/engine/CombatState";
@@ -33,6 +33,7 @@ export type AttackThreat = Readonly<{
   expectedBreath?: number;
   impale?: true;
   devilPunishment?: true;
+  chessSwap?: true;
   possibleFollowUp: number;
   controlRisk: boolean;
 }>;
@@ -136,7 +137,7 @@ function basicAttackDamage(self: CombatantRuntime): number
     ? 0
     : self.activeBuffs
       .filter(buff => modeApplies(self, buff))
-      .reduce((sum, buff) => sum + (buff.physicalDamage ?? 0), 0);
+      .reduce((sum, buff) => sum + (buff.physicalDamage ?? 0), self.gatherStrength?.damage ?? 0);
   return expectedOffenseDamage(offense) + physicalDamage;
 }
 
@@ -241,9 +242,9 @@ export const valuePolicy: ActionPolicy =
     return argmax(self, opponent, available, (defender, attacker, action) =>
     {
       const window = context?.kind === "shotReaction" ? "shot" : context?.kind === "reaction" ? context.threat.window : undefined;
-      if (action.kind === "maneuver" && action.maneuver.warrior === "antiCleave" &&
+      if (action.kind === "maneuver" && (action.maneuver.warrior === "antiCleave" || action.maneuver.warrior === "gloveGuard") &&
         (context?.kind === "shotReaction" || context?.kind === "reaction") && context.threat)
-        return expectedAntiCleaveGain(defender, attacker, context);
+        return expectedBestiaryDefenseGain(defender, attacker, context, action.maneuver.warrior);
       if (window && action.kind === "maneuver" && !reactionDefenseApplies(action.maneuver, window)) return -Infinity;
       if (context?.kind === "shotReaction" && action.kind === "maneuver" && action.maneuver.warrior === "suddenCover"
         && !canCoverChangeShot(defender, attacker, context.distanceST, context.shotManeuver, context.shotGrade)) return -Infinity;

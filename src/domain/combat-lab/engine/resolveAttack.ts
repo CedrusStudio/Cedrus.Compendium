@@ -9,6 +9,7 @@
  * reduction.
  */
 
+import type { ChessSwapReceipt } from "./chessSwap";
 import type { WarriorDiceDetails, WarriorDiceModifiers } from "./warriorDice";
 import type { CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { FocusContribution } from "@/domain/characters/combat/warriorPerks";
@@ -53,6 +54,7 @@ export type AttackResolution =
   breakdown: ReductionBreakdown;
   weaponFocus?: FocusContribution;
   warriorDice?: WarriorDiceDetails;
+  chessSwap?: ChessSwapReceipt;
   snakeMove?: typeof SNAKE_MOVE_CRITICAL;
   followUpStrike?: FollowUpStrikeRoll;
   followUpStrikePending?: true;
@@ -91,6 +93,7 @@ export type AttackModifiers =
   legacyW16?: boolean;
   legacyFollowUpStrike?: boolean;
   warriorDice?: WarriorDiceModifiers;
+  chessSwap?: boolean;
   meleeManeuver?: WarriorMeleeModifier;
   snakeMove?: boolean;
   /** A flat modifier on this physical hit, applied once before defense. */
@@ -152,7 +155,7 @@ export function resolveAttack(
   const rolled = rollMeleeDamage(
     pending.offense, defense?.immunity ?? 0, random, modifiers.rollMods ?? [], followUpStrikeRank,
     modifiers.warriorDice, modifiers.legacyW16, pending.discardLowestWeapon, modifiers.legacyFollowUpStrike,
-    devilDie,
+    devilDie, attacker.attackKind === "melee" && !unarmed && modifiers.chessSwap,
   );
   const adjustment = (modifiers.damageDelta ?? 0) + martialDamage;
   const beforeBonus = adjustment || modifiers.cleave || modifiers.rend ? Math.max(0, rolled.total + adjustment) : rolled.total;
@@ -180,6 +183,7 @@ export function resolveAttack(
     ...(advantageDie && { advantageDie }),
     ...(martialParry && { martialParry }),
     ...(martialDamage && { martialDamage }),
+    ...(rolled.chessSwap && { chessSwap: rolled.chessSwap }),
     ...(rolled.warriorDice && { warriorDice: rolled.warriorDice }),
     ...(snakeMove && rolled.weaponDice > 0 && { snakeMove: SNAKE_MOVE_CRITICAL }),
     dealt,

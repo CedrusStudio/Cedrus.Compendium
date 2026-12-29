@@ -65,6 +65,7 @@ export function CombatantPicker({ title, value, onChange, addAction }: Combatant
   const [search, setSearch] = useState("");
   const devilPoolId = useId();
   const knightWeaponId = useId();
+  const gloveGuardId = useId();
   const unarmedHelpId = useId();
   const unarmedAdvantageId = useId();
   const focusId = useId();
@@ -124,7 +125,7 @@ export function CombatantPicker({ title, value, onChange, addAction }: Combatant
     if (!value) return;
     onChange({
       ...value, focusOffenseId: undefined, clawsOffenseId: undefined,
-      unarmedOffenseId: undefined, unarmedAdvantage: undefined, knightWeapon: undefined, devilPool: undefined,
+      unarmedOffenseId: undefined, unarmedAdvantage: undefined, knightWeapon: undefined, devilPool: undefined, gloveGuard: undefined,
       addMartialParry: undefined, addMartialDamage: undefined, defensiveMartialMissing: undefined,
       ...change,
     });
@@ -228,7 +229,7 @@ export function CombatantPicker({ title, value, onChange, addAction }: Combatant
                 <Label htmlFor={defenseProfileId} className="text-xs text-muted-foreground">Obrona</Label>
                 <Select
                   value={selectDefaultDefense(preview)?.id}
-                  onValueChange={(id) => onChange({ ...value, defenseId: id, addMartialParry: undefined, defensiveMartialMissing: undefined })}
+                  onValueChange={(id) => onChange({ ...value, defenseId: id, gloveGuard: undefined, addMartialParry: undefined, defensiveMartialMissing: undefined })}
                 >
                   <SelectTrigger id={defenseProfileId}><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -246,6 +247,28 @@ export function CombatantPicker({ title, value, onChange, addAction }: Combatant
                 <CombatantEquipmentChoices review={profileReview} requiresUnshielded={requiresUnshielded}
                   usesShield={value.usesShield} usesHeavyArmor={value.usesHeavyArmor}
                   onChange={choice => onChange({ ...value, ...choice })} />
+                {preview.maneuvers.some(({ warrior }) => warrior === "gloveGuard") && (
+                  <div className="flex flex-col gap-1">
+                    <Label htmlFor={gloveGuardId} className="text-xs text-muted-foreground">Chwyt:Blokada · rękawica na drugiej ręce</Label>
+                    <Select
+                      value={preview.gloveGuard ?? "none"}
+                      onValueChange={trait => onChange({
+                        ...value,
+                        offenseId,
+                        gloveGuard: trait === "strength" || trait === "dexterity"
+                          ? { offenseId, defenseId: value.defenseId, attackKind: value.attackKind, trait }
+                          : undefined,
+                      })}
+                    >
+                      <SelectTrigger id={gloveGuardId}><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">Bez rękawicy</SelectItem>
+                        <SelectItem value="strength">Rękawica · Siła</SelectItem>
+                        <SelectItem value="dexterity">Rękawica · Zręczność</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
                 {addAction && resolvedSelection && (
                   <Button type="button" size="sm" variant="outline" disabled={loadingSpells}
                     onClick={() => addAction.onAdd(resolvedSelection)}>
@@ -273,7 +296,7 @@ export function CombatantPicker({ title, value, onChange, addAction }: Combatant
                       unarmedOffenseId: checked === true ? offenseId : undefined,
                       focusOffenseId: undefined,
                       unarmedAdvantage: undefined,
-                      knightWeapon: undefined, devilPool: undefined,
+                      knightWeapon: undefined, devilPool: undefined, gloveGuard: undefined,
                       addMartialParry: undefined,
                       addMartialDamage: undefined,
                       defensiveMartialMissing: undefined,

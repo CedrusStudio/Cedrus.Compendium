@@ -13,6 +13,7 @@ import type { CombatAction } from "@/domain/characters/combat/CombatActions";
 import { canKeepFighting } from "@/domain/characters/combat/FightingAbility";
 import type { BuffProfile } from "@/domain/characters/buffs/BuffProfile";
 import type { ModeSlot, ModeSource } from "./modeProvenance";
+import type { GatherStrengthReceipt } from "./bestiaryRounds";
 import type { OpponentPerkMemory } from "./opponentMemory";
 
 /** An active, ticking status on a combatant. */
@@ -124,6 +125,8 @@ export type CombatantRuntime =
   currentHp: number;
   /** Temporary maximum HP from Zryw Adrenaliny, fixed at activation. */
   adrenaline?: { bonus: number; ownTurns: number; maneuverId: string };
+  /** Damage bonus anchored to duel rounds, including the activating hit. */
+  gatherStrength?: GatherStrengthReceipt;
   defenseSpent: RoundDefense;
   barrier: number;
   /** Temporary points included in the total barrier. Damage spends them first. */

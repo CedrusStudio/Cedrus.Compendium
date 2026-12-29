@@ -6,6 +6,9 @@ import { COMBAT_RULES_VERSION, DUEL_23_RULES_VERSION, type SavedSimulationConfig
 import { exportStudy, replayStudy } from "../../analysis/designer/receipt";
 import { runStudy } from "../../analysis/designer/study";
 import { designerExamples } from "../../analysis/designer/examples";
+import { collectAbilityEvidence } from "../../analysis/abilityEvidence";
+import { describeEvent } from "../../replay/describeEvent";
+import { runCombat } from "../runCombat";
 import { declaredThreat } from "../ai/declaredThreat";
 import { valuePolicy } from "../ai/policy";
 import { reactionProjection } from "../ai/reactionProjection";
@@ -35,11 +38,11 @@ function saved(): SavedSimulationConfiguration
 
 describe("M11 reviewed bestiary definitions", () =>
 {
-  it("limits recognition to the reviewed nine families", () =>
+  it("limits recognition to the reviewed twelve families", () =>
   {
-    expect(bestiaryRanks).toHaveLength(14);
-    expect(new Set(bestiaryRanks.map(rank => rank.name)).size).toBe(9);
-    for (const name of ["Chwyt:Blokada", "Zgromadzenie Siły", "Szachowa Podmiana", "Przebłysk", "Strzał Dysonansu"])
+    expect(bestiaryRanks).toHaveLength(17);
+    expect(new Set(bestiaryRanks.map(rank => rank.name)).size).toBe(12);
+    for (const name of ["Przebłysk", "Strzał Dysonansu"])
     {
       const fixture = { ...definition(bestiaryRanks[0]!), name, description: m10Description(name, 1)! };
       expect(maneuverOmission(duelManeuver(fixture))).toBeTruthy();
@@ -100,6 +103,24 @@ describe("M11 reviewed bestiary definitions", () =>
     expect(canReplay(config)).toBe(false);
   });
 
+  it("freezes the selected glove trait and all M11.4 ranks in Designer studies", () =>
+  {
+    const [subject, opponent] = designerExamples();
+    subject.maneuvers = bestiaryRanks.filter(row => ["chessSwap", "gatherStrength", "gloveGuard"].includes(row.rule))
+      .map(row => duelManeuver(definition(row)));
+    subject.gloveGuard = "dexterity";
+    const study = runStudy({
+      subject, opponent, source: "examples", policyA: "balanced", policyB: "balanced", seedStart: 10, count: 8, maxRounds: 10,
+      change: { kind: "protection", delta: 1 },
+    });
+    const text = exportStudy({ study, note: "M11.4" });
+    expect(exportStudy(replayStudy(text))).toEqual(text);
+    expect(canReplay({ ...saved(), a: { ...saved().a, gloveGuard: "strength" }, rulesVersion: DUEL_23_RULES_VERSION })).toBe(false);
+    const malformed = JSON.parse(text);
+    malformed.input.subject.gloveGuard = "constitution";
+    expect(() => replayStudy(JSON.stringify(malformed))).toThrow();
+  });
+
   it("round trips a Designer comparison with both new markers and a selected damage pool", () =>
   {
     const [base, opponent] = designerExamples();
@@ -154,5 +175,55 @@ describe("bestiary defense decisions", () =>
     const breath = estimate("foulBreath");
     expect(breath.projection(target).wound).toBeGreaterThan(0);
     expect(breath.projection(target).wound).toEqual(breath.projection(target, false, true).wound);
+  });
+});
+
+describe("M11.4 profile eligibility and strategy", () =>
+{
+  const swap = duelManeuver(definition(bestiaryRanks.find(r => r.rule === "chessSwap")!));
+  const gather = duelManeuver(definition(bestiaryRanks.find(r => r.rule === "gatherStrength")!));
+  const glove = duelManeuver(definition(bestiaryRanks.find(r => r.rule === "gloveGuard")!));
+  const offense = {
+    ...makeOffense("swords", 1, 3),
+    secondaryWeapon: makeOffense("side", 1, 4).leadingWeapon,
+  };
+  const attacker = makeSnapshot("A", { offense, initiativeValue: 30, maneuvers: [swap] });
+
+  it("keeps a zero trait, unarmed profile, shot, spell and missing glove out of the corresponding choices", () =>
+  {
+    const unarmed = { ...attacker, unarmedOffenseId: offense.id };
+    for (const profile of [
+      unarmed, { ...attacker, attackKind: "rangedPhysical" as const }, { ...attacker, attackKind: "rangedMagic" as const },
+      { ...attacker, offenses: [makeOffense(offense.id, 0, 0)] },
+    ])
+    {
+      expect(maneuverOmission(swap, profile)).toBeTruthy();
+      expect(availableActions(createRuntime(profile)).some(a => a.kind === "maneuver")).toBe(false);
+    }
+    const zero = { ...unarmed, maneuvers: [gather, glove] };
+    expect(maneuverOmission(glove, zero)).toContain("rękawicy");
+    expect(availableActions(createRuntime(zero)).some(a => a.kind === "maneuver")).toBe(false);
+    const enabled = structuredClone(zero);
+    enabled.skills.characteristics.strength.bonus = 1;
+    expect(availableActions(createRuntime(enabled))).toContainEqual({ kind: "maneuver", maneuver: gather });
+    expect(availableActions(createRuntime({ ...enabled, attackKind: "rangedMagic" })).some(a => a.kind === "maneuver")).toBe(false);
+  });
+
+  it("forecasts the shortened weapons and surviving spectral dice without spending or rolling them", () =>
+  {
+    const opponent = makeSnapshot("B", { defense: makeDefense("armor", { immunity: 2 }) });
+    const actor = createRuntime(attacker);
+    const target = createRuntime(opponent);
+    const threat = declaredThreat(actor, target, "zwyczajne", { kind: "attack", action: { kind: "attack" }, supplement: swap, last: true }, 5);
+    expect(threat.expectedDamage).toBe(8);
+    expect(reactionProjection(target, actor, { kind: "reaction", threat }, threat.expectedDamage).projection(target).dealt).toBe(4);
+    expect(actor.actions).toEqual([]);
+    const log = runCombat(attacker, opponent, { seed: 1, maxRounds: 2, policyA: valuePolicy });
+    const hit = log.events.find(event => event.kind === "attack" && event.chessSwap)!;
+    expect(hit).toMatchObject({ immunityDice: 2, chessSwap: { phantomRolls: [expect.any(Number), expect.any(Number)] } });
+    expect(describeEvent(hit, id => id)).toContain("Szachowa Podmiana");
+    expect(collectAbilityEvidence(log, [attacker, opponent]).find(row => row.id === swap.id)?.observations.map(o => o.kind))
+      .toEqual(["declared", "effect"]);
+    expect(log.events.filter(event => event.kind === "attack" && event.chessSwap)).toHaveLength(1);
   });
 });
