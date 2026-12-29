@@ -28,8 +28,8 @@ import type { RandomSource } from "@/domain/combat-lab/rng/Rng";
 import { withDevilDamageDie, type DevilDamageDie } from "./bestiaryDamage";
 import { prepareChessSwap, type ChessSwapPreparation, type ChessSwapReceipt } from "./chessSwap";
 import {
-  convertAssassinDie, prepareAssassinCriticals, selectSixthSenseDie, selectThroatCutDie, SIXTH_SENSE_IMMUNITY,
-  type AssassinAttackModifiers, type AssassinDiceReceipt, type SixthSenseDie,
+  convertAssassinDie, criticalImpact, prepareAssassinCriticals, selectSixthSenseDie, selectThroatCutDie, SIXTH_SENSE_IMMUNITY,
+  type AssassinAttackModifiers, type AssassinDiceReceipt, type CriticalImpact, type SixthSenseDie,
 } from "./assassinDice";
 
 export { applyStaggerToOffense, stripCritical } from "@/domain/characters/combat/Offense";
@@ -153,6 +153,7 @@ type ModifiedOffenseRoll = Pick<OffenseRollBreakdown, "total" | "critical" | "cr
   warriorDice?: WarriorDiceDetails;
   chessSwap?: ChessSwapReceipt;
   assassinDice?: AssassinDiceReceipt;
+  resolvedCriticalImpact?: CriticalImpact;
   sixthSenseFace?: number;
 };
 
@@ -255,10 +256,12 @@ export function prepareDamageDice(
       extraRemoved: Math.max(0, result.removedDice - Math.max(0, Math.floor(immunity))),
     } }),
   } : undefined;
-  const assassinRolls: WarriorDiceModifiers | undefined = throatCutDie || (assassinDice?.weakPoint && result.removedDice) || sixthSenseRoll ? {
+  const criticalChanges = criticalReceipt?.allIn?.changes ?? criticalReceipt?.deadlyPrecision?.changes;
+  const assassinRolls: WarriorDiceModifiers | undefined = throatCutDie || (assassinDice?.weakPoint && result.removedDice) || sixthSenseRoll || criticalChanges ? {
     ...(throatCutDie && { throatCutDie }),
     ...(assassinDice?.weakPoint && result.removedDice && { weakPointDice: result.removedDice }),
     ...(sixthSenseRoll && { sixthSenseDie: sixthSenseRoll }),
+    ...(criticalChanges && { criticalChanges }),
   } : undefined;
   return {
     ...result, additions, survivors, grantedDie, chessSwap: swapped, contestDieIndex, deflectedWeapon, assassinDice: receipt, assassinRolls,
@@ -370,6 +373,12 @@ export function rollOffenseWithModifiers(
   const secondaryRolls = legacyFollowUpStrike || (offense.secondaryWeapon?.grade ?? 0) > 0 ? chosen.secondaryRolls : [];
   const trigger = followUpGrade ? followUpStrikeTrigger(leadingRolls, secondaryRolls, legacyFollowUpStrike) : "none";
   const followUpStrike = followUpGrade && trigger === "single" ? { grade: followUpGrade, roll: roll(followUpGrade, random) } : undefined;
+  const resolvedCriticalImpact = warriorDice?.criticalChanges && criticalImpact(warriorDice.criticalChanges, [
+    ...chosen.leadingRolls.map(([face]) => ({ weapon: "leadingWeapon" as const, face, grade: offense.leadingWeapon.grade })),
+    ...(offense.secondaryWeapon ? chosen.secondaryRolls.map(([face]) => ({
+      weapon: "secondaryWeapon" as const, face, grade: offense.secondaryWeapon!.grade,
+    })) : []),
+  ]);
   return {
     total: total + (followUpStrike?.roll ?? 0),
     critical: chosen.breakdown.critical,
@@ -379,6 +388,7 @@ export function rollOffenseWithModifiers(
     weaponDice: offense.leadingWeapon.amount + (offense.secondaryWeapon?.amount ?? 0),
     ...(chosen.devilDamageRoll !== undefined && { devilDamageRoll: chosen.devilDamageRoll }),
     ...(chosen.contestDieFace !== undefined && { contestDieFace: chosen.contestDieFace }),
+    ...(resolvedCriticalImpact && { resolvedCriticalImpact }),
     ...(followUpStrike && { followUpStrike }),
     ...(trigger === "manual" && { followUpStrikePending: true as const }),
   };
@@ -388,8 +398,14 @@ export function assassinDiceReceipt(rolled: ModifiedOffenseRoll, prepared?: Assa
 {
   if (!prepared && !rolled.assassinDice) return {};
   const sixthSense = prepared?.sixthSense;
+  const changes = prepared?.allIn?.changes ?? prepared?.deadlyPrecision?.changes;
+  const impact = rolled.resolvedCriticalImpact;
+  // An ordinary one-weapon critical already identifies its changed pool.
+  // Keep the extra receipt when attribution or a removed critical is otherwise hidden.
+  const needImpact = impact && changes && (changes.length > 1 || impact.lost > 0 || rolled.critical !== (impact.gained > 0));
   return { assassinDice: {
     ...rolled.assassinDice, ...prepared,
+    ...(needImpact && { criticalImpact: impact }),
     ...(sixthSense && rolled.sixthSenseFace !== undefined && { sixthSense: { ...sixthSense, face: rolled.sixthSenseFace } }),
   } };
 }

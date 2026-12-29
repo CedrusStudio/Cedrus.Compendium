@@ -85,13 +85,24 @@ function evaluate(
   const { profile, maneuver } = focal;
   const variant = structuredClone(profile.snapshot);
   const baseline = structuredClone(variant);
-  baseline.maneuvers = baseline.maneuvers.filter(({ id }) => id !== maneuver.id);
-  assert.equal(variant.maneuvers.length - baseline.maneuvers.length, 1);
+  const control = baseline.maneuvers.filter(item => item.id === maneuver.id);
+  assert.equal(control.length, 1, "The compared profile must carry one copy of the tested rank.");
   const omitted = maneuverOmission(maneuver, variant, opponent.snapshot) ?? null;
   const followUp = maneuver.warrior === "cunningTurn"
     ? variant.maneuvers.find(({ warrior }) => warrior === "killingArt")?.name
       ?? variant.maneuvers.find(({ warrior }) => warrior === "bleedingStrike")?.name
     : undefined;
+  if (policy === "scripted" && followUp)
+  {
+    // A missing name advances the script even during a reaction. Keep the disabled
+    // opening in its own phase so the follow-up waits for the next own turn.
+    const [opening] = control;
+    assert(opening && opening.castTime === "Standardowa" && !opening.effects.length);
+    delete opening.warrior;
+    opening.simulatable = false;
+    opening.unsupportedReason = "Wyłączono na potrzeby porównania sekwencji.";
+  }
+  else baseline.maneuvers = baseline.maneuvers.filter(item => item.id !== maneuver.id);
   const before = config(baseline, opponent.snapshot, maneuver, side, policy, count, seedStart, followUp);
   const after = config(variant, opponent.snapshot, maneuver, side, policy, count, seedStart, followUp);
   let divergenceWitness: ReturnType<typeof witness> | undefined;
@@ -115,6 +126,16 @@ function evaluate(
     const left = run(before, seed, side, maneuver.id);
     const right = run(after, seed, side, maneuver.id);
     assert.equal(Object.keys(left.offers).length, 0, "Omitted maneuver was available.");
+    if (policy === "scripted" && followUp)
+    {
+      for (const { log } of [left, right])
+      {
+        const firstTurn = log.events.findIndex(event => event.kind === "turnEnd" && event.actorId === variant.id);
+        const early = log.events.slice(0, firstTurn < 0 ? undefined : firstTurn);
+        assert(!early.some(event => event.kind === "maneuver" && event.actorId === variant.id &&
+          event.maneuverName === followUp), "Scripted follow-up was used on the opening turn.");
+      }
+    }
     const origin = outcomes(left.log, before, side);
     const change = outcomes(right.log, after, side);
     const delta = divergence(left.log, right.log);

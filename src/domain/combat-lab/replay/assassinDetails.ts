@@ -14,7 +14,7 @@ function criticalChanges(changes: CriticalChange[]): string
 
 export function assassinDetails(dice: AssassinDiceReceipt): string
 {
-  const { allIn, deadlyPrecision, weakPoint, throatCut, assassinMove } = dice;
+  const { allIn, deadlyPrecision, weakPoint, throatCut, assassinMove, criticalImpact } = dice;
   const parts: string[] = [];
   if (dice.sixthSense)
   {
@@ -24,6 +24,8 @@ export function assassinDetails(dice: AssassinDiceReceipt): string
   }
   if (allIn) parts.push(trickRuleNames.allIn, criticalChanges(allIn.changes));
   if (deadlyPrecision) parts.push(trickRuleNames.deadlyPrecision, criticalChanges(deadlyPrecision.changes));
+  if (criticalImpact?.gained) parts.push("zyskane obrażenia krytyczne +" + criticalImpact.gained);
+  if (criticalImpact?.lost) parts.push("utracone obrażenia krytyczne −" + criticalImpact.lost);
   if (weakPoint) parts.push(trickRuleNames.weakPoint, "usunięte kości " + weakPoint.removedDice,
     weakPoint.faces.length + "k" + weakPoint.grade * 2 + "w → " + weakPoint.faces.join(" + "));
   if (throatCut) parts.push(trickRuleNames.throatCut, damageNames[throatCut.pool] + " · wynik " + throatCut.face,

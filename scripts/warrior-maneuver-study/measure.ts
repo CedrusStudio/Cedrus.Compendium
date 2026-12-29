@@ -94,23 +94,10 @@ export function useEvidence(log: CombatLog, configuration: SavedSimulationConfig
   const observations = row.observations;
   const declarations = log.events.filter(event => (event.kind === "maneuver" || event.kind === "reaction") &&
     event.actorId === focal.id && event.maneuverId === maneuver.id).length;
-  const receipts = { criticalModifierApplications: 0, criticalsOnModifiedAttacks: 0, falseFeintReductionUsed: 0,
+  const receipts = { criticalModifierApplications: 0, criticalsOnModifiedAttacks: 0, lostCriticalDamageOnModifiedAttacks: 0, falseFeintReductionUsed: 0,
     sixthSenseExtraDiceRemoved: 0, sixthSenseRaisedDieRolls: 0 };
   for (const event of log.events)
   {
-    // The rank/marker receipt is stronger than inferring the change from an
-    // attack following the declaration. Critical is a separate attack result.
-    if ((event.kind === "attack" || event.kind === "rangedAttack") && event.actorId === focal.id)
-    {
-      const allIn = event.assassinDice?.allIn;
-      const changes = maneuver.warrior === "allIn" && allIn?.rank === maneuver.grade ? allIn.changes
-        : maneuver.warrior === "deadlyPrecision" ? event.assassinDice?.deadlyPrecision?.changes : undefined;
-      if (changes?.some(({ before, after }) => before.range !== after.range || before.power !== after.power))
-      {
-        receipts.criticalModifierApplications++;
-        if (event.critical) receipts.criticalsOnModifiedAttacks++;
-      }
-    }
     if (maneuver.warrior === "falseFeint" && "defense" in event && event.targetId === focal.id)
       receipts.falseFeintReductionUsed += event.defense?.falseFeint?.used ?? 0;
     if (maneuver.warrior === "sixthSense" && (event.kind === "attack" || event.kind === "rangedAttack") && event.targetId === focal.id)
@@ -140,6 +127,9 @@ export function useEvidence(log: CombatLog, configuration: SavedSimulationConfig
     const event = log.events[eventIndex];
     const key = `${kind}:${detail}`;
     details[key] = (details[key] ?? 0) + 1;
+    if (kind === "capacity" && detail === "critical-profile") receipts.criticalModifierApplications++;
+    if (kind === "effect" && detail === "critical-triggered") receipts.criticalsOnModifiedAttacks++;
+    if (kind === "cost" && detail === "critical-damage-lost") receipts.lostCriticalDamageOnModifiedAttacks++;
     if (event?.kind === "contestedTest" && event.sourceId === focal.id &&
       (maneuver.warrior === undefined || event.warriorContest?.kind === maneuver.warrior))
     {

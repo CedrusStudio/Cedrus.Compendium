@@ -1,6 +1,7 @@
 import type { AbilityObservationKind } from "./abilityEvidence";
 import type { CombatantSnapshot } from "../engine/CombatantSnapshot";
 import type { CombatEvent } from "../engine/CombatLog";
+import type { AssassinDiceReceipt, CriticalChange } from "../engine/assassinDice";
 import type { ManeuverDefinition } from "../effects/ManeuverDefinition";
 import type { Effect } from "../effects/Effect";
 
@@ -107,6 +108,17 @@ export function trickEvidence(observe: Observe)
 }
 
 type Report = (warrior: NonNullable<ManeuverDefinition["warrior"]>, kind: AbilityObservationKind, detail: string) => void;
+
+function observedCriticalChange(dice: AssassinDiceReceipt, changes: readonly CriticalChange[], critical: boolean)
+{
+  const changed = changes.some(({ before, after }) => before.range !== after.range || before.power !== after.power);
+  return {
+    changed,
+    gained: changed && (dice.criticalImpact ? dice.criticalImpact.gained > dice.criticalImpact.lost : changes.length === 1 && critical),
+    lost: changed && (dice.criticalImpact?.lost ?? 0) > 0,
+  };
+}
+
 export function observeAssassinDice(event: Extract<CombatEvent, { kind: "attack" | "rangedAttack" }>, report: Report)
 {
   const dice = event.assassinDice;
@@ -124,8 +136,9 @@ export function observeAssassinDice(event: Extract<CombatEvent, { kind: "attack"
   {
     const changes = dice[rule]?.changes;
     if (!changes) continue;
-    const changed = changes.some(c => c.before.range !== c.after.range || c.before.power !== c.after.power);
+    const { changed, gained, lost } = observedCriticalChange(dice, changes, event.critical);
     report(rule, changed ? "capacity" : "limited", "critical-profile");
-    if (changed && event.critical) report(rule, "effect", "critical-triggered");
+    if (gained) report(rule, "effect", "critical-triggered");
+    if (lost) report(rule, "cost", "critical-damage-lost");
   }
 }

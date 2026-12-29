@@ -17,7 +17,8 @@ i [status Combat Lab](features-to-implement/combat-lab-STATUS.md).
 [M13.0–M13.3](docs/combat-lab-m13.md) rozszerzają pojedynki o Fortel,
 krwawienie oraz wybór kości i krytyków. [Porównania manewrów](docs/warrior-maneuver-study.md)
 pokazują osobno wpływ profilu, wyboru strategii i działania reguły.
-Odbiór właścicielski M13 pozostaje otwarty.
+Właściciel przyjął dziewięć lokalnych przykładów M13. Zakres odbioru
+i późniejsze kontrole techniczne opisuje [raport M13](docs/combat-lab-m13.md).
 
 [M12.0–M12.5](docs/combat-lab-m12.md) obejmują odsyłacze do wyszukiwania
 w pięciu katalogach z rangami, rozróżnienie zapisanych efektów i reguł Lab

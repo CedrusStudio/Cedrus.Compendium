@@ -57,7 +57,7 @@ ranged and unarmed profiles. All 11,448 recorded duel-26 logs reproduced
 their original digests. All 11,448 new logs matched their own replays.
 New simulations diverged from the frozen fights in 1,153 logs, first at
 Krwawiący Cios (482), Podstępny Zwrot (279), Ruch Skrytobójcy (220) or
-Cios W Słaby Punkt (172). The final winner field changed in 72 cases.
+Cios W Słaby Punkt (172). The final winner field changed in 73 cases.
 A changed outcome can also reflect a different sequence of random draws.
 
 For the local review, open **Projektant** and choose **Odtwórz z pliku**.
@@ -77,8 +77,22 @@ and a 12-round cap. Choose the indicated seed and inspect the variant log.
 | 08 | 9 | Compare the compound contest to critical power on the hit. |
 | 09 | 0 | Inspect the raised die and additional removal separately. |
 
-These technical checks prepare the owner review. They do not establish
-acceptance, price changes or a production rollout.
+The owner accepted the nine local examples at `06817cb5`, including the
+separate control for Podrzynanie. The first difference provides context.
+Use **Które zdolności zadziałały?** and the variant’s **Potwierdzony efekt**
+to find the relevant event when another decision diverges earlier.
+
+The final technical review reproduced those nine files and the selected
+logs after correcting reaction forecasts, critical attribution and the
+two-step study control. It also checked 11 earlier Designer files. The
+owner decision covers the examples above. It does not set prices or
+approve changes to character data.
+
+New Designer comparisons reject a physical pool with dice of grade zero.
+An empty pool may still carry a flat bonus. Historical files keep their
+original validation and replay rules. The value policy estimates outcomes
+from ordinary rolls. Picking a better or worse set of dice can change the
+distribution of critical damage. Inspect the actual log for a single hit.
 
 See [M12 and its replay boundary](combat-lab-m12.md) and
 [profile selection](warrior-profiles.md).

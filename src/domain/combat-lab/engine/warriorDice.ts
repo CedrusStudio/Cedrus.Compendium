@@ -4,7 +4,7 @@ import type { DamageSpec, RollModifierEffect } from "@/domain/combat-lab/effects
 import type { RandomSource } from "@/domain/combat-lab/rng/Rng";
 import type { PlacedShotWeapon } from "./advancedShots";
 import type { ChessSwapPreparation, ChessSwapReceipt } from "./chessSwap";
-import { WEAK_POINT_GRADE, type AssassinDiceReceipt, type ThroatCutDie } from "./assassinDice";
+import { criticalImpact, WEAK_POINT_GRADE, type AssassinDiceReceipt, type CriticalChange, type ThroatCutDie } from "./assassinDice";
 
 export type PreciseStrikeRank = 1 | 2 | 3 | 4;
 
@@ -53,6 +53,7 @@ export type WarriorDiceModifiers =
   placedShotWeapon?: PlacedShotWeapon;
   phantomShotDieGrade?: number;
   weakPointDice?: number;
+  criticalChanges?: readonly CriticalChange[];
   throatCutDie?: ThroatCutDie & { rollPool?: "sixthSenseDamage" };
   sixthSenseDie?: DieLocation;
 };
@@ -436,6 +437,9 @@ export function rollWarriorAttack(
   } : undefined;
   const scoredThroatCut = throatCut && retained.find(die => die.copiedCritical);
   const sixthSense = increased && retained.find(die => die.pool === increased.pool && die.index === increased.index);
+  const resolvedCriticalImpact = rules.criticalChanges && criticalImpact(rules.criticalChanges, retained.flatMap(die =>
+    (die.pool === "leadingWeapon" || die.pool === "secondaryWeapon") && !criticalSuppressed(die, die.face)
+      ? [{ weapon: die.pool, grade: die.grade, face: die.face }] : []));
   const assassinDice: AssassinDiceReceipt | undefined = weakPoint || scoredThroatCut ? {
     ...(weakPoint && { weakPoint }),
     ...(throatCut && scoredThroatCut && { throatCut: {
@@ -454,6 +458,7 @@ export function rollWarriorAttack(
     ...(contestDie && { contestDieFace: contestDie.face }),
     ...(phantomShotDie && { phantomShotDieFace: phantomShotDie.face }),
     ...(assassinDice && { assassinDice }),
+    ...(resolvedCriticalImpact && { resolvedCriticalImpact }),
     ...(sixthSense && { sixthSenseFace: sixthSense.face }),
     ...(followUpStrike && { followUpStrike }),
     ...(trigger === "manual" && { followUpStrikePending: true as const }),

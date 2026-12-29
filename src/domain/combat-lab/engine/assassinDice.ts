@@ -1,4 +1,4 @@
-import type { Critical, DamageOffense, Offense, WeaponOffense, WeaponSlot } from "@/domain/characters/combat/Offense";
+import { calculateCriticalDamage, type Critical, type DamageOffense, type Offense, type WeaponOffense, type WeaponSlot } from "@/domain/characters/combat/Offense";
 import type { RollModifierEffect } from "../effects/Effect";
 import type { ManeuverDefinition } from "../effects/ManeuverDefinition";
 import type { AssassinPreferences } from "./assassinPreferences";
@@ -38,6 +38,24 @@ export type CriticalChange = {
   before: WeaponOffense["critical"];
   after: WeaponOffense["critical"];
 };
+
+export type CriticalImpact = { gained: number; lost: number };
+
+/** Use the final faces and compare critical damage on the same eligible dice. */
+export function criticalImpact(changes: readonly CriticalChange[], rolls: readonly { weapon: WeaponSlot; grade: number; face: number }[]): CriticalImpact
+{
+  const impact = { gained: 0, lost: 0 };
+  for (const { weapon, grade, face } of rolls)
+  {
+    const change = changes.find(entry => entry.weapon === weapon);
+    if (!change) continue;
+    const before = calculateCriticalDamage({ grade, critical: change.before }, face);
+    const after = calculateCriticalDamage({ grade, critical: change.after }, face);
+    impact.gained += Math.max(0, after - before);
+    impact.lost += Math.max(0, before - after);
+  }
+  return impact;
+}
 
 export function allInBonus(rank: number): number | undefined
 {
@@ -157,6 +175,7 @@ export function selectSixthSenseDie(
 export type AssassinDiceReceipt = {
   allIn?: { rank: number; changes: CriticalChange[] };
   deadlyPrecision?: { power: number; changes: CriticalChange[] };
+  criticalImpact?: CriticalImpact;
   weakPoint?: { grade: typeof WEAK_POINT_GRADE; removedDice: number; faces: number[] };
   throatCut?: ThroatCutDie & { face: number; criticalDamage: number };
   assassinMove?: AssassinMoveConversion & { survived: boolean };

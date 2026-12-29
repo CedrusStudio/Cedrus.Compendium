@@ -58,14 +58,19 @@ Szelma has neither baseline ability. The candidate panel includes Szelma and
 measures all 22 assignments of the 14 M13 ranks on four cards.
 
 Each paired replay uses the same seed, 20-round limit, default physical-shot
-distance, selected profiles, and policies. The only snapshot change is
-removing the selected maneuver from the focal copy. The order swaps are
+distance, selected profiles, and policies. The two arms differ only in the availability of the selected maneuver
+on the focal copy. The control removes it, except for the two-step script
+described below. The order swaps are
 separate panels with the same seeds and the policy attached to the person.
 The opponent uses the value policy throughout. The focal script requests the
 selected maneuver at each eligible step and otherwise takes the basic attack
 or passes. For Podstępny Zwrot, the script alternates the tested move with
 Sztuka Zabijania or, on Szelma, Krwawiący Cios, to exercise the next-turn
-Fortel window. Both versions use this same sequence. The value policy
+Fortel window. Both arms use this same sequence. The control keeps a disabled
+opening with the same name and action type. That prevents a reaction before
+the first turn from consuming the missing step and moving the follow-up to
+turn one. The runner rejects an offer of the disabled move or a first-turn
+follow-up. The value policy
 evaluates the available choices on the retained repertoire, including other
 maneuvers after a use or on cooldown. Comparing
 those two policies measures strategy-dependent behavior. Differences in random
@@ -179,18 +184,24 @@ from the two baseline panels byte-for-byte after JSON serialization.
 Witnesses are available for the other abilities in their actual profiles.
 The output distinguishes a Fortel bonus used by a contest from a queued
 bonus, a bleeding wound from applying the status, and defense consumed
-by a hit from available reduction. A changed critical parameter and a
-critical attack under that parameter appear as separate quantities. For
+by a hit from available reduction. Changing a critical parameter records
+capacity. A benefit requires a net gain in critical damage on the affected
+dice at their final faces, before defensive reduction. A loss on any of
+those dice records a cost. A critical on an unchanged weapon does not
+establish an effect. For
 Cios W Słaby Punkt, Tarczownik's authored Immunity provides the first
 slot A scripted witnesses at seed 130001 for both assignments. Against
 Zabijaka at the same seed, the slot A script confirms use of Fałszywy
 Zwód on both linked cards and Szósty Zmysł on Assassyn.
 
 The value policy leaves some legal skills unused. In the 100-seed panel,
-the three assignments of Wszystko na Jedną Kartę and Assassyn's Szósty Zmysł
-have no declarations under value. The scripted variants yield confirmed
-effects for each assignment. The offense estimate for Wszystko na Jedną
-Kartę is negative in every legal offer. The greater critical power fails
+the three assignments of Wszystko na Jedną Kartę and Assassyn's Szósty Zmysł,
+Fałszywy Zwód and Śmiartelna Precyzja have offers but no declarations under
+value. The scripted variants yield confirmed effects for each assignment.
+The scripts for Wszystko na Jedną Kartę record 3,339 changes to critical
+parameters. Of these attacks, 1,039 show a net gain and 2,352 lose at least
+some critical damage. The counts can overlap on a multi-die attack.
+The offense estimate for this move is negative in all 8,384 legal offers. The greater critical power fails
 to offset the reduced frequency of criticals on these profiles. In the
 Szósty Zmysł reaction windows, value chooses other defensive moves, most
 often Instynkt Przetrwania. Some offers have a positive immediate estimate
@@ -207,12 +218,15 @@ comparisons show how the initial results vary by action policy and opponent.
 | --- | --- | ---: | ---: |
 | Cios W Słaby Punkt, Skrytobójca vs Tarczownik | Scripted | +14.0 / +12.0 | +13.0 / +12.8 |
 | Cios W Słaby Punkt, Skrytobójca vs Tarczownik | Value | +1.0 / +11.0 | +7.6 / +6.2 |
-| Podstępny Zwrot, Skrytobójca vs Tarczownik | Scripted | +1.0 / −1.0 | +9.2 / +10.2 |
+| Podstępny Zwrot, Skrytobójca vs Tarczownik | Scripted | 0.0 / 0.0 | +8.8 / +9.8 |
 | Podstępny Zwrot, Skrytobójca vs Tarczownik | Value | −1.0 / +5.0 | +0.4 / +0.8 |
 | Krwawiący Cios, Szelma vs Pięściarz | Value | +7.0 / +16.0 | +4.0 / +4.8 |
 
 The 500-seed slot A intervals are +5.2 to +20.5 points for the scripted
 Cios W Słaby Punkt result, and −3.1 to +11.0 points for the value
 Krwawiący Cios result. The second contrast remains uncertain at this sample
-size, even though bleeding ticks establish that the rule ran. Panel-level
-effects apply to these frozen profiles and policies.
+size, even though bleeding ticks establish that the rule ran. For Podstępny
+Zwrot against Tarczownik, the scripted sequence and the value policy lead
+to different estimates. The 500-seed result for this sequence does not
+predict how often a player would choose it or how much the maneuver
+should cost.

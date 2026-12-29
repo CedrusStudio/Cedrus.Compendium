@@ -50,7 +50,7 @@ export function signed(value: number): string
 
 export function prepareStudy(input: DesignerInput, rulesVersion: string = COMBAT_RULES_VERSION): StudyPlan
 {
-  checkProfiles(input);
+  checkProfiles(input, rulesVersion === COMBAT_RULES_VERSION);
   const { subject, opponent, change, count, seedStart, maxRounds, policyA, policyB } = input;
   if (subject.id === opponent.id || (change.kind === "archetype" && change.replacement.id === opponent.id))
     throw new Error("Wybierz innego przeciwnika niż porównywane postacie.");

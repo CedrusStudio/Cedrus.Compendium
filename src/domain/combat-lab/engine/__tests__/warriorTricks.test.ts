@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { buildReplayFrames } from "../../replay/buildReplayFrames";
 import { availableProactiveManeuvers, availableReactiveManeuvers } from "../actionEconomy";
-import { basicAttackPolicy, scriptedPolicy, type ActionPolicy } from "../ai/policy";
+import { basicAttackPolicy, scriptedPolicy, valuePolicy, type ActionPolicy } from "../ai/policy";
 import { CombatLogBuilder } from "../CombatLog";
 import { createRuntime } from "../CombatState";
 import { resolveDamageReduction } from "../damage";
@@ -172,6 +172,46 @@ describe("Krwawiący Cios", () => {
     expect(expectedDuelContestGain(actor, target, "bleedingStrike", 1, 5, 50)).toBe(0);
   });
 
+  it("does not value a bleeding strike when every critical is absorbed and the barrier stops both faces", () =>
+  {
+    const cut = trick("bleedingStrike");
+    const offense = makeOffense("blade", 1, 1);
+    offense.leadingWeapon.critical = { power: 10, range: 1 };
+    const actor = makeSnapshot("a", { offense, initiativeValue: 30, maneuvers: [cut], attributes: { artifice: stat(30) } });
+    const target = { ...makeSnapshot("b", { offense: flat(0), barrier: 2 }), criticalReduction: 10 };
+    expect(expectedDuelContestGain(createRuntime(actor), createRuntime(target), "bleedingStrike", 1)).toBe(0);
+    const valued = runCombat(actor, target, { seed: 1, maxRounds: 1, policyA: valuePolicy }).events;
+    expect(valued.some(event => event.kind === "maneuver" && event.maneuverId === cut.id)).toBe(false);
+    const scripted = runCombat(actor, target, { seed: 1, maxRounds: 1, policyA: noRepeat(cut.id) }).events;
+    expect(scripted.find(event => event.kind === "attack" && event.actorId === "a")).toMatchObject({
+      defense: { criticalReduction: 10, barrierLoss: 2 }, remainingHp: target.maxHp,
+    });
+    expect(scripted.some(event => event.kind === "statusApplied" && event.bleedingStrike)).toBe(false);
+  });
+
+  it.each(["melee", "rangedPhysical"] as const)("uses a shared critical cap and applies stagger for %s", attackKind =>
+  {
+    const offense = makeOffense("two-weapons", 1, 1);
+    offense.leadingWeapon.critical = { power: 6, range: 0 };
+    offense.secondaryWeapon = { ...offense.leadingWeapon };
+    const snapshot = makeSnapshot("a", { offense, attackKind, precisionValue: 30, attributes: { artifice: stat(30) } });
+    const actor = createRuntime(snapshot);
+    const target = createRuntime({ ...makeSnapshot("b", { barrier: 3 }), criticalReduction: 4 });
+    // At least one of the two dice crits on three of four outcomes, lowering mean damage by 3.
+    expect(expectedDuelContestGain(actor, target, "bleedingStrike", 1)).toBe(3);
+    actor.statuses.push({ status: "stagger", remaining: 1, stacks: 1 });
+    expect(expectedDuelContestGain(actor, target, "bleedingStrike", 1)).toBe(0);
+  });
+
+  it("applies damage multipliers before subtracting the barrier from the bleeding forecast", () =>
+  {
+    const actor = createRuntime(makeSnapshot("a", { offense: flat(4), attributes: { artifice: stat(30) } }));
+    const target = createRuntime(makeSnapshot("b", { barrier: 2 }));
+    expect(expectedDuelContestGain(actor, target, "bleedingStrike", 1)).toBe(2);
+    target.activeMultipliers.push({ target: "damageTaken", factor: 0.5, rounding: "nearest", remaining: 1 });
+    expect(expectedDuelContestGain(actor, target, "bleedingStrike", 1)).toBe(0);
+  });
+
   it("keeps the longer remaining effect and ticks once through the victim's stun", () =>
   {
     const shorter = trick("bleedingStrike");
@@ -232,6 +272,36 @@ describe("Krwawiący Cios", () => {
 });
 
 describe("Fałszywy Zwód", () => {
+  it("keeps the reaction when available reduction cannot offset the defense penalty", () =>
+  {
+    const feint = trick("falseFeint");
+    const actor = makeSnapshot("a", { maxHp: 120, initiativeValue: 30, offense: flat(5) });
+    const defender = makeSnapshot("b", { maxHp: 120, offense: flat(0), maneuvers: [feint],
+      defense: makeDefense("d", { bonus: -30 }), attributes: { artifice: stat(30) } });
+    const { events } = runCombat(actor, defender, { seed: 1, maxRounds: 2, policyB: valuePolicy });
+    expect(events.some(event => event.kind === "reaction" && event.actorId === "b")).toBe(false);
+    expect(events.filter(event => event.kind === "attack" && event.actorId === "a")).toMatchObject([{ dealt: 5 }, { dealt: 5 }]);
+  });
+
+  it("values the next reducible hit after the current source bypasses reduction", () =>
+  {
+    const feint = trick("falseFeint");
+    const mortal = { ...trick("cunningTurn"), id: "mortal", name: "Mortal", warrior: undefined,
+      effects: [{ type: "damage" as const, damage: { amount: 0, grade: 0, bonus: 2 }, damageType: "śmiertelne" as const }] };
+    const actor = makeSnapshot("a", { maxHp: 120, initiativeValue: 30, offense: flat(5), maneuvers: [mortal] });
+    const defender = makeSnapshot("b", { maxHp: 120, offense: flat(0), maneuvers: [feint],
+      defense: makeDefense("d", { bonus: -3 }), attributes: { artifice: stat(60) } });
+    const { events } = runCombat(actor, defender, { seed: 1, maxRounds: 1, policyA: noRepeat(mortal.id), policyB: valuePolicy });
+    const reaction = events.findIndex(event => event.kind === "reaction" && event.actorId === "b");
+    const damage = events.findIndex(event => event.kind === "damage" && event.targetId === "b");
+    expect(reaction).toBeGreaterThan(0);
+    expect(reaction).toBeLessThan(damage);
+    expect(events[damage]).toMatchObject({ amount: 2, damageType: "śmiertelne" });
+    expect(events.find(event => event.kind === "attack" && event.actorId === "a")).toMatchObject({
+      dealt: 0, defense: { falseFeint: { used: 5 } },
+    });
+  });
+
   it("rolls one k30 on a high margin and consumes only actual incoming reduction", () =>
   {
     const defender = createRuntime(makeSnapshot("b", { attributes: { artifice: stat(40) } }));

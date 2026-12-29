@@ -42,7 +42,7 @@ export function checkAdjustedProfile(profile: DesignerInput["subject"])
 }
 
 /** Validate the actual frozen inputs without coercing or replacing any historical values. */
-export function checkProfiles(input: DesignerInput)
+export function checkProfiles(input: DesignerInput, requireRollableDice = false)
 {
   function check(snapshot: unknown, role: string)
   {
@@ -50,6 +50,17 @@ export function checkProfiles(input: DesignerInput)
     const result = studySnapshotSchema.safeParse(snapshot);
     if (!result.success)
       throw new Error("Niepełny profil uczestnika. " + location(role, result.error.issues[0]?.path ?? []) + ".");
+    // A positive count at rank zero must not absorb Immunity or grant Weak Point dice.
+    if (!requireRollableDice) return;
+    for (const [index, offense] of result.data.offenses.entries())
+    {
+      for (const key of ["leadingWeapon", "secondaryWeapon", "damageBonus", "additionalDamageBonus"] as const)
+      {
+        const pool = offense[key];
+        if (pool && pool.amount > 0 && pool.grade === 0)
+          throw new Error(location(role, ["offenses", index, key]) + ". Wybierz co najmniej k2 albo ustaw liczbę kości na 0.");
+      }
+    }
   }
   check(input.subject, "Postać A");
   check(input.opponent, "Przeciwnik B");

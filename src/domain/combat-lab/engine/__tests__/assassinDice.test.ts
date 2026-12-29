@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { availableProactiveManeuvers } from "../actionEconomy";
 import { createRuntime } from "../CombatState";
+import { expectedAssassinHitDelta } from "../ai/assassinValue";
+import { declaredThreat } from "../ai/declaredThreat";
 import { expectedPreparedDamage } from "../ai/expectedDamage";
 import { scriptedPolicy } from "../ai/policy";
+import { reactionProjection } from "../ai/reactionProjection";
 import { resolveAttack } from "../resolveAttack";
 import { resolveRangedAttack } from "../resolveRangedAttack";
 import { prepareDamageDice } from "../rollOffense";
@@ -29,6 +32,75 @@ function maneuver(marker: NonNullable<ManeuverDefinition["warrior"]>, grade = 1)
 
 describe("assassin dice rules", () =>
 {
+  it("does not value Deadly Precision when the critical reduction absorbs all its damage", () =>
+  {
+    const offense = makeOffense("k2", 1, 1);
+    offense.leadingWeapon.critical = { power: 1, range: 1 };
+    const attacker = createRuntime(makeSnapshot("a", {
+      offense, attributes: { artifice: { grade: 1, value: 20, bonus: 0, testBonus: 0 } },
+    }));
+    const defender = createRuntime({ ...makeSnapshot("b"), criticalReduction: 30 });
+    expect(expectedAssassinHitDelta(attacker, defender, maneuver("deadlyPrecision"), offense)).toBe(0);
+    for (const face of [0, 0.99])
+    {
+      const normal = resolveAttack(attacker.snapshot, defender.snapshot, () => face);
+      const changed = resolveAttack(attacker.snapshot, defender.snapshot, () => face, { assassinDice: { criticalPowerOverride: 20 } });
+      expect(changed.dealt).toBe(normal.dealt);
+    }
+  });
+
+  it("shares the critical reduction across both weapons and the phantom die from Throat Cut", () =>
+  {
+    const offense = makeOffense("k2", 1, 1);
+    offense.leadingWeapon.critical = { power: 6, range: 0 };
+    offense.secondaryWeapon = { ...offense.leadingWeapon };
+    offense.damageBonus = { amount: 1, grade: 1, bonus: 0, isPhantom: true };
+    const attacker = createRuntime(makeSnapshot("a", { offense }));
+    const defender = createRuntime({ ...makeSnapshot("b"), criticalReduction: 10 });
+    let totalGain = 0;
+    const faces = [0, 0.99];
+    for (const primary of faces)
+      for (const secondary of faces)
+        for (const phantom of faces)
+        {
+          const rolls = () => [primary, secondary, phantom].values();
+          const base = rolls();
+          const modified = rolls();
+          const normal = resolveAttack(attacker.snapshot, defender.snapshot, () => base.next().value!);
+          const cut = resolveAttack(attacker.snapshot, defender.snapshot, () => modified.next().value!, { assassinDice: { throatCut: {} } });
+          totalGain += cut.dealt - normal.dealt;
+        }
+    expect(totalGain / 8).toBe(1.25);
+    expect(expectedAssassinHitDelta(attacker, defender, maneuver("throatCut"), offense)).toBe(totalGain / 8);
+  });
+
+  it.each([
+    { defenderArtifice: 120, suppressed: false, chance: 0, prevention: 0 },
+    { defenderArtifice: 20, suppressed: false, chance: 0.25, prevention: 0.5 },
+    { defenderArtifice: 0, suppressed: false, chance: 1, prevention: 3.5 },
+    { defenderArtifice: 0, suppressed: true, chance: undefined, prevention: 0 },
+  ])("forecasts Sixth Sense against precision with contest chance $chance and suppressed criticals $suppressed", (
+    { defenderArtifice, suppressed, chance, prevention },
+  ) =>
+  {
+    const offense = makeOffense("k2", 1, 1);
+    offense.leadingWeapon.critical.range = 1;
+    offense.damageBonus = { amount: 1, grade: 3, bonus: 0, isPhantom: false };
+    const attacker = createRuntime(makeSnapshot("a", {
+      offense, attributes: { artifice: { grade: 1, value: 20, bonus: 0, testBonus: 0 } },
+    }));
+    if (suppressed) attacker.critSuppressedRemaining = 1;
+    const defender = createRuntime(makeSnapshot("d", {
+      attributes: { artifice: { grade: 1, value: defenderArtifice, bonus: 0, testBonus: 0 } },
+    }));
+    const threat = declaredThreat(attacker, defender, "zwyczajne", {
+      kind: "attack", action: { kind: "attack" }, supplement: maneuver("deadlyPrecision"), last: true,
+    }, 5);
+    expect(threat.precisionChance).toBe(chance);
+    const { projection, diceDefenseGain } = reactionProjection(defender, attacker, { kind: "reaction", threat }, threat.expectedDamage);
+    expect(diceDefenseGain(maneuver("sixthSense"), projection(defender))).toBeCloseTo(prevention);
+  });
+
   it.each([[1, 3], [2, 5], [3, 7]])("uses only the maximum for All In grade %s", (rank, bonus) =>
   {
     const offense = twoWeapons();

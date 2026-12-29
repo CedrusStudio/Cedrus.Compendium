@@ -1,10 +1,11 @@
+import { applyCriticalDamageReduction } from "@/domain/characters/combat/DefenseResolution";
 import { applyStaggerToOffense, damageDieGradeForMargin, expectedDie, stripCritical } from "@/domain/characters/combat/Offense";
 import type { RandomSource } from "../rng/Rng";
-import { expectedOffenseDamage, expectedPreparedDamage } from "./ai/expectedDamage";
+import { expectedCriticalReduction, expectedOffenseDamage, expectedPreparedDamage } from "./ai/expectedDamage";
 import { defenseForHit, effectiveOffense, effectiveSkills, unarmedDamageAdjustment } from "./buffs";
 import type { CombatEvent, CombatLogBuilder } from "./CombatLog";
 import { activeBuffProfiles, canAct, isStaggered, suppressCriticals, type CombatantRuntime } from "./CombatState";
-import { resolveDamageReduction } from "./damage";
+import { applyDamageMultipliers, resolveDamageReduction } from "./damage";
 import { canUseDuelContest, deflectionPools, duelContestPools, duelContestProfile, isPhysicalTrickContest, type DuelContestKind } from "./duelContestRules";
 import { forcedTestOutcome, recordOpponentPerkTrigger } from "./opponentMemory";
 import { opposedSkills } from "./opposedSkills";
@@ -206,12 +207,18 @@ function expectedBleedingStrike(
   const martialDamage = ranged ? 0 : unarmedDamageAdjustment(actor.snapshot, attackerBuffs);
   const raw = Math.max(0, expectedPreparedDamage(prepared) + martialDamage - (actor.guardPenalty ?? 0) - (actor.boxerPenalty ?? 0));
   const damageType = ranged ? "bezpośrednie" : "zwyczajne";
-  const { dealt } = resolveDamageReduction(raw, defense, damageType, { ...opponent.defenseSpent });
+  const criticalCap = opponent.snapshot.criticalReduction ?? 0;
+  const afterCritical = applyCriticalDamageReduction(raw, expectedCriticalReduction(prepared, criticalCap), criticalCap);
+  const { dealt } = resolveDamageReduction(afterCritical, defense, damageType, { ...opponent.defenseSpent });
+  const impact = applyDamageMultipliers(dealt, [
+    ...actor.activeMultipliers.filter(modifier => modifier.target === "damageDealt"),
+    ...opponent.activeMultipliers.filter(modifier => modifier.target === "damageTaken"),
+  ]);
   const hit = ranged ? rangedHitChance(prepareRangedHitTest(actor.snapshot, opponent.snapshot, {
     distanceST, shotReflex, attackerBuffs, defenderBuffs,
   })) : 1;
   const current = opponent.statuses.find(status => status.bleedingStrike)?.remaining ?? 0;
-  return hit * Math.max(0, bleedingStrikeDuration(grade, dealt - opponent.barrier) - current);
+  return hit * Math.max(0, bleedingStrikeDuration(grade, impact - opponent.barrier) - current);
 }
 
 export function expectedDuelContestGain(

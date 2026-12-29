@@ -12,25 +12,37 @@ import { isUnarmedAttack } from "../unarmed";
 import { projectMeleeOffense } from "./bestiaryValue";
 import { expectedPreparedDamage } from "./expectedDamage";
 
+/** Use the same critical eligibility for maneuver selection and reaction forecasts. */
+export function expectedAssassinModifiers(
+  actor: CombatantRuntime, opponent: CombatantRuntime, maneuver: ManeuverDefinition | undefined,
+)
+{
+  if (!maneuver || isStaggered(actor)) return;
+  const marker = maneuver.warrior;
+  if (suppressCriticals(actor) && (marker === "deadlyPrecision" || marker === "throatCut" || marker === "allIn")) return;
+  const artifice = marker === "deadlyPrecision" ? opposedSkills(actor, opponent).attributes.artifice : undefined;
+  return assassinAttackModifiers(maneuver, actor.snapshot.assassinDice, artifice && artifice.value + artifice.bonus);
+}
+
 /** Compare the same offense with and without the declaration, before the opponent reacts. */
 export function expectedAssassinHitDelta(
   actor: CombatantRuntime, opponent: CombatantRuntime, maneuver: ManeuverDefinition, offense: Offense,
-  immunityOverride?: number,
+  preDefense = false,
 ): number
 {
   const melee = actor.snapshot.attackKind === "melee";
   const unarmed = isUnarmedAttack(actor.snapshot);
   const defense = defenseForHit(opponent.snapshot, activeBuffProfiles(opponent, undefined, unarmed),
     isStaggered(opponent), !canAct(opponent), opponent.prone, unarmed);
-  const precision = maneuver.warrior === "deadlyPrecision";
-  const { value, bonus } = opposedSkills(actor, opponent).attributes.artifice;
-  const modifiers = assassinAttackModifiers(maneuver, actor.snapshot.assassinDice, value + bonus);
-  if (!modifiers || (suppressCriticals(actor) && (precision || modifiers.throatCut || modifiers.allInRank))) return 0;
-  const args = [offense, immunityOverride ?? defense?.immunity ?? 0, actor.rollMods, melee, actor.legacyW16] as const;
+  const modifiers = expectedAssassinModifiers(actor, opponent, maneuver);
+  if (!modifiers) return 0;
+  const immunity = preDefense ? 0 : defense?.immunity ?? 0;
+  const criticalReduction = preDefense ? 0 : opponent.snapshot.criticalReduction;
+  const args = [offense, immunity, actor.rollMods, melee, actor.legacyW16] as const;
   const original = prepareDamageDice(...args);
   const variant = prepareDamageDice(...args, undefined, false, undefined, undefined, modifiers);
-  const delta = expectedPreparedDamage(variant) - expectedPreparedDamage(original);
-  if (precision) return delta * expectedDuelContestWin(actor, opponent, "deadlyPrecision", maneuver.grade);
+  const delta = expectedPreparedDamage(variant, criticalReduction) - expectedPreparedDamage(original, criticalReduction);
+  if (maneuver.warrior === "deadlyPrecision") return delta * expectedDuelContestWin(actor, opponent, "deadlyPrecision", maneuver.grade);
   return delta;
 }
 

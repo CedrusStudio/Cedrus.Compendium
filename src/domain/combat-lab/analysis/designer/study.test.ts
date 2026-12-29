@@ -26,6 +26,20 @@ const changes: DesignerInput["change"][] = [
 
 describe("paired design studies", () =>
 {
+  it("rejects a rank-zero die before it can count toward Weak Point while retaining empty pools and old files", () =>
+  {
+    const input = structuredClone({ ...common, change: changes[0] });
+    const pool = input.subject.offenses[0].damageBonus;
+    pool.grade = 0;
+    pool.amount = 0;
+    expect(() => prepareStudy(input)).not.toThrow();
+    pool.amount = 1;
+    expect(() => prepareStudy(input)).toThrow(/Postać A .*obrażenia.*k2/);
+    const old = exportStudy({ study: runStudy(input, "duel-26"), note: "" });
+    expect(replayStudy(old).study.baseline.rulesVersion).toBe("duel-26");
+    expect(() => replayStudy(JSON.stringify({ ...JSON.parse(old), rulesVersion: COMBAT_RULES_VERSION }))).toThrow(/k2/);
+  });
+
   it.each(changes)("round trips both decisions and events for $kind", change =>
   {
     const input = { ...common, change };
