@@ -54,12 +54,13 @@ export default function PerksList()
   const [requirementFilters, setRequirementFilters] = useState<RequirementSearchFilter[]>(EMPTY_ARRAY);
   const selectedGrade = parseGradeFilterInput(debouncedGradeFilter);
 
-  const [previousScope, setPreviousScope] = useState({ ownedKey, searchTerm, groupName });
+  const [previousScope, setPreviousScope] = useState({ ownedKey, searchTerm, groupName, selectedGrade });
   const scopeChanged = previousScope.ownedKey !== ownedKey ||
-    previousScope.searchTerm !== searchTerm || previousScope.groupName !== groupName;
-  // Reset the accumulated pages before reading results for a new search or character.
+    previousScope.searchTerm !== searchTerm || previousScope.groupName !== groupName ||
+    previousScope.selectedGrade !== selectedGrade;
+  // Invalidate pages when the debounced search changes, including rank.
   if (scopeChanged) {
-    setPreviousScope({ ownedKey, searchTerm, groupName });
+    setPreviousScope({ ownedKey, searchTerm, groupName, selectedGrade });
     setPageNumber(1);
     setDisplayedPerks([]);
     setHasMore(true);
@@ -111,9 +112,8 @@ export default function PerksList()
 
   const handleGradeFilterChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) =>
   {
-    clearResults();
     setGradeFilter(normalizeGradeFilterInput(e.target.value));
-  }, [clearResults]);
+  }, []);
 
   const handleFacetFiltersChange = useCallback((filters: TagFacetFilter[]) =>
 
@@ -170,7 +170,7 @@ export default function PerksList()
         <AddPerkForm />
       </CatalogListHeader>
 
-      {displayedPerks.length > 0 && (isGroupedView ? (
+      {isGroupedView ? (
         <GroupedItemsList<Perk>
           items={displayedPerks}
           renderItem={perk => <PerkView characterScope key={perk.id} perk={perk} onDelete={handleDelete} onDeleteUncertain={() => setPageNumber(1)} />}
@@ -192,7 +192,7 @@ export default function PerksList()
           hasMore={hasMore && !!searchResults && !isError}
           renderItem={perk => <PerkView characterScope key={perk.id} perk={perk} onDelete={handleDelete} onDeleteUncertain={() => setPageNumber(1)} />}
         />
-      ))}
+      )}
       {isPending && (
         <p role="status" className="px-2 py-4 text-center">{displayedText.loading}</p>
       )}

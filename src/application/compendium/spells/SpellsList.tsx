@@ -57,12 +57,13 @@ export default function SpellsList()
   const [requirementFilters, setRequirementFilters] = useState<RequirementSearchFilter[]>(EMPTY_ARRAY);
   const selectedGrade = parseGradeFilterInput(debouncedGradeFilter);
 
-  const [previousScope, setPreviousScope] = useState({ ownedKey, searchTerm, groupName });
+  const [previousScope, setPreviousScope] = useState({ ownedKey, searchTerm, groupName, selectedGrade });
   const scopeChanged = previousScope.ownedKey !== ownedKey ||
-    previousScope.searchTerm !== searchTerm || previousScope.groupName !== groupName;
-  // Reset the accumulated pages before reading results for a new search or character.
+    previousScope.searchTerm !== searchTerm || previousScope.groupName !== groupName ||
+    previousScope.selectedGrade !== selectedGrade;
+  // Invalidate pages when the debounced search changes, including rank.
   if (scopeChanged) {
-    setPreviousScope({ ownedKey, searchTerm, groupName });
+    setPreviousScope({ ownedKey, searchTerm, groupName, selectedGrade });
     setPageNumber(1);
     setDisplayedSpells([]);
     setHasMore(true);
@@ -114,9 +115,8 @@ export default function SpellsList()
 
   const handleGradeFilterChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) =>
   {
-    clearResults();
     setGradeFilter(normalizeGradeFilterInput(e.target.value));
-  }, [clearResults]);
+  }, []);
 
   const handleFacetFiltersChange = useCallback((filters: TagFacetFilter[]) =>
 

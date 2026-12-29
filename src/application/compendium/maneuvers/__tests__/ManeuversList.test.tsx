@@ -273,6 +273,39 @@ describe('ManeuversList', () => {
     expect(searchClient.search).toHaveBeenCalledTimes(1);
   });
 
+  it('retains the filtered page and retries the failed continuation without skipping a page', async () => {
+    const first = Array.from({ length: DEFAULT_PAGE_SIZE }, (_, index) => ({
+      ...CreateDefaultManeuver(), id: 'm-' + index, name: 'Wpis ' + index,
+    }));
+    const search = vi.mocked(searchClient.search<Maneuver[]>);
+    let fail!: (error: Error) => void;
+    search.mockResolvedValueOnce(first)
+      .mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }))
+      .mockResolvedValueOnce([{ ...first[0], id: 'later', name: 'Dalszy wpis' }]);
+    render(<QueryClientProvider client={createTestQueryClient()}><CatalogSearchParams><ManeuversList /></CatalogSearchParams></QueryClientProvider>);
+    expect(await screen.findByText('Wpis 0')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Filtry' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Załadowane manewry' }), { target: { value: 'stored' } });
+    const more = screen.getByRole('button', { name: 'Wczytaj więcej manewrów' });
+    more.focus();
+    fireEvent.click(more);
+    expect(more).toHaveFocus();
+    expect(more).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(more);
+    expect(search).toHaveBeenCalledTimes(2);
+    fail(new Error('page unavailable'));
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(screen.getByText('Wpis 0')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Spróbuj ponownie' }));
+    expect(await screen.findByText('Dalszy wpis')).toBeVisible();
+    expect(screen.getByText('Wpis 0')).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(more).not.toBeInTheDocument();
+    expect(search.mock.calls.map(([query]) => query?.pagination)).toMatchObject([
+      { pageNumber: 1 }, { pageNumber: 2 }, { pageNumber: 2 },
+    ]);
+  });
+
   it('sends selected cast times into the maneuver search payload', async () => {
     const { default: searchClient } = await import('@/infrastructure/clients/searchClient');
     const user = userEvent.setup();

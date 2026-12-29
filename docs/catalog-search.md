@@ -31,7 +31,9 @@ Use an ordinary name search to match part of a name. In grouped view, **Zawęź 
 adds `group=1` for an exact name match across ranks. A brief pause while typing
 adds the new search to browser history. Clearing the field removes both parameters.
 Reload and Back/Forward restore the search from the URL, starting at page one.
-The URL retains unrelated parameters and fragments.
+The URL retains unrelated parameters and fragments. Changing rank restarts
+pagination at page one after the typing pause. Scoping an exact group
+keeps its ranks expanded while the narrowed results load.
 
 ## Maneuver coverage
 
@@ -41,7 +43,9 @@ field. A built-in Combat Lab rule such as Przeszycie can qualify here and still
 run in the Lab. **Wymaga ręcznego rozliczenia** shows excluded, rejected or unmapped
 maneuvers using the duel classification behind the card preview. Rules that the
 Lab can apply with a required profile stay out of this filter. Use **Wczytaj więcej
-manewrów** to include another page in the active filter.
+manewrów** to include another page in the active filter. While loading, the
+button stays in place. If the request fails, **Spróbuj ponownie** retries
+the same page and keeps previously loaded matches.
 
 [Catalog browser checks](../e2e/catalog-search.spec.ts) cover alignment,
 opening and closing filters in all twelve lists, individual removal, weapon

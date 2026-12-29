@@ -57,6 +57,42 @@ for (const { section, entity, name, base } of deepLinks) {
   });
 }
 
+test('scoping an uncached perk group leaves its ranks expanded', async ({ page }) => {
+  await mockCatalog(page, 'perk', [1, 2].map(grade => ({
+    ...defaultPerk, id: 'rank-' + grade, name: 'Czyrakownik', grade,
+  })));
+  await page.goto('/compendium/perks');
+  await expect(page.getByText('Czyrakownik 1', { exact: true })).toBeVisible();
+  await page.getByTitle('Grupuj według nazwy').click();
+  await page.getByRole('button', { name: 'Zawęź do grupy „Czyrakownik”' }).click();
+  await expect(page.getByRole('button', { name: 'Wybrana grupa „Czyrakownik”' })).toBeDisabled();
+  await expect(page.getByText('Czyrakownik 2', { exact: true })).toBeVisible();
+});
+
+test('quick rank edits keep the first page and block stale filtered pagination', async ({ page }) => {
+  const requests = await mockCatalog(page, 'maneuver', Array.from({ length: 10 }, (_, index) => ({
+    ...defaultManeuver, id: 'rank-' + index, name: 'Manewr ' + index, grade: 1,
+  })));
+  await page.goto('/compendium/maneuvers');
+  await expect(page.getByText('Manewr 0 1', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Filtry' }).click();
+  await page.getByRole('combobox', { name: 'Załadowane manewry' }).selectOption('stored');
+  const more = page.getByRole('button', { name: 'Wczytaj więcej manewrów' });
+  await expect(more).toBeEnabled();
+  const rank = page.getByRole('spinbutton');
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now() + 2000));
+  await rank.fill('2');
+  await expect(more).toBeDisabled();
+  await rank.fill('');
+  await expect(page.getByText('Manewr 0 1', { exact: true })).toBeVisible();
+  await expect(more).toBeEnabled();
+  await rank.fill('1');
+  await page.clock.resume();
+  await expect.poll(() => requests.length).toBe(2);
+  expect(requests[1]?.pagination).toMatchObject({ pageNumber: 1 });
+});
+
 test('catalog history restores text, exact groups and cleared searches', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));

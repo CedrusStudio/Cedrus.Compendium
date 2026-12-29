@@ -67,12 +67,13 @@ export default function ManeuversList()
   const [facetFilters, setFacetFilters] = useState<TagFacetFilter[]>(EMPTY_ARRAY);
   const selectedGrade = parseGradeFilterInput(debouncedGradeFilter);
 
-  const [previousScope, setPreviousScope] = useState({ ownedKey, searchTerm, groupName });
+  const [previousScope, setPreviousScope] = useState({ ownedKey, searchTerm, groupName, selectedGrade });
   const scopeChanged = previousScope.ownedKey !== ownedKey ||
-    previousScope.searchTerm !== searchTerm || previousScope.groupName !== groupName;
-  // Reset the accumulated pages before reading results for a new search or character.
+    previousScope.searchTerm !== searchTerm || previousScope.groupName !== groupName ||
+    previousScope.selectedGrade !== selectedGrade;
+  // Invalidate pages when the debounced search changes, including rank.
   if (scopeChanged) {
-    setPreviousScope({ ownedKey, searchTerm, groupName });
+    setPreviousScope({ ownedKey, searchTerm, groupName, selectedGrade });
     setPageNumber(1);
     setDisplayedManeuvers([]);
     setHasMore(true);
@@ -82,7 +83,7 @@ export default function ManeuversList()
     createOffsetSearchManeuversKey(searchTerm, pageNumber, searchTags, pageSize, excludedTags, selectedCastTimes, selectedGrade),
     groupName, requirementFilters, facetFilters, ownedKey,
   );
-  const { data: searchResults } = useQuery
+  const { data: searchResults, isPending, isFetching, isError, refetch } = useQuery
   ({
     queryKey,
     queryFn: async () =>
@@ -124,9 +125,8 @@ export default function ManeuversList()
 
   const handleGradeFilterChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) =>
   {
-    clearResults();
     setGradeFilter(normalizeGradeFilterInput(e.target.value));
-  }, [clearResults]);
+  }, []);
 
   const handleSearchTagsChange = useCallback((tags: string[]) => 
   {
@@ -168,7 +168,9 @@ export default function ManeuversList()
     if (loadedFilter === "stored") return !maneuver.effects?.length;
     return classifyCatalogManeuver(maneuver).requiresManualResolution;
   });
-  const canLoadMore = hasMore && !!searchResults;
+  const gradePending = gradeFilter !== debouncedGradeFilter;
+  const canLoadMore = hasMore && !!searchResults && !gradePending && !isError;
+  const loadingPage = gradePending || isFetching || isPending;
   const loadNextPage = () => setPageNumber(previous => previous + 1);
 
   return (
@@ -212,10 +214,21 @@ export default function ManeuversList()
           renderItem={maneuver => <ManeuverView characterScope key={maneuver.id} maneuver={maneuver} onDelete={handleDelete} onDeleteUncertain={() => setPageNumber(1)} />}
         />
       )}
-      {loadedFilter !== "all" && searchResults && (
+      {(loadedFilter !== "all" || isError) && (
         <div className="my-4 flex flex-wrap items-center justify-center gap-2">
-          {visibleManeuvers.length === 0 && <p role="status">Brak pasujących manewrów w załadowanych rekordach.</p>}
-          {canLoadMore && <Button type="button" variant="outline" onClick={loadNextPage}>Wczytaj więcej manewrów</Button>}
+          {isError ? <p role="alert">{displayedText.error}</p>
+            : isPending ? <p role="status">{displayedText.loading}</p>
+            : visibleManeuvers.length === 0 && <p role="status">Brak pasujących manewrów w załadowanych rekordach.</p>}
+          {(isError || (hasMore && (pageNumber > 1 || searchResults))) && (
+            <Button type="button" variant="outline" aria-disabled={loadingPage}
+              onClick={() => {
+                if (loadingPage) return;
+                if (isError) void refetch();
+                else loadNextPage();
+              }}>
+              {isError ? displayedText.compendium_retry : "Wczytaj więcej manewrów"}
+            </Button>
+          )}
         </div>
       )}
     </>
