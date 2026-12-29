@@ -262,10 +262,36 @@ benefit against that opponent without accumulating it.
 | Riposta I–III | Strict loss using Fechtunek. Add rank to each landed physical attack against that opponent on the next own turn. Even a skipped turn expires it. |
 | Stalowy Opór I–III | Strict win using Siła. Apply rank after resistance and before ordinary layers against that opponent's next eligible attack, including the current shield blow, a separate maneuver, shot or spell. A miss consumes it. Periodic damage and bypasses do not. |
 | Postawa Wojmistrza | Once per landed physical attack and a general round reduction pool. Choose each time the stance is entered at II–V, keep the variant during rank changes and choose at promotion from I. The Lab can plan the choice in advance. |
-| Akumulacja Postaw | Raise every active stance by one rank in each of the next 2, 3 or 4 rounds, including concurrent and replacement stances. Never raise a state. The card selector and Combat Lab model one active stance at a time. Do not use that projection to assess a build with several simultaneous stances. |
+| Akumulacja Postaw | Raise every active stance by one rank in each of the next 2, 3 or 4 rounds, including concurrent and replacement stances. Never raise a state. The sheet selector still models one stance. [M11.5](combat-lab-bestiary.md#m115-two-stances) models two with Perfekcja in Combat Lab. |
 | Exclusion | Only an explicit ban forces exit. A defensive ban includes a stance with both tags. The stance does not return on its own. |
 | Offensive and full defensive stances | Ofensywna lowers total available reduction with a floor of zero, leaving resistance intact. Pełna Defensywna prevents offensive actions and permits defensive reactions. |
 | Manual values | In Lab apply only explicit mode selections. Ignore active sheet stance and state modifier profiles, preserve other active bonuses and entered sums. |
+
+## M11.5 stance decisions
+
+The owner clarified the interaction on December 29, 2026. The
+[combat chapter](../public/data/rulebook/system-walki.json) carries the
+player rules. [Combat Lab](combat-lab-bestiary.md#m115-two-stances)
+documents the selection procedure and strategy limits.
+
+- **Perfekcja I–III** opens the second slot on declaration. Count the
+  current and lost own turns toward 2, 3 or 4 turns. At each round start
+  either stance may change. The two families must differ. All bonuses,
+  penalties and prohibitions apply. Offensive and defensive tags are
+  compatible unless a specific ban says otherwise. Pełna Defensywna
+  allows Perfekcja in either slot and forbids the accompanying attack.
+  On expiry keep the current primary stance.
+- **Przebłysk I** acts before the user's attack or as a reaction. Add
+  one rank to each stance active at that moment through round end, on
+  top of Akumulacja Postaw and capped per family. Update passives now.
+  Preserve defense spent and skip turn-start triggers. Exiting ends
+  that stance's increase. The state never receives it.
+- **Strzał Dysonansu I** tests Balance once on a physical shot that
+  hits, even if a barrier absorbs it or the target has no stance.
+  Exceed 3 plus one per full 5 HP lost on the hit. Failure removes both
+  stances and blocks entry through the end of the target's nearest own
+  turn, including a lost turn. Keep the state and the Perfekcja clock.
+  Two slots can reopen at the next legal declaration if time remains.
 
 ## W14 strategy boundary
 

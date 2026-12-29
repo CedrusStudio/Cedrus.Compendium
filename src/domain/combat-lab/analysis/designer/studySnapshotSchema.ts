@@ -75,7 +75,7 @@ export const studySnapshotSchema = z.object({
   spells: z.array(z.object({
     ...identity, offense, costEssence: number, castTime: z.enum(allowedCastTimes), cooldown,
   })),
-  stance: mode.optional(), state: mode.optional(), stanceOptions: z.array(mode).optional(),
+  stance: mode.optional(), perfectionStance: mode.optional(), state: mode.optional(), stanceOptions: z.array(mode).optional(),
   eventNotes: z.array(ruleReview.extend({ name: text, grade: z.int() })).optional(),
   initiative: statistic, precision: statistic, reflex: statistic, skills: z.object({ attributes, characteristics }),
   usesShield: flag, usesHeavyArmor: flag, addMartialParry: flag, addMartialDamage: flag, defensiveMartialMissing: flag,

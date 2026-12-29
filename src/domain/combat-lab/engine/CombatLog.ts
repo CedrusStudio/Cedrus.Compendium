@@ -64,10 +64,13 @@ export type CombatEvent = ModeReceipt & (
   | { kind: "roundStart"; round: number }
   | { kind: "turnStart"; round: number; actorId: string }
   | HitReceipt & PhysicalReceipt & ActionReceipt & ModeAttackReceipt & { kind: "attack"; chessSwap?: ChessSwapReceipt; attributeHit?: AttributeAddition; meleeManeuver?: WarriorMeleeModifier; cleaveBonus?: number; relentlessBonus?: number; knightWeapon?: WeaponSlot; advantageDie?: AdvantagePool; martialParry?: number; martialDamage?: number; proneWeapon?: WeaponSlot; shieldBonus?: number; piercingBonus?: number; claws?: { own: number; opponent: number }; weaponFocus?: FocusContribution; followUpStrike?: FollowUpStrikeRoll; followUpStrikePending?: true; actorId: string; targetId: string; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number; resistance: number; reduction: number; immunityDice: number }
-  | HitReceipt & PhysicalReceipt & ActionReceipt & ModeAttackReceipt & { kind: "rangedAttack"; warriorShot?: WarriorShotDetails; shotTest?: ShotTestDetails; stWithoutCover?: number; weaponFocus?: FocusContribution; actorId: string; targetId: string; hit: boolean; attackRoll: number; st: number; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number }
+  | HitReceipt & PhysicalReceipt & ActionReceipt & ModeAttackReceipt & { kind: "rangedAttack"; dissonance?: import("./dissonance").DissonanceReceipt; warriorShot?: WarriorShotDetails; shotTest?: ShotTestDetails; stWithoutCover?: number; weaponFocus?: FocusContribution; actorId: string; targetId: string; hit: boolean; attackRoll: number; st: number; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number }
   | HitReceipt & ActionReceipt & ModeAttackReceipt & { kind: "spellCast"; actorId: string; targetId: string; spellId: string; spellName: string; hit: boolean; attackRoll: number; st: number; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number; costEssence: number; remainingEssence: number; retainedMeleeRolls?: number }
-  | ActionReceipt & { kind: "maneuver"; wingSpread?: { resistance: number; initiativeDelta: number; resetsOnStandUp?: true }; reductionChange?: number; tailBlock?: number; actorId: string; targetId: string; maneuverId: string; maneuverName: string }
-  | ActionReceipt & { kind: "reaction";
+  | ActionReceipt & { kind: "maneuver";
+      perfection?: { name: string; grade: number; ownTurns: number };
+      flash?: FlashChange[];
+      wingSpread?: { resistance: number; initiativeDelta: number; resetsOnStandUp?: true }; reductionChange?: number; tailBlock?: number; actorId: string; targetId: string; maneuverId: string; maneuverName: string }
+  | ActionReceipt & { kind: "reaction"; flash?: FlashChange[];
     gloveGuard?: GloveGuardReceipt;
     vampireBarrier?: { gained: number; remaining: number };
     devilAegis?: { immunity: number; costEssence: number; remainingEssence: number };
@@ -93,7 +96,7 @@ export type CombatEvent = ModeReceipt & (
     bestiarySave?: BestiarySaveSource & { skill: "willpower" | "fortitude"; grade: number; value: number } }
   | { kind: "chanceRolled"; sourceId: string; chance: number; passed: boolean }
   | { kind: "pass"; actorId: string; reason: string }
-  | { kind: "turnEnd"; round: number; actorId: string; determinationLeft?: number; expiredRiposte?: OpponentPerkSource[]; elusivenessExpired?: true }
+  | { kind: "turnEnd"; perfectionRemaining?: number; stanceLockEnded?: true; round: number; actorId: string; determinationLeft?: number; expiredRiposte?: OpponentPerkSource[]; elusivenessExpired?: true }
   | { kind: "combatEnd"; reason: CombatEndReason; winnerId: string | null; rounds: number; eliminations?: CombatElimination[] });
 
 export type CombatLog =
@@ -154,3 +157,5 @@ export class CombatLogBuilder
     return { seed: this.seed, events: [...this.events], schemaVersion: 1 };
   }
 }
+
+export type FlashChange = { name: string; from: number; to: number };

@@ -1,11 +1,11 @@
 # Bestiary maneuvers in Combat Lab
 
-M11.0–M11.4 add 17 ranks across twelve families to new duels. The [M10
-rulings](catalog-m10.md#manual-maneuver-rulings) own the accepted text
-and examples. At M10 closure these ranks covered all 30 assignments on
-29 cards, including one card with two of them. Plugawy Oddech I, III and
-IV had no assignments. The three M11.4 ranks also had no assignments.
-Use controlled profiles to check those six ranks.
+M11.0–M11.5 cover all 19 [M10 ranks](catalog-m10.md#manual-maneuver-rulings)
+across 14 families. Perfekcja I–III adds three ranks in a separate family.
+The M10 export contains 30 assignments on 29 cards. Eight M10 ranks have
+no assignments. These are Plugawy Oddech I, III and IV, the three M11.4
+ranks, Przebłysk and Strzał Dysonansu. No card has Perfekcja either.
+Use controlled profiles to exercise those cases without editing a card.
 
 ## Try a duel
 
@@ -75,14 +75,17 @@ to the duel setup and do not change the character sheet.
 
 The [rank registry](../src/domain/combat-lab/engine/bestiaryRules.ts)
 uses the [accepted wording](../src/domain/combat-lab/effects/m10Description.ts)
-and checks the action, cooldown, tags, costs, requirements and mapping state.
+for the M10 ranks and the catalog text for Perfekcja. It checks the action,
+cooldown, tags, usage costs, learning requirements and mapping state.
+Learning price is separate from combat eligibility.
 A changed or conflicting definition needs review. The projected rule exists
 only in a duel snapshot. No card, catalog effect or editor field is updated.
 A current catalog selection can therefore differ from an archived fight.
 
 [New fights and Designer comparisons](warrior-profile-study.md#storage-and-replay)
-use duel-24. The saved version governs replay. Earlier snapshots cannot
-acquire these markers, and duel-23 retains its cross-weapon pair rule.
+use duel-25. The optional second stance and the three M11.5 maneuver
+markers require this version. Duel-24 retains M11.0–M11.4. Duel-23
+retains its cross-weapon pair rule. A replay uses its frozen definitions.
 Selecting a different offense clears the explicit damage-pool choice.
 The optional glove choice is part of the frozen duel and Designer inputs.
 
@@ -105,6 +108,12 @@ engine at `03db6d26`. It covered three different questions.
   matched the original event logs. Replaying all 3,248 new cases also
   matched. On the separate 54-warrior roster, all 11,448 ordered cases
   retained the same full logs as before M11.
+
+After the duel-25 change, all 3,248 applicable duel-24 replays also
+matched the new logs for those assignments. The archived W6 and W7
+collectors reproduced 33 and 81 files respectively, including results
+for 540,672 starts under the original duel-6 rules. Every file matched
+the December 21 local campaign by SHA-256.
 
 The [browser test](../e2e/warrior-m11.spec.ts) selects a spectral die
 from a second pool and checks its roll in the worker result. It passed
@@ -135,9 +144,75 @@ maneuver and zero damage. [Dice checks](../src/domain/combat-lab/engine/__tests_
 cover immunity and spectral dice. The [browser scenario](../e2e/warrior-m114.spec.ts)
 verifies the chosen trait and the resulting reaction in the replay.
 
-## Remaining scope
+## M11.5 two stances
 
-Przebłysk and Strzał Dysonansu need a separate stance review. The current
-duel has one active stance and one independent state. Multiple simultaneous
-stances via Perfekcja require a separate scope decision. See the
-[roadmap](../ROADMAP.md) for owner acceptance and subsequent work.
+The [owner rulings](warrior-rulings.md#m115-stance-decisions) cover
+duration, restrictions and timing. Use the following procedure to
+review the interaction.
+
+1. For a profile with Perfekcja, choose a starting stance. In
+   **Dodatkowa postawa przy Perfekcji**, choose a different supported
+   family. Set the Wojmistrz variant for higher ranks. Check the preview.
+   The extra selection starts inactive. A planned promotion without a
+   Wojmistrz variant leaves its higher-rank bonuses unmodeled.
+2. Use **Perfekcja** in a scripted strategy. Inspect the first attack
+   and both sources of its modifiers. The turn-end entry counts down
+   the remaining own turns. A lost turn advances the clock. With
+   Pełna Defensywna, look for the skipped attack instead.
+3. Add **Przebłysk** after **Perfekcja** in the sequence. Check both
+   ranks and the next round. The immediate action is shared with
+   reactions. A reaction can consume the step before the user's turn.
+4. Give the opponent **Strzał Dysonansu** and a physical ranged profile.
+   Follow the shot, HP loss, Balance roll, exits, unlock and next legal
+   round-start declaration. Missing Balance data uses d6 without a bonus.
+   Compare +1, +3 and +5 separately. A tie fails.
+5. Without a repertoire, fixed choices are declared again at the first
+   legal round start after a failed Balance test. With a repertoire,
+   the strategy compares candidates for the primary slot and then for
+   the second slot. Neither decision observes the other combatant's
+   new choice. An expired second slot cannot reappear on unlock.
+
+The value strategy estimates the immediate exchange. It uses a
+representative die for rolled defenses and a projected wound for the
+Balance threshold. It can decline an available maneuver, including
+a shot at a target with no active stance. A scripted strategy can
+exercise that legal shot. The strategy does not search future rounds
+or optimize all possible stance pairs.
+
+### Catalog pair checks
+
+The local M10 export supplied 64 usable starting ranks in 15 stance
+families. The first-turn check paired each rank with every rank of a
+different family, tested both slot orders and cycled Perfekcja I–III.
+The script requested Perfekcja, then Przebłysk. All 3,802 pairs
+entered the second stance. The 590 pairs containing Pełna Defensywna
+blocked the strike. Every other pair allowed it. This checks declaration
+and attack legality on controlled profiles, without certifying each
+stance's description or the build's learning prerequisites.
+
+### Local comparison examples
+
+The three local Designer files use synthetic fighters and reviewed
+definitions from the M10 export. Each compares 100 paired seeds
+from 0 to 99 with the value strategy and a 20-round limit. The only
+change between A and B is the named maneuver and its selection.
+Numbers are elimination wins for the focal profile. Reversing the
+seats yielded the same counts in these examples.
+
+| Added in B | A | B | Seed 0 in B |
+| --- | ---: | ---: | --- |
+| Perfekcja I | 59 | 76 | Postawa Wojmistrza joins Postawa Ofensywna for two own turns. |
+| Przebłysk I | 86 | 87 | With Perfekcja III in both variants, both stances rise from I to II. |
+| Strzał Dysonansu I | 89 | 94 | Losing 9 HP gives difficulty 4. A roll of 4 removes both stances. |
+
+These cases check mechanics on specific profiles. The three rows
+have different starting conditions. They do not measure relative
+maneuver strength. Replaying all 600 baseline and variant logs from
+the files gave identical events. The three M11.4 files also reproduced
+under their saved duel-24 rules.
+
+[Full duels](../src/domain/combat-lab/engine/__tests__/stanceManeuvers.test.ts)
+cover lost turns, interruptions and expiry. [Lifecycle checks](../src/domain/combat-lab/engine/__tests__/multipleStances.test.ts)
+cover passive spending, changes and reentry. The [browser scenario](../e2e/warrior-m115.spec.ts)
+verifies both bonuses on one attack and reopens the saved replay.
+M11.6 remains the owner review of the complete set.

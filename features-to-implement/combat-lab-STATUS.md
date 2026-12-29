@@ -79,12 +79,13 @@ analizatorów i zapisanych biegów prowadzi `/combat-lab`.
   [cztery reakcje](../docs/warrior-rulings.md#m4-defensive-reactions)
   i zachowują kolejność przypisań z karty.
   [Manewry bestiariusza M11](../docs/combat-lab-bestiary.md) działają
-  w nowych walkach. [M11.4](../docs/combat-lab-bestiary.md#m114-equipment-and-timing)
-  obejmuje rękawicę w Chwycie:Blokadzie, kości Szachowej Podmiany i czas
-  Zgromadzenia Siły. Starsze powtórki zachowują reguły z chwili zapisu.
-  [Cztery manewry M1](../docs/catalog-m1.md) działają w nowych walkach `duel-24`
+  w nowych walkach dla 19 rang z M10. [M11.5](../docs/combat-lab-bestiary.md#m115-two-stances)
+  dodaje też Perfekcję I–III. Wybierz dwie różne postawy, sprawdź ich rangi
+  po Przebłysku i zobacz, kiedy wracają po Strzale Dysonansu.
+  Starsze powtórki zachowują reguły z chwili zapisu.
+  [Cztery manewry M1](../docs/catalog-m1.md) działają w nowych walkach `duel-25`
   z [korektą Inicjatywy](../docs/warrior-rulings.md#m4-initiative) i [oceną Egidy wobec zadeklarowanego czaru](../docs/warrior-rulings.md#m5-action-fields-and-spell-estimates). Lab odtwarza zgodne zapisy od `duel-6` do
-  `duel-23`. Od [M6](../docs/warrior-rulings.md#m6-weapon-pairs-and-catalog-rulings) para między broniami, trójka lub kilka par daje jedną kość Ciosu za ciosem. W seriach skryptowanych do `duel-12` nie zapisano pozycji sekwencji
+  `duel-24`. Od [M6](../docs/warrior-rulings.md#m6-weapon-pairs-and-catalog-rulings) para między broniami, trójka lub kilka par daje jedną kość Ciosu za ciosem. W seriach skryptowanych do `duel-12` nie zapisano pozycji sekwencji
   dla poszczególnych walk. Ograniczenia opisuje [zgodność zapisów](../docs/warrior-decisions.md#replay-boundary).
 - [Projektant W15](../docs/warrior-designer.md) otwiera przykłady, kopie postaci
   z widoków Matchupy i Balans oraz parę z obliczonej macierzy. Porównaj archetypy,
@@ -97,7 +98,7 @@ analizatorów i zapisanych biegów prowadzi `/combat-lab`.
   obecnej wersji walki bez zmiany struktury zapisanych biegów.
 - [Kwalifikacja W16](../docs/warrior-qualification.md) oddziela reguły
   automatyczne od częściowych i ręcznych. Projektant sprawdza kompletność
-  profili i odtwarza porównania od `duel-13` do `duel-24` według zapisanej wersji.
+  profili i odtwarza porównania od `duel-13` do `duel-25` według zapisanej wersji.
   Próba zmiany i wycofania opisów odbyła się wyłącznie w izolacji.
 - [Przegląd W17](../docs/warrior-ability-review.md) obejmuje przypisania,
   pominięte reguły i przejście ze zdolności do zdarzenia w walce.

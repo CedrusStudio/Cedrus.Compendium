@@ -53,7 +53,7 @@ export function snapshotAbilities(snapshot: CombatantSnapshot): Reference[]
   // A lifecycle receipt identifies the family and effective rank. It cannot
   // distinguish re-entry at rank II from a temporary promotion from rank I.
   const stances = new Map<string, Reference>();
-  for (const stance of [snapshot.stance, ...(snapshot.stanceOptions ?? [])])
+  for (const stance of [snapshot.stance, snapshot.perfectionStance, ...(snapshot.stanceOptions ?? [])])
   {
     if (!stance) continue;
     const existing = stances.get(stance.name);

@@ -5,7 +5,7 @@
  * contribution describes this duel and policy. Missing models are reported
  * separately and receive no numeric contribution.
  *
- * Ablates MANEUVERS, SPELLS and the active STANCE/STATE — everything the picker
+ * Ablates MANEUVERS, SPELLS, the active STANCE/STATE and Perfekcja's second stance — everything the picker
  * lets you choose per run. Talents/buff profiles are baked into the snapshot's
  * stats, so ablating them would need the source character — future. Pairwise
  * synergy (two elements at once) is also future.
@@ -15,7 +15,7 @@
 
 import { maneuverOmission, modeOmission, ruleNotes } from "../engine/ruleCoverage";
 import type { RuleNote } from "@/domain/characters/combat/complexRules";
-import type { CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
+import type { CombatantSnapshot, SnapshotMode } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { ActionPolicy } from "@/domain/combat-lab/engine/ai/policy";
 import { duelParticipants } from "@/domain/combat-lab/engine/participants";
 import { runSimulation } from "@/domain/combat-lab/simulation/runSimulation";
@@ -60,8 +60,13 @@ export function computeSynergy(
 {
   ({ a: subject, b: opponent } = duelParticipants(subject, opponent));
   const maneuvers = subject.maneuvers.filter(m => !maneuverOmission(m, subject));
-  const modes = ([["stance", subject.stance], ["state", subject.state]] as const)
-    .filter((entry): entry is readonly ["stance" | "state", NonNullable<CombatantSnapshot["stance"]>] => entry[1] !== undefined && !modeOmission(entry[1]));
+  const secondary = maneuvers.some(m => m.warrior === "perfection") ? subject.perfectionStance : undefined;
+  const modes = ([
+    ["stance", subject.stance],
+    ["perfectionStance", secondary],
+    ["state", subject.state],
+  ] as const).filter((entry): entry is readonly ["stance" | "perfectionStance" | "state", SnapshotMode] =>
+    entry[1] !== undefined && !modeOmission(entry[1]));
 
   const total = maneuvers.length + subject.spells.length + modes.length + 1;
   let done = 0;
@@ -95,14 +100,15 @@ export function computeSynergy(
   {
     const without: CombatantSnapshot = {
       ...subject, [slot]: undefined,
-      stanceOptions: slot === "stance" ? subject.stanceOptions?.filter(s => s.name !== mode.name) : subject.stanceOptions,
+      stanceOptions: slot === "state" ? subject.stanceOptions : subject.stanceOptions?.filter(s => s.name !== mode.name),
     };
     const withoutWinRate = subjectWinRate(without, opponent, options);
     done += 1;
     onProgress?.(done, total);
+    const label = slot === "perfectionStance" ? "Druga postawa" : slot === "stance" ? "Postawa" : "Stan";
     elements.push({
       id: `${slot}:${mode.name}`,
-      name: `${slot === "stance" ? "Postawa" : "Stan"}: ${mode.name} (r${mode.baseGrade})`,
+      name: `${label}: ${mode.name} (r${mode.baseGrade})`,
       withoutWinRate,
       contribution: baselineWinRate - withoutWinRate,
     });

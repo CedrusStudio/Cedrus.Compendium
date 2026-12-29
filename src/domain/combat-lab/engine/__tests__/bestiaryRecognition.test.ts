@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { toManeuverDefinition } from "../../effects/ManeuverDefinition";
-import { m10Description } from "../../effects/m10Description";
 import { canReplay, reproduceFight } from "../../persistence/reproduceFight";
 import { COMBAT_RULES_VERSION, DUEL_23_RULES_VERSION, type SavedSimulationConfiguration } from "../../persistence/SavedSimulation";
 import { exportStudy, replayStudy } from "../../analysis/designer/receipt";
@@ -15,7 +14,7 @@ import { reactionProjection } from "../ai/reactionProjection";
 import { availableActions, availableReactiveManeuvers } from "../actionEconomy";
 import { createRuntime } from "../CombatState";
 import { duelManeuver, maneuverOmission } from "../ruleCoverage";
-import { bestiaryRanks } from "../bestiaryRules";
+import { bestiaryDescription, bestiaryRanks } from "../bestiaryRules";
 import { makeDefense, makeOffense, makeSnapshot } from "./engineFixtures";
 
 function definition(row: typeof bestiaryRanks[number])
@@ -23,7 +22,7 @@ function definition(row: typeof bestiaryRanks[number])
   const { name, grade, castTime, cooldown, tags, structuredRequirements } = row;
   return toManeuverDefinition({
     id: name + grade, name, grade, castTime, cooldown, price: 2, tags: [...tags],
-    description: m10Description(name, grade)!,
+    description: bestiaryDescription(name, grade)!,
     structuredRequirements: structuredRequirements && [...structuredRequirements],
   });
 }
@@ -38,15 +37,12 @@ function saved(): SavedSimulationConfiguration
 
 describe("M11 reviewed bestiary definitions", () =>
 {
-  it("limits recognition to the reviewed twelve families", () =>
+  it("limits recognition to the reviewed fifteen families", () =>
   {
-    expect(bestiaryRanks).toHaveLength(17);
-    expect(new Set(bestiaryRanks.map(rank => rank.name)).size).toBe(12);
-    for (const name of ["Przebłysk", "Strzał Dysonansu"])
-    {
-      const fixture = { ...definition(bestiaryRanks[0]!), name, description: m10Description(name, 1)! };
-      expect(maneuverOmission(duelManeuver(fixture))).toBeTruthy();
-    }
+    expect(bestiaryRanks).toHaveLength(22);
+    expect(new Set(bestiaryRanks.map(rank => rank.name)).size).toBe(15);
+    expect(bestiaryRanks.filter(rank => rank.rule !== "perfection")).toHaveLength(19);
+    expect(bestiaryRanks.some(rank => rank.name === "Perfekcja W Harmonii")).toBe(false);
   });
 
   it.each(bestiaryRanks)("projects $name $grade once and protects the catalog boundary", row =>
@@ -94,6 +90,8 @@ describe("M11 reviewed bestiary definitions", () =>
     const projected = duelManeuver(raw);
     config.a.maneuvers = [projected];
     expect(canReplay(config)).toBe(false);
+    config.rulesVersion = "duel-24";
+    expect(canReplay(config)).toBe(!["perfection", "flash", "dissonanceShot"].includes(row.rule));
     config.rulesVersion = COMBAT_RULES_VERSION;
     expect(canReplay(config)).toBe(true);
     expect(reproduceFight(JSON.parse(JSON.stringify(config)), 4)).toEqual(reproduceFight(config, 4));

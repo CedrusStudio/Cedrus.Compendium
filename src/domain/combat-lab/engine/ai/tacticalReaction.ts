@@ -5,11 +5,13 @@ import { actionCost, availableAttack, recordAction, type Action } from "../actio
 import { effectiveMaxHp, type CombatantRuntime } from "../CombatState";
 import { applyRestoredReaction } from "../restoredReactions";
 import { declareDefense } from "../warriorRuntime";
+import { DISTANCE_ST } from "../resolveRangedAttack";
 import { flattenEffects } from "../../effects/Effect";
 import { canApplyStatEffect } from "../../effects/statBuff";
 import { expectedManeuverValue, expectedStatProfile } from "./policyValue";
 import { valueScore } from "./policy";
 import { reactionProjection, type ReactionContext } from "./reactionProjection";
+import { projectStanceManeuver, stanceOffenseGain } from "./stanceProjection";
 
 type ManeuverAction = Extract<Action, { kind: "maneuver" }>;
 
@@ -36,7 +38,8 @@ export function reactionEvaluation(
     score(action: ManeuverAction, defenseWeight: number, attackWeight: number, controlWeight: number, reserveWeight: number)
     {
       const { maneuver } = action;
-      const projected = { ...self, activeBuffs: [...self.activeBuffs], actions: [...self.actions], resources: { ...self.resources } };
+      const modes = maneuver.warrior === "flash" ? projectStanceManeuver(self, opponent, "flash") : self;
+      const projected = { ...modes, activeBuffs: [...modes.activeBuffs], actions: [...self.actions], resources: { ...self.resources } };
       recordAction(projected, action);
       declareDefense(projected, maneuver, incomingUnarmed);
       if (maneuver.warrior === "gloveGuard") applyGloveGuard(projected);
@@ -72,7 +75,11 @@ export function reactionEvaluation(
       // The reserve surcharge grows with the later threat. It is discounted when
       // passing now could take the defender out before that opportunity exists.
       const counter = maneuver.warrior === "bansheeCry" ? expectedBestiarySaveDamage(opponent, "bansheeCry", maneuver.grade) : 0;
-      return attackWeight * counter + defenseWeight * (prevented * healthWeight + savedTurn * turnValue + extra) + controlWeight * control
+      const flash = maneuver.warrior === "flash" && nextAttack && availableAttack(projected)
+        ? stanceOffenseGain(self, projected, opponent, context.kind === "shotReaction" ? context.distanceST
+          : context.magicAttack?.distanceST ?? DISTANCE_ST.normalny)
+        : 0;
+      return attackWeight * (counter + flash) + defenseWeight * (prevented * healthWeight + savedTurn * turnValue + extra) + controlWeight * control
         - attackWeight * attackCost - reserve - ESSENCE_COST_WEIGHT * (self.resources.essence - projected.resources.essence);
     },
   };

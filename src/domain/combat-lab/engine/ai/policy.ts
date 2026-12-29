@@ -5,13 +5,13 @@
  * choice affects balance (v1.0, "dominujące strategie").
  */
 
-import { expectedBestiaryDefenseGain } from "./reactionProjection";
+import { expectedBestiaryDefenseGain, reactionProjection } from "./reactionProjection";
 import { warriorScore } from "../warriorRuntime";
 import { estimatedEffects } from "../graspingClaws";
 import { activeBuffProfiles, isStaggered, modeApplies, suppressCriticals, toActiveMode, type CombatantRuntime } from "@/domain/combat-lab/engine/CombatState";
 import { activeModeEffects, refreshModeRank } from "../modeLifecycle";
 import { createSequencePolicy } from "./sequencePolicy";
-import { reactionDefenseApplies, type Action, type ReactionWindow } from "@/domain/combat-lab/engine/actionEconomy";
+import { availableAttack, reactionDefenseApplies, type Action, type ReactionWindow } from "@/domain/combat-lab/engine/actionEconomy";
 import { selectDefaultOffense, type SnapshotMode, type SnapshotSpell } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import { expectedOffenseDamage, expectedEffectDamage } from "@/domain/combat-lab/engine/ai/expectedDamage";
 import { expectedManeuverValue, expectedStatProfile } from "@/domain/combat-lab/engine/ai/policyValue";
@@ -19,11 +19,12 @@ import { canCoverChangeShot } from "./suddenCover";
 import { applyOffenseBuff } from "@/domain/characters/buffs/applyBuffProfile";
 import { canApplyStatEffect } from "@/domain/combat-lab/effects/statBuff";
 import type { Effect } from "@/domain/combat-lab/effects/Effect";
-import { prepareRangedHitTest, rangedHitChance, type ShotManeuver } from "../resolveRangedAttack";
+import { DISTANCE_ST, prepareRangedHitTest, rangedHitChance, type ShotManeuver } from "../resolveRangedAttack";
 import { defenseForHit, effectiveOffense } from "../buffs";
 import { attackDefenseProfiles } from "../restoredReactions";
 import { applyImmunity } from "../rollOffense";
 import { stripCritical } from "@/domain/characters/combat/Offense";
+import { projectStanceManeuver, stanceOffenseGain } from "./stanceProjection";
 
 /** Public declaration and remaining legal opportunities. No rolls or future policy decisions. */
 export type AttackThreat = Readonly<{
@@ -245,6 +246,18 @@ export const valuePolicy: ActionPolicy =
       if (action.kind === "maneuver" && (action.maneuver.warrior === "antiCleave" || action.maneuver.warrior === "gloveGuard") &&
         (context?.kind === "shotReaction" || context?.kind === "reaction") && context.threat)
         return expectedBestiaryDefenseGain(defender, attacker, context, action.maneuver.warrior);
+      if (action.kind === "maneuver" && action.maneuver.warrior === "flash" &&
+        (context?.kind === "shotReaction" || context?.kind === "reaction"))
+      {
+        const distance = context.kind === "shotReaction" ? context.distanceST : context.magicAttack?.distanceST ?? DISTANCE_ST.normalny;
+        const raw = context.threat?.expectedDamage ?? basicAttackDamage(attacker);
+        const { projection } = reactionProjection(defender, attacker, context, raw);
+        const projected = projectStanceManeuver(defender, attacker, "flash");
+        const before = projection(defender, context.aegisActive);
+        const after = projection(projected, context.aegisActive);
+        const offense = availableAttack(defender) ? stanceOffenseGain(defender, projected, attacker, distance) : 0;
+        return before.hit * before.dealt - after.hit * after.dealt + offense;
+      }
       if (window && action.kind === "maneuver" && !reactionDefenseApplies(action.maneuver, window)) return -Infinity;
       if (context?.kind === "shotReaction" && action.kind === "maneuver" && action.maneuver.warrior === "suddenCover"
         && !canCoverChangeShot(defender, attacker, context.distanceST, context.shotManeuver, context.shotGrade)) return -Infinity;

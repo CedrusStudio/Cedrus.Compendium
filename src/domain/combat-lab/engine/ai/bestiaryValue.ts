@@ -13,6 +13,7 @@ import { adrenalineBonus, expectedBestiaryAttackBonus } from "../bestiaryTraits"
 import { expectedBestiarySaveDamage } from "../bestiarySaves";
 import { antiCleaveReduction, impaleDamage, rendBonus, selectDevilDamageDie, withDevilDamageDie } from "../bestiaryDamage";
 import { expectedDamageSpec, expectedOffenseDamage } from "./expectedDamage";
+import { expectedDissonanceValue, expectedStanceManeuverValue } from "./stanceProjection";
 
 export function meleeProfileForSwap(actor: CombatantRuntime, target: CombatantRuntime)
 {
@@ -39,6 +40,10 @@ export function bestiaryValue(
 ): number
 {
   const { warrior, grade } = maneuver;
+  if (warrior === "flash" || warrior === "perfection")
+    return expectedStanceManeuverValue(self, opponent, warrior, includeDefense, distanceST);
+  if (warrior === "dissonanceShot")
+    return includeDefense ? expectedDissonanceValue(self, opponent, distanceST, shotReflex) : 0;
   if (warrior === "gloveGuard") return includeDefense ? gloveGuardReduction(self) : 0;
   if (warrior === "adrenaline") return includeDefense ? adrenalineBonus(self) : 0;
   if (warrior === "bansheeCry") return expectedBestiarySaveDamage(opponent, warrior, grade);

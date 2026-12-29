@@ -352,14 +352,16 @@ function applyEffect(
     {
       // Na `source`, nie `target`: zakaz akcji opisuje, czego NIE MOŻE ten, kto
       // nosi postawę — Pełna Defensywna zabrania atakować sobie, nie wrogowi.
-      const existing = source.forbiddenActions.find(ban => ban.action === effect.action && ban.modeSlot === ctx.modeSlot);
+      const existing = source.forbiddenActions.find(ban => ban.action === effect.action && ban.modeSlot === ctx.modeSlot
+        && sharesModeSource(ban.modeSource, ctx.modeSource));
       if (existing)
       {
         existing.remaining = Math.max(existing.remaining, effect.duration);
       }
       else
       {
-        source.forbiddenActions.push({ action: effect.action, remaining: effect.duration, modeSlot: ctx.modeSlot });
+        source.forbiddenActions.push({ action: effect.action, remaining: effect.duration, modeSlot: ctx.modeSlot,
+          ...(ctx.modeSource && { modeSource: ctx.modeSource }) });
       }
       break;
     }

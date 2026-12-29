@@ -44,10 +44,12 @@ import { isUnarmedAttack } from "./unarmed";
 import { knightWeapon } from "./warriorTactics";
 import { activeShotReflex, declareDefense, declareTailTuck, finishStrike, prepareStrike } from "./warriorRuntime";
 import { canApplyClawRoll, clawsDice, usesClaws } from "./graspingClaws";
-import { applyModeEffects, beginRoundModes, turnModeEffects } from "./roundModes";
-import { syncStanceSuspension } from "./modeLifecycle";
+import { applyModeEffects, beginRoundModes, enterSecondaryStance, flashStances, turnModeEffects } from "./roundModes";
+import { applyDissonance, resolveDissonance } from "./dissonance";
+import { finishStanceTurn, flashChanges, projectedStance } from "./stanceManeuvers";
+import { activeModeGrade, activeStances, syncStanceSuspension } from "./modeLifecycle";
 import { beginOpponentPerkTurn, consumeSteelResistance, endOpponentPerkTurn, riposteAgainst } from "./opponentMemory";
-import { availableProactiveManeuvers, availableReactiveManeuvers, reactionDefenseApplies, isReactiveManeuver, availableSpells, isActionForbidden, isTagForbidden, availableAttack, recordAction, endRoundLedger, type Action, type ReactionWindow } from "@/domain/combat-lab/engine/actionEconomy";
+import { beforeAttackManeuver, availableProactiveManeuvers, availableReactiveManeuvers, reactionDefenseApplies, isReactiveManeuver, availableSpells, isActionForbidden, isTagForbidden, availableAttack, recordAction, endRoundLedger, type Action, type ReactionWindow } from "@/domain/combat-lab/engine/actionEconomy";
 import { basicAttackPolicy, greedyDamagePolicy, type ActionPolicy } from "@/domain/combat-lab/engine/ai/policy";
 import { rollDamageSpec } from "@/domain/combat-lab/engine/rollOffense";
 import { canAntiCleave, dealWeaponHit } from "./bestiaryDamage";
@@ -235,7 +237,7 @@ function takeTurn(
   let rollModsBeforeManeuver = actor.rollMods.length;
   let maneuverRollCount = 0;
   const proactive = availableProactiveManeuvers(actor, opponent)
-    .filter(a => a.kind !== "maneuver" || a.maneuver.warrior !== "bansheeCry");
+    .filter(a => a.kind !== "maneuver" || !beforeAttackManeuver(a.maneuver));
   const kick = proactive.find(a => a.kind === "maneuver" && a.maneuver.warrior === "trickKick");
   const maneuvers = kick ? proactive.filter(a => a.kind !== "maneuver" || a.maneuver.warrior !== "trickKick") : proactive;
   if (!maneuvers.length && maxActionsPerTurn > 0) skipUnavailableManeuver(actor, opponent, policy, log);
@@ -247,18 +249,24 @@ function takeTurn(
     if (pick.kind === "maneuver" && maneuvers.some(a => a.kind === "maneuver" && a.maneuver === pick.maneuver))
     {
       const { maneuver } = pick;
-      if (maneuver.warrior) supplement = maneuver;
+      const second = maneuver.warrior === "perfection" ? actor.snapshot.perfectionStance : undefined;
+      if (maneuver.warrior && !second) supplement = maneuver;
       addition = declareAttributeBlow(actor, maneuver.warrior);
       // Spend the opportunity on declaration. A later counterattack can open a fresh one.
       if (maneuver.warrior === "revenge") actor.hurtBy?.delete(opponent.snapshot.id);
       recordAction(actor, pick);
       log.push({
+        ...(second && { perfection: {
+          name: second.name, grade: activeModeGrade(projectedStance(actor, second)), ownTurns: maneuver.grade + 1,
+        } }),
         ...(addition && { reductionChange: addition.reduction }),
         ...(maneuver.warrior === "tailTuck" && declareTailTuck(actor, maneuver.grade)),
         ...(maneuver.warrior === "wingSpread" && { wingSpread: declareWingSpread(actor, rules.legacyInitiative) }),
         kind: "maneuver", actorId: actor.snapshot.id, targetId: opponent.snapshot.id,
         maneuverId: maneuver.id, maneuverName: maneuver.name, castTime: maneuver.castTime, cooldown: maneuver.cooldown,
       });
+      if (second && enterSecondaryStance(actor, opponent, second, { random, log }))
+        actor.perfection = { maneuverId: maneuver.id, ownTurns: maneuver.grade + 1 };
       declareAdrenaline(actor, maneuver, log);
       applyEffects(maneuver.effects, actor, opponent, {
         random, log, maneuverAttack: true,
@@ -278,9 +286,9 @@ function takeTurn(
     }
   }
 
-  if (maxActionsPerTurn > 0 && actor.snapshot.maneuvers.some(m => m.warrior === "bansheeCry"))
+  if (maxActionsPerTurn > 0 && actor.snapshot.maneuvers.some(beforeAttackManeuver))
   {
-    tryBansheeCry(actor, opponent, policy, policies, random, log, rules);
+    tryBeforeAttack(actor, opponent, policy, policies, random, log, rules);
     if (!canAct(actor) || !opponent.alive) return;
   }
 
@@ -345,13 +353,13 @@ function takeTurn(
   }
 }
 
-function tryBansheeCry(
+function tryBeforeAttack(
   actor: CombatantRuntime, opponent: CombatantRuntime, policy: ActionPolicy, policies: Map<string, ActionPolicy>,
   random: () => number, log: CombatLogBuilder, rules: TurnRules,
 ): void
 {
   const choices = availableProactiveManeuvers(actor, opponent)
-    .filter(a => a.kind === "maneuver" && a.maneuver.warrior === "bansheeCry");
+    .filter(a => a.kind === "maneuver" && beforeAttackManeuver(a.maneuver));
   if (!choices.length)
   {
     skipUnavailableManeuver(actor, opponent, policy, log, "beforeAttack");
@@ -362,9 +370,15 @@ function tryBansheeCry(
   const { maneuver } = choice;
   recordAction(actor, choice);
   log.push({
+    ...(maneuver.warrior === "flash" && { flash: flashChanges(actor) }),
     kind: "maneuver", actorId: actor.snapshot.id, targetId: opponent.snapshot.id,
     maneuverId: maneuver.id, maneuverName: maneuver.name, castTime: maneuver.castTime, cooldown: maneuver.cooldown,
   });
+  if (maneuver.warrior === "flash")
+  {
+    flashStances(actor, opponent, { random, log });
+    return;
+  }
   reactToAttack(opponent, actor, policies, random, log, bestiarySaveDamageType("bansheeCry"), {
     kind: "maneuver", maneuver,
     damage: { amount: 0, grade: 0, bonus: expectedBestiarySaveDamage(opponent, "bansheeCry", maneuver.grade) },
@@ -531,11 +545,15 @@ function executeAttack(
     const attackModifiers = result.hit ? modeDamageContributions(actor, kind) : undefined;
     actor.lastAttack = { critical: result.critical, dealt };
     const effects = finishStrike(strike, actor, opponent, result.warriorDice, result.hit, log);
+    const hpBefore = opponent.currentHp;
     const impact = result.hit
       ? dealWeaponHit(opponent, dealt, actor.snapshot.id, physical && supplement?.warrior === "impale")
       : { remainingHp: opponent.currentHp };
+    const dissonance = result.hit && kind === "rangedPhysical" && supplement?.warrior === "dissonanceShot"
+      ? resolveDissonance(opponent, hpBefore - opponent.currentHp, random) : undefined;
     log.push({
       kind: "rangedAttack", castTime: "Standardowa",
+      ...(dissonance && { dissonance }),
       ...(result.snakeMove && { snakeMove: result.snakeMove }),
       ...(result.stWithoutCover !== undefined && { stWithoutCover: result.stWithoutCover }),
       ...(result.shotTest && { shotTest: result.shotTest }),
@@ -564,6 +582,7 @@ function executeAttack(
       critical: result.critical,
       ...impact,
     });
+    if (dissonance) applyDissonance(opponent, dissonance, log);
     if (result.hit && kind === "rangedPhysical") applyFoulBreath(actor, opponent, supplement, random, log);
   }
   else if (action.kind === "spell")
@@ -673,12 +692,14 @@ function reactToAttack(
     if (restored.devilAegis) aegisActive = true;
     if (maneuver.warrior === "antiCleave" && canAntiCleave(window)) antiCleaveId = maneuver.id;
     log.push({
+      ...(maneuver.warrior === "flash" && { flash: flashChanges(defender) }),
       ...declareDefense(defender, maneuver, unarmed),
       ...restored,
       ...(gloveGuard && { gloveGuard }),
       kind: "reaction", actorId: defender.snapshot.id, targetId: attacker.snapshot.id,
       maneuverId: maneuver.id, maneuverName: maneuver.name, castTime: maneuver.castTime, cooldown: maneuver.cooldown,
     });
+    if (maneuver.warrior === "flash") flashStances(defender, attacker, { random, log });
     applyEffects(maneuver.effects, defender, attacker, {
       random, log, maneuverAttack: true, onDamage: target => checkLethalHealth(target, log),
     });
@@ -759,14 +780,15 @@ function tickMultipliers(runtime: CombatantRuntime): void
 
 function autoCastModes(actor: CombatantRuntime, opponent: CombatantRuntime, random: () => number, log: CombatLogBuilder): void
 {
-  for (const slot of ["stance", "state"] as const)
+  for (const active of [...activeStances(actor), actor.activeState])
   {
-    if (slot === "stance" && isStaggered(actor)) continue;
-    const active = slot === "stance" ? actor.activeStance : actor.activeState;
+    if (!active) continue;
+    const slot = active === actor.activeState ? "state" : "stance";
+    if (slot === "stance" && (isStaggered(actor) || !activeStances(actor).includes(active))) continue;
     const effects = turnModeEffects(active);
     if (effects.length === 0) continue;
 
-    applyModeEffects(effects, slot, actor, opponent, { random, log, onDamage: target => checkLethalHealth(target, log) });
+    applyModeEffects(effects, slot, actor, opponent, { random, log, onDamage: target => checkLethalHealth(target, log) }, false, active);
     checkLethalHealthForBoth(actor, opponent, log);
     if (!canAct(actor) || !opponent.alive) return;
   }
@@ -798,6 +820,7 @@ function finishTurn(actor: CombatantRuntime, round: number, log: CombatLogBuilde
     return false;
   });
   finishAdrenalineTurn(actor, log);
+  const stanceTimers = finishStanceTurn(actor, log);
   const usingReserve = actor.alive && actor.currentHp <= 0;
   if (usingReserve) actor.roundsDowned++;
   const determinationLeft = actor.snapshot.lethalRounds - actor.roundsDowned;
@@ -805,7 +828,7 @@ function finishTurn(actor: CombatantRuntime, round: number, log: CombatLogBuilde
   const expiredRiposte = endOpponentPerkTurn(actor);
   const elusivenessExpired = advanceElusiveness(actor);
   log.push({
-    kind: "turnEnd", round, actorId: actor.snapshot.id,
+    kind: "turnEnd", round, actorId: actor.snapshot.id, ...stanceTimers,
     ...(usingReserve && { determinationLeft }),
     ...(expiredRiposte && { expiredRiposte }),
     ...(elusivenessExpired && { elusivenessExpired }),

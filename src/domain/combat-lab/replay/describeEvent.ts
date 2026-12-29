@@ -80,6 +80,13 @@ export function describeEvent(event: CombatEvent, nameOf: NameLookup): string
   }
   if (event.kind === "contestedTest" && event.bestiaryContest)
     description += bestiaryContestLabel(event.bestiaryContest);
+  if ((event.kind === "maneuver" || event.kind === "reaction") && event.flash?.length)
+    description += " · " + event.flash.map(({ name, from, to }) => `„${name}” ranga ${from} → ${to}`).join(", ") + " do końca rundy";
+  if (event.kind === "maneuver" && event.perfection)
+  {
+    const { name, grade, ownTurns } = event.perfection;
+    description += ` · dodatkowa postawa „${name}” (ranga ${grade}) · własne tury z bieżącą: ${ownTurns}`;
+  }
   description += warriorDetails(event);
   if (event.kind === "attack" || event.kind === "rangedAttack") description += bestiaryHitLabel(event);
   if ("devilPunishment" in event && event.devilPunishment)
@@ -102,6 +109,11 @@ export function describeEvent(event: CombatEvent, nameOf: NameLookup): string
     description += event.determinationLeft ? ` · pozostałe tury walki ${event.determinationLeft}` : " · koniec Determinacji, postać wypada z walki";
   if (event.kind === "turnEnd" && event.expiredRiposte)
     description += ` · Riposta wygasa wobec ${event.expiredRiposte.map(source => nameOf(source.initiatorId)).join(", ")}`;
+  if (event.kind === "turnEnd" && event.perfectionRemaining !== undefined)
+    description += event.perfectionRemaining > 0
+      ? ` · Perfekcja · pozostałe własne tury: ${event.perfectionRemaining}` : " · Perfekcja wygasa";
+  if (event.kind === "turnEnd" && event.stanceLockEnded)
+    description += " · Strzał Dysonansu · koniec blokady postaw";
   return description;
 }
 

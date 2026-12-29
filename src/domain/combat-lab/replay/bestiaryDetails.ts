@@ -43,5 +43,14 @@ export function bestiaryHitLabel(event: Extract<CombatEvent, { kind: "attack" | 
     detail += " · Zgromadzenie Siły · " + result
       + " · pozostałe rundy z bieżącą: " + event.gatherStrength.rounds;
   }
+  if (event.kind === "rangedAttack" && event.dissonance)
+  {
+    const { hpLost, st, roll, failed, droppedStances, balanceFallback, balanceVariantBonus } = event.dissonance;
+    const test = balanceVariantBonus !== undefined ? `wariant k6 + ${balanceVariantBonus}`
+      : balanceFallback ? "założenie k6 bez premii" : "rzut z karty";
+    const result = failed ? "blokada postaw do końca najbliższej własnej tury celu" : "cel utrzymał równowagę";
+    detail += ` · Strzał Dysonansu · strata PŻ ${hpLost} · Zachowanie Równowagi (${test}) ${roll} wobec ST ${st} · ${result}`;
+    if (droppedStances?.length) detail += " · wyjście z postaw " + droppedStances.map(name => `„${name}”`).join(", ");
+  }
   return detail;
 }

@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { computeSynergy } from "@/domain/combat-lab/analysis/synergy";
 import { greedyDamagePolicy, basicAttackPolicy } from "@/domain/combat-lab/engine/ai/policy";
 import { makeSnapshot, makeOffense } from "@/domain/combat-lab/engine/__tests__/engineFixtures";
+import type { CombatantSnapshot, SnapshotMode } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { ManeuverDefinition } from "@/domain/combat-lab/effects/ManeuverDefinition";
 
 const damageManeuver = (id: string, bonus: number): ManeuverDefinition => ({
@@ -45,6 +46,31 @@ describe("computeSynergy()", () => {
     const stance = report.elements.find(e => e.id === "stance:Mur Tarcz");
     expect(stance).toBeDefined();
     expect(stance!.contribution).toBeGreaterThan(0);
+  });
+
+  it("measures removing the configured second stance independently", () => {
+    const perfection: ManeuverDefinition = {
+      ...damageManeuver("Perfekcja", 0), warrior: "perfection", effects: [], cooldown: 6,
+    };
+    const mode: SnapshotMode = {
+      name: "Second",
+      baseGrade: 1,
+      variantsByGrade: { 1: [{ type: "stat", mode: "self", duration: 1, physicalDamage: 50 }] },
+    };
+    const subject = {
+      ...makeSnapshot("subject", {
+        offense: makeOffense("so", 1, 3, 0), initiativeValue: 30, maxHp: 40, maneuvers: [perfection],
+      }),
+      stance: { ...mode, name: "Primary", variantsByGrade: { 1: [{ type: "stat", mode: "self", duration: 1, resistance: 1 }] } },
+      perfectionStance: mode,
+    } satisfies CombatantSnapshot;
+    const opponent = makeSnapshot("opponent", { offense: makeOffense("oo", 1, 3, 10), maxHp: 40 });
+
+    const report = computeSynergy(subject, opponent, {
+      count: 40, subjectPolicy: greedyDamagePolicy, opponentPolicy: basicAttackPolicy,
+    });
+
+    expect(report.elements.find(element => element.id === "perfectionStance:Second")?.contribution).toBeGreaterThan(0);
   });
 
   it("ranks a bigger maneuver above a smaller one", () => {

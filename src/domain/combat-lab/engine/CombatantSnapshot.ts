@@ -124,6 +124,8 @@ export type CombatantSnapshot = WarriorEquipment & EventPerks &
   spells: SnapshotSpell[];
   /** Initial stance. Ongoing bonuses are resolved at round start. */
   stance?: SnapshotMode;
+  /** Reserved entry for Perfekcja. Inactive until the maneuver is declared. */
+  perfectionStance?: SnapshotMode;
   /**
    * Stances this fighter may switch INTO mid-fight (the starting one included,
    * harmlessly — `availableStanceChanges` filters out whatever is active). Without a repertoire
@@ -209,6 +211,8 @@ export type SnapshotOptions = WarriorEquipment &
   /** Active stance/state for this run, pre-resolved to rank families by the app
    * layer (the character sheet doesn't carry them — chosen in the picker). */
   stance?: SnapshotMode;
+  /** Reserved entry for Perfekcja. Inactive until the maneuver is declared. */
+  perfectionStance?: SnapshotMode;
   /** Stances available to switch into at round start. */
   stanceOptions?: SnapshotMode[];
   usesShield?: boolean;
@@ -344,6 +348,8 @@ export function toCombatantSnapshot(character: Character, options: SnapshotOptio
     maneuvers,
     spells: buildSpells(buffed.powers, options.powerSpecifications, options.spellOffenseSelection),
     stance: options.stance,
+    ...(options.perfectionStance && maneuvers.some(m => m.warrior === "perfection") &&
+      { perfectionStance: duelStanceOption(options.perfectionStance) }),
     stanceOptions: options.stanceOptions?.map(duelStanceOption),
     state: options.state,
     usesShield: options.usesShield,

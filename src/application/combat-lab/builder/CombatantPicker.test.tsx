@@ -33,7 +33,7 @@ vi.mock("@/application/combat-lab/hooks/usePowerSpecifications", () => ({
   })),
 }));
 vi.mock("@/application/combat-lab/hooks/useModeFamilies", () => ({
-  useModeFamilies: (kind: string) => ({ families: kind === "state" ? stateFamilies : [warlord] }),
+  useModeFamilies: (kind: string) => ({ families: kind === "state" ? stateFamilies : [warlord, ...perfectionStances] }),
 }));
 
 const character = {
@@ -165,7 +165,21 @@ const gloveFighter = {
     ],
   }],
 };
-const characters = [character, devil, gloveFighter, clawFighter, otherClawFighter, shieldFighter, knight, preflightFighter, caster, ...shieldSpecialists];
+const perfectionFighter = {
+  ...character,
+  id: "perfection-fighter",
+  name: "Wojownik z Perfekcją",
+  maneuvers: [{
+    ...defaultManeuver, id: "perfection", name: "Perfekcja", grade: 1, price: 6,
+    description: "Możesz używać dwóch postaw naraz przez 2 tury.",
+    castTime: "Standardowa" as const, cooldown: 6, tags: ["postawy"],
+    structuredRequirements: [{ kind: "count" as const, groups: ["stances" as const], value: 4 }],
+  }],
+  stances: ["Postawa Wojmistrza", "Testowa postawa A", "Testowa postawa B", "Testowa postawa C"].map((name, index) => ({
+    ...character.stances[0], id: `stance-${index}`, name, grade: 1,
+  })),
+};
+const characters = [character, devil, gloveFighter, clawFighter, otherClawFighter, shieldFighter, knight, preflightFighter, caster, perfectionFighter, ...shieldSpecialists];
 
 it("keeps the picker's resolved spell offense when capturing the roster for Matchups or Designer", async () =>
 {
@@ -208,11 +222,70 @@ const ordinary: ModeFamily = {
   tags: [],
   variantsByGrade: { 1: [{ type: "stat", mode: "self", duration: 1, parry: 2 }] },
 };
-const stateFamilies = [guarded, ordinary];
+const stateFamilies = [guarded, ordinary, {
+  name: "Stan wykluczający dodatkową postawę", grades: [1], tags: [],
+  variantsByGrade: { 1: [{ type: "forbidTag" as const, scope: "stances" as const, tag: "defensywa", duration: 0 }] },
+}];
 const warlord: ModeFamily = {
   name: "Postawa Wojmistrza", grades: [1, 2], warlordGrades: [1, 2], tags: [],
   variantsByGrade: { 1: [], 2: [] },
 };
+const primaryStance: ModeFamily = {
+  name: "Testowa postawa A", grades: [1, 2], tags: ["ofensywa"],
+  variantsByGrade: { 1: [{ type: "stat", mode: "self", duration: 1, physicalDamage: 2 }],
+    2: [{ type: "stat", mode: "self", duration: 1, physicalDamage: 3 }] },
+};
+const secondaryStance: ModeFamily = {
+  name: "Testowa postawa B", grades: [1], tags: ["defensywa"],
+  variantsByGrade: { 1: [{ type: "stat", mode: "self", duration: 1, reductionBonus: 2 }] },
+};
+const reverseBan: ModeFamily = {
+  name: "Testowa postawa D", grades: [1], tags: [],
+  variantsByGrade: { 1: [{ type: "forbidTag", tag: "ofensywa", scope: "stances", duration: 0 }] },
+};
+const perfectionStances = [primaryStance, secondaryStance, reverseBan, {
+  name: "Testowa postawa C", grades: [1], tags: [], variantsByGrade: { 1: [] },
+}];
+
+it("offers an optional distinct supported stance and clears it when the state excludes it", async () =>
+{
+  const user = userEvent.setup();
+  const updates = vi.fn<(selection: CombatantSelection | null) => void>();
+  const stance = selectMode("stance", primaryStance, 1);
+  const existing = selectMode("stance", warlord, 2, "defense");
+  expect(buildSnapshotFromSelection(perfectionFighter, createSelection(perfectionFighter.id, perfectionFighter.name))
+    .maneuvers).toMatchObject([{ warrior: "perfection" }]);
+  function Picker()
+  {
+    const [selection, setSelection] = useState<CombatantSelection | null>(() => ({
+      ...createSelection(perfectionFighter.id, perfectionFighter.name), stance, stanceRepertoire: [existing],
+    }));
+    return <CombatantPicker title="Próba" value={selection} onChange={(next) => {
+      updates(next);
+      setSelection(next);
+    }} />;
+  }
+  render(<Picker />);
+
+  const choice = screen.getByRole("combobox", { name: "Dodatkowa postawa przy Perfekcji" });
+  const options = within(choice);
+  expect(choice).toHaveValue("");
+  expect(options.queryByRole("option", { name: /Testowa postawa [ACD]/ })).not.toBeInTheDocument();
+  await user.selectOptions(choice, options.getByRole("option", { name: "Postawa Wojmistrza · ranga 2" }));
+  expect(screen.getByText("Wybierz wariant Postawy Wojmistrza.", { exact: true })).toBeVisible();
+  await user.selectOptions(screen.getByLabelText("Wariant Postawy Wojmistrza na wejście · Perfekcja"), "attack");
+  expect(updates.mock.lastCall?.[0]?.perfectionStance).toMatchObject({ name: warlord.name, warlordChoice: "attack" });
+  await user.selectOptions(choice, options.getByRole("option", { name: "Testowa postawa B · ranga 1" }));
+  const chosen = updates.mock.lastCall?.[0];
+  expect(chosen).toMatchObject({ stance, stanceRepertoire: [existing] });
+  expect(buildSnapshotFromSelection(perfectionFighter, chosen!).perfectionStance?.name).toBe(secondaryStance.name);
+  expect(screen.getByText("Postawa przy Perfekcji", { exact: true })).toBeVisible();
+  await user.type(screen.getByPlaceholderText("Szukaj: stan…"), "Stan wykluczający");
+  await user.click(screen.getByRole("button", { name: /^Stan wykluczający dodatkową postawę/ }));
+  expect(updates.mock.lastCall?.[0]?.perfectionStance).toBeUndefined();
+  expect(choice).toHaveValue("");
+  expect(options.queryByRole("option", { name: "Testowa postawa B · ranga 1" })).not.toBeInTheDocument();
+});
 
 it("configures Warlord promotion and distinct re-entry choices", async () =>
 {

@@ -8,6 +8,9 @@ import type { BalanceBonus } from "@/domain/combat-lab/engine/balance";
 import type { Character } from "@/domain/characters/Character";
 import type { CombatantSnapshot, AttackKind, SnapshotMode } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import { toCombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
+import { passiveModeEffects, stateStanceExclusion } from "@/domain/combat-lab/engine/roundModes";
+import { incompatibleStances } from "@/domain/combat-lab/engine/stanceManeuvers";
+import { modeOmission } from "@/domain/combat-lab/engine/ruleCoverage";
 import type { PowerSpecification } from "@/domain/characters/combat/Power";
 import type { BuffProfile } from "@/domain/characters/buffs/BuffProfile";
 import { createDefaultBuffProfile } from "@/domain/characters/buffs/BuffProfile";
@@ -56,6 +59,8 @@ export type CombatantSelection =
   spellOffenseSelection?: Record<string, number>;
   /** Starting stance/state for this run (chosen from the library in the picker). */
   stance?: SnapshotMode;
+  /** Additional stance offered when Perfekcja activates. */
+  perfectionStance?: SnapshotMode;
   /**
    * Stances the fighter may declare at round start. Without a repertoire
    * there is no change to offer.
@@ -101,6 +106,20 @@ export function createSelection(characterId: string, characterName: string): Com
   return { characterId, characterName, attackKind: "melee", activeBuffProfileIds: [], extraBuffProfiles: [] };
 }
 
+export function validPerfectionPrimary(primary?: SnapshotMode, state?: SnapshotMode): primary is SnapshotMode
+{
+  return !!primary && primary.review?.support !== "manual" && !modeOmission(primary) &&
+    !stateStanceExclusion(primary, state) && (!state || !passiveModeEffects(state).some(effect =>
+      effect.type === "forbidAction" && (effect.action === "stanceChange" || effect.action === "maneuvers")));
+}
+
+export function validPerfectionStance(mode?: SnapshotMode, primary?: SnapshotMode, state?: SnapshotMode): mode is SnapshotMode
+{
+  if (!mode || !validPerfectionPrimary(primary, state) || incompatibleStances(primary, mode) || stateStanceExclusion(mode, state)) return false;
+  return mode.warlordGrades?.includes(mode.baseGrade) === true ||
+    (mode.review?.support !== "manual" && !modeOmission(mode));
+}
+
 /**
  * Build the engine snapshot for a selection from its loaded character. When the
  * selection picks a specific offense/defense, we override the snapshot's default
@@ -137,6 +156,9 @@ export function buildSnapshotFromSelection(character: Character, selection: Comb
     powerSpecifications: selection.powerSpecifications,
     spellOffenseSelection: selection.spellOffenseSelection,
     stance: selection.stance,
+    perfectionStance: sameCharacter && validPerfectionStance(selection.perfectionStance, selection.stance, selection.state)
+      && selection.perfectionStance.review?.support !== "manual"
+      ? selection.perfectionStance : undefined,
     // Ordinary starting stances remain reachable after a switch. Warlord
     // declarations use independently selected re-entry variants.
     stanceOptions: selection.stanceRepertoire && selection.stanceRepertoire.length > 0

@@ -57,6 +57,49 @@ const stat = (value: number) => ({ grade: 1, value, bonus: 0, testBonus: 0 });
 
 describe("maneuver provenance", () =>
 {
+  it("attributes stance maneuver effects to their explicit receipts and expiration", () =>
+  {
+    const a = makeSnapshot("a", { maneuvers: [maneuver("Perfekcja", "perfection"), maneuver("Strzał Dysonansu", "dissonanceShot")] });
+    const b = makeSnapshot("b", { maneuvers: [maneuver("Przebłysk", "flash")] });
+    const fight = log(
+      { ...declaration("Perfekcja"), perfection: { name: "Garda", grade: 1, ownTurns: 2 } },
+      { ...reaction("Przebłysk"), flash: [{ name: "Czujność", from: 1, to: 2 }] },
+      { kind: "turnEnd", actorId: "a", round: 1, perfectionRemaining: 1 },
+      declaration("Strzał Dysonansu"),
+      { kind: "rangedAttack", actorId: "a", targetId: "b", hit: true, attackRoll: 4, st: 3, raw: 5,
+        reduced: 0, dealt: 5, critical: false, remainingHp: 35,
+        dissonance: { hpLost: 5, st: 4, roll: 4, failed: true, failMargin: 0, droppedStances: ["Czujność"] } },
+      { kind: "turnEnd", actorId: "a", round: 2, perfectionRemaining: 0 },
+    );
+    const evidence = collectAbilityEvidence(fight, [a, b]);
+    const observations = (id: string) => evidence.find(row => row.id === id)?.observations;
+    expect(observations("Perfekcja")).toMatchObject([
+      { kind: "declared", eventIndex: 0 }, { kind: "effect", detail: "perfection-entered", eventIndex: 0 },
+      { kind: "effect", detail: "perfection-expired", eventIndex: 5, relatedEventIndex: 0 },
+    ]);
+    expect(observations("Przebłysk")).toMatchObject([
+      { kind: "reactive" }, { kind: "effect", detail: "flash-rank", eventIndex: 1 },
+    ]);
+    expect(observations("Strzał Dysonansu")).toMatchObject([
+      { kind: "declared" }, { kind: "effect", detail: "dissonance-test", eventIndex: 4, relatedEventIndex: 3 },
+    ]);
+  });
+
+  it("does not credit a Perfekcja declaration interrupted before its receipt", () =>
+  {
+    const a = makeSnapshot("a", { maneuvers: [maneuver("Perfekcja", "perfection")] });
+    const b = makeSnapshot("b", { maneuvers: [maneuver("counter")] });
+    const fight = log(
+      declaration("Perfekcja"), reaction("counter"),
+      { kind: "statusApplied", sourceId: "b", targetId: "a", status: "stagger", duration: 1, stacks: 1 },
+      { kind: "turnEnd", actorId: "a", round: 1 },
+    );
+    expect(collectAbilityEvidence(fight, [a, b]).find(row => row.id === "Perfekcja")?.observations).toMatchObject([
+      { kind: "declared", eventIndex: 0 },
+      { kind: "interrupted", detail: "reaction-interruption", eventIndex: 2, relatedEventIndex: 0 },
+    ]);
+  });
+
   it.each([false, true])("credits a plain melee addition after a spell only when the log confirms retention (legacy=%s)", legacyS1 =>
   {
     const move = maneuver("extra", undefined, 1, [{ type: "roll", modifier: "meleeDamage", bonus: 2 }]);

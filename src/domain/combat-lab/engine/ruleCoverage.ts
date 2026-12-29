@@ -1,4 +1,6 @@
 import { prepareStanceAccumulation } from "../effects/warriorModes";
+import { incompatibleStances } from "./stanceManeuvers";
+import { stateStanceExclusion } from "./roundModes";
 import { prepareBestiaryManeuver } from "./bestiaryRules";
 import { selectDevilDamageDie } from "./bestiaryDamage";
 import { prepareRestoredManeuver } from "./restoredManeuvers";
@@ -43,6 +45,22 @@ export function maneuverOmission(maneuver: ManeuverDefinition, snapshot?: Combat
   if (maneuver.simulatable === false)
     return maneuver.unsupportedReason || "Manewr oznaczony jako nieobsługiwany.";
   if (maneuver.warrior === "adrenaline" || maneuver.warrior === "antiCleave" || maneuver.warrior === "bansheeCry") return;
+  if (maneuver.warrior === "perfection")
+  {
+    if (!snapshot) return;
+    if (!snapshot.stance || !snapshot.perfectionStance || snapshot.stance.name === snapshot.perfectionStance.name)
+      return "Perfekcja wymaga dwóch różnych postaw. Wybierz główną i dodatkową postawę.";
+    if (incompatibleStances(snapshot.stance, snapshot.perfectionStance) ||
+      [snapshot.stance, snapshot.perfectionStance].some(mode => stateStanceExclusion(mode, snapshot.state)))
+      return "Wybrane postawy wykluczają się lub jedna z nich jest zakazana przez stan.";
+    if ([snapshot.stance, snapshot.perfectionStance].some(mode => mode.review?.support === "manual" || modeOmission(mode)))
+      return "Perfekcja wymaga dwóch obsługiwanych postaw. Sprawdź rangi i warianty.";
+    return;
+  }
+  if (maneuver.warrior === "flash")
+    return snapshot && !snapshot.stance && !snapshot.stanceOptions?.length ? "Przebłysk wymaga aktywnej postawy." : undefined;
+  if (maneuver.warrior === "dissonanceShot" && snapshot && snapshot.attackKind !== "rangedPhysical")
+    return "Strzał Dysonansu wymaga fizycznego strzału.";
   if (maneuver.warrior === "gloveGuard")
     return snapshot && !snapshot.gloveGuard
       ? "Chwyt:Blokada wymaga rękawicy na drugiej ręce. Wybierz Siłę lub Zręczność." : undefined;
@@ -143,6 +161,11 @@ export function ruleNotes(snapshot: CombatantSnapshot, opponent?: CombatantSnaps
         name: maneuver.name, grade: maneuver.grade, area: "cost", support: "partial",
         reason: `Diabelska Egida wymaga ${DEVIL_AEGIS_COST} esencji. Przed reakcją trzeba uzupełnić wspólną pulę z czarami.`,
       });
+    if (!reason && maneuver.warrior === "dissonanceShot" && opponent && !opponent.balance)
+      notes.push({
+        name: maneuver.name, grade: maneuver.grade, area: "cost", support: "partial",
+        reason: "Brak danych o Zachowaniu Równowagi celu. Lab przyjmuje k6 bez premii. Porównaj warianty z premią.",
+      });
     if (!reason && maneuver.warrior === "sureBlow" && !canChooseSureBlow(createRuntime(snapshot), opponent && createRuntime(opponent)))
       notes.push({
         name: maneuver.name, grade: maneuver.grade, area: "cost", support: "partial",
@@ -193,7 +216,7 @@ export function ruleNotes(snapshot: CombatantSnapshot, opponent?: CombatantSnaps
         : reviewComplexRule("Maneuver", maneuver)?.area ?? "unmapped",
     });
   }
-  for (const mode of [snapshot.stance, snapshot.state, ...(snapshot.stanceOptions ?? [])])
+  for (const mode of [snapshot.stance, snapshot.perfectionStance, snapshot.state, ...(snapshot.stanceOptions ?? [])])
   {
     if (!mode) continue;
     const review = mode.review;

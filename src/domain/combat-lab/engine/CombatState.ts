@@ -86,6 +86,7 @@ export type ActiveForbiddenTag =
 export type ActiveForbiddenAction =
 {
   modeSlot?: "stance" | "state";
+  modeSource?: ModeSource;
   action: ForbiddenActionKind;
   remaining: number;
 };
@@ -101,6 +102,7 @@ export type ActiveMode =
   /** Rounds the rank bonus lasts (0 = none active). */
   rankBonusRemaining: number;
   suspended?: boolean;
+  flash?: boolean;
 };
 
 export type ModeRankEffect =
@@ -160,6 +162,10 @@ export type CombatantRuntime =
   critSuppressedRemaining: number;
   /** Independent modes selected before the first turn of a round. */
   activeStance?: ActiveMode;
+  secondaryStance?: ActiveMode;
+  perfection?: { maneuverId: string; ownTurns: number };
+  stanceLock?: boolean;
+  stanceReentry?: { primary: boolean; secondary: boolean };
   activeState?: ActiveMode;
   modeRankEffects?: ModeRankEffect[];
   /** Library tags this combatant is currently locked out of (Amok: „defensywne"). */

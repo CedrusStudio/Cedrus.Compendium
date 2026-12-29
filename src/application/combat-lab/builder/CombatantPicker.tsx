@@ -19,6 +19,8 @@ import {
   createSelection,
   createTempBuff,
   TEMP_BUFF_LABELS,
+  validPerfectionPrimary,
+  validPerfectionStance,
   type CombatantSelection,
   type TempBuffKind,
 } from "@/application/combat-lab/builder/combatantSelection";
@@ -28,6 +30,7 @@ import { defensiveMartialRank, unarmedBaseDice } from "@/domain/combat-lab/engin
 import { recordedBalance } from "@/domain/combat-lab/engine/balance";
 import { BalancePicker } from "./BalancePicker";
 import { CombatantPreflight } from "./CombatantPreflight";
+import { PerfectionStanceSelector } from "./PerfectionStanceSelector";
 import { attackKindLabels, CombatantEquipmentChoices, CombatantProfilePanel } from "./CombatantProfilePanel";
 import { reviewCombatantProfile } from "./combatantProfileReview";
 import { profileAttackSelection } from "./combatantProfileChoices";
@@ -83,12 +86,14 @@ export function CombatantPicker({ title, value, onChange, addAction }: Combatant
   const preview = resolvedSelection && loadedCharacter?.id === resolvedSelection.characterId
     ? buildSnapshotFromSelection(loadedCharacter, resolvedSelection)
     : undefined;
+  const perfectionPrimary = validPerfectionPrimary(value?.stance, value?.state) &&
+    preview?.maneuvers.some(({ warrior }) => warrior === "perfection") ? value.stance : undefined;
   const loadingSpells = isLoadingPowers && character?.powers.some(power => power.powerSpecificationId && power.spells.length > 0);
   const profileReview = character && preview && value ? reviewCombatantProfile(character, preview, value) : null;
   const requiresNoShield = (effects: Effect[]) =>
     flattenEffects(effects).some(effect => effect.type === "stat" && effect.requiresNoShield);
   const hasKnightlyMove = preview?.maneuvers.some(({ warrior }) => warrior === "knightlyMove");
-  const requiresUnshielded = [value?.state, value?.stance, ...(value?.stanceRepertoire ?? [])]
+  const requiresUnshielded = [value?.state, value?.stance, preview?.perfectionStance, ...(value?.stanceRepertoire ?? [])]
     .some(mode => mode && Object.values(mode.variantsByGrade).some(requiresNoShield))
     || (character?.maneuvers.some(m => m.simulatable !== false && requiresNoShield(m.effects ?? [])) ?? false);
   const focusGrade = readWarriorPerks(character?.perks ?? []).weaponFocus;
@@ -135,6 +140,14 @@ export function CombatantPicker({ title, value, onChange, addAction }: Combatant
   {
     if (!value) return;
     onChange({ ...value, spellOffenseSelection: { ...value.spellOffenseSelection, [powerId]: index } });
+  };
+
+  const changeModes = (change: Pick<CombatantSelection, "stance" | "state">) =>
+  {
+    if (!value) return;
+    const next = { ...value, ...change };
+    if (!validPerfectionStance(next.perfectionStance, next.stance, next.state)) next.perfectionStance = undefined;
+    onChange(next);
   };
 
   const toggleBuff = (profileId: string, checked: boolean) =>
@@ -485,7 +498,7 @@ export function CombatantPicker({ title, value, onChange, addAction }: Combatant
               );
             })}
 
-            <ModeSelector kind="stance" value={value.stance} onChange={(stance) => onChange({ ...value, stance })} ownModes={character?.stances.map(s => ({ name: s.name, grade: s.grade }))} />
+            <ModeSelector kind="stance" value={value.stance} onChange={(stance) => changeModes({ stance })} ownModes={character?.stances.map(s => ({ name: s.name, grade: s.grade }))} />
             {(value.stance || value.state || value.stanceRepertoire?.length) ? (
               <p className="text-xs text-muted-foreground">
                 Aby rozliczyć premię po wejściu w tryb i po jego zakończeniu, wybierz profile bazowe bez premii tego trybu.
@@ -496,7 +509,11 @@ export function CombatantPicker({ title, value, onChange, addAction }: Combatant
               value={value.stanceRepertoire ?? []}
               onChange={(stanceRepertoire) => onChange({ ...value, stanceRepertoire })}
             />
-            <ModeSelector kind="state" value={value.state} onChange={(state) => onChange({ ...value, state })} ownModes={character?.states.map(s => ({ name: s.name, grade: s.grade }))} />
+            <ModeSelector kind="state" value={value.state} onChange={(state) => changeModes({ state })} ownModes={character?.states.map(s => ({ name: s.name, grade: s.grade }))} />
+            {perfectionPrimary && (
+              <PerfectionStanceSelector primary={perfectionPrimary} state={value.state} value={value.perfectionStance}
+                onChange={perfectionStance => onChange({ ...value, perfectionStance })} />
+            )}
 
             {character && character.buffProfiles.length > 0 && (
               <div className="flex flex-col gap-1.5">
@@ -565,7 +582,9 @@ export function CombatantPicker({ title, value, onChange, addAction }: Combatant
                 </div>
               </div>
             </div>
-            {preview && <CombatantPreflight snapshot={preview} membership={loadedCharacter?.duelMembership} />}
+            {preview && <CombatantPreflight snapshot={preview} membership={loadedCharacter?.duelMembership}
+              pendingPerfectionVariant={validPerfectionStance(value.perfectionStance, perfectionPrimary, value.state) &&
+                value.perfectionStance.review?.support === "manual"} />}
           </>
         )}
       </CardContent>

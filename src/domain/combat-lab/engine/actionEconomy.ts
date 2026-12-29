@@ -1,5 +1,7 @@
 import { canUseCombatAction, type CombatAction } from "@/domain/characters/combat/CombatActions";
 import { canAntiCleave, selectDevilDamageDie } from "./bestiaryDamage";
+import { canFlash, projectedStance } from "./stanceManeuvers";
+import { activeModeEffects, stanceExcludes } from "./modeLifecycle";
 import { gatherStrengthRounds, gloveGuardReduction } from "./bestiaryRounds";
 import { canDeclareAdrenaline } from "./bestiaryTraits";
 import type { ManeuverDefinition } from "@/domain/combat-lab/effects/ManeuverDefinition";
@@ -17,7 +19,7 @@ import { canUseRelentlessBlows, cunningValue } from "./warriorContests";
 import { effectiveOffense, effectivePrecision, effectiveSkills } from "./buffs";
 import { martialValue } from "./unarmed";
 import { selectDefaultOffense, type SnapshotMode, type SnapshotSpell } from "@/domain/combat-lab/engine/CombatantSnapshot";
-import type { CombatantRuntime } from "@/domain/combat-lab/engine/CombatState";
+import type { ActiveMode, CombatantRuntime } from "@/domain/combat-lab/engine/CombatState";
 import { activeBuffProfiles, canAct, isStaggered, modeApplies } from "@/domain/combat-lab/engine/CombatState";
 import { matchesTagBan, includesAttack } from "../effects/warriorModes";
 
@@ -55,6 +57,11 @@ export function isReactiveManeuver(maneuver: ManeuverDefinition): boolean
     (maneuver.castTime === "Natychmiastowa" || maneuver.castTime === "Nadnatychmiastowa");
 }
 
+export function beforeAttackManeuver(maneuver: ManeuverDefinition): boolean
+{
+  return maneuver.warrior === "bansheeCry" || maneuver.warrior === "flash";
+}
+
 export function availableProactiveManeuvers(runtime: CombatantRuntime, opponent?: CombatantRuntime): Action[]
 {
   if (!canAct(runtime) || isStaggered(runtime) || isActionForbidden(runtime, "maneuvers")) return [];
@@ -62,9 +69,19 @@ export function availableProactiveManeuvers(runtime: CombatantRuntime, opponent?
   const actions: Action[] = [];
   for (const maneuver of runtime.snapshot.maneuvers)
   {
-    if (maneuver.warrior === "bansheeCry")
+    if (maneuver.warrior === "perfection")
     {
-      if (!isActionForbidden(runtime, "attack") && canManeuver(runtime, maneuver))
+      const second = runtime.snapshot.perfectionStance;
+      if (second && runtime.activeStance && runtime.activeStance.mode.review?.support !== "manual" &&
+        activeModeEffects(runtime.activeStance).length && !runtime.secondaryStance && !runtime.perfection &&
+        canEnterStance(runtime, second, runtime.activeStance) && canManeuver(runtime, maneuver))
+        actions.push({ kind: "maneuver", maneuver });
+      continue;
+    }
+    if (beforeAttackManeuver(maneuver))
+    {
+      const eligible = maneuver.warrior === "flash" ? canFlash(runtime) : !isActionForbidden(runtime, "attack");
+      if (eligible && canManeuver(runtime, maneuver))
         actions.push({ kind: "maneuver", maneuver });
       continue;
     }
@@ -72,6 +89,7 @@ export function availableProactiveManeuvers(runtime: CombatantRuntime, opponent?
     {
       if (maneuver.warrior === "gatherStrength" && (runtime.gatherStrength || gatherStrengthRounds(runtime) <= 0)) continue;
       if (maneuver.warrior === "adrenaline" && !canDeclareAdrenaline(runtime)) continue;
+      if (maneuver.warrior === "dissonanceShot" && runtime.snapshot.attackKind !== "rangedPhysical") continue;
       if (maneuver.warrior === "rend" && runtime.snapshot.attackKind !== "melee") continue;
       if (maneuver.warrior === "devilPunishment")
       {
@@ -183,6 +201,7 @@ export function availableReactiveManeuvers(
   for (const maneuver of runtime.snapshot.maneuvers)
   {
     if (maneuver.warrior === "antiCleave" && window && !canAntiCleave(window)) continue;
+    if (maneuver.warrior === "flash" && !canFlash(runtime)) continue;
     if (maneuver.warrior === "bansheeCry" && isActionForbidden(runtime, "attack")) continue;
     if (maneuver.warrior === "devilAegis" && (!attackRoll || !(runtime.resources.essence >= DEVIL_AEGIS_COST))) continue;
     if (maneuver.warrior === "vampireBarrier" && window && window !== "shot" && bypassesBarrier(window)) continue;
@@ -225,24 +244,29 @@ export function availableSpells(runtime: CombatantRuntime): SpellAction[]
   return actions;
 }
 
-/**
- * Stances this combatant could switch INTO right now — its authored repertoire
- * minus whatever it is already standing in. Empty unless the run was set up with
- * more than one stance, which is the honest default: a fighter who brought a
- * single stance has nothing to change to.
- *
- * Round preparation offers this choice once, before either combatant acts.
- * A staggered combatant cannot move, so it cannot change stance either.
- */
-export function availableStanceChanges(runtime: CombatantRuntime): Action[]
+export function canEnterStance(runtime: CombatantRuntime, stance: SnapshotMode, other?: ActiveMode): boolean
 {
-  if (!canAct(runtime) || isStaggered(runtime) || isActionForbidden(runtime, "stanceChange")) return [];
+  if (runtime.stanceLock || !canAct(runtime) || isStaggered(runtime) || stance.review?.support === "manual" ||
+    isActionForbidden(runtime, "stanceChange") || isTagForbidden(runtime, stance.tags, "stances")) return false;
+  if (!other) return true;
+  if (other.mode.name === stance.name) return false;
+  const candidate = projectedStance(runtime, stance);
+  return !!activeModeEffects(candidate).length && !stanceExcludes(candidate, other.mode) && !stanceExcludes(other, stance);
+}
 
-  const repertoire = runtime.snapshot.stanceOptions ?? [];
-  const current = runtime.activeStance?.mode.name;
-
+/** Fixed declarations do not opt into a repertoire. A reserved entry stays free until Perfekcja. */
+export function availableStanceChanges(runtime: CombatantRuntime, secondary = false): Action[]
+{
+  const { stanceOptions, perfectionStance } = runtime.snapshot;
+  if (!stanceOptions?.length || (secondary && !runtime.perfection)) return [];
+  const other = secondary ? runtime.activeStance : runtime.secondaryStance;
+  const reserved = !secondary && !other && runtime.snapshot.maneuvers.some(m => m.warrior === "perfection")
+    ? perfectionStance?.name : undefined;
+  const current = (secondary ? runtime.secondaryStance : runtime.activeStance)?.mode.name;
+  const repertoire = secondary && perfectionStance && !stanceOptions.some(mode => mode.name === perfectionStance.name)
+    ? [...stanceOptions, perfectionStance] : stanceOptions;
   return repertoire
-    .filter((stance) => stance.review?.support !== "manual" && stance.name !== current && !isTagForbidden(runtime, stance.tags, "stances"))
+    .filter(stance => stance.name !== current && stance.name !== reserved && canEnterStance(runtime, stance, other))
     .map((stance): Action => ({ kind: "stanceChange", stance }));
 }
 
@@ -258,7 +282,7 @@ export function availableActions(runtime: CombatantRuntime, opponent?: Combatant
 {
   const attack = availableAttack(runtime);
   return [...(attack ? [attack] : []), ...availableProactiveManeuvers(runtime, opponent),
-    ...availableReactiveManeuvers(runtime).filter(a => a.kind !== "maneuver" || a.maneuver.warrior !== "bansheeCry"),
+    ...availableReactiveManeuvers(runtime).filter(a => a.kind !== "maneuver" || !beforeAttackManeuver(a.maneuver)),
     ...availableSpells(runtime)];
 }
 

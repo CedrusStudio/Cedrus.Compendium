@@ -139,6 +139,7 @@ export function maneuverEvidenceReader(
   const hp = new Map<string, number>();
   const strengthWindows = new Map<string, Frame>();
   const adrenalineWindows = new Map<string, Frame>();
+  const perfectionWindows = new Map<string, Frame>();
   const guardCosts = new Map<string, { frame: Frame; amount: number }[]>();
   const temporaryBarriers = new Map<string, TemporaryBarrier>();
 
@@ -269,8 +270,18 @@ export function maneuverEvidenceReader(
         temporaryBarriers.clear();
         flush(index, "no-resolved-attack", true);
         return;
-      case "turnStart":
       case "turnEnd":
+      {
+        const frame = perfectionWindows.get(event.actorId);
+        if (frame && event.perfectionRemaining === 0)
+        {
+          observe(frame, index, "effect", "perfection-expired");
+          perfectionWindows.delete(event.actorId);
+        }
+        flush(index, "no-resolved-attack", true);
+        return;
+      }
+      case "turnStart":
       case "combatEnd":
         flush(index, "no-resolved-attack", true);
         return;
@@ -322,6 +333,12 @@ export function maneuverEvidenceReader(
           primary = frame;
           observe(frame, index, "declared", event.kind);
           if (maneuver.warrior) pending.set(maneuver.warrior, frame);
+          if (maneuver.warrior === "perfection" && event.perfection)
+          {
+            frame.resolutionSeen = true;
+            perfectionWindows.set(event.actorId, frame);
+            observe(frame, index, "effect", "perfection-entered");
+          }
           if (event.reductionChange)
             observe(frame, index, event.reductionChange > 0 ? "capacity" : "cost", "declaration-reduction");
           if (event.tailBlock !== undefined)
@@ -367,6 +384,11 @@ export function maneuverEvidenceReader(
           }
           trackGuard(frame, "guard", event.guardParry);
           trackGuard(frame, "boxerGuard", event.boxerParry);
+        }
+        if (maneuver.warrior === "flash" && event.flash)
+        {
+          frame.resolutionSeen = true;
+          observe(frame, index, event.flash.some(rank => rank.to > rank.from) ? "effect" : "limited", "flash-rank");
         }
         return;
       }
@@ -421,7 +443,10 @@ export function maneuverEvidenceReader(
         {
           report("devilPunishment", "failed", "shot-missed");
           report("impale", "failed", "shot-missed");
+          report("dissonanceShot", "failed", "dissonance-missed");
         }
+        if (event.kind === "rangedAttack" && event.hit && event.dissonance)
+          report("dissonanceShot", event.dissonance.failed ? "effect" : "failed", "dissonance-test");
         const hit = event.kind === "attack" || event.hit;
         if (event.kind === "attack" && event.chessSwap)
           report("chessSwap", "effect", "chess-swap-dice");

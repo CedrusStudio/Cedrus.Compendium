@@ -7,7 +7,7 @@ type Rank = Pick<WarriorManeuverReview, "name" | "grade" | "castTime" | "cooldow
 
 export const bestiaryRules = [
   "ferocity", "ambush", "adrenaline", "rend", "antiCleave", "devilPunishment", "impale", "bansheeCry", "foulBreath",
-  "gloveGuard", "chessSwap", "gatherStrength",
+  "gloveGuard", "chessSwap", "gatherStrength", "perfection", "flash", "dissonanceShot",
 ] as const;
 export type BestiaryRule = typeof bestiaryRules[number];
 
@@ -63,7 +63,25 @@ export const bestiaryRanks: readonly Rank[] = [
   ...[1, 2, 3, 4].map(grade => ({
     ...standard, name: "Plugawy Oddech", grade, cooldown: 8, rule: "foulBreath" as const, tags: ["demoniczne", "ofensywa"],
   })),
+  ...[1, 2, 3].map((grade): Rank => ({
+    ...standard, name: "Perfekcja", grade, cooldown: 6, rule: "perfection", tags: ["postawy"],
+    structuredRequirements: [{ kind: "count", groups: ["stances"], value: grade + 3 }],
+  })),
+  {
+    ...standard, name: "Przebłysk", castTime: "Natychmiastowa", cooldown: 5, rule: "flash", tags: ["postawy"],
+    structuredRequirements: [{ kind: "ranked", group: "maneuvers", targetKey: "Perfekcja", value: 1 }],
+  },
+  {
+    ...standard, name: "Strzał Dysonansu", cooldown: 5, rule: "dissonanceShot", tags: ["kusze", "łuki", "dystans"],
+    structuredRequirements: [{ kind: "ranked", group: "maneuvers", targetKey: "Precyzyjny Strzał", value: 1 }],
+  },
 ];
+
+export function bestiaryDescription(name: string, grade: number)
+{
+  return name === "Perfekcja" && [1, 2, 3].includes(grade)
+    ? "Możesz używać dwóch postaw naraz przez " + (grade + 1) + " tury." : m10Description(name, grade);
+}
 
 /** Only pin the reviewed, unassessed shape. Never combine authored effects with a built-in rule. */
 export function prepareBestiaryManeuver(m: ManeuverDefinition): ManeuverDefinition | undefined
@@ -71,7 +89,7 @@ export function prepareBestiaryManeuver(m: ManeuverDefinition): ManeuverDefiniti
   const rank = bestiaryRanks.find(row => row.name === m.name && row.grade === m.grade);
   if (!rank && !bestiaryRanks.some(row => row.name === m.name)) return;
   if (m.simulatable === false) return m;
-  const text = rank && m10Description(rank.name, rank.grade);
+  const text = rank && bestiaryDescription(rank.name, rank.grade);
   if (!rank || !text || m.simulatable != null || m.unsupportedReason != null || m.effects.length ||
     (m.warrior !== undefined && m.warrior !== rank.rule) || m.castTime !== rank.castTime ||
     m.cooldown !== rank.cooldown || m.cost.castTime !== rank.castTime || m.cost.essence != null ||

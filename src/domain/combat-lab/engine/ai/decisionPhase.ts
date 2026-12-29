@@ -1,4 +1,4 @@
-import { isReactiveManeuver, type Action } from "../actionEconomy";
+import { beforeAttackManeuver, isReactiveManeuver, type Action } from "../actionEconomy";
 import type { ManeuverDefinition } from "../../effects/ManeuverDefinition";
 import type { ActionContext } from "./policy";
 
@@ -7,7 +7,7 @@ export type DecisionPhase = "stance" | "maneuver" | "attack" | "reaction" | "bef
 /** Successful matching reactions still consume the step. Unavailable dual-use maneuvers wait for their own turn. */
 export function scriptedManeuverPhase(maneuver: ManeuverDefinition): DecisionPhase
 {
-  if (maneuver.warrior === "bansheeCry") return "beforeAttack";
+  if (beforeAttackManeuver(maneuver)) return "beforeAttack";
   if (maneuver.warrior === "trickKick") return "beforeMelee";
   if (maneuver.warrior === "preciseStrike") return "reroll";
   return isReactiveManeuver(maneuver) ? "reaction" : "maneuver";
