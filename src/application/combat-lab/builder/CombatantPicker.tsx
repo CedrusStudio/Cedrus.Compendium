@@ -19,6 +19,8 @@ import {
   createSelection,
   createTempBuff,
   TEMP_BUFF_LABELS,
+  validPerfectionPrimary,
+  validPerfectionStance,
   type CombatantSelection,
   type TempBuffKind,
 } from "@/application/combat-lab/builder/combatantSelection";
@@ -28,6 +30,7 @@ import { defensiveMartialRank, unarmedBaseDice } from "@/domain/combat-lab/engin
 import { recordedBalance } from "@/domain/combat-lab/engine/balance";
 import { BalancePicker } from "./BalancePicker";
 import { CombatantPreflight } from "./CombatantPreflight";
+import { PerfectionStanceSelector } from "./PerfectionStanceSelector";
 import { attackKindLabels, CombatantEquipmentChoices, CombatantProfilePanel } from "./CombatantProfilePanel";
 import { reviewCombatantProfile } from "./combatantProfileReview";
 import { profileAttackSelection } from "./combatantProfileChoices";
@@ -63,7 +66,9 @@ export type CombatantPickerProps =
 export function CombatantPicker({ title, value, onChange, addAction }: CombatantPickerProps)
 {
   const [search, setSearch] = useState("");
+  const devilPoolId = useId();
   const knightWeaponId = useId();
+  const gloveGuardId = useId();
   const unarmedHelpId = useId();
   const unarmedAdvantageId = useId();
   const focusId = useId();
@@ -81,12 +86,14 @@ export function CombatantPicker({ title, value, onChange, addAction }: Combatant
   const preview = resolvedSelection && loadedCharacter?.id === resolvedSelection.characterId
     ? buildSnapshotFromSelection(loadedCharacter, resolvedSelection)
     : undefined;
+  const perfectionPrimary = validPerfectionPrimary(value?.stance, value?.state) &&
+    preview?.maneuvers.some(({ warrior }) => warrior === "perfection") ? value.stance : undefined;
   const loadingSpells = isLoadingPowers && character?.powers.some(power => power.powerSpecificationId && power.spells.length > 0);
   const profileReview = character && preview && value ? reviewCombatantProfile(character, preview, value) : null;
   const requiresNoShield = (effects: Effect[]) =>
     flattenEffects(effects).some(effect => effect.type === "stat" && effect.requiresNoShield);
   const hasKnightlyMove = preview?.maneuvers.some(({ warrior }) => warrior === "knightlyMove");
-  const requiresUnshielded = [value?.state, value?.stance, ...(value?.stanceRepertoire ?? [])]
+  const requiresUnshielded = [value?.state, value?.stance, preview?.perfectionStance, ...(value?.stanceRepertoire ?? [])]
     .some(mode => mode && Object.values(mode.variantsByGrade).some(requiresNoShield))
     || (character?.maneuvers.some(m => m.simulatable !== false && requiresNoShield(m.effects ?? [])) ?? false);
   const focusGrade = readWarriorPerks(character?.perks ?? []).weaponFocus;
@@ -105,6 +112,10 @@ export function CombatantPicker({ title, value, onChange, addAction }: Combatant
   const hasSecondaryWeapon = hasDice(offense?.secondaryWeapon);
   const hasWeaponDice = hasLeadingWeapon || hasSecondaryWeapon;
   const hasDamageDice = hasDice(offense?.damageBonus) || hasDice(offense?.additionalDamageBonus);
+  const resolvedOffense = preview && selectDefaultOffense(preview);
+  const showDevilPool = hasUniqueOffense && resolvedOffense?.id === offenseId && value?.attackKind !== "rangedMagic" &&
+    preview?.maneuvers.some(({ warrior }) => warrior === "devilPunishment") &&
+    hasDice(resolvedOffense?.damageBonus) && hasDice(resolvedOffense?.additionalDamageBonus);
   const showKnightWeapon = hasMeleeOffense && !isUnarmed && hasKnightlyMove && hasLeadingWeapon && hasSecondaryWeapon;
   const knightWeapon = value?.offenseId === offenseId && value?.knightWeapon?.offenseId === offenseId
     ? value?.knightWeapon?.weapon : undefined;
@@ -119,7 +130,7 @@ export function CombatantPicker({ title, value, onChange, addAction }: Combatant
     if (!value) return;
     onChange({
       ...value, focusOffenseId: undefined, clawsOffenseId: undefined,
-      unarmedOffenseId: undefined, unarmedAdvantage: undefined, knightWeapon: undefined,
+      unarmedOffenseId: undefined, unarmedAdvantage: undefined, knightWeapon: undefined, devilPool: undefined, gloveGuard: undefined,
       addMartialParry: undefined, addMartialDamage: undefined, defensiveMartialMissing: undefined,
       ...change,
     });
@@ -129,6 +140,14 @@ export function CombatantPicker({ title, value, onChange, addAction }: Combatant
   {
     if (!value) return;
     onChange({ ...value, spellOffenseSelection: { ...value.spellOffenseSelection, [powerId]: index } });
+  };
+
+  const changeModes = (change: Pick<CombatantSelection, "stance" | "state">) =>
+  {
+    if (!value) return;
+    const next = { ...value, ...change };
+    if (!validPerfectionStance(next.perfectionStance, next.stance, next.state)) next.perfectionStance = undefined;
+    onChange(next);
   };
 
   const toggleBuff = (profileId: string, checked: boolean) =>
@@ -223,7 +242,7 @@ export function CombatantPicker({ title, value, onChange, addAction }: Combatant
                 <Label htmlFor={defenseProfileId} className="text-xs text-muted-foreground">Obrona</Label>
                 <Select
                   value={selectDefaultDefense(preview)?.id}
-                  onValueChange={(id) => onChange({ ...value, defenseId: id, addMartialParry: undefined, defensiveMartialMissing: undefined })}
+                  onValueChange={(id) => onChange({ ...value, defenseId: id, gloveGuard: undefined, addMartialParry: undefined, defensiveMartialMissing: undefined })}
                 >
                   <SelectTrigger id={defenseProfileId}><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -241,6 +260,28 @@ export function CombatantPicker({ title, value, onChange, addAction }: Combatant
                 <CombatantEquipmentChoices review={profileReview} requiresUnshielded={requiresUnshielded}
                   usesShield={value.usesShield} usesHeavyArmor={value.usesHeavyArmor}
                   onChange={choice => onChange({ ...value, ...choice })} />
+                {preview.maneuvers.some(({ warrior }) => warrior === "gloveGuard") && (
+                  <div className="flex flex-col gap-1">
+                    <Label htmlFor={gloveGuardId} className="text-xs text-muted-foreground">Chwyt:Blokada · rękawica na drugiej ręce</Label>
+                    <Select
+                      value={preview.gloveGuard ?? "none"}
+                      onValueChange={trait => onChange({
+                        ...value,
+                        offenseId,
+                        gloveGuard: trait === "strength" || trait === "dexterity"
+                          ? { offenseId, defenseId: value.defenseId, attackKind: value.attackKind, trait }
+                          : undefined,
+                      })}
+                    >
+                      <SelectTrigger id={gloveGuardId}><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">Bez rękawicy</SelectItem>
+                        <SelectItem value="strength">Rękawica · Siła</SelectItem>
+                        <SelectItem value="dexterity">Rękawica · Zręczność</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
                 {addAction && resolvedSelection && (
                   <Button type="button" size="sm" variant="outline" disabled={loadingSpells}
                     onClick={() => addAction.onAdd(resolvedSelection)}>
@@ -268,7 +309,7 @@ export function CombatantPicker({ title, value, onChange, addAction }: Combatant
                       unarmedOffenseId: checked === true ? offenseId : undefined,
                       focusOffenseId: undefined,
                       unarmedAdvantage: undefined,
-                      knightWeapon: undefined,
+                      knightWeapon: undefined, devilPool: undefined, gloveGuard: undefined,
                       addMartialParry: undefined,
                       addMartialDamage: undefined,
                       defensiveMartialMissing: undefined,
@@ -345,6 +386,25 @@ export function CombatantPicker({ title, value, onChange, addAction }: Combatant
                   </SelectContent>
                 </Select>
               </details>
+            )}
+
+            {showDevilPool && offenseId && resolvedOffense?.additionalDamageBonus && (
+              <div className="flex flex-col gap-1">
+                <Label htmlFor={devilPoolId} className="text-xs text-muted-foreground">Kość dla Diabelskiej Kaźni</Label>
+                <Select
+                  value={value.devilPool?.offenseId === offenseId ? value.devilPool.pool : "damageBonus"}
+                  onValueChange={pool => {
+                    if (pool === "damageBonus" || pool === "additionalDamageBonus")
+                      onChange({ ...value, offenseId, devilPool: { offenseId, pool } });
+                  }}
+                >
+                  <SelectTrigger id={devilPoolId}><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="damageBonus">Podstawowa · k{resolvedOffense.damageBonus.grade * 2}{resolvedOffense.damageBonus.isPhantom && " widmowa"}</SelectItem>
+                    <SelectItem value="additionalDamageBonus">Dodatkowa · k{resolvedOffense.additionalDamageBonus.grade * 2}{resolvedOffense.additionalDamageBonus.isPhantom && " widmowa"}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             )}
 
             {showKnightWeapon && offenseId && (
@@ -438,7 +498,7 @@ export function CombatantPicker({ title, value, onChange, addAction }: Combatant
               );
             })}
 
-            <ModeSelector kind="stance" value={value.stance} onChange={(stance) => onChange({ ...value, stance })} ownModes={character?.stances.map(s => ({ name: s.name, grade: s.grade }))} />
+            <ModeSelector kind="stance" value={value.stance} onChange={(stance) => changeModes({ stance })} ownModes={character?.stances.map(s => ({ name: s.name, grade: s.grade }))} />
             {(value.stance || value.state || value.stanceRepertoire?.length) ? (
               <p className="text-xs text-muted-foreground">
                 Aby rozliczyć premię po wejściu w tryb i po jego zakończeniu, wybierz profile bazowe bez premii tego trybu.
@@ -449,7 +509,11 @@ export function CombatantPicker({ title, value, onChange, addAction }: Combatant
               value={value.stanceRepertoire ?? []}
               onChange={(stanceRepertoire) => onChange({ ...value, stanceRepertoire })}
             />
-            <ModeSelector kind="state" value={value.state} onChange={(state) => onChange({ ...value, state })} ownModes={character?.states.map(s => ({ name: s.name, grade: s.grade }))} />
+            <ModeSelector kind="state" value={value.state} onChange={(state) => changeModes({ state })} ownModes={character?.states.map(s => ({ name: s.name, grade: s.grade }))} />
+            {perfectionPrimary && (
+              <PerfectionStanceSelector primary={perfectionPrimary} state={value.state} value={value.perfectionStance}
+                onChange={perfectionStance => onChange({ ...value, perfectionStance })} />
+            )}
 
             {character && character.buffProfiles.length > 0 && (
               <div className="flex flex-col gap-1.5">
@@ -518,7 +582,9 @@ export function CombatantPicker({ title, value, onChange, addAction }: Combatant
                 </div>
               </div>
             </div>
-            {preview && <CombatantPreflight snapshot={preview} membership={loadedCharacter?.duelMembership} />}
+            {preview && <CombatantPreflight snapshot={preview} membership={loadedCharacter?.duelMembership}
+              pendingPerfectionVariant={validPerfectionStance(value.perfectionStance, perfectionPrimary, value.state) &&
+                value.perfectionStance.review?.support === "manual"} />}
           </>
         )}
       </CardContent>

@@ -21,7 +21,7 @@
 import type { Defense } from "@/domain/characters/combat/Defense";
 import { resolveDamageReduction, type RoundDefense } from "@/domain/characters/combat/DefenseResolution";
 import { splitHealthDamage } from "@/domain/characters/combat/Health";
-import type { CombatantRuntime } from "@/domain/combat-lab/engine/CombatState";
+import { effectiveMaxHp, type CombatantRuntime } from "@/domain/combat-lab/engine/CombatState";
 import type { DamageType } from "@/domain/combat-lab/effects/Effect";
 
 export {
@@ -85,7 +85,7 @@ export function dealDamage(runtime: CombatantRuntime, amount: number, bypassBarr
 /** Heal a runtime up to its max hp. Mutates and returns the new hp. */
 export function healDamage(runtime: CombatantRuntime, amount: number): number
 {
-  runtime.currentHp = Math.min(runtime.snapshot.maxHp, runtime.currentHp + Math.max(0, Math.round(amount)));
+  runtime.currentHp = Math.min(effectiveMaxHp(runtime), runtime.currentHp + Math.max(0, Math.round(amount)));
   if (runtime.currentHp > 0) runtime.roundsDowned = 0;
   return runtime.currentHp;
 }

@@ -4,9 +4,10 @@
  * can reconstruct a log only when the matching rules are available.
  */
 
+import { isBestiaryRule, bestiaryRanks } from "../engine/bestiaryRules";
 import { isPriorityRule, isProfileRule } from "../engine/profileRules";
 import { DEVIL_AEGIS_COST, isRestoredRule } from "../engine/restoredRules";
-import { COMBAT_RULES_VERSION, DUEL_22_RULES_VERSION, DUEL_21_RULES_VERSION, DUEL_20_RULES_VERSION, DUEL_19_RULES_VERSION, DUEL_18_RULES_VERSION, DUEL_17_RULES_VERSION, DUEL_16_RULES_VERSION, DUEL_15_RULES_VERSION, DUEL_14_RULES_VERSION, DUEL_13_RULES_VERSION, supportsDecisionReplay, DUEL_6_RULES_VERSION, DUEL_7_RULES_VERSION, DUEL_8_RULES_VERSION, DUEL_9_RULES_VERSION, DUEL_10_RULES_VERSION, DUEL_11_RULES_VERSION, DUEL_12_RULES_VERSION, type SavedPolicy, type SavedSimulationConfiguration } from "@/domain/combat-lab/persistence/SavedSimulation";
+import { COMBAT_RULES_VERSION, DUEL_24_RULES_VERSION, DUEL_23_RULES_VERSION, DUEL_22_RULES_VERSION, DUEL_21_RULES_VERSION, DUEL_20_RULES_VERSION, DUEL_19_RULES_VERSION, DUEL_18_RULES_VERSION, DUEL_17_RULES_VERSION, DUEL_16_RULES_VERSION, DUEL_15_RULES_VERSION, DUEL_14_RULES_VERSION, DUEL_13_RULES_VERSION, supportsDecisionReplay, DUEL_6_RULES_VERSION, DUEL_7_RULES_VERSION, DUEL_8_RULES_VERSION, DUEL_9_RULES_VERSION, DUEL_10_RULES_VERSION, DUEL_11_RULES_VERSION, DUEL_12_RULES_VERSION, type SavedPolicy, type SavedSimulationConfiguration } from "@/domain/combat-lab/persistence/SavedSimulation";
 import type { CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { CombatLog } from "@/domain/combat-lab/engine/CombatLog";
 import { isTacticalPolicyName } from "../engine/ai/policyNames";
@@ -57,7 +58,7 @@ function compatibleMarkers(snapshot: CombatantSnapshot, markers: ReadonlySet<str
  * A reviewed W7 projection already carried a claws marker in old saves. */
 function hasCatalogEffects(snapshot: CombatantSnapshot | undefined): boolean
 {
-  const pending: unknown[] = [snapshot?.state, snapshot?.stance, snapshot?.stanceOptions];
+  const pending: unknown[] = [snapshot?.state, snapshot?.stance, snapshot?.perfectionStance, snapshot?.stanceOptions];
   if (Array.isArray(snapshot?.maneuvers))
     for (const maneuver of snapshot.maneuvers)
       pending.push(isLegacyClawProjection(maneuver) ? { ...maneuver, effects: [] } : maneuver);
@@ -78,7 +79,25 @@ export function canReplay(configuration: SavedSimulationConfiguration): boolean
 {
   const { a, b, rulesVersion } = configuration;
   if (a?.id === b?.id) return false;
-  const supportsRestoredRules = rulesVersion === COMBAT_RULES_VERSION || rulesVersion === DUEL_22_RULES_VERSION || rulesVersion === DUEL_21_RULES_VERSION || rulesVersion === DUEL_20_RULES_VERSION;
+  const supportsBestiary = rulesVersion === COMBAT_RULES_VERSION || rulesVersion === DUEL_24_RULES_VERSION;
+  // Old runs never re-project a catalog entry. Frozen built-in rules cannot carry a second damage source.
+  if ([a, b].some(snapshot => {
+    if (snapshot?.perfectionStance !== undefined && rulesVersion !== COMBAT_RULES_VERSION) return true;
+    if (snapshot?.gloveGuard !== undefined && (!supportsBestiary ||
+      (snapshot.gloveGuard !== "strength" && snapshot.gloveGuard !== "dexterity"))) return true;
+    if (snapshot?.devilPool !== undefined && (!supportsBestiary ||
+      (snapshot.devilPool !== "damageBonus" && snapshot.devilPool !== "additionalDamageBonus"))) return true;
+    return Array.isArray(snapshot?.maneuvers) && snapshot.maneuvers.some(m => {
+      if (!isBestiaryRule(m?.warrior)) return false;
+      const rank = bestiaryRanks.find(row => row.rule === m.warrior && row.grade === m.grade);
+      if (rulesVersion !== COMBAT_RULES_VERSION &&
+        (m.warrior === "perfection" || m.warrior === "flash" || m.warrior === "dissonanceShot")) return true;
+      return !supportsBestiary || !rank || m.name !== rank.name || m.castTime !== rank.castTime ||
+        m.cooldown !== rank.cooldown || m.simulatable != null || m.unsupportedReason != null || m.effects?.length !== 0 ||
+        m.cost?.castTime !== rank.castTime || m.cost.essence != null || m.hardRequirements?.length !== 0;
+    });
+  })) return false;
+  const supportsRestoredRules = supportsBestiary || rulesVersion === DUEL_23_RULES_VERSION || rulesVersion === DUEL_22_RULES_VERSION || rulesVersion === DUEL_21_RULES_VERSION || rulesVersion === DUEL_20_RULES_VERSION;
   // Frozen M1 markers replace the partial stat. Never run both or accept a modified cost.
   if ([a, b].some(snapshot => Array.isArray(snapshot?.maneuvers) && snapshot.maneuvers.some(m =>
     isRestoredRule(m?.warrior) && (!supportsRestoredRules || m.effects?.length !== 0 ||
@@ -117,7 +136,7 @@ export function reproduceFight(configuration: SavedSimulationConfiguration, seed
 {
   if (!canReplay(configuration)) throw new Error("Simulation requires a matching rules version and distinct participants.");
   const { rulesVersion } = configuration;
-  const legacyFollowUpStrike = rulesVersion !== COMBAT_RULES_VERSION;
+  const legacyFollowUpStrike = rulesVersion !== COMBAT_RULES_VERSION && rulesVersion !== DUEL_24_RULES_VERSION && rulesVersion !== DUEL_23_RULES_VERSION;
   const legacySpellEstimate = legacyFollowUpStrike && rulesVersion !== DUEL_22_RULES_VERSION;
   const legacyInitiative = legacySpellEstimate && rulesVersion !== DUEL_21_RULES_VERSION;
   const legacyTargetPenalties = legacyInitiative && rulesVersion !== DUEL_20_RULES_VERSION && rulesVersion !== DUEL_19_RULES_VERSION

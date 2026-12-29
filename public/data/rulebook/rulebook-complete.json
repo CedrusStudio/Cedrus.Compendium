@@ -3009,10 +3009,30 @@
           "type": "paragraph",
           "id": "paragraph-w13-4",
           "content": "**Akumulacja Postaw I–III** podnosi o 1 rangę każdej Twojej aktywnej postawy w kolejnych 2, 3 lub 4 rundach. Jeśli możesz utrzymywać kilka postaw jednocześnie, premia obejmuje je wszystkie. Po użyciu I rangi w pierwszej rundzie efekt obejmuje rundy drugą i trzecią. W tym czasie działa też na nowo wybrane postawy. Nie obejmuje stanów. Po upływie tego czasu każda postawa wraca do zwykłej rangi."
+        },
+        {
+          "type": "paragraph",
+          "id": "paragraph-m115-perfekcja",
+          "content": "**Perfekcja I–III** pozwala od razu przyjąć drugą, inną postawę na 2, 3 lub 4 własne tury. Wlicz turę użycia i utracone tury. Na początku rundy możesz zmienić każdą z obu postaw. Łącz premie i kary. Przestrzegaj wszystkich zakazów postaw i stanu. Możesz połączyć postawę ofensywną z defensywną, jeśli żaden zakaz tego nie wyklucza. Po wygaśnięciu Perfekcji pozostaje postawa główna."
+        },
+        {
+          "type": "paragraph",
+          "id": "paragraph-m115-cios",
+          "content": "W turze użycia Perfekcji możesz też zaatakować. Jeśli którakolwiek postawa zabrania ataku, możesz użyć Perfekcji, ale pomiń atak. Stałe modyfikatory działają od wejścia w postawę. Nie powtarzaj efektów początku tury."
+        },
+        {
+          "type": "paragraph",
+          "id": "paragraph-m115-przeblysk",
+          "content": "**Przebłysk I** możesz zastosować przed własnym atakiem lub w reakcji. Do końca rundy podnieś o 1 rangę każdej postawy aktywnej w chwili użycia. Zsumuj tę premię z Akumulacją Postaw do najwyższej istniejącej rangi. Od razu zastosuj nowe stałe modyfikatory. Zachowaj zużycie obrony i nie powtarzaj efektów początku tury. Wyjście z postawy kończy jej premię. Przebłysk nie działa na stan."
+        },
+        {
+          "type": "paragraph",
+          "id": "paragraph-m115-dysonans",
+          "content": "Po trafieniu **Strzałem Dysonansu I** cel wykonuje test Zachowania Równowagi, nawet gdy nie ma aktywnej postawy lub nie stracił PŻ. ST wynosi 3 i rośnie o 1 za każde pełne 5 PŻ utraconych wskutek trafienia. Jeśli wynik nie przekroczy ST, cel wychodzi ze wszystkich postaw i nie może wejść w żadną do końca najbliższej własnej tury. Stan pozostaje. Czas Perfekcji biegnie dalej. Jeśli po ustaniu zakazu Perfekcja nadal trwa, na początku rundy cel znów może wybrać dwie postawy."
         }
       ],
       "subsections": [],
-      "lastModified": "2026-12-23T11:47:22.849Z"
+      "lastModified": "2026-12-29T11:48:51.523Z"
     },
     {
       "id": "section-system-walki-stany",
@@ -4640,5 +4660,5 @@
     }
   ],
   "version": "1.0",
-  "lastUpdated": "2026-12-28T19:17:13.101Z"
+  "lastUpdated": "2026-12-29T11:48:51.890Z"
 }

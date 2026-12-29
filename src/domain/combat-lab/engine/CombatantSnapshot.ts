@@ -87,6 +87,9 @@ type WarriorEquipment = {
   defensiveMartialMissing?: boolean;
   unarmedAdvantage?: "weapon" | "damage";
   knightWeapon?: WeaponSlot;
+  /** Explicit offhand glove declaration and choice for Chwyt:Blokada. */
+  gloveGuard?: import("./bestiaryRounds").GloveGuardTrait;
+  devilPool?: import("./bestiaryDamage").DevilDamagePool;
 };
 
 export type CombatantSnapshot = WarriorEquipment & EventPerks &
@@ -121,6 +124,8 @@ export type CombatantSnapshot = WarriorEquipment & EventPerks &
   spells: SnapshotSpell[];
   /** Initial stance. Ongoing bonuses are resolved at round start. */
   stance?: SnapshotMode;
+  /** Reserved entry for Perfekcja. Inactive until the maneuver is declared. */
+  perfectionStance?: SnapshotMode;
   /**
    * Stances this fighter may switch INTO mid-fight (the starting one included,
    * harmlessly — `availableStanceChanges` filters out whatever is active). Without a repertoire
@@ -206,6 +211,8 @@ export type SnapshotOptions = WarriorEquipment &
   /** Active stance/state for this run, pre-resolved to rank families by the app
    * layer (the character sheet doesn't carry them — chosen in the picker). */
   stance?: SnapshotMode;
+  /** Reserved entry for Perfekcja. Inactive until the maneuver is declared. */
+  perfectionStance?: SnapshotMode;
   /** Stances available to switch into at round start. */
   stanceOptions?: SnapshotMode[];
   usesShield?: boolean;
@@ -341,6 +348,8 @@ export function toCombatantSnapshot(character: Character, options: SnapshotOptio
     maneuvers,
     spells: buildSpells(buffed.powers, options.powerSpecifications, options.spellOffenseSelection),
     stance: options.stance,
+    ...(options.perfectionStance && maneuvers.some(m => m.warrior === "perfection") &&
+      { perfectionStance: duelStanceOption(options.perfectionStance) }),
     stanceOptions: options.stanceOptions?.map(duelStanceOption),
     state: options.state,
     usesShield: options.usesShield,
@@ -356,6 +365,10 @@ export function toCombatantSnapshot(character: Character, options: SnapshotOptio
     }),
     ...(meleeProfile && options.unarmedOffenseId !== meleeProfile.id && options.unarmedAdvantage &&
       { unarmedAdvantage: options.unarmedAdvantage }),
+    ...(options.gloveGuard && maneuvers.some(m => m.warrior === "gloveGuard") && { gloveGuard: options.gloveGuard }),
+    ...(selected && options.devilPool && options.attackKind !== "rangedMagic" &&
+      (!options.offenseId || options.offenseId === selected.id) && maneuvers.some(m => m.warrior === "devilPunishment") &&
+      { devilPool: options.devilPool }),
     ...(meleeProfile && !unarmed && options.knightWeapon && selected?.[options.knightWeapon]?.amount && { knightWeapon: options.knightWeapon }),
     ...(omitted > 0 && { unarmedDamageDiceOmitted: omitted }),
     ...balanceForDuel(buffed.talents, options.balanceBonusOverride),

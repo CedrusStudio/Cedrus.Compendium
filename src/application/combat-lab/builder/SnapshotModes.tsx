@@ -4,8 +4,8 @@ import { canApplyStatEffect, STAT_BUFF_DEFENSE_DICE, statEffectDeltas } from "@/
 
 export function SnapshotModes({ snapshot }: { snapshot: CombatantSnapshot })
 {
-  const { stance, state } = snapshot;
-  if (!stance && !state) return null;
+  const { stance, state, perfectionStance } = snapshot;
+  if (!stance && !state && !perfectionStance) return null;
   const exclusion = stance && stateStanceExclusion(stance, state);
   return (
     <section aria-label="Tryby zadeklarowane" className="space-y-1 text-xs">
@@ -13,12 +13,16 @@ export function SnapshotModes({ snapshot }: { snapshot: CombatantSnapshot })
       {stance && (
         <ModeSummary kind="Postawa" mode={stance} snapshot={snapshot} excludedTag={exclusion} />
       )}
+      {perfectionStance && (
+        <ModeSummary kind="Po użyciu Perfekcji" mode={perfectionStance} snapshot={snapshot}
+          excludedTag={stateStanceExclusion(perfectionStance, state)} />
+      )}
     </section>
   );
 }
 
 function ModeSummary({ kind, mode, snapshot, excludedTag }: {
-  kind: "Stan" | "Postawa";
+  kind: "Stan" | "Postawa" | "Po użyciu Perfekcji";
   mode: SnapshotMode;
   snapshot: CombatantSnapshot;
   excludedTag?: string;
@@ -56,7 +60,7 @@ function ModeSummary({ kind, mode, snapshot, excludedTag }: {
       ) : items.length > 0 ? (
         <>
           <p>{items.join(" · ")}</p>
-          <p className="text-muted-foreground">{kind === "Postawa"
+          <p className="text-muted-foreground">{kind !== "Stan"
             ? "Od wejścia do zmiany postawy. Zawieszenie lub wykluczenie odbiera jej korzyści."
             : "Od aktywacji stanu, niezależnie od zmiany postawy."}</p>
         </>

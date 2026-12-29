@@ -57,11 +57,12 @@ function modeLabel(mode: SnapshotMode)
   return `${mode.name} · ranga ${mode.baseGrade}${variant}`;
 }
 
-export function CombatantPreflight({ snapshot, opponent, membership, profileReview }: {
+export function CombatantPreflight({ snapshot, opponent, membership, profileReview, pendingPerfectionVariant }: {
   snapshot: CombatantSnapshot;
   opponent?: CombatantSnapshot;
   membership?: DuelMembership;
   profileReview?: CombatantProfileReview;
+  pendingPerfectionVariant?: boolean;
 })
 {
   const [showRules, setShowRules] = useState(false);
@@ -85,6 +86,12 @@ export function CombatantPreflight({ snapshot, opponent, membership, profileRevi
           <dt className="text-muted-foreground">Ofensywa</dt><dd>{offense ? offense.name || "Profil bez nazwy" : "Brak"}</dd>
           <dt className="text-muted-foreground">Obrona</dt><dd>{defense ? defense.name || "Profil bez nazwy" : "Brak"}</dd>
           <dt className="text-muted-foreground">Postawa na start</dt><dd>{snapshot.stance ? modeLabel(snapshot.stance) : "Brak"}</dd>
+          {snapshot.perfectionStance && <>
+            <dt className="text-muted-foreground">Postawa przy Perfekcji</dt><dd>{modeLabel(snapshot.perfectionStance)}</dd>
+          </>}
+          {pendingPerfectionVariant && <>
+            <dt className="text-muted-foreground">Postawa przy Perfekcji</dt><dd>Wybierz wariant Postawy Wojmistrza.</dd>
+          </>}
           <dt className="text-muted-foreground">Stan na start</dt><dd>{snapshot.state ? modeLabel(snapshot.state) : "Brak"}</dd>
           <dt className="text-muted-foreground">Repertuar</dt><dd>{snapshot.stanceOptions?.map(modeLabel).join(", ") || "Brak"}</dd>
         </dl>

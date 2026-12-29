@@ -44,6 +44,7 @@ export type ManeuverDefinition = Maneuver &
     | "knightlyMove" | "steelClad" | "shieldAttack" | "tailTuck" | "boxerGuard"
     | "sureBlow" | "sureShot" | "steadyShot" | "relentlessBlows" | "feint" | "trickKick" | "cleave" | "cunningMove"
     | import("../engine/profileRules").ProfileRule
+    | import("../engine/bestiaryRules").BestiaryRule
     | import("../engine/restoredRules").RestoredRule;
   hardRequirements: MechanicalRequirement[];
   cost: ActionCost;

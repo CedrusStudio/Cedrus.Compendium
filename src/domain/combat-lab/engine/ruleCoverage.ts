@@ -1,9 +1,16 @@
 import { prepareStanceAccumulation } from "../effects/warriorModes";
+import { incompatibleStances } from "./stanceManeuvers";
+import { stateStanceExclusion } from "./roundModes";
+import { prepareBestiaryManeuver } from "./bestiaryRules";
+import { selectDevilDamageDie } from "./bestiaryDamage";
+import { adrenalineBonus } from "./bestiaryTraits";
+import { effectiveOffense } from "./buffs";
 import { prepareRestoredManeuver } from "./restoredManeuvers";
 import { DEVIL_AEGIS_COST } from "./restoredRules";
 import { createRuntime } from "./CombatState";
 import { canChooseSureBlow } from "./sureBlow";
-import { flattenEffects } from "../effects/Effect";
+import { flattenEffects, type Effect } from "../effects/Effect";
+import { canApplyStatEffect, statEffectToProfile } from "../effects/statBuff";
 import { isUnarmedAttack, martialValue } from "./unarmed";
 import { STEEL_PROTECTION_COST, chooseWeapon } from "./warriorTactics";
 import { selectDefaultDefense, selectDefaultOffense } from "./CombatantSnapshot";
@@ -15,6 +22,7 @@ import { prepareClaws } from "./graspingClaws";
 import { reviewLegacyDamage } from "./legacyManeuverDamage";
 import { hasForcedTest } from "./opponentMemory";
 import { reviewComplexRule, type RuleNote } from "@/domain/characters/combat/complexRules";
+import type { Offense } from "@/domain/characters/combat/Offense";
 import type { ManeuverDefinition } from "../effects/ManeuverDefinition";
 import type { CombatantSnapshot, SnapshotMode } from "./CombatantSnapshot";
 
@@ -24,6 +32,8 @@ export function duelManeuver(maneuver: ManeuverDefinition, claws = false, catalo
   const review = reviewComplexRule("Maneuver", maneuver);
   if (review?.support !== "manual")
   {
+    const bestiary = !catalogOnly && prepareBestiaryManeuver(maneuver);
+    if (bestiary) return bestiary;
     const restored = !catalogOnly && prepareRestoredManeuver(maneuver);
     if (restored) return restored;
     const prepared = prepareClaws(reviewLegacyDamage(maneuver), claws);
@@ -34,10 +44,59 @@ export function duelManeuver(maneuver: ManeuverDefinition, claws = false, catalo
   return { ...maneuver, effects: [], simulatable: false, unsupportedReason: explicitReason || review.reason };
 }
 
+/** Coverage can check for a source of damage dice before a strategy chooses when to use it. */
+function canGainDevilDamageDie(snapshot: CombatantSnapshot, offense: Offense): boolean
+{
+  function canGrantDie(effects: Effect[]): boolean
+  {
+    return flattenEffects(effects, effect => effect.type !== "chance" || effect.chance > 0).some(effect => {
+      const profile = effect.type === "buff"
+        ? snapshot.buffProfiles.find(profile => profile.id === effect.profile.profileId)
+        : effect.type === "stat" && effect.mode === "self" && canApplyStatEffect(effect, snapshot.usesShield)
+          ? statEffectToProfile(effect) : undefined;
+      return profile !== undefined && !!selectDevilDamageDie(effectiveOffense(offense, [profile]), snapshot.devilPool);
+    });
+  }
+
+  if (snapshot.maneuvers.some(maneuver => maneuver.simulatable !== false && canGrantDie(maneuver.effects))) return true;
+  const second = snapshot.maneuvers.some(maneuver => maneuver.warrior === "perfection" && maneuver.simulatable !== false)
+    ? snapshot.perfectionStance : undefined;
+  return [snapshot.stance, second, snapshot.state, ...(snapshot.stanceOptions ?? [])].some(mode =>
+    mode !== undefined && mode.review?.support !== "manual" && Object.values(mode.variantsByGrade).some(canGrantDie));
+}
+
 export function maneuverOmission(maneuver: ManeuverDefinition, snapshot?: CombatantSnapshot): string | undefined
 {
   if (maneuver.simulatable === false)
     return maneuver.unsupportedReason || "Manewr oznaczony jako nieobsługiwany.";
+  if (maneuver.warrior === "adrenaline" || maneuver.warrior === "antiCleave" || maneuver.warrior === "bansheeCry") return;
+  if (maneuver.warrior === "perfection")
+  {
+    if (!snapshot) return;
+    if (!snapshot.stance || !snapshot.perfectionStance || snapshot.stance.name === snapshot.perfectionStance.name)
+      return "Perfekcja wymaga dwóch różnych postaw. Wybierz główną i dodatkową postawę.";
+    if (incompatibleStances(snapshot.stance, snapshot.perfectionStance) ||
+      [snapshot.stance, snapshot.perfectionStance].some(mode => stateStanceExclusion(mode, snapshot.state)))
+      return "Wybrane postawy wykluczają się lub jedna z nich jest zakazana przez stan.";
+    if ([snapshot.stance, snapshot.perfectionStance].some(mode => mode.review?.support === "manual" || modeOmission(mode)))
+      return "Perfekcja wymaga dwóch obsługiwanych postaw. Sprawdź rangi i warianty.";
+    return;
+  }
+  if (maneuver.warrior === "flash")
+    return snapshot && !snapshot.stance && !snapshot.stanceOptions?.length ? "Przebłysk wymaga aktywnej postawy." : undefined;
+  if (maneuver.warrior === "dissonanceShot" && snapshot && snapshot.attackKind !== "rangedPhysical")
+    return "Strzał Dysonansu wymaga fizycznego strzału.";
+  if (maneuver.warrior === "gloveGuard")
+    return snapshot && !snapshot.gloveGuard
+      ? "Chwyt:Blokada wymaga rękawicy na drugiej ręce. Wybierz Siłę lub Zręczność." : undefined;
+  if (snapshot && maneuver.warrior === "devilPunishment")
+  {
+    const offense = selectDefaultOffense(snapshot);
+    if (!offense || (!selectDevilDamageDie(offense, snapshot.devilPool) && !canGainDevilDamageDie(snapshot, offense)))
+      return "Diabelska Kaźń wymaga kości obrażeń w wybranej puli profilu.";
+  }
+  if (snapshot && maneuver.warrior === "rend" && snapshot.attackKind !== "melee")
+    return "Roztarcie wymaga ciosu wręcz.";
   if (maneuver.warrior === "suddenCover")
   {
     if (snapshot && snapshot.usesShield !== true)
@@ -60,11 +119,11 @@ export function maneuverOmission(maneuver: ManeuverDefinition, snapshot?: Combat
     return `${maneuver.name} wymaga używanej tarczy. Aby włączyć manewr, wybierz „Używa tarczy”.`;
   if (snapshot && maneuver.warrior === "shieldAttack" && snapshot.attackKind !== "melee")
     return "Atak Tarczą wymaga ciosu wręcz.";
-  if (snapshot && maneuver.warrior === "knightlyMove")
+  if (snapshot && (maneuver.warrior === "knightlyMove" || maneuver.warrior === "chessSwap"))
   {
     const offense = selectDefaultOffense(snapshot);
     if (snapshot.attackKind !== "melee" || isUnarmedAttack(snapshot) || !offense || !chooseWeapon(offense))
-      return "Rycerski Ruch wymaga ciosu wręcz z kością broni.";
+      return maneuver.name + " wymaga ciosu wręcz z kością broni.";
   }
   if (maneuver.warrior === "cunningMove" || maneuver.warrior === "powerParry" || maneuver.warrior === "awareness" || maneuver.warrior === "elusiveness") return;
   if (snapshot && isAttributeBlow(maneuver.warrior) && snapshot.attackKind !== "melee")
@@ -127,6 +186,25 @@ export function ruleNotes(snapshot: CombatantSnapshot, opponent?: CombatantSnaps
         name: maneuver.name, grade: maneuver.grade, area: "cost", support: "partial",
         reason: `Diabelska Egida wymaga ${DEVIL_AEGIS_COST} esencji. Przed reakcją trzeba uzupełnić wspólną pulę z czarami.`,
       });
+    if (!reason && maneuver.warrior === "devilPunishment")
+    {
+      const offense = selectDefaultOffense(snapshot);
+      if (offense && !selectDevilDamageDie(offense, snapshot.devilPool))
+        notes.push({
+          name: maneuver.name, grade: maneuver.grade, area: "cost", support: "partial",
+          reason: "Profil początkowy nie ma wymaganej kości obrażeń. Manewr jest dostępny, gdy efekt doda kość do odpowiedniej puli.",
+        });
+    }
+    if (!reason && maneuver.warrior === "adrenaline" && adrenalineBonus(createRuntime(snapshot)) <= 0)
+      notes.push({
+        name: maneuver.name, grade: maneuver.grade, area: "cost", support: "partial",
+        reason: "Wytrwałość z premią musi być dodatnia w chwili deklaracji. Premia do testu się nie liczy.",
+      });
+    if (!reason && maneuver.warrior === "dissonanceShot" && opponent && !opponent.balance)
+      notes.push({
+        name: maneuver.name, grade: maneuver.grade, area: "cost", support: "partial",
+        reason: "Brak danych o Zachowaniu Równowagi celu. Lab przyjmuje k6 bez premii. Porównaj warianty z premią.",
+      });
     if (!reason && maneuver.warrior === "sureBlow" && !canChooseSureBlow(createRuntime(snapshot), opponent && createRuntime(opponent)))
       notes.push({
         name: maneuver.name, grade: maneuver.grade, area: "cost", support: "partial",
@@ -136,6 +214,12 @@ export function ruleNotes(snapshot: CombatantSnapshot, opponent?: CombatantSnaps
       notes.push({
         name: maneuver.name, grade: maneuver.grade, area: "cost", support: "partial",
         reason: "Pewny Strzał wymaga kości Precyzji powyżej k2 w chwili deklaracji.",
+      });
+    const trait = maneuver.warrior === "gatherStrength" ? "strength" : maneuver.warrior === "gloveGuard" ? snapshot.gloveGuard : undefined;
+    if (!reason && trait && martialValue(snapshot.skills.characteristics[trait]) <= 0)
+      notes.push({
+        name: maneuver.name, grade: maneuver.grade, area: "cost", support: "partial",
+        reason: trait === "strength" ? "Siła z premią musi być dodatnia." : "Zręczność z premią musi być dodatnia.",
       });
     if (!reason && maneuver.warrior === "cunningMove" && martialValue(snapshot.skills.attributes.artifice) <= 0)
       notes.push({
@@ -171,7 +255,7 @@ export function ruleNotes(snapshot: CombatantSnapshot, opponent?: CombatantSnaps
         : reviewComplexRule("Maneuver", maneuver)?.area ?? "unmapped",
     });
   }
-  for (const mode of [snapshot.stance, snapshot.state, ...(snapshot.stanceOptions ?? [])])
+  for (const mode of [snapshot.stance, snapshot.perfectionStance, snapshot.state, ...(snapshot.stanceOptions ?? [])])
   {
     if (!mode) continue;
     const review = mode.review;

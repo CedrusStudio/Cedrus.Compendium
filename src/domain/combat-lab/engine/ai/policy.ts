@@ -5,9 +5,10 @@
  * choice affects balance (v1.0, "dominujące strategie").
  */
 
+import { expectedBestiaryDefenseGain, reactionProjection } from "./reactionProjection";
 import { warriorScore } from "../warriorRuntime";
 import { estimatedEffects } from "../graspingClaws";
-import { activeBuffProfiles, isStaggered, modeApplies, suppressCriticals, toActiveMode, type CombatantRuntime } from "@/domain/combat-lab/engine/CombatState";
+import { activeBuffProfiles, isStaggered, modeApplies, suppressCriticals, toActiveMode, type ActiveMode, type CombatantRuntime } from "@/domain/combat-lab/engine/CombatState";
 import { activeModeEffects, refreshModeRank } from "../modeLifecycle";
 import { createSequencePolicy } from "./sequencePolicy";
 import { reactionDefenseApplies, type Action, type ReactionWindow } from "@/domain/combat-lab/engine/actionEconomy";
@@ -18,17 +19,22 @@ import { canCoverChangeShot } from "./suddenCover";
 import { applyOffenseBuff } from "@/domain/characters/buffs/applyBuffProfile";
 import { canApplyStatEffect } from "@/domain/combat-lab/effects/statBuff";
 import type { Effect } from "@/domain/combat-lab/effects/Effect";
-import { prepareRangedHitTest, rangedHitChance, type ShotManeuver } from "../resolveRangedAttack";
+import { DISTANCE_ST, prepareRangedHitTest, rangedHitChance, type ShotManeuver } from "../resolveRangedAttack";
 import { defenseForHit, effectiveOffense } from "../buffs";
 import { attackDefenseProfiles } from "../restoredReactions";
 import { applyImmunity } from "../rollOffense";
 import { stripCritical } from "@/domain/characters/combat/Offense";
+import { flashOffenseGain, projectStanceManeuver, secondaryStanceAttackBanDelta } from "./stanceProjection";
 
 /** Public declaration and remaining legal opportunities. No rolls or future policy decisions. */
 export type AttackThreat = Readonly<{
   window: ReactionWindow;
   source: "maneuver" | "attack" | "spell";
   expectedDamage: number;
+  expectedBreath?: number;
+  impale?: true;
+  devilPunishment?: true;
+  chessSwap?: true;
   possibleFollowUp: number;
   controlRisk: boolean;
 }>;
@@ -36,11 +42,14 @@ export type AttackThreat = Readonly<{
 export type PolicyDecision = { action: Action; reason: string; alternative?: string };
 
 export type ActionContext =
-  | { readonly kind: "reaction"; readonly threat: AttackThreat; readonly aegisActive?: boolean;
+  | { readonly kind: "reaction"; readonly threat: AttackThreat; readonly aegisActive?: boolean; readonly antiCleaveActive?: boolean;
+      readonly distanceST?: number;
       readonly magicAttack?: { readonly distanceST: number; readonly spell?: SnapshotSpell; readonly scoreDeclaredSpell?: boolean } }
-  | { readonly kind: "shotReaction"; readonly threat?: AttackThreat; readonly aegisActive?: boolean;
+  | { readonly kind: "shotReaction"; readonly threat?: AttackThreat; readonly aegisActive?: boolean; readonly antiCleaveActive?: boolean;
       readonly distanceST: number; readonly shotManeuver?: ShotManeuver; readonly shotGrade?: number }
   | { readonly kind: "maneuverChoice"; readonly distanceST: number; readonly deferred?: string }
+  | { readonly kind: "stanceChoice"; readonly primary?: ActiveMode; readonly distanceST?: number }
+  | { readonly kind: "beforeAttack"; readonly distanceST: number }
   | { readonly kind: "beforeMelee" };
 
 export interface ActionPolicy
@@ -48,7 +57,7 @@ export interface ActionPolicy
   readonly name: string;
   /** Allocate the sequence cursor per side and fight, including in a worker batch. */
   forFight?(legacy: boolean): ActionPolicy;
-  skipUnavailable?(actor: CombatantRuntime, phase: "reaction" | "maneuver"): string | undefined;
+  skipUnavailable?(actor: CombatantRuntime, phase: "reaction" | "maneuver" | "beforeAttack"): string | undefined;
   decide?(self: CombatantRuntime, opponent: CombatantRuntime, available: Action[], context?: ActionContext): PolicyDecision;
   /**
    * Choose one action from `available` (never empty — callers pass at least a
@@ -131,7 +140,7 @@ function basicAttackDamage(self: CombatantRuntime): number
     ? 0
     : self.activeBuffs
       .filter(buff => modeApplies(self, buff))
-      .reduce((sum, buff) => sum + (buff.physicalDamage ?? 0), 0);
+      .reduce((sum, buff) => sum + (buff.physicalDamage ?? 0), self.gatherStrength?.damage ?? 0);
   return expectedOffenseDamage(offense) + physicalDamage;
 }
 
@@ -187,7 +196,16 @@ export const greedyDamagePolicy: ActionPolicy =
   chooseAction(self, opponent, available, context)
   {
     return argmax(self, opponent, available, (actor, target, action) =>
-      damageScore(actor, target, action, context?.kind === "maneuverChoice" ? context.distanceST : undefined));
+    {
+      if (action.kind === "maneuver" && action.maneuver.warrior === "flash" &&
+        (context?.kind === "shotReaction" || context?.kind === "reaction"))
+      {
+        const distance = context.distanceST ?? DISTANCE_ST.normalny;
+        return flashOffenseGain(actor, projectStanceManeuver(actor, target, "flash"), target, distance);
+      }
+      return damageScore(actor, target, action,
+        context?.kind === "maneuverChoice" || context?.kind === "beforeAttack" ? context.distanceST : undefined);
+    });
   },
 };
 
@@ -236,13 +254,32 @@ export const valuePolicy: ActionPolicy =
     return argmax(self, opponent, available, (defender, attacker, action) =>
     {
       const window = context?.kind === "shotReaction" ? "shot" : context?.kind === "reaction" ? context.threat.window : undefined;
+      if (action.kind === "maneuver" && (action.maneuver.warrior === "antiCleave" || action.maneuver.warrior === "gloveGuard") &&
+        (context?.kind === "shotReaction" || context?.kind === "reaction") && context.threat)
+        return expectedBestiaryDefenseGain(defender, attacker, context, action.maneuver.warrior);
+      if (action.kind === "maneuver" && action.maneuver.warrior === "flash" &&
+        (context?.kind === "shotReaction" || context?.kind === "reaction"))
+      {
+        const distance = context.distanceST ?? DISTANCE_ST.normalny;
+        const raw = context.threat?.expectedDamage ?? basicAttackDamage(attacker);
+        const { projection } = reactionProjection(defender, attacker, context, raw);
+        const projected = projectStanceManeuver(defender, attacker, "flash");
+        const before = projection(defender, context.aegisActive);
+        const after = projection(projected, context.aegisActive);
+        const offense = flashOffenseGain(defender, projected, attacker, distance);
+        return before.hit * before.dealt - after.hit * after.dealt + offense;
+      }
       if (window && action.kind === "maneuver" && !reactionDefenseApplies(action.maneuver, window)) return -Infinity;
       if (context?.kind === "shotReaction" && action.kind === "maneuver" && action.maneuver.warrior === "suddenCover"
         && !canCoverChangeShot(defender, attacker, context.distanceST, context.shotManeuver, context.shotGrade)) return -Infinity;
       if (context?.kind === "reaction" && context.magicAttack?.scoreDeclaredSpell && context.magicAttack.spell &&
         action.kind === "maneuver" && action.maneuver.warrior === "devilAegis")
         return context.aegisActive ? 0 : spellAegisValue(defender, attacker, context.magicAttack.spell, context.magicAttack.distanceST);
-      return valueScore(defender, attacker, action, context?.kind === "maneuverChoice" ? context.distanceST : undefined);
+      const score = valueScore(defender, attacker, action,
+        context?.kind === "maneuverChoice" || context?.kind === "beforeAttack" ? context.distanceST : undefined);
+      if (context?.kind === "stanceChoice" && action.kind === "stanceChange")
+        return score + secondaryStanceAttackBanDelta(defender, attacker, action.stance, context.primary, context.distanceST ?? DISTANCE_ST.normalny);
+      return score;
     });
   },
 };

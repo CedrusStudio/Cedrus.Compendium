@@ -61,11 +61,12 @@ export function policyForFight(policy: ActionPolicy, log: CombatLogBuilder, lega
 
 export function skipUnavailableManeuver(
   actor: CombatantRuntime, target: CombatantRuntime, policy: ActionPolicy, log: CombatLogBuilder,
+  phase: "maneuver" | "beforeAttack" = "maneuver",
 ): void
 {
-  const skipped = policy.skipUnavailable?.(actor, "maneuver");
+  const skipped = policy.skipUnavailable?.(actor, phase);
   if (skipped) log.push({
-    kind: "decision", actorId: actor.snapshot.id, targetId: target.snapshot.id, policy: policy.name, phase: "maneuver",
+    kind: "decision", actorId: actor.snapshot.id, targetId: target.snapshot.id, policy: policy.name, phase,
     hp: actor.currentHp, ...budget(actor), choice: "Brak dostępnego manewru", declined: true, unavailable: true,
     reason: `Pominięty krok · ${skipped}. Brak dostępnego manewru w tej fazie.`,
   });

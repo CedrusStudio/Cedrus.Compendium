@@ -1,3 +1,4 @@
+import { m10Description } from "@/domain/combat-lab/effects/m10Description";
 import { defaultPerk } from "@/domain/characters/Perk";
 import { defaultManeuver } from "@/domain/characters/combat/Maneuver";
 import { defaultPower, defaultPowerOffense, defaultPowerSpecification, defaultSpell } from "@/domain/characters/combat/Power";
@@ -32,7 +33,7 @@ vi.mock("@/application/combat-lab/hooks/usePowerSpecifications", () => ({
   })),
 }));
 vi.mock("@/application/combat-lab/hooks/useModeFamilies", () => ({
-  useModeFamilies: (kind: string) => ({ families: kind === "state" ? stateFamilies : [warlord] }),
+  useModeFamilies: (kind: string) => ({ families: kind === "state" ? stateFamilies : [warlord, ...perfectionStances] }),
 }));
 
 const character = {
@@ -138,7 +139,47 @@ const caster = {
     spells: [{ ...defaultSpell, id: "caster-spell" }],
   }],
 };
-const characters = [character, clawFighter, otherClawFighter, shieldFighter, knight, preflightFighter, caster, ...shieldSpecialists];
+const devil = {
+  ...character, id: "devil", name: "Czart",
+  maneuvers: [{
+    ...defaultManeuver, name: "Diabelska Kaźń", id: "punish", cooldown: 0, grade: 1,
+    tags: ["diabelskie", "ofensywa"], description: "Jeśli masz kość obrażeń w profilu, dodaj jeszcze jedną tego samego rodzaju.",
+  }],
+  offenses: [
+    { ...makeOffense("two", 1, 3), damageBonus: { amount: 1, grade: 3, bonus: 9, isPhantom: false },
+      additionalDamageBonus: { amount: 1, grade: 4, bonus: 0, isPhantom: true } },
+    { ...makeOffense("one", 1, 3), name: "Drugi profil" },
+  ],
+};
+const gloveFighter = {
+  ...character, id: "glove-fighter", name: "Wojownik z blokadą", tags: ["samotny-oręż", "rękawica"],
+  defenses: knight.defenses,
+  offenses: [character.offenses[0]!, { ...makeOffense("alternate", 1, 4), name: "Inna ofensywa" }],
+  maneuvers: [{
+    ...defaultManeuver, id: "glove", name: "Chwyt:Blokada", grade: 1, cooldown: 0,
+    price: 6, castTime: "Natychmiastowa" as const, description: m10Description("Chwyt:Blokada", 1)!,
+    tags: ["samotny-oręż", "defensywa", "siła", "zręczność"],
+    structuredRequirements: [
+      { kind: "ranked" as const, group: "perks" as const, targetKey: "Wyszkolenie w parowaniu", value: 2 },
+      { kind: "rankless" as const, text: "rękawica na drugiej ręce" },
+    ],
+  }],
+};
+const perfectionFighter = {
+  ...character,
+  id: "perfection-fighter",
+  name: "Wojownik z Perfekcją",
+  maneuvers: [{
+    ...defaultManeuver, id: "perfection", name: "Perfekcja", grade: 1, price: 6,
+    description: "Możesz używać dwóch postaw naraz przez 2 tury.",
+    castTime: "Standardowa" as const, cooldown: 6, tags: ["postawy"],
+    structuredRequirements: [{ kind: "count" as const, groups: ["stances" as const], value: 4 }],
+  }],
+  stances: ["Postawa Wojmistrza", "Testowa postawa A", "Testowa postawa B", "Testowa postawa C"].map((name, index) => ({
+    ...character.stances[0], id: `stance-${index}`, name, grade: 1,
+  })),
+};
+const characters = [character, devil, gloveFighter, clawFighter, otherClawFighter, shieldFighter, knight, preflightFighter, caster, perfectionFighter, ...shieldSpecialists];
 
 it("keeps the picker's resolved spell offense when capturing the roster for Matchups or Designer", async () =>
 {
@@ -181,11 +222,70 @@ const ordinary: ModeFamily = {
   tags: [],
   variantsByGrade: { 1: [{ type: "stat", mode: "self", duration: 1, parry: 2 }] },
 };
-const stateFamilies = [guarded, ordinary];
+const stateFamilies = [guarded, ordinary, {
+  name: "Stan wykluczający dodatkową postawę", grades: [1], tags: [],
+  variantsByGrade: { 1: [{ type: "forbidTag" as const, scope: "stances" as const, tag: "defensywa", duration: 0 }] },
+}];
 const warlord: ModeFamily = {
   name: "Postawa Wojmistrza", grades: [1, 2], warlordGrades: [1, 2], tags: [],
   variantsByGrade: { 1: [], 2: [] },
 };
+const primaryStance: ModeFamily = {
+  name: "Testowa postawa A", grades: [1, 2], tags: ["ofensywa"],
+  variantsByGrade: { 1: [{ type: "stat", mode: "self", duration: 1, physicalDamage: 2 }],
+    2: [{ type: "stat", mode: "self", duration: 1, physicalDamage: 3 }] },
+};
+const secondaryStance: ModeFamily = {
+  name: "Testowa postawa B", grades: [1], tags: ["defensywa"],
+  variantsByGrade: { 1: [{ type: "stat", mode: "self", duration: 1, reductionBonus: 2 }] },
+};
+const reverseBan: ModeFamily = {
+  name: "Testowa postawa D", grades: [1], tags: [],
+  variantsByGrade: { 1: [{ type: "forbidTag", tag: "ofensywa", scope: "stances", duration: 0 }] },
+};
+const perfectionStances = [primaryStance, secondaryStance, reverseBan, {
+  name: "Testowa postawa C", grades: [1], tags: [], variantsByGrade: { 1: [] },
+}];
+
+it("offers an optional distinct supported stance and clears it when the state excludes it", async () =>
+{
+  const user = userEvent.setup();
+  const updates = vi.fn<(selection: CombatantSelection | null) => void>();
+  const stance = selectMode("stance", primaryStance, 1);
+  const existing = selectMode("stance", warlord, 2, "defense");
+  expect(buildSnapshotFromSelection(perfectionFighter, createSelection(perfectionFighter.id, perfectionFighter.name))
+    .maneuvers).toMatchObject([{ warrior: "perfection" }]);
+  function Picker()
+  {
+    const [selection, setSelection] = useState<CombatantSelection | null>(() => ({
+      ...createSelection(perfectionFighter.id, perfectionFighter.name), stance, stanceRepertoire: [existing],
+    }));
+    return <CombatantPicker title="Próba" value={selection} onChange={(next) => {
+      updates(next);
+      setSelection(next);
+    }} />;
+  }
+  render(<Picker />);
+
+  const choice = screen.getByRole("combobox", { name: "Dodatkowa postawa przy Perfekcji" });
+  const options = within(choice);
+  expect(choice).toHaveValue("");
+  expect(options.queryByRole("option", { name: /Testowa postawa [ACD]/ })).not.toBeInTheDocument();
+  await user.selectOptions(choice, options.getByRole("option", { name: "Postawa Wojmistrza · ranga 2" }));
+  expect(screen.getByText("Wybierz wariant Postawy Wojmistrza.", { exact: true })).toBeVisible();
+  await user.selectOptions(screen.getByLabelText("Wariant Postawy Wojmistrza na wejście · Perfekcja"), "attack");
+  expect(updates.mock.lastCall?.[0]?.perfectionStance).toMatchObject({ name: warlord.name, warlordChoice: "attack" });
+  await user.selectOptions(choice, options.getByRole("option", { name: "Testowa postawa B · ranga 1" }));
+  const chosen = updates.mock.lastCall?.[0];
+  expect(chosen).toMatchObject({ stance, stanceRepertoire: [existing] });
+  expect(buildSnapshotFromSelection(perfectionFighter, chosen!).perfectionStance?.name).toBe(secondaryStance.name);
+  expect(screen.getByText("Postawa przy Perfekcji", { exact: true })).toBeVisible();
+  await user.type(screen.getByPlaceholderText("Szukaj: stan…"), "Stan wykluczający");
+  await user.click(screen.getByRole("button", { name: /^Stan wykluczający dodatkową postawę/ }));
+  expect(updates.mock.lastCall?.[0]?.perfectionStance).toBeUndefined();
+  expect(choice).toHaveValue("");
+  expect(options.queryByRole("option", { name: "Testowa postawa B · ranga 1" })).not.toBeInTheDocument();
+});
 
 it("configures Warlord promotion and distinct re-entry choices", async () =>
 {
@@ -626,4 +726,74 @@ it("keeps an older or incomplete character projection distinguishable from a cle
 
   const incomplete = { ...preflightFighter, duelMembership: { stances: preflightFighter.duelMembership.stances } };
   expect(buildSnapshotFromSelection(incomplete, createSelection(incomplete.id, incomplete.name)).maneuvers).toHaveLength(3);
+});
+
+it("binds Diabelska Kaźń to the selected damage pool on one profile", async () =>
+{
+  const user = userEvent.setup();
+  const updates = vi.fn<(selection: CombatantSelection | null) => void>();
+  function Picker()
+  {
+    const [selection, setSelection] = useState<CombatantSelection | null>(() => createSelection(devil.id, devil.name));
+    return <CombatantPicker title="A" value={selection} onChange={next => {
+      updates(next);
+      setSelection(next);
+    }} />;
+  }
+  render(<Picker />);
+  const field = "Kość dla Diabelskiej Kaźni";
+  const latest = () => updates.mock.lastCall![0]!;
+  await user.click(screen.getByRole("combobox", { name: field }));
+  await user.click(screen.getByRole("option", { name: "Dodatkowa · k8 widmowa" }));
+  expect(buildSnapshotFromSelection(devil, latest()).devilPool).toBe("additionalDamageBonus");
+  expect(buildSnapshotFromSelection(devil, { ...latest(), attackKind: "rangedMagic" }).devilPool).toBeUndefined();
+  expect(buildSnapshotFromSelection(devil, { ...latest(), offenseId: "one" }).devilPool).toBeUndefined();
+  await user.click(screen.getByRole("combobox", { name: "Ofensywa" }));
+  await user.click(screen.getByRole("option", { name: "Drugi profil" }));
+  expect(latest().devilPool).toBeUndefined();
+  expect(screen.queryByRole("combobox", { name: field })).not.toBeInTheDocument();
+});
+
+it("requires a declared glove and clears the trait when changing profiles or characters", async () =>
+{
+  const user = userEvent.setup();
+  const updates = vi.fn<(selection: CombatantSelection | null) => void>();
+  const initial = createSelection(gloveFighter.id, gloveFighter.name);
+  function Picker()
+  {
+    const [selection, setSelection] = useState<CombatantSelection | null>(initial);
+    return <CombatantPicker title="A" value={selection} onChange={next => {
+      updates(next);
+      setSelection(next);
+    }} />;
+  }
+  render(<Picker />);
+  const label = "Chwyt:Blokada · rękawica na drugiej ręce";
+  const field = () => screen.getByRole("combobox", { name: label });
+  const latest = () => updates.mock.lastCall![0]!;
+  expect(field()).toHaveTextContent("Bez rękawicy");
+  expect(buildSnapshotFromSelection(gloveFighter, initial).gloveGuard).toBeUndefined();
+
+  await user.click(field());
+  await user.click(screen.getByRole("option", { name: "Rękawica · Siła" }));
+  expect(buildSnapshotFromSelection(gloveFighter, latest()).gloveGuard).toBe("strength");
+  expect(buildSnapshotFromSelection(gloveFighter, { ...latest(), characterId: character.id }).gloveGuard).toBeUndefined();
+
+  await user.click(screen.getByRole("combobox", { name: "Ofensywa" }));
+  await user.click(screen.getByRole("option", { name: "Inna ofensywa" }));
+  expect(field()).toHaveTextContent("Bez rękawicy");
+
+  await user.click(field());
+  await user.click(screen.getByRole("option", { name: "Rękawica · Zręczność" }));
+  expect(buildSnapshotFromSelection(gloveFighter, latest()).gloveGuard).toBe("dexterity");
+
+  await user.click(screen.getByRole("combobox", { name: "Obrona" }));
+  await user.click(screen.getByRole("option", { name: "defense-alternate" }));
+  expect(field()).toHaveTextContent("Bez rękawicy");
+
+  await user.click(field());
+  await user.click(screen.getByRole("option", { name: "Rękawica · Zręczność" }));
+  await user.click(screen.getByRole("button", { name: /^Zmień$/ }));
+  await user.click(screen.getByRole("button", { name: gloveFighter.name }));
+  expect(field()).toHaveTextContent("Bez rękawicy");
 });

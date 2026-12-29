@@ -2,8 +2,8 @@ import { flattenEffects, type Effect } from "../effects/Effect";
 import type { ManeuverDefinition } from "../effects/ManeuverDefinition";
 import { canApplyStatEffect } from "../effects/statBuff";
 import { usesClaws } from "../engine/graspingClaws";
-import { isReactiveManeuver } from "../engine/actionEconomy";
 import type { DecisionEvent } from "../engine/ai/decisionTrace";
+import { scriptedManeuverPhase } from "../engine/ai/decisionPhase";
 import type { CombatEvent } from "../engine/CombatLog";
 import { selectDefaultOffense, type CombatantSnapshot } from "../engine/CombatantSnapshot";
 import type { AbilityObservation, AbilityObservationKind } from "./abilityEvidence";
@@ -30,13 +30,6 @@ function one<T>(values: readonly T[]): T | undefined
   return values.length === 1 ? values[0] : undefined;
 }
 
-function sequencePhase(maneuver: ManeuverDefinition): DecisionEvent["phase"]
-{
-  if (maneuver.warrior === "trickKick") return "beforeMelee";
-  if (maneuver.warrior === "preciseStrike") return "reroll";
-  return isReactiveManeuver(maneuver) ? "reaction" : "maneuver";
-}
-
 function unavailableStep(event: DecisionEvent, participant?: CombatantSnapshot): ManeuverDefinition | undefined
 {
   if (event.policy !== "scripted" || !event.declined) return;
@@ -47,7 +40,7 @@ function unavailableStep(event: DecisionEvent, participant?: CombatantSnapshot):
     ?? reason.match(/(?:^| )Pominięty krok · (.+)\. Brak dostępnego manewru w tej fazie\.$/)?.[1]
     ?? reason.match(/(?:^| )Pominięty krok · (.+)\.$/)?.[1];
   if (!name) return;
-  return one((participant?.maneuvers ?? []).filter(maneuver => maneuver.name === name && sequencePhase(maneuver) === event.phase));
+  return one((participant?.maneuvers ?? []).filter(maneuver => maneuver.name === name && scriptedManeuverPhase(maneuver) === event.phase));
 }
 
 type EffectOutcome = [kind: AbilityObservationKind, detail: string];
@@ -82,7 +75,7 @@ function authoredOutcome(event: CombatEvent, frame: Frame, previousHp: number | 
         return [event.passed ? "active" : "failed", event.kind];
       break;
     case "contestedTest":
-      if (!event.warriorContest && !event.shieldAttack && !event.piercing && effects.some(e => e.type === "contested"))
+      if (!event.warriorContest && !event.bestiaryContest && !event.shieldAttack && !event.piercing && effects.some(e => e.type === "contested"))
         return [event.win ? "active" : "failed", event.kind];
       break;
     case "saveTest":
@@ -131,8 +124,11 @@ export function maneuverEvidenceReader(
 {
   let primary: Frame | undefined;
   let reaction: Frame | undefined;
+  let antiCleave: Frame | undefined;
   let lastReactionIndex: number | undefined;
   let shieldSave: Frame | undefined;
+  let foulBreathSave: Frame | undefined;
+  let bestiarySaveDamage: Frame | undefined;
   let queuedAddition: { frame: Frame; index: number } | undefined;
   let queuedRolls = 0;
   let interrupted: number | undefined;
@@ -141,6 +137,9 @@ export function maneuverEvidenceReader(
   const pending = new Map<Warrior, Frame>();
   const relentless = new Map<string, RelentlessWindow>();
   const hp = new Map<string, number>();
+  const strengthWindows = new Map<string, Frame>();
+  const adrenalineWindows = new Map<string, Frame>();
+  const perfectionWindows = new Map<string, Frame>();
   const guardCosts = new Map<string, { frame: Frame; amount: number }[]>();
   const temporaryBarriers = new Map<string, TemporaryBarrier>();
 
@@ -203,12 +202,18 @@ export function maneuverEvidenceReader(
     reactingToManeuver = false;
     primary = undefined;
     reaction = undefined;
+    antiCleave = undefined;
     lastReactionIndex = undefined;
     interrupted = undefined;
   }
 
   function flush(eventIndex: number, detail: string, endTurn = false): void
   {
+    if (antiCleave)
+    {
+      if (interrupted !== undefined) observe(antiCleave, interrupted, "interrupted", "reaction-interruption");
+      else observe(antiCleave, eventIndex, "limited", detail);
+    }
     for (const frame of pending.values())
     {
       if (frame.resolutionSeen || frame.maneuver.warrior === "tailTuck") continue;
@@ -221,7 +226,13 @@ export function maneuverEvidenceReader(
     closeAction();
     queuedRolls = 0;
     queuedAddition = undefined;
-    if (endTurn) shieldSave = undefined;
+    if (endTurn)
+    {
+      shieldSave = undefined;
+      if (foulBreathSave) observe(foulBreathSave, eventIndex, "limited", "no-effect-receipt");
+      foulBreathSave = undefined;
+      bestiarySaveDamage = undefined;
+    }
   }
 
   return (event: CombatEvent, index: number): void => {
@@ -231,6 +242,16 @@ export function maneuverEvidenceReader(
     {
       const { spent, remaining } = event.defense.temporaryBarrier;
       spendTemporaryBarrier(event.targetId, spent, remaining, index);
+    }
+    if (antiCleave && (event.kind === "attack" || event.kind === "rangedAttack" || event.kind === "spellCast" || event.kind === "damage")
+      && event.targetId === antiCleave.source.id
+      && (event.kind === "damage" ? event.sourceId : event.actorId) === antiCleave.targetId)
+    {
+      if (event.antiCleave?.maneuverId === antiCleave.maneuver.id)
+        observe(antiCleave, index, event.antiCleave.reduction ? "effect" : "limited", "anti-cleave-reduction");
+      else if ("hit" in event && !event.hit)
+        observe(antiCleave, index, "limited", "anti-cleave-missed");
+      antiCleave = undefined;
     }
     switch (event.kind)
     {
@@ -249,8 +270,18 @@ export function maneuverEvidenceReader(
         temporaryBarriers.clear();
         flush(index, "no-resolved-attack", true);
         return;
-      case "turnStart":
       case "turnEnd":
+      {
+        const frame = perfectionWindows.get(event.actorId);
+        if (frame && event.perfectionRemaining === 0)
+        {
+          observe(frame, index, "effect", "perfection-expired");
+          perfectionWindows.delete(event.actorId);
+        }
+        flush(index, "no-resolved-attack", true);
+        return;
+      }
+      case "turnStart":
       case "combatEnd":
         flush(index, "no-resolved-attack", true);
         return;
@@ -276,7 +307,8 @@ export function maneuverEvidenceReader(
         // choice ends the prior maneuver's immediate effects.
         reaction = undefined;
         reactingToManeuver = event.phase === "reaction" && event.threat?.source === "maneuver";
-        if (event.phase === "attack" || event.phase === "beforeMelee" || event.phase === "reroll") primary = undefined;
+        if (event.phase === "attack" || event.phase === "beforeAttack" || event.phase === "beforeMelee" || event.phase === "reroll")
+          primary = undefined;
         return;
       }
       case "maneuver":
@@ -301,6 +333,12 @@ export function maneuverEvidenceReader(
           primary = frame;
           observe(frame, index, "declared", event.kind);
           if (maneuver.warrior) pending.set(maneuver.warrior, frame);
+          if (maneuver.warrior === "perfection" && event.perfection)
+          {
+            frame.resolutionSeen = true;
+            perfectionWindows.set(event.actorId, frame);
+            observe(frame, index, "effect", "perfection-entered");
+          }
           if (event.reductionChange)
             observe(frame, index, event.reductionChange > 0 ? "capacity" : "cost", "declaration-reduction");
           if (event.tailBlock !== undefined)
@@ -316,11 +354,13 @@ export function maneuverEvidenceReader(
         else
         {
           reaction = frame;
+          if (maneuver.warrior === "antiCleave") antiCleave = frame;
           observe(frame, index, "reactive", event.kind);
           const receipts = {
             "elusiveness-dodge-capacity": event.elusiveness?.dodge,
             "power-reduction-capacity": event.powerReduction,
             "awareness-immunity": event.awareness ? 1 : undefined,
+            "glove-guard-capacity": event.gloveGuard?.reduction,
             "cunning-reduction-capacity": event.cunningReduction,
             "boxer-parry-capacity": event.boxerParry,
             "cover-block-capacity": event.coverBlock,
@@ -345,6 +385,32 @@ export function maneuverEvidenceReader(
           trackGuard(frame, "guard", event.guardParry);
           trackGuard(frame, "boxerGuard", event.boxerParry);
         }
+        if (maneuver.warrior === "flash" && event.flash)
+        {
+          frame.resolutionSeen = true;
+          observe(frame, index, event.flash.some(rank => rank.to > rank.from) ? "effect" : "limited", "flash-rank");
+        }
+        return;
+      }
+      case "adrenaline":
+      {
+        if (event.change === "applied")
+        {
+          const frame = pending.get("adrenaline");
+          if (frame?.source.id === event.targetId && frame.maneuver.id === event.maneuverId)
+          {
+            frame.resolutionSeen = true;
+            adrenalineWindows.set(event.targetId, frame);
+            observe(frame, index, "effect", "adrenaline-applied");
+          }
+        }
+        else
+        {
+          const frame = adrenalineWindows.get(event.targetId);
+          if (frame?.maneuver.id === event.maneuverId)
+            observe(frame, index, "effect", "adrenaline-expired");
+          adrenalineWindows.delete(event.targetId);
+        }
         return;
       }
       case "attack":
@@ -368,7 +434,62 @@ export function maneuverEvidenceReader(
         if (dice?.sureBlow)
           report("sureBlow", dice.sureBlow.kept !== dice.sureBlow.face || dice.sureBlow.criticalSuppressed ? "effect" : "limited");
         if (event.revenge !== undefined) report("revenge", event.revenge > 0 ? "effect" : "limited");
+        if (event.rend) report("rend", event.rend.bonus ? "effect" : "limited", "rend-bonus");
+        if (event.devilPunishment)
+          report("devilPunishment", event.devilPunishment.roll !== undefined ? "effect" : "limited",
+            event.devilPunishment.roll !== undefined ? "devil-punishment-die" : "devil-punishment-immunity");
+        if (event.impale) report("impale", event.impale.extraHpLoss ? "effect" : "limited", "impale-health-loss");
+        if (event.kind === "rangedAttack" && !event.hit)
+        {
+          report("devilPunishment", "failed", "shot-missed");
+          report("impale", "failed", "shot-missed");
+          report("dissonanceShot", "failed", "dissonance-missed");
+        }
+        if (event.kind === "rangedAttack" && event.hit && event.dissonance)
+          report("dissonanceShot", event.dissonance.failed ? "effect" : "failed", "dissonance-test");
         const hit = event.kind === "attack" || event.hit;
+        if (event.kind === "attack" && event.chessSwap)
+          report("chessSwap", "effect", "chess-swap-dice");
+        if (event.gatherStrength)
+        {
+          const declaration = pending.get("gatherStrength");
+          if (declaration?.source.id === actorId && declaration.maneuver.id === event.gatherStrength.maneuverId)
+          {
+            declaration.resolutionSeen = true;
+            strengthWindows.set(actorId, declaration);
+            observe(declaration, index, "active", "gather-strength-active");
+          }
+          const frame = strengthWindows.get(actorId);
+          if (frame && frame.maneuver.id === event.gatherStrength.maneuverId)
+          {
+            if (!hit) observe(frame, index, "failed", "shot-missed");
+            else if (event.raw <= 0) observe(frame, index, "limited", "gather-strength-clamped");
+            else observe(frame, index, "effect", "gather-strength-hit");
+          }
+        }
+        const breath = pending.get("foulBreath");
+        if (breath?.source.id === actorId && breath.targetId === targetId)
+        {
+          if (interrupted !== undefined || event.staggered)
+            observe(breath, interrupted ?? index, "interrupted", "bestiary-save-interrupted");
+          else if (!hit)
+            observe(breath, index, "failed", "shot-missed");
+          else
+          {
+            if (lethalDamage.get(index) === targetId) observe(breath, index, "limited", "bestiary-save-eliminated");
+            else foulBreathSave = breath;
+          }
+          breath.resolutionSeen = true;
+        }
+        for (const warrior of ["ferocity", "ambush"] as const)
+        {
+          const frame = pending.get(warrior);
+          const testIndex = frame?.pendingHit;
+          if (frame?.source.id !== actorId || frame.targetId !== targetId || testIndex === undefined) continue;
+          const applied = hit && event.raw > 0;
+          frame.resolutionSeen = true;
+          observe(frame, index, applied ? "effect" : "limited", applied ? "contest-hit" : hit ? "contest-clamped" : "contest-missed", testIndex);
+        }
         if (hit && event.snakeMove && (event.snakeMove.criticalPowerBonus > 0 || event.snakeMove.criticalRangeBonus > 0))
           report("snakeMove", "effect", "snake-move-critical");
         consumeGuard(actorId, "guard", event.guardPenalty, index, hit);
@@ -443,6 +564,18 @@ export function maneuverEvidenceReader(
         return;
     }
 
+    if (event.kind === "contestedTest" && !event.modeSource && event.bestiaryContest)
+    {
+      const { kind, maneuverId, damage } = event.bestiaryContest;
+      const frame = pending.get(kind);
+      if (frame?.source.id === event.sourceId && frame.targetId === event.targetId && frame.maneuver.id === maneuverId)
+      {
+        observe(frame, index, !event.win ? "failed" : damage ? "active" : "limited", damage || !event.win ? "bestiary-contest" : "contest-zero");
+        frame.pendingHit = damage ? index : undefined;
+        frame.resolutionSeen = !damage;
+      }
+      return;
+    }
     if (event.kind === "contestedTest" && !event.modeSource)
     {
       const warrior = event.warriorContest?.kind ?? (event.shieldAttack ? "shieldAttack" : event.piercing ? "piercingStrike" : undefined);
@@ -478,6 +611,20 @@ export function maneuverEvidenceReader(
       if (shieldSave) observe(shieldSave, index, event.failed ? "effect" : "failed", "shield-knockdown");
       shieldSave = undefined;
     }
+    if (event.kind === "saveTest" && event.bestiarySave)
+    {
+      const { marker, maneuverId } = event.bestiarySave;
+      const frame = marker === "foulBreath" ? foulBreathSave
+        : reaction?.source.id === event.sourceId ? reaction : pending.get("bansheeCry");
+      if (frame && frame.source.id === event.sourceId && frame.targetId === event.targetId && frame.maneuver.id === maneuverId)
+      {
+        observe(frame, index, event.failed ? "active" : "failed", "bestiary-save");
+        frame.resolutionSeen = true;
+        bestiarySaveDamage = event.failed ? frame : undefined;
+      }
+      if (marker === "foulBreath") foulBreathSave = undefined;
+      return;
+    }
 
     if (event.kind === "buff" && event.profileId.startsWith("roll:")) queuedRolls++;
 
@@ -487,8 +634,24 @@ export function maneuverEvidenceReader(
       (disablesActor(event, reaction.targetId) || lethalDamage.get(index) === reaction.targetId))
     {
       interrupted = index;
-      if (reactingToManeuver && primary?.source.id === reaction.targetId && primary.effects.some(effect => effect.type === "damage"))
+      if (reactingToManeuver && primary?.source.id === reaction.targetId &&
+        (primary.maneuver.warrior === "bansheeCry" || primary.effects.some(effect => effect.type === "damage")))
+      {
         observe(primary, index, "interrupted", "reaction-interruption");
+        if (primary.maneuver.warrior === "bansheeCry") primary.resolutionSeen = true;
+      }
+    }
+    if (event.kind === "damage" && event.bestiarySave)
+    {
+      const frame = bestiarySaveDamage;
+      if (frame && frame.source.id === event.sourceId && frame.targetId === event.targetId &&
+        frame.maneuver.id === event.bestiarySave.maneuverId)
+      {
+        const absorbed = event.amount <= (event.defense?.barrierLoss ?? 0);
+        observe(frame, index, absorbed ? "limited" : "effect", absorbed ? "bestiary-save-barrier" : "bestiary-save-damage");
+      }
+      bestiarySaveDamage = undefined;
+      return;
     }
     if (reaction && "sourceId" in event && event.sourceId !== undefined && event.sourceId !== reaction.source.id)
       reaction = undefined;

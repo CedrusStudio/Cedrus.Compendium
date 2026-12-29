@@ -37,6 +37,17 @@ describe('combat replay descriptions', () => {
 
 
   const modifiers: [CombatEvent, string][] = [
+    [{ kind: 'maneuver', actorId: 'a', targetId: 'b', maneuverId: 'perfection', maneuverName: 'Perfekcja',
+      perfection: { name: 'Garda', grade: 1, ownTurns: 2 } },
+      'Perfekcja · dodatkowa postawa „Garda” (ranga 1) · własne tury z bieżącą: 2'],
+    [{ kind: 'reaction', actorId: 'a', targetId: 'b', maneuverId: 'flash', maneuverName: 'Przebłysk',
+      flash: [{ name: 'Garda', from: 1, to: 2 }, { name: 'Unik', from: 2, to: 3 }] },
+      'Przebłysk · „Garda” ranga 1 → 2, „Unik” ranga 2 → 3 do końca rundy'],
+    [{ kind: 'rangedAttack', ...ranged, hit: true, dissonance: { hpLost: 7, st: 4, roll: 4, failed: true, failMargin: 0,
+      balanceFallback: true, droppedStances: ['Garda', 'Unik'] } },
+      'Zachowanie Równowagi (założenie k6 bez premii) 4 wobec ST 4 · blokada postaw do końca najbliższej własnej tury celu · wyjście z postaw „Garda”, „Unik”'],
+    [{ kind: 'turnEnd', actorId: 'a', round: 2, perfectionRemaining: 0, stanceLockEnded: true },
+      'Perfekcja wygasa · Strzał Dysonansu · koniec blokady postaw'],
     [{ kind: 'rangedAttack', ...ranged, hit: true, critical: true }, 'wyrzucono 12 (traf. kryt.)'],
     [{ kind: 'spellCast', ...spell, hit: true, critical: true }, 'wyrzucono 12 (traf. kryt.)'],
     [{ kind: 'rangedAttack', ...ranged, hit: true, snakeMove: { criticalPowerBonus: 1, criticalRangeBonus: 1 } },

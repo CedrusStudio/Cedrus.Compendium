@@ -32,6 +32,7 @@ import { sharesModeSource, type ModeSource } from "./modeProvenance";
 import { enforceStateStanceExclusion, queueModeRank, syncStanceSuspension } from "./modeLifecycle";
 import { consumeSteelResistance, forcedTestOutcome, recordOpponentPerkTrigger, trackOpponentTestSkills } from "./opponentMemory";
 import { getEffectPlugin } from "@/domain/combat-lab/plugins/registry";
+import { resolveAntiCleave } from "./bestiaryDamage";
 
 export type EffectContext =
 {
@@ -44,7 +45,8 @@ export type EffectContext =
   /** Only the reviewed declaration with the selected claws profile can queue this roll. */
   reviewedClawRoll?: boolean;
   /** Only a maneuver can open an interrupt window. Propagated through nested effects. */
-  beforeDamage?: (source: CombatantRuntime, target: CombatantRuntime, category: DamageType, damage: DamageSpec) => boolean;
+  beforeDamage?: (source: CombatantRuntime, target: CombatantRuntime, category: DamageType, damage: DamageSpec) =>
+    boolean | { antiCleaveId: string };
   /** An interrupted hit cancels the rest of that maneuver, including nested branches. */
   interrupted?: boolean;
   onDamage?: (target: CombatantRuntime) => void;
@@ -105,12 +107,16 @@ function applyEffect(
     case "damage":
     {
       if (!target.alive) return;
-      if (source !== target && ctx.beforeDamage && !ctx.beforeDamage(source, target, effect.damageType, resolveDamageSpecGrade(effect.damage, source, target)))
+      const reaction = source !== target
+        ? ctx.beforeDamage?.(source, target, effect.damageType, resolveDamageSpecGrade(effect.damage, source, target))
+        : undefined;
+      if (reaction === false)
       {
         ctx.interrupted = true;
         return;
       }
       const raw = rollDamageSpec(resolveDamageSpecGrade(effect.damage, source, target), ctx.random);
+      const antiCleave = resolveAntiCleave(raw, effect.damageType, typeof reaction === "object" ? reaction.antiCleaveId : undefined);
       const defense = defenseForHit(target.snapshot, activeBuffProfiles(target), isStaggered(target), !canAct(target), target.prone);
       const before = { ...target.defenseSpent };
       const previousBarrier = barrierAtImpact(target);
@@ -118,7 +124,7 @@ function applyEffect(
       const steelResistance = ctx.maneuverAttack && !bypassesDefense(effect.damageType)
         ? consumeSteelResistance(target, source) : undefined;
       const { dealt, resistance, temporaryReduction } = resolveDamageReduction(
-        raw, defense, effect.damageType, target.defenseSpent, steelResistance?.rank,
+        raw - (antiCleave?.reduction ?? 0), defense, effect.damageType, target.defenseSpent, steelResistance?.rank,
       );
       const remainingHp = dealDamage(target, dealt, bypassesBarrier(effect.damageType), source.snapshot.id);
       ctx.log.push({
@@ -128,6 +134,7 @@ function applyEffect(
         amount: dealt,
         damageType: effect.damageType,
         remainingHp,
+        ...(antiCleave && { antiCleave }),
         ...(steelResistance && { steelResistance: { ...steelResistance, amount: temporaryReduction ?? 0 } }),
         defense: defenseTrace(target, before, previousBarrier, resistance, 0, modes),
       });
@@ -345,14 +352,16 @@ function applyEffect(
     {
       // Na `source`, nie `target`: zakaz akcji opisuje, czego NIE MOŻE ten, kto
       // nosi postawę — Pełna Defensywna zabrania atakować sobie, nie wrogowi.
-      const existing = source.forbiddenActions.find(ban => ban.action === effect.action && ban.modeSlot === ctx.modeSlot);
+      const existing = source.forbiddenActions.find(ban => ban.action === effect.action && ban.modeSlot === ctx.modeSlot
+        && sharesModeSource(ban.modeSource, ctx.modeSource));
       if (existing)
       {
         existing.remaining = Math.max(existing.remaining, effect.duration);
       }
       else
       {
-        source.forbiddenActions.push({ action: effect.action, remaining: effect.duration, modeSlot: ctx.modeSlot });
+        source.forbiddenActions.push({ action: effect.action, remaining: effect.duration, modeSlot: ctx.modeSlot,
+          ...(ctx.modeSource && { modeSource: ctx.modeSource }) });
       }
       break;
     }

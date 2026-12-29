@@ -5,7 +5,7 @@
  * the `CombatLog`, not this object.
  */
 
-import { createRoundDefense, type RoundDefense } from "./damage";
+import { createRoundDefense, type RoundDefense } from "@/domain/characters/combat/DefenseResolution";
 import type { AttackKind, CombatantSnapshot, SnapshotMode } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { StatusId, DamageTick, RollModifierEffect, MultiplierEffect, ForbiddenActionKind } from "@/domain/combat-lab/effects/Effect";
 import type { EndTurn } from "@/domain/characters/Castable";
@@ -13,6 +13,7 @@ import type { CombatAction } from "@/domain/characters/combat/CombatActions";
 import { canKeepFighting } from "@/domain/characters/combat/FightingAbility";
 import type { BuffProfile } from "@/domain/characters/buffs/BuffProfile";
 import type { ModeSlot, ModeSource } from "./modeProvenance";
+import type { GatherStrengthReceipt } from "./bestiaryRounds";
 import type { OpponentPerkMemory } from "./opponentMemory";
 
 /** An active, ticking status on a combatant. */
@@ -85,6 +86,7 @@ export type ActiveForbiddenTag =
 export type ActiveForbiddenAction =
 {
   modeSlot?: "stance" | "state";
+  modeSource?: ModeSource;
   action: ForbiddenActionKind;
   remaining: number;
 };
@@ -100,6 +102,7 @@ export type ActiveMode =
   /** Rounds the rank bonus lasts (0 = none active). */
   rankBonusRemaining: number;
   suspended?: boolean;
+  flash?: boolean;
 };
 
 export type ModeRankEffect =
@@ -122,6 +125,10 @@ export type CombatantRuntime =
   legacyTargetPenalties?: boolean;
   opponentPerks?: OpponentPerkMemory;
   currentHp: number;
+  /** Temporary maximum HP from Zryw Adrenaliny, fixed at activation. */
+  adrenaline?: { bonus: number; ownTurns: number; maneuverId: string };
+  /** Damage bonus anchored to duel rounds, including the activating hit. */
+  gatherStrength?: GatherStrengthReceipt;
   defenseSpent: RoundDefense;
   barrier: number;
   /** Temporary points included in the total barrier. Damage spends them first. */
@@ -155,6 +162,10 @@ export type CombatantRuntime =
   critSuppressedRemaining: number;
   /** Independent modes selected before the first turn of a round. */
   activeStance?: ActiveMode;
+  secondaryStance?: ActiveMode;
+  perfection?: { maneuverId: string; ownTurns: number };
+  stanceLock?: boolean;
+  stanceReentry?: { primary: boolean; secondary: boolean };
   activeState?: ActiveMode;
   modeRankEffects?: ModeRankEffect[];
   /** Library tags this combatant is currently locked out of (Amok: „defensywne"). */
@@ -222,6 +233,11 @@ export function findRuntime(state: CombatState, id: string): CombatantRuntime | 
 export function livingCombatants(state: CombatState): CombatantRuntime[]
 {
   return state.combatants.filter(c => c.alive);
+}
+
+export function effectiveMaxHp(runtime: CombatantRuntime): number
+{
+  return runtime.snapshot.maxHp + (runtime.adrenaline?.bonus ?? 0);
 }
 
 export function suppressCriticals(runtime: CombatantRuntime): boolean

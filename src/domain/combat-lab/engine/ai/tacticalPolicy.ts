@@ -1,7 +1,9 @@
 import { flattenEffects, type Effect } from "../../effects/Effect";
 import { availableAttack, type Action } from "../actionEconomy";
-import type { CombatantRuntime } from "../CombatState";
+import { effectiveMaxHp, type CombatantRuntime } from "../CombatState";
 import { damageScore, stanceChangeScore, valueScore, type ActionContext, type ActionPolicy, type PolicyDecision } from "./policy";
+import { secondaryStanceAttackBanDelta } from "./stanceProjection";
+import { DISTANCE_ST } from "../resolveRangedAttack";
 import type { TacticalPolicyName } from "./policyNames";
 import { actionLabel } from "./actionLabel";
 import { ESSENCE_COST_WEIGHT, reactionEvaluation } from "./tacticalReaction";
@@ -37,8 +39,8 @@ export function tacticalPolicy(name: TacticalPolicyName): ActionPolicy
   {
     const reaction = context?.kind === "shotReaction" || context?.kind === "reaction"
       ? reactionEvaluation(self, opponent, context, available) : undefined;
-    const distance = context?.kind === "maneuverChoice" ? context.distanceST : undefined;
-    const healthWeight = 1 + Math.max(0, 1 - self.currentHp / Math.max(1, self.snapshot.maxHp));
+    const distance = context?.kind === "maneuverChoice" || context?.kind === "beforeAttack" ? context.distanceST : undefined;
+    const healthWeight = 1 + Math.max(0, 1 - self.currentHp / Math.max(1, effectiveMaxHp(self)));
     const attack = availableAttack(self);
 
     function score(action: Action): { value: number; reason: string }
@@ -74,6 +76,10 @@ export function tacticalPolicy(name: TacticalPolicyName): ActionPolicy
       let value = profile.damage * damage + profile.defense * support * healthWeight + profile.control * control;
       if (action.kind === "stanceChange")
       {
+        if (context?.kind === "stanceChoice")
+          value += profile.damage * secondaryStanceAttackBanDelta(
+            self, opponent, action.stance, context.primary, context.distanceST ?? DISTANCE_ST.normalny,
+          );
         // Test modifiers also matter when the stance changes no flat damage.
         value += stanceChangeScore(self, action.stance, effects =>
           effects.reduce((total, effect) => total + (effect.type === "stat" && effect.mode === "self"

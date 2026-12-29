@@ -1,11 +1,21 @@
 import { describe, expect, it } from "vitest";
 import type { Requirement } from "@/domain/requirements/Requirement";
-import { applyStructuredRequirement } from "@/domain/requirements/applyStructuredRequirement";
+import { applyStructuredRequirement, requirementsEqual } from "@/domain/requirements/applyStructuredRequirement";
 import { formatRequirement } from "@/domain/requirements/formatRequirement";
 
 const ranked: Requirement = { kind: "ranked", group: "characteristics", targetKey: "strength", value: 3 };
 
 describe("applyStructuredRequirement", () => {
+  it("compares the stance count including each qualifier", () => {
+    const count = { kind: "count" as const, groups: ["stances" as const], value: 4 };
+    expect(requirementsEqual(count, structuredClone(count))).toBe(true);
+    expect(requirementsEqual(count, { ...count, value: 5 })).toBe(false);
+    expect(requirementsEqual(count, { ...count, groups: ["maneuvers"] })).toBe(false);
+    expect(requirementsEqual(count, { ...count, groups: ["stances", "maneuvers"] })).toBe(false);
+    expect(requirementsEqual(count, { ...count, minGrade: 2 })).toBe(false);
+    expect(requirementsEqual(count, { ...count, tag: "defensywa" })).toBe(false);
+  });
+
   it("removes the legacy text and replaces its rankless mirror with the ranked requirement", () => {
     const result = applyStructuredRequirement(
       { requirements: ["Siła 3", "Lekka zbroja"], structuredRequirements: [{ kind: "rankless", text: "siła 3" }, { kind: "rankless", text: "lekka zbroja" }] },

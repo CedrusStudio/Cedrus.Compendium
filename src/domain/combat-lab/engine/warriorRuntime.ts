@@ -2,6 +2,8 @@ import type { ManeuverDefinition } from "../effects/ManeuverDefinition";
 import type { ActionPolicy } from "./ai/policy";
 import type { CombatLogBuilder } from "./CombatLog";
 import type { CombatantRuntime } from "./CombatState";
+import { bestiaryValue } from "./ai/bestiaryValue";
+import { isBestiaryRule } from "./bestiaryRules";
 import { VAMPIRE_BARRIER_POINTS } from "./restoredRules";
 import { withSnakeMove } from "./snakeMove";
 import { WING_SPREAD_RESISTANCE } from "./wingSpread";
@@ -99,6 +101,8 @@ export function warriorScore(
   distanceST: number = DISTANCE_ST.normalny,
 ): number
 {
+  if (isBestiaryRule(maneuver.warrior))
+    return bestiaryValue(self, opponent, maneuver, includeDefense, distanceST, activeShotReflex(opponent));
   if (isAttributeBlow(maneuver.warrior))
   {
     const { damage, reduction } = attributeAddition(self, maneuver.warrior);

@@ -2,7 +2,11 @@ import type { SnapshotMode } from "@/domain/combat-lab/engine/CombatantSnapshot"
 import { selectMode } from "@/domain/combat-lab/engine/selectMode";
 import { warlordBonuses } from "@/domain/characters/combat/warlord";
 
-export function StanceVariant({ mode, onChange }: { mode: SnapshotMode; onChange: (mode: SnapshotMode) => void })
+export function StanceVariant({ mode, onChange, perfection }: {
+  mode: SnapshotMode;
+  onChange: (mode: SnapshotMode) => void;
+  perfection?: boolean;
+})
 {
   const verified = mode.warlordGrades;
   if (!verified?.includes(mode.baseGrade)) return null;
@@ -14,6 +18,7 @@ export function StanceVariant({ mode, onChange }: { mode: SnapshotMode; onChange
   return (
     <label className="flex min-w-0 flex-col gap-1 text-xs">
       {promotion ? "Wariant Postawy Wojmistrza przy podniesieniu rangi" : "Wariant Postawy Wojmistrza na wejście"}
+      {perfection && " · Perfekcja"}
       <select className="h-9 w-full min-w-0 rounded-md border bg-background px-2"
         value={mode.warlordChoice ?? ""}
         onChange={event => {

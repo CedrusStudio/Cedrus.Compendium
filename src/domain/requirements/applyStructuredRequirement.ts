@@ -43,6 +43,12 @@ export function requirementsEqual(a: Requirement, b: Requirement): boolean
       && a.options.every((option, index) => requirementsEqual(option, b.options[index]!));
   }
 
+  if (a.kind === "count" && b.kind === "count")
+  {
+    return a.value === b.value && a.tag === b.tag && a.minGrade === b.minGrade
+      && a.groups.length === b.groups.length && a.groups.every((group, index) => group === b.groups[index]);
+  }
+
   if (a.kind === "sum" && b.kind === "sum")
   {
     return a.value === b.value

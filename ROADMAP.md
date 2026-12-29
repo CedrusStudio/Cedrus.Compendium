@@ -34,7 +34,7 @@ uściśla 30 opisów i wprowadza wspólną regułę dubletów na karcie i w `due
   objęła 1 939 zmian, ich cofnięcie, odtworzenie odrębnej kopii, karty,
   uprawnienia, pojedynki i powtórki. Właściciel [przyjął lokalny odbiór](docs/catalog-migration.md#local-owner-decision-on-december-25)
   po poprawie trzech opisów Akumulacji Postaw i widoków aplikacji.
-  Karta i Lab nadal obsługują jedną aktywną postawę naraz.
+  W chwili odbioru M7 karta i Lab obsługiwały jedną aktywną postawę.
   [Końcowy przegląd 76 partii](docs/catalog-migration.md#final-batch-review)
   objął też ponowną próbę odtworzenia. Po odbiorze zmieniło się 50 opisów.
   Te korekty trafiły do ponownego odbioru w M8.
@@ -46,10 +46,14 @@ uściśla 30 opisów i wprowadza wspólną regułę dubletów na karcie i w `due
 - **M8.4 i M9** — po próbie na kopii i weryfikacji wdrożenia właściciel
   zatwierdził trzy zakresy. [Migrację M9](docs/catalog-migration.md)
   zamknięto 28 grudnia 2026 r.
-- **[M10](docs/catalog-m10.md)** — właściciel przyjął lokalnie wycofanie
-  40 martwych powiązań na 24 kartach i korekty 19 opisów manewrów.
-  Scalenie kodu nie uruchamia migracji. Zapis danych wymaga ponownego
-  sprawdzenia bazy, świeżych kopii, osobnej zgody i nowego okna.
+- **[M10](docs/catalog-m10.md)** zamknięto 29 grudnia 2026 r. Wycofano
+  40 martwych powiązań na 24 kartach i poprawiono 19 opisów.
+- **[M11.0–M11.5](docs/combat-lab-bestiary.md)** obejmują wszystkie 19 rang
+  z M10 w nowych pojedynkach. [M11.5](docs/combat-lab-bestiary.md#m115-two-stances)
+  dodaje Przebłysk, Strzał Dysonansu i trzy rangi Perfekcji. Lab rozlicza
+  do dwóch różnych postaw i niezależny stan. Zmiana dotyczy symulacji.
+  [Weryfikacja M11.6](docs/combat-lab-bestiary.md#m116-verification) obejmuje
+  22 rangi, w tym 11 bez przypisań do kart.
 
 [Próba profili wojowników](docs/warrior-profile-study.md) obejmuje 54 karty,
 42 dodatkowe rangi w silniku, 2862 ustawienia pojedynków i 221 par w tej samej cenie.
