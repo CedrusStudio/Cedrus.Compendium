@@ -82,7 +82,7 @@ function enterMode(actor: CombatantRuntime, active: ActiveMode, slot: ModeSlot, 
   ctx.log.push({ kind: "modeLifecycle", actorId: actor.snapshot.id, modeSource: modeSource(active, slot), change: "entered" });
 }
 
-function applyStancePassives(
+export function applyStancePassives(
   active: ActiveMode, actor: CombatantRuntime, opponent: CombatantRuntime, ctx: EffectContext,
 ): void
 {
@@ -121,8 +121,15 @@ export function flashStances(actor: CombatantRuntime, opponent: CombatantRuntime
     if (changed.includes(active)) applyStancePassives(active, actor, opponent, ctx);
 }
 
+function applyStanceBans(active: ActiveMode, actor: CombatantRuntime, opponent: CombatantRuntime, ctx: EffectContext): void
+{
+  const bans = activeModeEffects(active).filter(effect =>
+    (effect.type === "forbidTag" || effect.type === "forbidAction") && isPassive(effect));
+  applyModeEffects(bans, "stance", actor, opponent, ctx, true, active);
+}
+
 function declaration(
-  actor: CombatantRuntime, opponent: CombatantRuntime, policy: ActionPolicy, secondary: boolean,
+  actor: CombatantRuntime, opponent: CombatantRuntime, policy: ActionPolicy, secondary: boolean, distanceST?: number,
 ): SnapshotMode | undefined
 {
   if (!canAct(actor) || (secondary && !actor.perfection)) return;
@@ -130,7 +137,8 @@ function declaration(
   if (changes.length)
   {
     const standing = secondary ? { ...actor, activeStance: actor.secondaryStance } : actor;
-    const pick = policy.chooseAction(standing, opponent, [{ kind: "pass" }, ...changes]);
+    const pick = policy.chooseAction(standing, opponent, [{ kind: "pass" }, ...changes],
+      secondary ? { kind: "stanceChoice", primary: actor.activeStance, distanceST } : undefined);
     if (pick.kind === "stanceChange" && changes.some(c => c.kind === "stanceChange" && c.stance === pick.stance))
       return pick.stance;
   }
@@ -141,12 +149,18 @@ function declaration(
   if (reenter && fixed && canEnterStance(actor, fixed, other)) return fixed;
 }
 
-function stanceDeclarations(actor: CombatantRuntime, opponent: CombatantRuntime, policy: ActionPolicy)
+function stanceDeclarations(actor: CombatantRuntime, opponent: CombatantRuntime, policy: ActionPolicy, distanceST?: number)
 {
   const primary = declaration(actor, opponent, policy, false);
-  // Check the second selection against the promoted primary that will actually enter.
-  const projected = primary && actor.perfection ? { ...actor, activeStance: projectedStance(actor, primary) } : actor;
-  return { primary, secondary: declaration(projected, opponent, policy, true) };
+  if (!actor.perfection) return { primary };
+  if (!primary) return { primary, secondary: declaration(actor, opponent, policy, true, distanceST) };
+
+  // Only bans affect legality. Project the incoming primary without firing its bonuses or advancing the duel RNG.
+  const activeStance = projectedStance(actor, primary);
+  const projected = { ...actor, activeStance, forbiddenTags: [...actor.forbiddenTags], forbiddenActions: [...actor.forbiddenActions] };
+  if (actor.activeStance) clearStancePassives(projected, actor.activeStance);
+  applyStanceBans(activeStance, projected, opponent, { random: () => 0, log: { push: () => {} } });
+  return { primary, secondary: declaration(projected, opponent, policy, true, distanceST) };
 }
 
 function applyStanceDeclaration(
@@ -184,7 +198,7 @@ function applyStanceDeclaration(
  * attack, status tick or turn from declaring a mode. */
 export function beginRoundModes(
   a: CombatantRuntime, b: CombatantRuntime,
-  policies: Map<string, ActionPolicy>, ctx: EffectContext, round = 1,
+  policies: Map<string, ActionPolicy>, ctx: EffectContext, round = 1, distanceST?: number,
 ): void
 {
   const priorGrades = new Map([...activeStances(a), ...activeStances(b)].map(active => [active, activeModeGrade(active)]));
@@ -208,16 +222,11 @@ export function beginRoundModes(
       // Restrictions of the current stances remain in effect during the declaration.
       for (const active of activeStances(actor)) refreshModeRank(actor, active, "stance");
       enforceStancePair(actor, ctx.log);
-      for (const active of activeStances(actor))
-      {
-        const bans = activeModeEffects(active).filter(effect =>
-          (effect.type === "forbidTag" || effect.type === "forbidAction") && isPassive(effect));
-        applyModeEffects(bans, "stance", actor, opponent, ctx, true, active);
-      }
+      for (const active of activeStances(actor)) applyStanceBans(active, actor, opponent, ctx);
     }
   }
-  const choiceA = stanceDeclarations(a, b, policies.get(a.snapshot.id)!);
-  const choiceB = stanceDeclarations(b, a, policies.get(b.snapshot.id)!);
+  const choiceA = stanceDeclarations(a, b, policies.get(a.snapshot.id)!, distanceST);
+  const choiceB = stanceDeclarations(b, a, policies.get(b.snapshot.id)!, distanceST);
   for (const actor of [a, b])
   {
     const { primary, secondary } = actor === a ? choiceA : choiceB;

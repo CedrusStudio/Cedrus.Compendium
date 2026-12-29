@@ -3,11 +3,14 @@ import { incompatibleStances } from "./stanceManeuvers";
 import { stateStanceExclusion } from "./roundModes";
 import { prepareBestiaryManeuver } from "./bestiaryRules";
 import { selectDevilDamageDie } from "./bestiaryDamage";
+import { adrenalineBonus } from "./bestiaryTraits";
+import { effectiveOffense } from "./buffs";
 import { prepareRestoredManeuver } from "./restoredManeuvers";
 import { DEVIL_AEGIS_COST } from "./restoredRules";
 import { createRuntime } from "./CombatState";
 import { canChooseSureBlow } from "./sureBlow";
-import { flattenEffects } from "../effects/Effect";
+import { flattenEffects, type Effect } from "../effects/Effect";
+import { canApplyStatEffect, statEffectToProfile } from "../effects/statBuff";
 import { isUnarmedAttack, martialValue } from "./unarmed";
 import { STEEL_PROTECTION_COST, chooseWeapon } from "./warriorTactics";
 import { selectDefaultDefense, selectDefaultOffense } from "./CombatantSnapshot";
@@ -19,6 +22,7 @@ import { prepareClaws } from "./graspingClaws";
 import { reviewLegacyDamage } from "./legacyManeuverDamage";
 import { hasForcedTest } from "./opponentMemory";
 import { reviewComplexRule, type RuleNote } from "@/domain/characters/combat/complexRules";
+import type { Offense } from "@/domain/characters/combat/Offense";
 import type { ManeuverDefinition } from "../effects/ManeuverDefinition";
 import type { CombatantSnapshot, SnapshotMode } from "./CombatantSnapshot";
 
@@ -38,6 +42,27 @@ export function duelManeuver(maneuver: ManeuverDefinition, claws = false, catalo
   const explicitReason = maneuver.simulatable === false && !maneuver.effects.length
     ? maneuver.unsupportedReason?.trim() : undefined;
   return { ...maneuver, effects: [], simulatable: false, unsupportedReason: explicitReason || review.reason };
+}
+
+/** Coverage can check for a source of damage dice before a strategy chooses when to use it. */
+function canGainDevilDamageDie(snapshot: CombatantSnapshot, offense: Offense): boolean
+{
+  function canGrantDie(effects: Effect[]): boolean
+  {
+    return flattenEffects(effects, effect => effect.type !== "chance" || effect.chance > 0).some(effect => {
+      const profile = effect.type === "buff"
+        ? snapshot.buffProfiles.find(profile => profile.id === effect.profile.profileId)
+        : effect.type === "stat" && effect.mode === "self" && canApplyStatEffect(effect, snapshot.usesShield)
+          ? statEffectToProfile(effect) : undefined;
+      return profile !== undefined && !!selectDevilDamageDie(effectiveOffense(offense, [profile]), snapshot.devilPool);
+    });
+  }
+
+  if (snapshot.maneuvers.some(maneuver => maneuver.simulatable !== false && canGrantDie(maneuver.effects))) return true;
+  const second = snapshot.maneuvers.some(maneuver => maneuver.warrior === "perfection" && maneuver.simulatable !== false)
+    ? snapshot.perfectionStance : undefined;
+  return [snapshot.stance, second, snapshot.state, ...(snapshot.stanceOptions ?? [])].some(mode =>
+    mode !== undefined && mode.review?.support !== "manual" && Object.values(mode.variantsByGrade).some(canGrantDie));
 }
 
 export function maneuverOmission(maneuver: ManeuverDefinition, snapshot?: CombatantSnapshot): string | undefined
@@ -67,7 +92,7 @@ export function maneuverOmission(maneuver: ManeuverDefinition, snapshot?: Combat
   if (snapshot && maneuver.warrior === "devilPunishment")
   {
     const offense = selectDefaultOffense(snapshot);
-    if (!offense || !selectDevilDamageDie(offense, snapshot.devilPool))
+    if (!offense || (!selectDevilDamageDie(offense, snapshot.devilPool) && !canGainDevilDamageDie(snapshot, offense)))
       return "Diabelska Kaźń wymaga kości obrażeń w wybranej puli profilu.";
   }
   if (snapshot && maneuver.warrior === "rend" && snapshot.attackKind !== "melee")
@@ -160,6 +185,20 @@ export function ruleNotes(snapshot: CombatantSnapshot, opponent?: CombatantSnaps
       notes.push({
         name: maneuver.name, grade: maneuver.grade, area: "cost", support: "partial",
         reason: `Diabelska Egida wymaga ${DEVIL_AEGIS_COST} esencji. Przed reakcją trzeba uzupełnić wspólną pulę z czarami.`,
+      });
+    if (!reason && maneuver.warrior === "devilPunishment")
+    {
+      const offense = selectDefaultOffense(snapshot);
+      if (offense && !selectDevilDamageDie(offense, snapshot.devilPool))
+        notes.push({
+          name: maneuver.name, grade: maneuver.grade, area: "cost", support: "partial",
+          reason: "Profil początkowy nie ma wymaganej kości obrażeń. Manewr jest dostępny, gdy efekt doda kość do odpowiedniej puli.",
+        });
+    }
+    if (!reason && maneuver.warrior === "adrenaline" && adrenalineBonus(createRuntime(snapshot)) <= 0)
+      notes.push({
+        name: maneuver.name, grade: maneuver.grade, area: "cost", support: "partial",
+        reason: "Wytrwałość z premią musi być dodatnia w chwili deklaracji. Premia do testu się nie liczy.",
       });
     if (!reason && maneuver.warrior === "dissonanceShot" && opponent && !opponent.balance)
       notes.push({

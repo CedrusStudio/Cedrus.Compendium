@@ -82,6 +82,9 @@ analizatorów i zapisanych biegów prowadzi `/combat-lab`.
   w nowych walkach dla 19 rang z M10. [M11.5](../docs/combat-lab-bestiary.md#m115-two-stances)
   dodaje też Perfekcję I–III. Wybierz dwie różne postawy, sprawdź ich rangi
   po Przebłysku i zobacz, kiedy wracają po Strzale Dysonansu.
+  [Kontrola M11.6](../docs/combat-lab-bestiary.md#m116-verification) rozróżnia
+  deklarację, efekt i dodatkową pulę obrony. Usunięcie wyboru drugiej postawy
+  z porównania zachowuje tę postawę w repertuarze, jeśli była tam dostępna.
   Starsze powtórki zachowują reguły z chwili zapisu.
   [Cztery manewry M1](../docs/catalog-m1.md) działają w nowych walkach `duel-25`
   z [korektą Inicjatywy](../docs/warrior-rulings.md#m4-initiative) i [oceną Egidy wobec zadeklarowanego czaru](../docs/warrior-rulings.md#m5-action-fields-and-spell-estimates). Lab odtwarza zgodne zapisy od `duel-6` do

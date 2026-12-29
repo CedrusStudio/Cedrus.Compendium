@@ -24,10 +24,10 @@ Use controlled profiles to exercise those cases without editing a card.
 
 | Example | What to check |
 | --- | --- |
-| Wywerna with Dzikość III, Imp with Zaczajenie I | Choose the defending skill before rolling using the higher expected total. One Mind die and one test bonus apply even when the trait is tripled. A strict win adds the rounded half to the attached physical attack. Losing a forced Strength contest as the attacker can trigger the defender’s Stalowy Opór on that very hit. |
+| Wywerna with Dzikość III, Imp with Zaczajenie I | Choose the defending skill before rolling using the higher expected total. One Mind die and one test bonus apply even when the trait is tripled. A strict win adds half the effective trait, rounded down without a minimum, to the attached physical attack. Losing a forced Strength contest as the attacker can trigger the defender’s Stalowy Opór on that very hit. |
 | Plugawiec with Zryw Adrenaliny I | Read effective Endurance once, excluding test-only bonuses. The increased maximum caps healing. Five own turns include the activation turn and lost turns. Round 2 through 6 is five turns. Expiry only caps excess HP and does not inflict a wound. |
 | Ogr Niszczyciel versus Gargulec | Roztarcie I raises a melee hit of 29 to 34. Antyrozpłatanie I removes 4, leaving 30 before critical reduction and ordinary defenses. It applies to one reducible attack, including shots and magic. Unavoidable and lethal damage bypass it. |
-| Czart with Diabelska Kaźń I | With two damage pools choose one in the picker before immunity. The first existing pool is the default. The die retains its spectral property. A d6 with +9 becomes two d6 with +9 total. Zero dice with a flat bonus alone do not qualify. |
+| Czart with Diabelska Kaźń I | With two damage pools choose one in the picker before immunity. The first existing pool is the default. The die retains its spectral property. A d6 with +9 becomes two d6 with +9 total. A flat bonus alone does not qualify. If a buff can add the required die, Designer keeps the maneuver available for comparison. Eligibility depends on the active pool at declaration. |
 | Jaszczurolud with Przeszycie I | Defense, temporary barrier and regular barrier act first. For an original loss of 5 HP, deduct another 2 directly on that hit. No recursive damage or second reaction. |
 | Banshee with Krzyk Banshiee I | Spend the shared immediate action before attacking on the user's own turn or as a reaction. A proactive cry permits a response. Reactions never start a chain. A Will test of 6 against 8 yields two separate d4 rolls summed into one lethal source. A tie deals nothing. |
 | Plugawiec with Plugawy Oddech II | Choose between this and Zryw for the standard action. After a successful physical hit, even one absorbed by defense, roll one Endurance save. At 9 against 14 the target takes 5 unavoidable damage, of which a remaining barrier of 3 absorbs 3. A miss skips the save. The attached attack has one reaction window. |
@@ -94,9 +94,12 @@ The optional glove choice is part of the frozen duel and Designer inputs.
 The December 29, 2026 run used the local M10 export and the previous
 engine at `03db6d26`. It covered three different questions.
 
-- **Can the cards use the maneuvers?** All 30 assignments fired at least
-  once across 240 scripted pairs with and without the selected maneuver.
-  Each pairing used both starting sides and seeds 0 through 3.
+- **Can the cards use the maneuvers?** All 30 assignments were declared
+  or used as reactions across 240 scripted pairs with and without the
+  selected maneuver. The check used both starting sides and seeds 0–3.
+  The log confirmed an effect for 29 assignments. Utopiec lost all seven
+  contests for Dzikość I. A separate check on the same pair with seeds
+  4–31 confirmed seven successful effects, the first at seed 4.
 - **Do they affect duels?** The 29 affected cards produced 3,248 ordered
   comparisons with seeds 0 through 3. Both sides used the value strategy,
   melee profiles, maneuvers and perks, with a 20-round limit. Removing
@@ -215,4 +218,27 @@ under their saved duel-24 rules.
 cover lost turns, interruptions and expiry. [Lifecycle checks](../src/domain/combat-lab/engine/__tests__/multipleStances.test.ts)
 cover passive spending, changes and reentry. The [browser scenario](../e2e/warrior-m115.spec.ts)
 verifies both bonuses on one attack and reopens the saved replay.
-M11.6 remains the owner review of the complete set.
+
+## M11.6 verification
+
+The controlled check used the 19 M10 definitions and Perfekcja I–III
+from the same local export. Each rank had a suitable profile, a scripted
+strategy, both seating orders and seeds 0–7. All 352 logs reproduced
+from serialized inputs. Each rank was declared or used as a reaction in
+every case. The logs showed at least one effect per rank except for
+Chwyt:Blokada, which records added defense capacity. In all 16 of its
+cases the defensive ledger spent 3 points and a 21-point hit left 82
+of 100 HP. These tests cover the eleven ranks without card assignments.
+
+When reviewing a comparison, check the following distinctions.
+
+- Removing the reserved second stance keeps its family available for
+  ordinary selection if the repertoire includes it. A switch of the
+  primary stance updates the restrictions for the second selection.
+  Value and Balanced account for the attack a secondary change can cost.
+- Przebłysk requires an available attack for proactive use. It can still
+  be a defensive reaction when the user cannot attack. Strategy estimates
+  take the selected distance and the declared threat into account.
+- If starting Endurance including bonuses is zero or lower, Lab flags
+  Zryw Adrenaliny as conditional. An interrupted Plugawy Oddech stays attributed
+  to the interruption even when the remaining shot misses.

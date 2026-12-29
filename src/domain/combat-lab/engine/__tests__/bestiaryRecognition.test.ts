@@ -1,19 +1,22 @@
 import { describe, expect, it } from "vitest";
+import { createDefaultBuffProfile } from "@/domain/characters/buffs/BuffProfile";
+import type { BuffEffect } from "../../effects/Effect";
 import { toManeuverDefinition } from "../../effects/ManeuverDefinition";
 import { canReplay, reproduceFight } from "../../persistence/reproduceFight";
 import { COMBAT_RULES_VERSION, DUEL_23_RULES_VERSION, type SavedSimulationConfiguration } from "../../persistence/SavedSimulation";
 import { exportStudy, replayStudy } from "../../analysis/designer/receipt";
 import { runStudy } from "../../analysis/designer/study";
+import { buildVariants, comparisonManeuvers } from "../../analysis/designer/variants";
 import { designerExamples } from "../../analysis/designer/examples";
 import { collectAbilityEvidence } from "../../analysis/abilityEvidence";
 import { describeEvent } from "../../replay/describeEvent";
 import { runCombat } from "../runCombat";
 import { declaredThreat } from "../ai/declaredThreat";
-import { valuePolicy } from "../ai/policy";
+import { scriptedPolicy, valuePolicy } from "../ai/policy";
 import { reactionProjection } from "../ai/reactionProjection";
 import { availableActions, availableReactiveManeuvers } from "../actionEconomy";
 import { createRuntime } from "../CombatState";
-import { duelManeuver, maneuverOmission } from "../ruleCoverage";
+import { duelManeuver, maneuverOmission, ruleNotes } from "../ruleCoverage";
 import { bestiaryDescription, bestiaryRanks } from "../bestiaryRules";
 import { makeDefense, makeOffense, makeSnapshot } from "./engineFixtures";
 
@@ -133,6 +136,70 @@ describe("M11 reviewed bestiary definitions", () =>
     });
     const text = exportStudy({ study, note: "M11", hypotheticalPrice: 0 });
     expect(exportStudy(replayStudy(text))).toEqual(text);
+  });
+});
+
+describe("conditional bestiary maneuver coverage", () =>
+{
+  const devil = duelManeuver(definition(bestiaryRanks.find(rank => rank.rule === "devilPunishment")!));
+  const rend = duelManeuver(definition(bestiaryRanks.find(rank => rank.rule === "rend")!));
+  const profile = createDefaultBuffProfile();
+  profile.offense.damageBonus = { amount: 1, grade: 3, bonus: 0 };
+  const buff: BuffEffect = { type: "buff", profile: { profileId: profile.id }, duration: 3 };
+  const setup = toManeuverDefinition({
+    id: "setup", name: "Zyskaj kość", grade: 1, price: 2, tags: [], description: "",
+    castTime: "Standardowa", cooldown: 0, effects: [buff],
+  });
+  function subject()
+  {
+    return makeSnapshot("A", { offense: makeOffense("flat", 0, 0), buffProfiles: [profile],
+      maneuvers: [devil, rend], initiativeValue: 30 });
+  }
+
+  it("includes Devil Punishment in Designer when a retained maneuver gives it a die", () =>
+  {
+    const fighter = { ...subject(), maneuvers: [devil, rend, setup] };
+    const [baseline, variant] = buildVariants(fighter, { kind: "maneuvers", firstId: devil.id, secondId: rend.id });
+    expect(variant.maneuvers).toContainEqual(setup);
+    expect(ruleNotes(baseline)).toContainEqual(expect.objectContaining({ name: devil.name, support: "partial" }));
+
+    const log = runCombat(baseline, makeSnapshot("B"), {
+      seed: 1, maxRounds: 2, policyA: scriptedPolicy([setup.name, devil.name]),
+    });
+    expect(log.events.find(event => event.kind === "attack" && event.devilPunishment))
+      .toMatchObject({ devilPunishment: { pool: "damageBonus", grade: 3 } });
+  });
+
+  it.each(["stance", "state"] as const)("includes Devil Punishment when a selected %s gives it a die", slot =>
+  {
+    const fighter = { ...subject(), [slot]: { name: "Premia do kości", baseGrade: 1,
+      variantsByGrade: { 1: [{ ...buff, duration: 1 }] } } };
+    expect(comparisonManeuvers(fighter)).toContainEqual(devil);
+    const log = runCombat(fighter, makeSnapshot("B"), {
+      seed: 1, maxRounds: 1, policyA: scriptedPolicy([devil.name]),
+    });
+    expect(log.events.find(event => event.kind === "attack" && event.devilPunishment))
+      .toMatchObject({ devilPunishment: { pool: "damageBonus", grade: 3 } });
+  });
+
+  it("keeps Devil Punishment omitted without a usable source for the selected pool", () =>
+  {
+    const fighter = subject();
+    expect(comparisonManeuvers(fighter)).not.toContainEqual(devil);
+    const otherPool = { ...fighter, maneuvers: [...fighter.maneuvers, setup], devilPool: "additionalDamageBonus" as const };
+    expect(comparisonManeuvers(otherPool)).not.toContainEqual(devil);
+  });
+
+  it("reports zero starting Endurance without treating a test bonus as current Endurance", () =>
+  {
+    const adrenaline = duelManeuver(definition(bestiaryRanks.find(rank => rank.rule === "adrenaline")!));
+    const fighter = makeSnapshot("A", { maneuvers: [adrenaline],
+      attributes: { fortitude: { grade: 3, value: 0, bonus: 0, testBonus: 20 } } });
+    expect(availableActions(createRuntime(fighter))).not.toContainEqual({ kind: "maneuver", maneuver: adrenaline });
+    expect(ruleNotes(fighter)).toContainEqual(expect.objectContaining({ name: adrenaline.name, support: "partial" }));
+    fighter.skills.attributes.fortitude.bonus = 1;
+    expect(availableActions(createRuntime(fighter))).toContainEqual({ kind: "maneuver", maneuver: adrenaline });
+    expect(ruleNotes(fighter)).toEqual([]);
   });
 });
 

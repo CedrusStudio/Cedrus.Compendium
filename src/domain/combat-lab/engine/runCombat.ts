@@ -158,7 +158,7 @@ export function runCombat(
         tickRelentlessBlows(actor);
         tickGatherStrength(actor);
       }
-    beginRoundModes(runtimeA, runtimeB, policies, { random, log }, round);
+    beginRoundModes(runtimeA, runtimeB, policies, { random, log }, round, rules.distanceST);
 
     for (const actor of order)
     {
@@ -365,7 +365,7 @@ function tryBeforeAttack(
     skipUnavailableManeuver(actor, opponent, policy, log, "beforeAttack");
     return;
   }
-  const choice = policy.chooseAction(actor, opponent, [{ kind: "pass" }, ...choices], { kind: "beforeAttack" });
+  const choice = policy.chooseAction(actor, opponent, [{ kind: "pass" }, ...choices], { kind: "beforeAttack", distanceST: rules.distanceST });
   if (choice.kind !== "maneuver" || !choices.some(a => a.kind === "maneuver" && a.maneuver === choice.maneuver)) return;
   const { maneuver } = choice;
   recordAction(actor, choice);
@@ -674,16 +674,17 @@ function reactToAttack(
     const scoreDeclaredSpell = !legacySpellEstimate && !!spell && aegisAvailable;
     const estimatesReduction = reactive.some(action => action.kind === "maneuver" &&
       (action.maneuver.warrior === "antiCleave" || action.maneuver.warrior === "gloveGuard"));
-    const threat = policy.decide || bypassesReaction || scoreDeclaredSpell || estimatesReduction
+    const flashAvailable = reactive.some(action => action.kind === "maneuver" && action.maneuver.warrior === "flash");
+    const threat = policy.decide || bypassesReaction || scoreDeclaredSpell || estimatesReduction || flashAvailable
       ? declaredThreat(attacker, defender, window, declaration, distanceST) : undefined;
     const shotGrade = shotManeuver && declaration.kind === "attack" ? declaration.supplement?.grade : undefined;
-    const magicAttack = threat && window === "blokowane" && declaration.kind === "attack" && (aegisActive || aegisAvailable || estimatesReduction || antiCleaveId ||
+    const magicAttack = threat && window === "blokowane" && declaration.kind === "attack" && (aegisActive || aegisAvailable || estimatesReduction || antiCleaveId || flashAvailable ||
       reactive.some(action => action.kind === "maneuver" && action.maneuver.warrior === "vampireBarrier"))
       ? { distanceST, ...(spell && { spell }), ...(scoreDeclaredSpell && { scoreDeclaredSpell }) } : undefined;
     const pendingDefense = { ...(aegisActive && { aegisActive }), ...(antiCleaveId && { antiCleaveActive: true }) };
     const choice = policy.chooseAction(defender, attacker, [{ kind: "pass" }, ...reactive],
       window === "shot" ? { kind: "shotReaction", distanceST, shotManeuver, ...(shotGrade && { shotGrade }), ...(threat && { threat }), ...pendingDefense }
-        : threat ? { kind: "reaction", threat, ...(magicAttack && { magicAttack }), ...pendingDefense } : undefined);
+        : threat ? { kind: "reaction", threat, ...(magicAttack && { magicAttack }), ...(flashAvailable && { distanceST }), ...pendingDefense } : undefined);
     if (choice.kind !== "maneuver" || !reactive.some(a => a.kind === "maneuver" && a.maneuver === choice.maneuver)) break;
     const { maneuver } = choice;
     recordAction(defender, choice);

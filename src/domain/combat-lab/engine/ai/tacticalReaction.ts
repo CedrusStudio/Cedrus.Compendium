@@ -11,7 +11,7 @@ import { canApplyStatEffect } from "../../effects/statBuff";
 import { expectedManeuverValue, expectedStatProfile } from "./policyValue";
 import { valueScore } from "./policy";
 import { reactionProjection, type ReactionContext } from "./reactionProjection";
-import { projectStanceManeuver, stanceOffenseGain } from "./stanceProjection";
+import { flashOffenseGain, projectStanceManeuver } from "./stanceProjection";
 
 type ManeuverAction = Extract<Action, { kind: "maneuver" }>;
 
@@ -75,9 +75,8 @@ export function reactionEvaluation(
       // The reserve surcharge grows with the later threat. It is discounted when
       // passing now could take the defender out before that opportunity exists.
       const counter = maneuver.warrior === "bansheeCry" ? expectedBestiarySaveDamage(opponent, "bansheeCry", maneuver.grade) : 0;
-      const flash = maneuver.warrior === "flash" && nextAttack && availableAttack(projected)
-        ? stanceOffenseGain(self, projected, opponent, context.kind === "shotReaction" ? context.distanceST
-          : context.magicAttack?.distanceST ?? DISTANCE_ST.normalny)
+      const flash = maneuver.warrior === "flash"
+        ? Math.max(0, flashOffenseGain(self, projected, opponent, context.distanceST ?? DISTANCE_ST.normalny))
         : 0;
       return attackWeight * (counter + flash) + defenseWeight * (prevented * healthWeight + savedTurn * turnValue + extra) + controlWeight * control
         - attackWeight * attackCost - reserve - ESSENCE_COST_WEIGHT * (self.resources.essence - projected.resources.essence);

@@ -1,7 +1,14 @@
-import type { Action } from "../actionEconomy";
+import { availableReactiveManeuvers, type Action } from "../actionEconomy";
+import type { CombatantRuntime } from "../CombatState";
 import type { ActionPolicy } from "./policy";
 import { HOLD_REACTION } from "./policyNames";
 import { decisionPhase, scriptedManeuverPhase } from "./decisionPhase";
+
+function awaitsFlashReaction(actor: CombatantRuntime, wanted: string): boolean
+{
+  return availableReactiveManeuvers(actor).some(action =>
+    action.kind === "maneuver" && action.maneuver.warrior === "flash" && action.maneuver.name === wanted);
+}
 
 /** One private cursor per fight. A stance declaration cannot consume a reaction step. */
 export function createSequencePolicy(sequence: readonly string[]): ActionPolicy
@@ -32,7 +39,8 @@ export function createSequencePolicy(sequence: readonly string[]): ActionPolicy
     if (!match)
     {
       const known = self.snapshot.maneuvers.filter(m => m.name === wanted);
-      if ((context?.kind === "maneuverChoice" && context.deferred === wanted) ||
+      if ((phase === "beforeAttack" && awaitsFlashReaction(self, wanted)) ||
+        (context?.kind === "maneuverChoice" && context.deferred === wanted) ||
         (known.length && !known.some(m => scriptedManeuverPhase(m) === phase)))
         return { action: fallback, reason: `${label} czeka na właściwy moment.` };
     }
@@ -49,6 +57,7 @@ export function createSequencePolicy(sequence: readonly string[]): ActionPolicy
       const wanted = sequence[step % sequence.length]!;
       if (wanted === HOLD_REACTION) return;
       if (!actor.snapshot.maneuvers.some(m => m.name === wanted && scriptedManeuverPhase(m) === phase)) return;
+      if (phase === "beforeAttack" && awaitsFlashReaction(actor, wanted)) return;
       step++;
       return wanted;
     },

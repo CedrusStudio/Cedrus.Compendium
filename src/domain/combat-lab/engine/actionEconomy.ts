@@ -62,6 +62,15 @@ export function beforeAttackManeuver(maneuver: ManeuverDefinition): boolean
   return maneuver.warrior === "bansheeCry" || maneuver.warrior === "flash";
 }
 
+function canFlashBeforeAttack(runtime: CombatantRuntime, maneuver: ManeuverDefinition): boolean
+{
+  if (!canFlash(runtime)) return false;
+  const attack = selectDefaultOffense(runtime.snapshot) && availableAttack(runtime);
+  if (attack) return true;
+  const actions = [...runtime.actions, actionCost(runtime, { kind: "maneuver", maneuver })];
+  return availableSpells(runtime).some(spell => canUseCombatAction(actionCost(runtime, spell), actions));
+}
+
 export function availableProactiveManeuvers(runtime: CombatantRuntime, opponent?: CombatantRuntime): Action[]
 {
   if (!canAct(runtime) || isStaggered(runtime) || isActionForbidden(runtime, "maneuvers")) return [];
@@ -80,7 +89,7 @@ export function availableProactiveManeuvers(runtime: CombatantRuntime, opponent?
     }
     if (beforeAttackManeuver(maneuver))
     {
-      const eligible = maneuver.warrior === "flash" ? canFlash(runtime) : !isActionForbidden(runtime, "attack");
+      const eligible = maneuver.warrior === "flash" ? canFlashBeforeAttack(runtime, maneuver) : !isActionForbidden(runtime, "attack");
       if (eligible && canManeuver(runtime, maneuver))
         actions.push({ kind: "maneuver", maneuver });
       continue;

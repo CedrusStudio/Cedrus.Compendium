@@ -95,12 +95,12 @@ export function computeSynergy(
     elements.push({ id: spell.id, name: spell.name, withoutWinRate, contribution: baselineWinRate - withoutWinRate });
   }
 
-  // Remove a stance from the switch list too, otherwise a policy can restore it immediately.
   for (const [slot, mode] of modes)
   {
     const without: CombatantSnapshot = {
       ...subject, [slot]: undefined,
-      stanceOptions: slot === "state" ? subject.stanceOptions : subject.stanceOptions?.filter(s => s.name !== mode.name),
+      // The starting stance can be redeclared from the repertoire. The second slot is a separate choice.
+      stanceOptions: slot === "stance" ? subject.stanceOptions?.filter(s => s.name !== mode.name) : subject.stanceOptions,
     };
     const withoutWinRate = subjectWinRate(without, opponent, options);
     done += 1;

@@ -470,13 +470,15 @@ export function maneuverEvidenceReader(
         const breath = pending.get("foulBreath");
         if (breath?.source.id === actorId && breath.targetId === targetId)
         {
-          if (hit && !event.staggered && interrupted === undefined)
+          if (interrupted !== undefined || event.staggered)
+            observe(breath, interrupted ?? index, "interrupted", "bestiary-save-interrupted");
+          else if (!hit)
+            observe(breath, index, "failed", "shot-missed");
+          else
           {
             if (lethalDamage.get(index) === targetId) observe(breath, index, "limited", "bestiary-save-eliminated");
             else foulBreathSave = breath;
           }
-          else observe(breath, interrupted ?? index, interrupted === undefined && !event.staggered ? "failed" : "interrupted",
-            hit ? "bestiary-save-interrupted" : "shot-missed");
           breath.resolutionSeen = true;
         }
         for (const warrior of ["ferocity", "ambush"] as const)

@@ -213,18 +213,25 @@ describe("bestiary saving throws", () =>
     ]);
   });
 
-  it("loses declared breath when the defender staggers the attacker before the hit", () =>
+  it.each(["melee", "rangedPhysical"] as const)("links interrupted breath to stagger before the %s attack", attackKind =>
   {
     const stagger = maneuver("Kontra", "Natychmiastowa", [{ type: "status", status: "stagger", duration: 1 }]);
-    const a = makeSnapshot("A", { initiativeValue: 30, offense: zeroOffense, maneuvers: [breath] });
+    const a = makeSnapshot("A", { attackKind, initiativeValue: 30, offense: zeroOffense, maneuvers: [breath] });
     const b = makeSnapshot("B", { offense: zeroOffense, maneuvers: [stagger] });
-    const log = runCombat(a, b, { seed: 1, maxRounds: 1,
+    const log = runCombat(a, b, { seed: 1, maxRounds: 1, distanceST: 100,
       policyA: scriptedPolicy([breath.name]), policyB: scriptedPolicy([stagger.name]) });
-    expect(log.events).toContainEqual(expect.objectContaining({ kind: "maneuver", maneuverId: breath.id }));
-    expect(log.events).toContainEqual(expect.objectContaining({ kind: "attack", actorId: "A", staggered: true }));
+    const declaration = log.events.findIndex(event => event.kind === "maneuver" && event.maneuverId === breath.id);
+    const interruption = log.events.findIndex(event => event.kind === "statusApplied" && event.status === "stagger");
+    expect(declaration).toBeGreaterThan(0);
+    expect(interruption).toBeGreaterThan(declaration);
+    expect(log.events).toContainEqual(expect.objectContaining(attackKind === "melee"
+      ? { kind: "attack", actorId: "A", staggered: true }
+      : { kind: "rangedAttack", actorId: "A", hit: false, staggered: true }));
     expect(log.events).not.toContainEqual(expect.objectContaining({ kind: "saveTest" }));
-    expect(collectAbilityEvidence(log, [a, b]).find(row => row.id === breath.id)?.observations.map(o => o.kind))
-      .toEqual(["declared", "interrupted"]);
+    expect(collectAbilityEvidence(log, [a, b]).find(row => row.id === breath.id)?.observations).toMatchObject([
+      { kind: "declared", eventIndex: declaration },
+      { kind: "interrupted", eventIndex: interruption, relatedEventIndex: declaration, detail: "bestiary-save-interrupted" },
+    ]);
   });
 
   it.each(["melee", "rangedPhysical"] as const)("skips breath when the %s hit itself eliminates its target", attackKind =>

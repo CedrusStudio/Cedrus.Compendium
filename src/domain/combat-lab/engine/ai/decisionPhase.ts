@@ -19,6 +19,7 @@ export function decisionPhase(available: Action[], context?: ActionContext): Dec
   if (context?.kind === "beforeAttack") return "beforeAttack";
   if (context?.kind === "beforeMelee") return "beforeMelee";
   if (context?.kind === "maneuverChoice") return "maneuver";
+  if (context?.kind === "stanceChoice") return "stance";
   if (available.some(a => a.kind === "stanceChange")) return "stance";
   if (available.some(a => a.kind === "maneuver" && a.maneuver.warrior === "preciseStrike")) return "reroll";
   return available.some(a => a.kind === "maneuver") ? "maneuver" : "attack";

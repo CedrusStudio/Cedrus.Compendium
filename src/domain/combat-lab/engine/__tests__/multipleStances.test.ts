@@ -167,6 +167,26 @@ describe("multiple active stances", () =>
     expect(actor.secondaryStance?.mode).toBe(second);
   });
 
+  it.each([false, true])("uses only the incoming primary's restrictions for the second choice (locked %s)", locked =>
+  {
+    const oldBan: Effect = { type: "forbidTag", tag: "third", scope: "stances", duration: 0 };
+    const { actor, opponent, open, ctx } = fixture({ ...primary, variantsByGrade: { 1: [oldBan] } });
+    open(1);
+    expect(enterSecondaryStance(actor, opponent, secondary, ctx)).toBe(true);
+    actor.perfection = { maneuverId: "perfection", ownTurns: 3 };
+    const lock: Effect = { type: "forbidAction", action: "stanceChange", duration: 0 };
+    const first = { ...primary, name: "First", variantsByGrade: { 1: [locked ? lock : stat(2)] } };
+    const third = { ...secondary, name: "Third", tags: ["third"] };
+    actor.snapshot.stanceOptions = [first, third];
+    open(2, { name: "first legal", chooseAction: (_actor, _opponent, options) =>
+      options.find(action => action.kind === "stanceChange") ?? { kind: "pass" } });
+
+    expect(actor.activeStance?.mode).toBe(first);
+    expect(actor.secondaryStance?.mode).toBe(locked ? secondary : third);
+    expect(actor.forbiddenTags).toHaveLength(0);
+    expect(isActionForbidden(actor, "stanceChange")).toBe(locked);
+  });
+
   it("filters a second replacement against the new primary at its accumulated rank", () =>
   {
     const { actor, opponent, open, ctx } = fixture();

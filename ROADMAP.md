@@ -52,7 +52,8 @@ uściśla 30 opisów i wprowadza wspólną regułę dubletów na karcie i w `due
   z M10 w nowych pojedynkach. [M11.5](docs/combat-lab-bestiary.md#m115-two-stances)
   dodaje Przebłysk, Strzał Dysonansu i trzy rangi Perfekcji. Lab rozlicza
   do dwóch różnych postaw i niezależny stan. Zmiana dotyczy symulacji.
-  M11.6 pozostaje odbiorem całości, w tym przypadków bez przypisania do kart.
+  [Weryfikacja M11.6](docs/combat-lab-bestiary.md#m116-verification) obejmuje
+  22 rangi, w tym 11 bez przypisań do kart.
 
 [Próba profili wojowników](docs/warrior-profile-study.md) obejmuje 54 karty,
 42 dodatkowe rangi w silniku, 2862 ustawienia pojedynków i 221 par w tej samej cenie.

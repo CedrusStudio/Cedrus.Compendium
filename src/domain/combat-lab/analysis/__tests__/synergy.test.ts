@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { computeSynergy } from "@/domain/combat-lab/analysis/synergy";
-import { greedyDamagePolicy, basicAttackPolicy } from "@/domain/combat-lab/engine/ai/policy";
+import { greedyDamagePolicy, basicAttackPolicy, type ActionPolicy } from "@/domain/combat-lab/engine/ai/policy";
 import { makeSnapshot, makeOffense } from "@/domain/combat-lab/engine/__tests__/engineFixtures";
 import type { CombatantSnapshot, SnapshotMode } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { ManeuverDefinition } from "@/domain/combat-lab/effects/ManeuverDefinition";
@@ -71,6 +71,39 @@ describe("computeSynergy()", () => {
     });
 
     expect(report.elements.find(element => element.id === "perfectionStance:Second")?.contribution).toBeGreaterThan(0);
+  });
+
+  it("keeps a second-slot stance available in the repertoire when removing its reservation", () => {
+    const perfection: ManeuverDefinition = {
+      ...damageManeuver("Perfekcja", 0), warrior: "perfection", effects: [], cooldown: 6,
+    };
+    const second: SnapshotMode = {
+      name: "Second",
+      baseGrade: 1,
+      variantsByGrade: { 1: [{ type: "stat", mode: "self", duration: 1, physicalDamage: 50 }] },
+    };
+    const subject: CombatantSnapshot = {
+      ...makeSnapshot("subject", {
+        offense: makeOffense("weak", 0, 0), initiativeValue: 30, maxHp: 12, maneuvers: [perfection],
+      }),
+      stance: { ...second, name: "Primary", variantsByGrade: { 1: [{ type: "stat", mode: "self", duration: 1, resistance: 1 }] } },
+      perfectionStance: second,
+      stanceOptions: [second],
+    };
+    const opponent = makeSnapshot("opponent", { offense: makeOffense("strong", 1, 3, 12), maxHp: 20 });
+    const enterAvailableStance: ActionPolicy = {
+      name: "enter available stance",
+      chooseAction: (_actor, _opponent, options) =>
+        options.find(action => action.kind === "stanceChange" || action.kind === "maneuver") ?? options[0]!,
+    };
+
+    const report = computeSynergy(subject, opponent, {
+      count: 1, maxRounds: 1, subjectPolicy: enterAvailableStance, opponentPolicy: basicAttackPolicy,
+    });
+
+    expect(report.baselineWinRate).toBe(1);
+    expect(report.elements.find(element => element.id === "perfectionStance:Second"))
+      .toMatchObject({ withoutWinRate: 1, contribution: 0 });
   });
 
   it("ranks a bigger maneuver above a smaller one", () => {
