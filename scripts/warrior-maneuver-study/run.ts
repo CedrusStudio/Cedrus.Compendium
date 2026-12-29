@@ -7,6 +7,7 @@ import { maneuverOmission, ruleNotes } from "@/domain/combat-lab/engine/ruleCove
 import { reproduceFight } from "@/domain/combat-lab/persistence/reproduceFight";
 import { COMBAT_RULES_VERSION, type SavedSimulationConfiguration } from "@/domain/combat-lab/persistence/SavedSimulation";
 import { config, divergence, outcomes, policyNames, run, sides, useEvidence } from "./measure";
+import { pairedScore } from "./pairedScore";
 import { loadProfiles } from "./profiles";
 
 const [ledgerRoot, destination, panel, countArg = "100", seedArg = "130001",
@@ -43,28 +44,6 @@ function totals(records: Record<string, number>[])
   const result: Record<string, number> = {};
   for (const row of records) for (const [key, value] of Object.entries(row)) result[key] = (result[key] ?? 0) + value;
   return result;
-}
-
-// Wilson score intervals for improvement and reversal counts, with a Bonferroni
-// adjustment for the two components of a single paired 95% score interval.
-function pairedScore(differences: number[])
-{
-  const n = differences.length;
-  function wilson(k: number)
-  {
-    const z = 2.2414027;
-    const p = k / n;
-    const divisor = 1 + z * z / n;
-    const center = (p + z * z / (2 * n)) / divisor;
-    const width = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / divisor;
-    return [Math.max(0, center - width), Math.min(1, center + width)] as const;
-  }
-  const gains = differences.filter(delta => delta === 1).length;
-  const losses = differences.filter(delta => delta === -1).length;
-  const gain = wilson(gains);
-  const loss = wilson(losses);
-  return { delta: (gains - losses) / n, gains, losses, unchanged: n - gains - losses,
-    score95: [gain[0] - loss[1], gain[1] - loss[0]] };
 }
 
 function savedWitness(configuration: SavedSimulationConfiguration, seed: number, log: CombatLog)
@@ -168,7 +147,7 @@ function evaluate(
       effectEvents: sum(records.map(record => record.usage.effectEvents)),
       associatedWounds: sum(records.map(record => record.usage.associatedWounds)),
       associatedHpLost: sum(records.map(record => record.usage.associatedHpLost)),
-      criticalHits: sum(records.map(record => record.usage.criticalHits)),
+      associatedCriticalHits: sum(records.map(record => record.usage.associatedCriticalHits)),
       receipts: totals(records.map(record => record.usage.receipts)),
       fightsWithOffer: records.filter(record => Object.keys(record.offers).length > 0).length,
       fightsWithDeclaration: records.filter(record => record.usage.declarations > 0).length,

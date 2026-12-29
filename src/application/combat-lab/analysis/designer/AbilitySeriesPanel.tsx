@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { abilityKey, type AbilitySample } from "@/domain/combat-lab/analysis/abilitySeries";
 import type { Study } from "@/domain/combat-lab/analysis/designer/study";
-import { abilityLabel, observationLabels, traceReason } from "../../report/abilityLabels";
+import { abilityLabel, capacityLabel, observationLabel, traceReason } from "../../report/abilityLabels";
 
 export type SampleLink = AbilitySample & {
   arm: keyof Study["evidence"];
@@ -48,8 +48,7 @@ export function AbilitySeriesPanel({ baseline, variant, evidence, count, onSampl
       <p><strong>{profile.name}</strong> · {count} walk. Zdolności z potwierdzonym efektem · {confirmed} z {rows.length} w profilu.</p>
       <p className="text-xs text-muted-foreground">
         Liczymy walki w pierwotnym ustawieniu. W jednej walce możliwe są różne zdarzenia.
-        Deklarację, aktywację, zmianę puli obrony i koszt liczymy osobno.
-        Zmiana puli nie mówi, ile punktów wydano. Efekt może zostać pochłonięty przez obronę.
+        Przyznanie premii, jej aktywację i użycie liczymy osobno. Wygrana w teście nie przesądza o utracie PŻ.
         Brak śladu może wynikać z ograniczeń dziennika, także przy premiach wpisanych w profil.
       </p>
       {!visible.length && <p>{rows.length ? "Brak wyników dla tych filtrów." : "Brak zdolności w kopii profilu."}</p>}
@@ -64,14 +63,15 @@ export function AbilitySeriesPanel({ baseline, variant, evidence, count, onSampl
                 <p>Walki z efektem · {row.effectFights} / {count}</p>
                 {row.kind === "maneuver" && <p>Deklaracje i reakcje · {row.declarations} w {row.declaredFights} walkach</p>}
                 <p className="text-xs text-muted-foreground">{[
-                  row.capacityFights && "zmiana puli obrony " + row.capacityFights, row.costFights && "koszt " + row.costFights,
+                  row.capacityFights && capacityLabel(row.capacityDetail).toLowerCase() + " " + row.capacityFights, row.costFights && "koszt " + row.costFights,
                   row.activeFights && "aktywacja " + row.activeFights, row.failedFights && "niepowodzenie " + row.failedFights,
                   row.interruptedFights && "przerwanie " + row.interruptedFights, row.limitedFights && "częściowy ślad " + row.limitedFights,
                 ].filter(Boolean).join(" · ")}</p>
+                {row.decisiveContestFights > 0 && <p>Walki, w których premia rozstrzygnęła test · {row.decisiveContestFights}</p>}
                 <p>{traceReason(sample)}</p>
                 <button type="button" className="min-h-9 text-left underline underline-offset-2"
                   onClick={() => onSample({ ...sample, arm, label: profile.name + " · " + label })}>
-                  {observationLabels[sample.kind]} · pokaż ziarno {sample.seed}
+                  {observationLabel(sample)} · pokaż ziarno {sample.seed}
                 </button>
               </> : <p className="text-muted-foreground">Brak śladu</p>}
             </li>

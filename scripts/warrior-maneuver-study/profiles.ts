@@ -30,7 +30,7 @@ function unique<T>(values: T[], label: string): T
   return values[0]!;
 }
 
-export function loadProfiles(ledgerRoot: string)
+export function loadProfiles(ledgerRoot: string, extraOpponents: readonly string[] = [])
 {
   const ledger = JSON.parse(readFileSync(join(ledgerRoot, "evidence-sha256.json"), "utf8")) as { files: Record<string, string> };
   const inputs: Record<string, string> = {};
@@ -61,7 +61,8 @@ export function loadProfiles(ledgerRoot: string)
   const authoredTwoWeapon = dualWield.find(({ card, offense }) => card.id === dualist.id && offense.id === card.defaultOffenseId)
     ?? (dualWield.length === 1 ? dualWield[0] : undefined);
 
-  const profiles = [...focalCards, ...opponents].flatMap(name => {
+  const opponentsInStudy = [...opponents, ...extraOpponents];
+  const profiles = [...focalCards, ...opponentsInStudy].flatMap(name => {
     const privateProfile = name === "Two-weapon profile";
     const card = privateProfile ? authoredTwoWeapon?.card : unique(cards.filter(card => card.name === name), `${name} card`);
     if (!card) return [];
@@ -98,7 +99,7 @@ export function loadProfiles(ledgerRoot: string)
     assert(!privateProfile || hasBothWeapons(selectDefaultOffense(snapshot)!));
     return [{
       name, snapshot,
-      isOpponent: opponents.includes(name),
+      isOpponent: opponentsInStudy.includes(name),
       selection: { attack: unarmed ? "unarmed" : snapshot.attackKind, offense: selectDefaultOffense(snapshot),
         defense: selectDefaultDefense(snapshot), reload: Boolean(snapshot.reloadAfterShot), shield: snapshot.usesShield ?? "unspecified",
         maxHp: snapshot.maxHp, barrier: snapshot.barrier, artifice: snapshot.skills.attributes.artifice,

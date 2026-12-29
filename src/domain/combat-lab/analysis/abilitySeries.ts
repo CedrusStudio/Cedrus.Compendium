@@ -11,6 +11,9 @@ export type AbilityTotal = Omit<AbilityEvidence, "observations"> & {
   declaredFights: number;
   activeFights: number;
   capacityFights: number;
+  capacityDetail?: string;
+  /** Subset of effectFights. Only the contest result, holding both rolls fixed. */
+  decisiveContestFights: number;
   costFights: number;
   effectFights: number;
   failedFights: number;
@@ -43,20 +46,26 @@ export function abilitySeries(a: CombatantSnapshot, b: CombatantSnapshot)
         if (!total)
         {
           total = {
-            ...identity, declarations: 0, declaredFights: 0, activeFights: 0, capacityFights: 0, costFights: 0, effectFights: 0,
+            ...identity, declarations: 0, declaredFights: 0, activeFights: 0, capacityFights: 0, decisiveContestFights: 0, costFights: 0, effectFights: 0,
             failedFights: 0, interruptedFights: 0, limitedFights: 0,
           };
           totals.set(key, total);
         }
         const seen = new Set<ObservedKind>();
+        let decisive = false;
         for (const { kind, eventIndex, detail, grade, choice } of observations)
         {
           if (kind === "declared" || kind === "reactive") total.declarations++;
-          if (!total.sample || priority[kind] > priority[total.sample.kind])
+          if (kind === "capacity") total.capacityDetail ??= detail;
+          const changed = detail === "artifice-contest-win-changed";
+          if (changed) decisive = true;
+          if (!total.sample || priority[kind] > priority[total.sample.kind] ||
+            (changed && total.sample.detail !== detail))
             total.sample = { seed: log.seed, eventIndex, kind, detail, grade, choice };
           seen.add(kind);
         }
         if (seen.has("declared") || seen.has("reactive")) total.declaredFights++;
+        if (decisive) total.decisiveContestFights++;
         if (seen.has("capacity")) total.capacityFights++;
         if (seen.has("cost")) total.costFights++;
         if (seen.has("active")) total.activeFights++;

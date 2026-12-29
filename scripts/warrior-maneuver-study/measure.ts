@@ -94,7 +94,7 @@ export function useEvidence(log: CombatLog, configuration: SavedSimulationConfig
   const observations = row.observations;
   const declarations = log.events.filter(event => (event.kind === "maneuver" || event.kind === "reaction") &&
     event.actorId === focal.id && event.maneuverId === maneuver.id).length;
-  const receipts = { criticalModifierApplications: 0, criticalsOnModifiedAttacks: 0, lostCriticalDamageOnModifiedAttacks: 0, falseFeintReductionUsed: 0,
+  const receipts = { criticalModifierApplications: 0, criticalsOnModifiedAttacks: 0, attacksWithCriticalDamageLoss: 0, falseFeintReductionUsed: 0,
     sixthSenseExtraDiceRemoved: 0, sixthSenseRaisedDieRolls: 0 };
   for (const event of log.events)
   {
@@ -112,7 +112,7 @@ export function useEvidence(log: CombatLog, configuration: SavedSimulationConfig
   const ties = new Set<number>();
   const wounds = new Set<number>();
   const changes = new Set<number>();
-  const criticalHits = new Set<number>();
+  const associatedCriticalHits = new Set<number>();
   const details: Record<string, number> = {};
   const hp: Record<string, number> = { [configuration.a.id]: configuration.a.maxHp, [configuration.b.id]: configuration.b.maxHp };
   const hpDeltas = log.events.map(event => {
@@ -129,7 +129,7 @@ export function useEvidence(log: CombatLog, configuration: SavedSimulationConfig
     details[key] = (details[key] ?? 0) + 1;
     if (kind === "capacity" && detail === "critical-profile") receipts.criticalModifierApplications++;
     if (kind === "effect" && detail === "critical-triggered") receipts.criticalsOnModifiedAttacks++;
-    if (kind === "cost" && detail === "critical-damage-lost") receipts.lostCriticalDamageOnModifiedAttacks++;
+    if (kind === "cost" && detail === "critical-damage-lost") receipts.attacksWithCriticalDamageLoss++;
     if (event?.kind === "contestedTest" && event.sourceId === focal.id &&
       (maneuver.warrior === undefined || event.warriorContest?.kind === maneuver.warrior))
     {
@@ -141,12 +141,13 @@ export function useEvidence(log: CombatLog, configuration: SavedSimulationConfig
     {
       changes.add(eventIndex);
       if (event && "remainingHp" in event && event.targetId !== focal.id && (hpDeltas[eventIndex] ?? 0) > 0) wounds.add(eventIndex);
-      if (event?.kind === "attack" && event.actorId === focal.id && event.critical) criticalHits.add(eventIndex);
+      if ((event?.kind === "attack" || event?.kind === "rangedAttack") && event.actorId === focal.id && event.critical) associatedCriticalHits.add(eventIndex);
     }
   }
   return { declarations, tests: tests.size, wins: wins.size, ties: ties.size, effectEvents: changes.size,
+    // Whole-hit observations. Neither HP loss nor a critical on another die is attributable to this maneuver alone.
     associatedWounds: wounds.size, associatedHpLost: [...wounds].reduce((sum, index) => sum + hpDeltas[index]!, 0),
-    criticalHits: criticalHits.size, receipts, details, observations };
+    associatedCriticalHits: associatedCriticalHits.size, receipts, details, observations };
 }
 
 export function divergence(baseline: CombatLog, variant: CombatLog)

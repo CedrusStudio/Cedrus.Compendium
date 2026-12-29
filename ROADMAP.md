@@ -14,6 +14,14 @@ i normalizacji opisów przez silnik po narzędzia projektanta. Szczegóły
 zawierają [rejestr rozstrzygnięć](docs/warrior-rulings.md), [plan W11–W16](features-to-implement/warriors-w11-w16.md)
 i [status Combat Lab](features-to-implement/combat-lab-STATUS.md).
 
+[M14.0–M14.1](docs/combat-lab-m14.md) rozdzielają przyznanie premii do
+Fortelu, jej użycie i wpływ na test. W lokalnym badaniu Skrytobójcy
+Cios W Słaby Punkt pomaga przeciw zwykłemu Tarczownikowi. Przy
+Niewrażliwości 2 same dodatkowe kości nie wystarczyły do eliminacji.
+Właściciel przyjął osiem lokalnych przykładów. Skrytobójca zachowuje
+Cios W Słaby Punkt I w cenie 7. Przed rozbudową Projektanta sprawdź
+samodzielne przygotowanie porównania z innym zestawem.
+
 [M13.0–M13.3](docs/combat-lab-m13.md) rozszerzają pojedynki o Fortel,
 krwawienie oraz wybór kości i krytyków. [Porównania manewrów](docs/warrior-maneuver-study.md)
 pokazują osobno wpływ profilu, wyboru strategii i działania reguły.
@@ -29,10 +37,10 @@ wyszukiwania i filtrów. Zapisane wcześniej walki zachowują własne reguły.
   na 14 kartach. Z 22 przypisań rozpoznanych w M13 w 19 widać skutek.
   W pozostałych trzech Podrzynanie wymaga widmowej kości obrażeń,
   której brakuje na profilach. Zachowujemy te karty bez zmian.
-- Przed kolejnym rozszerzeniem sprawdź przydatność 9 przypisań strzeleckich
-  i ustal Inicjatywę przy Błyskawicznym Strzale. Kolejnych 5 przypisań
+- Do 9 przypisań strzeleckich wróć przy konkretnym problemie projektowym.
+  Błyskawiczny Strzał wymaga ustalenia Inicjatywy. Kolejnych 5 przypisań
   Dualisty wymaga potwierdzenia profilu obu rąk. Pozostałe 14 przypisań
-  uporządkuj według użycia. Osobne 36 rang wykracza poza zwykły pojedynek.
+  można ocenić według użycia. Osobne 36 rang wykracza poza zwykły pojedynek.
 - Właściciel przyjął sześć przykładów funkcjonalnych M12, układ
   [wyszukiwarki i filtrów](docs/catalog-search.md) oraz odstępy po rozwinięciu
   panelu. Testy techniczne obejmują 12 list, ponowienie pobierania strony

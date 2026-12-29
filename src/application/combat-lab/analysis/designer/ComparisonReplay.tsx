@@ -10,7 +10,7 @@ import { Card } from "@/ui/card";
 import { cn } from "@/lib/utils";
 
 import type { SampleLink } from "./AbilitySeriesPanel";
-import { observationLabels, traceReason } from "../../report/abilityLabels";
+import { observationLabel, traceReason } from "../../report/abilityLabels";
 
 type ReplayProps = {
   sample?: SampleLink;
@@ -23,6 +23,38 @@ type ReplayProps = {
   seed: number | undefined;
   onChooseSeed: (seed: number) => void;
 };
+
+function contestContext(frames: ReplayFrame[], frame: ReplayFrame)
+{
+  const test = frame.event;
+  if (test.kind !== "contestedTest") return;
+  const bonus = frames.slice(0, frame.index).findLast(({ event }) =>
+    event.kind === "artificeBonus" && event.actorId === test.sourceId && event.change !== "queued")?.event;
+  if (bonus?.kind !== "artificeBonus" || bonus.change !== "active") return;
+  const fixed = "Bez premii Podstępnego Zwrotu (+" + bonus.amount + ") przy tych samych rzutach i obronie wynik testu wyniósłby "
+    + (test.attackerResult - bonus.amount) + " do " + test.defenderResult + ".";
+  // Only a second contest for Trick Kick and the reroll phase can intervene within this blow.
+  let index = frame.index + 1;
+  const kick = frames[index]?.event;
+  if (kick?.kind === "contestedTest" && kick.warriorContest?.kind === "trickKick"
+    && test.warriorContest?.kind !== "trickKick" && kick.sourceId === test.sourceId && kick.targetId === test.targetId)
+    index++;
+  const decision = frames[index]?.event;
+  if (decision?.kind === "decision" && decision.phase === "reroll"
+    && decision.actorId === test.sourceId && decision.targetId === test.targetId)
+  {
+    index++;
+    const reroll = frames[index]?.event;
+    if (!decision.declined && reroll?.kind === "maneuver" && decision.choice === reroll.maneuverName
+      && reroll.actorId === test.sourceId && reroll.targetId === test.targetId)
+      index++;
+  }
+  const next = frames[index]?.event;
+  if (next?.kind !== "attack" && next?.kind !== "rangedAttack") return fixed;
+  if (next.actorId !== test.sourceId || next.targetId !== test.targetId) return fixed;
+  const before = frame.combatants.find(actor => actor.id === test.targetId);
+  return before ? fixed + " Utrata PŻ celu po całym ataku · " + Math.max(0, before.hp - next.remainingHp) + "." : fixed;
+}
 
 export function ComparisonReplay({ headingRef, titleId, baseline, variant, labels, pairs, seed, sample, onChooseSeed }: ReplayProps)
 {
@@ -74,11 +106,12 @@ export function ComparisonReplay({ headingRef, titleId, baseline, variant, label
       {sample && frame && (
         <section aria-label="Wybrane zdarzenie zdolności" className="rounded-lg border border-primary/40 bg-muted/50 p-3 text-sm">
           <h5 className="font-semibold">{sample.arm === "baseline" ? "Baza" : "Wariant"} · {sample.label}</h5>
-          <p>{observationLabels[sample.kind]} · zdarzenie {sample.eventIndex + 1}{frame.round > 0 && " · runda " + frame.round}</p>
+          <p>{observationLabel(sample)} · zdarzenie {sample.eventIndex + 1}{frame.round > 0 && " · runda " + frame.round}</p>
           {sample.grade !== undefined && <p>Ranga w zdarzeniu · {sample.grade}
             {sample.choice && (sample.choice === "attack" ? " · atak" : " · obrona")}</p>}
           <p>{frame.label}</p>
-          <p>{traceReason(sample)}</p>
+          <p>{sample.detail === "artifice-contest-win-changed" && replay
+            ? contestContext(replay[sample.arm], frame) ?? traceReason(sample) : traceReason(sample)}</p>
         </section>
       )}
       {replay?.baseline && replay.variant && difference && (
