@@ -98,6 +98,12 @@ export function describeEvent(event: CombatEvent, nameOf: NameLookup): string
   }
   if ("rend" in event && event.rend)
     description += ` · Roztarcie · 20% z ${event.rend.before} → +${event.rend.bonus} obr.`;
+  if (event.kind === "reaction" && event.dodgeGrant !== undefined)
+    description += " · uniki +" + event.dodgeGrant + " do końca rundy · zachowano dotychczasowe zużycie";
+  if ("deflectedWeapon" in event && event.deflectedWeapon)
+    description += " · Zbicie Ciosu · −1 kość " + (event.deflectedWeapon === "leadingWeapon" ? "broni głównej" : "broni dodatkowej");
+  if ("antiZeal" in event && event.antiZeal)
+    description += " · Antyzapał · rzucone kości " + event.antiZeal.dice + " · wykorzystana redukcja " + event.antiZeal.used;
   if ("antiCleave" in event && event.antiCleave)
     description += ` · Antyrozpłatanie · 10% z ${event.antiCleave.before} → −${event.antiCleave.reduction} obr.`;
   if ("impale" in event && event.impale)

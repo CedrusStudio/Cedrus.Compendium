@@ -1,11 +1,16 @@
 import type { BuffProfile } from "@/domain/characters/buffs/BuffProfile";
 import { applyStatisticBuff } from "@/domain/characters/buffs/applyBuffProfile";
-import { applyStaggerToOffense, stripCritical, type Offense } from "@/domain/characters/combat/Offense";
+import { applyStaggerToOffense, damageDieGradeForMargin, expectedDie, stripCritical, type Offense } from "@/domain/characters/combat/Offense";
 import { getStatisticTotalTestValue } from "@/domain/characters/statistics/Statistic";
+import {
+  canUseAdvancedShot, isAdvancedShot, isShotRank, sensibleWeaponPlacement, shotDieChoice,
+  SENSIBLE_SHOT_MARGIN, type AdvancedShot, type AdvancedShotReceipt,
+} from "./advancedShots";
 import { effectivePrecision, effectiveReflex } from "./buffs";
 import type { CombatantSnapshot } from "./CombatantSnapshot";
+import type { RollModifierEffect } from "../effects/Effect";
 import { expectedOffenseDamage } from "./ai/expectedDamage";
-import { applyImmunity } from "./rollOffense";
+import { applyImmunity, prepareDamageDice } from "./rollOffense";
 import { modifyWeaponDice } from "./warriorDice";
 
 export { modifyWeaponDice as modifyShotWeapons } from "./warriorDice";
@@ -38,7 +43,7 @@ const shotRanks = {
   longDraw: [{ halfDexterity: true }],
 } satisfies Record<string, readonly ShotModifiers[]>;
 
-export type WarriorShot = keyof typeof shotRanks;
+export type WarriorShot = keyof typeof shotRanks | AdvancedShot;
 export type ShotManeuver = "sureShot" | "steadyShot" | WarriorShot;
 
 export type WarriorShotDetails = {
@@ -48,17 +53,21 @@ export type WarriorShotDetails = {
   weaponGradeBonus?: number;
   criticalPowerBonus?: number;
   criticalRangeBonus?: number;
+  advanced?: AdvancedShotReceipt;
 };
 
 export function isWarriorShot(marker?: string): marker is WarriorShot
 {
-  return marker !== undefined && Object.hasOwn(shotRanks, marker);
+  return isAdvancedShot(marker) || (marker !== undefined && Object.hasOwn(shotRanks, marker));
 }
 
-export function canUseShotManeuver(maneuver: ShotManeuver, precisionGrade: number, shotGrade = 1): boolean
+export function canUseShotManeuver(
+  maneuver: ShotManeuver, precisionGrade: number, shotGrade = 1, attacker?: CombatantSnapshot,
+): boolean
 {
   if (maneuver === "sureShot") return precisionGrade > 1;
-  return maneuver === "steadyShot" || (isWarriorShot(maneuver) && !!shotRanks[maneuver][shotGrade - 1]);
+  if (isAdvancedShot(maneuver)) return !!attacker && canUseAdvancedShot(attacker, maneuver, shotGrade);
+  return maneuver === "steadyShot" || !!shotRanks[maneuver]?.[shotGrade - 1];
 }
 
 export type RangedHitTestOptions = {
@@ -82,17 +91,21 @@ export function prepareRangedHitTest(attacker: CombatantSnapshot, defender: Comb
   const reflexST = getStatisticTotalTestValue(reflex);
   const cover = physicalShot ? options.shotReflex ?? 0 : 0;
   const shotGrade = options.shotGrade ?? 1;
-  const shotManeuver = physicalShot && options.shotManeuver && canUseShotManeuver(options.shotManeuver, precision.grade, shotGrade)
+  const shotManeuver = physicalShot && options.shotManeuver && canUseShotManeuver(options.shotManeuver, precision.grade, shotGrade, attacker)
     ? options.shotManeuver : undefined;
   const warriorShot = isWarriorShot(shotManeuver) ? { maneuver: shotManeuver, grade: shotGrade } : undefined;
-  const modifiers: ShotModifiers | undefined = warriorShot && shotRanks[warriorShot.maneuver][shotGrade - 1];
+  const modifiers: ShotModifiers | undefined = warriorShot && !isAdvancedShot(warriorShot.maneuver)
+    ? shotRanks[warriorShot.maneuver][shotGrade - 1] : undefined;
+  const chosenDie = (shotManeuver === "jager" || shotManeuver === "serialShot") && isShotRank(shotGrade)
+    ? shotDieChoice(attacker.advancedShots, shotManeuver, shotGrade) : undefined;
   const sureBonus = shotManeuver === "sureShot" ? 1 : 0;
 
   return {
     precisionGrade: precision.grade - sureBonus + (modifiers?.precisionGradeBonus ?? 0),
-    precisionBonus: getStatisticTotalTestValue(precision) + sureBonus + (modifiers?.precisionBonus ?? 0),
+    precisionBonus: getStatisticTotalTestValue(precision) + sureBonus + (modifiers?.precisionBonus ?? 0) - (chosenDie?.hitPenalty ?? 0),
     ...(shotManeuver && { shotManeuver }),
     ...(warriorShot && { warriorShot, modifiers }),
+    ...(chosenDie && { chosenDie }),
     st: Math.max(reflexST + cover, options.distanceST),
     stWithoutCover: Math.max(reflexST, options.distanceST),
     cover,
@@ -143,6 +156,8 @@ type ShotScoreOptions = RangedHitTestOptions & {
   attackerStaggered?: boolean;
   suppressCrit?: boolean;
   damageDelta?: number;
+  rollMods?: RollModifierEffect[];
+  legacyW16?: boolean;
 };
 
 /** Gain in pre-reaction expected damage relative to a basic shot. */
@@ -155,12 +170,28 @@ export function expectedWarriorShotGain(
   const basic = prepareRangedHitTest(attacker, defender, { ...options, shotManeuver: undefined });
   const buffs = options.attackerBuffs ?? [];
 
-  function expectedDamage(pools: Offense): number
+  function adjustOffense(pools: Offense): Offense
   {
-    const adjusted = options.attackerStaggered ? applyStaggerToOffense(pools) : options.suppressCrit ? stripCritical(pools) : pools;
-    return expectedOffenseDamage(applyImmunity(adjusted, options.immunity ?? 0)) + (options.damageDelta ?? 0);
+    return options.attackerStaggered ? applyStaggerToOffense(pools) : options.suppressCrit ? stripCritical(pools) : pools;
   }
 
+  const damageDelta = options.damageDelta ?? 0;
+  const immunity = options.immunity ?? 0;
+  if (isAdvancedShot(test.shotManeuver))
+  {
+    const { offense: pools, survivors } = prepareDamageDice(adjustOffense(offense), immunity, options.rollMods ?? [], false, options.legacyW16);
+    const addedDamage = survivors.reduce((total, mod) => total + (mod.modifier === "extraDie" ? expectedDie(Math.max(1, mod.grade ?? 3)) : 0), 0);
+    const damageOnHit = expectedOffenseDamage(pools) + addedDamage + damageDelta;
+    const placement = test.shotManeuver === "sensibleShot"
+      ? sensibleWeaponPlacement(pools, attacker.advancedShots?.sensibleShotWeapon) : undefined;
+    const basicDamage = rangedHitChance(basic) * Math.max(0, damageOnHit);
+    return expectedAdvancedShotDamage(test, damageOnHit, test.st, placement?.gain) - basicDamage;
+  }
+
+  function expectedDamage(pools: Offense): number
+  {
+    return expectedOffenseDamage(applyImmunity(adjustOffense(pools), immunity)) + damageDelta;
+  }
   const basicDamage = rangedHitChance(basic) * Math.max(0, expectedDamage(offense));
   const damageOnHit = expectedDamage(modifyWeaponDice(offense, test.modifiers));
   if (!test.modifiers?.marginCap)
@@ -175,11 +206,37 @@ export function expectedWarriorShotGain(
 /** Estimated damage added to a hit before defense. */
 export function expectedShotBonusOnHit(
   test: ReturnType<typeof prepareRangedHitTest>, attacker: CombatantSnapshot, buffs: BuffProfile[], hitChance: number,
+  offense?: Offense,
 ): number
 {
   if (hitChance <= 0) return 0;
+  if (isAdvancedShot(test.shotManeuver))
+  {
+    const placement = offense && test.shotManeuver === "sensibleShot"
+      ? sensibleWeaponPlacement(offense, attacker.advancedShots?.sensibleShotWeapon) : undefined;
+    return expectedAdvancedShotDamage(test, 0, test.st, placement?.gain, false) / hitChance;
+  }
   if (test.modifiers?.marginCap) return expectedPiercingBonus(test) / hitChance;
   return shotDamageBonus(test.modifiers, 1, attacker, buffs);
+}
+
+export function expectedAdvancedShotDamage(
+  test: ReturnType<typeof prepareRangedHitTest>, damageOnHit: number, st: number, placementGain = 0, clamp = true,
+): number
+{
+  const faces = Math.max(1, test.precisionGrade * 2);
+  let total = 0;
+  for (let face = 1; face <= faces; face++)
+  {
+    const margin = face + test.precisionBonus - st;
+    if (margin <= 0) continue;
+    const addition = test.chosenDie ? expectedDie(test.chosenDie.grade)
+      : test.shotManeuver === "masterShot" ? expectedDie(damageDieGradeForMargin(margin))
+      : test.shotManeuver === "sensibleShot" && margin >= SENSIBLE_SHOT_MARGIN ? placementGain : 0;
+    const damage = damageOnHit + addition;
+    total += clamp ? Math.max(0, damage) : damage;
+  }
+  return total / faces;
 }
 
 /** Unconditional expected damage from accuracy margin, used to value cover. */

@@ -3,10 +3,9 @@
 import { CharacterMembershipAction } from '@/application/compendium/character-scope/CharacterMembershipAction';
 import client from "@/infrastructure/clients/maneuversClient";
 import { type Maneuver } from "@/domain/characters/combat/Maneuver";
-import { toManeuverDefinition } from "@/domain/combat-lab/effects/ManeuverDefinition";
 import { describeManeuverDetails } from "@/domain/combat-lab/effects/describeManeuver";
 import { displayedText } from '@/common/translations';
-import { duelManeuver } from "@/domain/combat-lab/engine/ruleCoverage";
+import { classifyCatalogManeuver } from "@/application/combat-lab/classifyCatalogManeuver";
 import { LabEffectSummary } from "../LabEffectSummary";
 import PriceBadge from '@/common/components/badges/PriceBadge';
 import { CastTimingBadge } from "../CastTimingBadge";
@@ -108,11 +107,8 @@ export default function ManeuverView({ maneuver, disableEdit = false, characterS
 
 function ManeuverEffectsInfo({ maneuver }: { maneuver: Maneuver })
 {
-  const definition = toManeuverDefinition(maneuver);
-  const active = duelManeuver(definition);
-  const needsProfile = active.simulatable === false && definition.simulatable !== false &&
-    duelManeuver(definition, true).simulatable !== false;
+  const { active, excluded, needsProfile } = classifyCatalogManeuver(maneuver);
   return <LabEffectSummary source={maneuver.description} detail={describeManeuverDetails(active)}
-    count={active.effects.length} rule={!!active.warrior} excluded={active.simulatable === false}
+    count={active.effects.length} rule={!!active.warrior} excluded={excluded}
     reason={active.unsupportedReason} needsProfile={needsProfile} />;
 }

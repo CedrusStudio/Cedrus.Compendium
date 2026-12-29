@@ -21,16 +21,15 @@ import { DEFAULT_PAGE_SIZE } from "@/common/global/pagination";
 import { useQuery } from "@tanstack/react-query";
 import { useEntityTags } from "@/common/hooks/useEntityTags";
 import type { TagFacetFilter } from '@/domain/tags/tagFacets';
-import ListHeader from "@/common/components/lists/ListHeader";
+import CatalogListHeader from "@/application/compendium/CatalogListHeader";
 import PerkableAddSheet from "@/application/common/PerkableAddSheet";
-import RequirementFilter from "@/application/common/requirements/RequirementFilter";
 import type { RequirementSearchFilter } from "@/common/global/SearchPayloads";
-import { narrowToGroup, useGroupedNameSearch } from "@/application/compendium/useGroupedNameSearch";
+import { catalogOffsetSearchKey, narrowToGroup } from "@/application/compendium/catalogNameSearch";
+import { useGroupedNameSearch } from "@/application/compendium/useGroupedNameSearch";
+import { useGroupedCatalogView } from "@/application/compendium/useGroupedCatalogView";
 import GroupedItemsList from "@/common/components/lists/GroupedItemsList";
-import { Button } from "@/ui/button";
-import { List, Layers } from "lucide-react";
 import { narrowToOwned } from '@/application/compendium/characterOwnership';
-import { CharacterOwnedFilter, useCharacterOwnedFilter } from '@/application/compendium/character-scope/CharacterOwnedFilter';
+import { useCharacterOwnedFilter } from '@/application/compendium/character-scope/CharacterOwnedFilter';
 
 const pageSize = DEFAULT_PAGE_SIZE;
 const EMPTY_ARRAY: never[] = [];
@@ -43,33 +42,34 @@ export default function StatesList()
   const [searchTags, setSearchTags] = useState<string[]>(EMPTY_ARRAY);
   const [excludedTags, setExcludedTags] = useState<string[]>(EMPTY_ARRAY);
   const [facetFilters, setFacetFilters] = useState<TagFacetFilter[]>(EMPTY_ARRAY);
-  const [isGroupedView, setIsGroupedView] = useState(() => {
-    if (typeof window !== 'undefined') {
-      return localStorage.getItem('states-grouped-view') === 'true';
-    }
-    return false;
-  });
+  const { isGroupedView, toggleViewMode } = useGroupedCatalogView('states');
 
   const [displayedStates, setDisplayedStates] = useState<Mode[]>(EMPTY_ARRAY);
 
   const { filter: ownedFilter, key: ownedKey } = useCharacterOwnedFilter('states');
   const [hasMore, setHasMore] = useState(true);
   const [pageNumber, setPageNumber] = useState<number>(1);
-  const { searchInput, searchTerm, groupName, handleSearchInputChange, handleScopeToGroup } = useGroupedNameSearch(setPageNumber);
+  const { searchInput, searchTerm, groupName, onNameChange, handleScopeToGroup } = useGroupedNameSearch();
   const visibleStates = displayedStates;
   const [requirementFilters, setRequirementFilters] = useState<RequirementSearchFilter[]>(EMPTY_ARRAY);
   const selectedGrade = parseGradeFilterInput(debouncedGradeFilter);
 
-  const [previousOwnedKey, setPreviousOwnedKey] = useState(ownedKey);
-  // Adjust during render so a cached page from the old scope cannot be appended.
-  if (previousOwnedKey !== ownedKey) {
-    setPreviousOwnedKey(ownedKey);
+  const [previousScope, setPreviousScope] = useState({ ownedKey, searchTerm, groupName, selectedGrade });
+  const scopeChanged = previousScope.ownedKey !== ownedKey ||
+    previousScope.searchTerm !== searchTerm || previousScope.groupName !== groupName ||
+    previousScope.selectedGrade !== selectedGrade;
+  // Invalidate pages when the debounced search changes, including rank.
+  if (scopeChanged) {
+    setPreviousScope({ ownedKey, searchTerm, groupName, selectedGrade });
     setPageNumber(1);
     setDisplayedStates([]);
     setHasMore(true);
   }
 
-  const queryKey = [...[createOffsetSearchStatesKey(searchTerm, pageNumber, searchTags, pageSize, excludedTags, selectedGrade), requirementFilters, facetFilters], ownedKey, ...(groupName === null ? [] : [groupName])];
+  const queryKey = catalogOffsetSearchKey(
+    createOffsetSearchStatesKey(searchTerm, pageNumber, searchTags, pageSize, excludedTags, selectedGrade),
+    groupName, requirementFilters, facetFilters, ownedKey,
+  );
   const { data: searchResults } = useQuery
   ({
     queryKey,
@@ -88,7 +88,8 @@ export default function StatesList()
   });
 
   const [previousPage, setPreviousPage] = useState<{ pageNumber: typeof pageNumber; searchResults: typeof searchResults; ownedKey: typeof ownedKey } | null>(null);
-  if (searchResults && (!previousPage || previousPage.pageNumber !== pageNumber || previousPage.searchResults !== searchResults || previousPage.ownedKey !== ownedKey))
+  if (scopeChanged) setPreviousPage(null);
+  else if (searchResults && (!previousPage || previousPage.pageNumber !== pageNumber || previousPage.searchResults !== searchResults || previousPage.ownedKey !== ownedKey))
   {
     setPreviousPage({ pageNumber, searchResults, ownedKey });
     setHasMore(searchResults.length === pageSize);
@@ -111,9 +112,8 @@ export default function StatesList()
 
   const handleGradeFilterChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) =>
   {
-    clearResults();
     setGradeFilter(normalizeGradeFilterInput(e.target.value));
-  }, [clearResults]);
+  }, []);
 
   const handleFacetFiltersChange = useCallback((filters: TagFacetFilter[]) =>
 
@@ -152,45 +152,23 @@ export default function StatesList()
     setDisplayedStates(prev => prev.filter(state => state.id !== id));
   }, []);
 
-  const toggleViewMode = useCallback(() => {
-    setIsGroupedView(prev => {
-      const newValue = !prev;
-      if (typeof window !== 'undefined') {
-        localStorage.setItem('states-grouped-view', String(newValue));
-      }
-      return newValue;
-    });
-  }, []);
-
   return (
     <>
-      <ListHeader
+      <CatalogListHeader
+        kind="states"
         searchInput={searchInput}
-        handleSearchInputChange={handleSearchInputChange}
-        gradeFilter={gradeFilter}
-        handleGradeFilterChange={handleGradeFilterChange}
-        searchTags={searchTags}
-        handleSearchTagsChange={handleSearchTagsChange}
-        excludedTags={excludedTags}
-        handleExcludedTagsChange={handleExcludedTagsChange}
-        availableTags={availableTags}
-        tagsLoading={tagsLoading}
-        personalizationContext="states"
-        facetEntity="states"
-        facetFilters={facetFilters}
-        handleFacetFiltersChange={handleFacetFiltersChange}
-        extraFilters={<><RequirementFilter value={requirementFilters} onChange={handleRequirementFiltersChange} /><CharacterOwnedFilter kind="states" /></>}
+        onNameChange={onNameChange}
+        ranking={{ gradeFilter, handleGradeFilterChange, isGroupedView, toggleViewMode }}
+        tags={{
+          includedTags: searchTags, onIncludedTagsChange: handleSearchTagsChange,
+          excludedTags, onExcludedTagsChange: handleExcludedTagsChange,
+          facetFilters, onFacetFiltersChange: handleFacetFiltersChange,
+          availableTags, isLoading: tagsLoading,
+        }}
+        requirements={{ value: requirementFilters, onChange: handleRequirementFiltersChange }}
       >
-        <Button
-          variant="outline"
-          size="icon"
-          onClick={toggleViewMode}
-          title={isGroupedView ? "Switch to flat view" : "Switch to grouped view"}
-        >
-          {isGroupedView ? <List className="h-4 w-4" /> : <Layers className="h-4 w-4" />}
-        </Button>
         <AddStateForm />
-      </ListHeader>
+      </CatalogListHeader>
 
       {isGroupedView ? (
         <GroupedItemsList<Mode>
@@ -211,7 +189,7 @@ export default function StatesList()
           {
             setPageNumber(prev => prev + 1);
           }}
-          hasMore={hasMore}
+          hasMore={hasMore && !!searchResults}
           renderItem={state => <StateView characterScope key={state.id} state={state} onDelete={handleDelete} onDeleteUncertain={() => setPageNumber(1)} />}
         />
       )}

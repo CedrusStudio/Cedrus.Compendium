@@ -2740,7 +2740,57 @@
             {
               "type": "paragraph",
               "id": "paragraph-4",
-              "content": "**Jager I–III** obniża Precyzję tylko w teście trafienia wybranego strzału. Zachowaj podstawowe obrażenia. W I randze dodaj do tego strzału widmową kość obrażeń od k2 do k30. Kara wynosi tyle, ile ranga kości pomniejszona o 2, ale nie mniej niż 0. Dla k2 i k4 nie ma kary. Przykładowo dla wybranej k10 kara do testu wynosi 3 na I randze, a 5 na II i III randze."
+              "content": "**Jager I–III** dodaje do strzału jedną wybraną widmową kość obrażeń. Karę odejmij wyłącznie od testu trafienia. W I randze wybierz k2–k30. Kara wynosi tyle, ile ranga kości pomniejszona o 2, ale nie mniej niż 0. Dla k2 i k4 nie ma kary. W II randze wybierz k2–k20, w III k2–k30. W obu kara wynosi połowę maksymalnej wartości kości. Przykładowo dla wybranej k10 kara do testu wynosi 3 na I randze, a 5 na II i III randze."
+            },
+            {
+              "type": "paragraph",
+              "id": "m12-shots",
+              "content": "**Seryjny Strzał I–III** dodaje jedną wybraną widmową kość obrażeń. W I randze możesz wybrać k4 za −1 do trafienia, w II także k6 za −2, a w III również k8 za −3. **Mistrzowski Strzał I** dodaje widmową kość obrażeń o randze równej liczbie pełnych punktów przewagi w teście trafienia, najwyżej k30."
+            },
+            {
+              "type": "paragraph",
+              "id": "m12-placement",
+              "content": "**Rozsądny Strzał I** wymaga przewagi co najmniej 5 w teście trafienia. Po Niewrażliwości, przed rzutem obrażeń, ustaw jedną pozostałą kość broni na maksimum. Ta kość nie wywołuje krytyka, nie tworzy dubletu i nie podlega przerzutom."
+            },
+            {
+              "type": "paragraph",
+              "id": "m12-composite",
+              "content": "**Atak Szubrawcy I–III** i **Czinkciarz I–III** działają tylko przeciw walczącemu bez broni. Rzuć jedną kością Walki Wręcz. Dodaj Walkę Wręcz i Fortel z premiami do obu testów. Obrońca przed rzutem wybiera Walkę Wręcz z Fortelem albo z Siłą i też rzuca kością Walki Wręcz. Każdy modyfikator stosuj raz. Remis lub porażka atakującego pozostawia zwykły cios."
+            },
+            {
+              "type": "paragraph",
+              "id": "m12-unarmed",
+              "content": "Po wygranej **Atak Szubrawcy** dodaje widmową kość obrażeń k4, k6 lub k8. W **Czinkciarzu** dolicz do testu atakującego odpowiednio 0, 1 lub 2. Obrona z Siłą otrzymuje +2 w każdej randze. Do ciosu dodaj tyle obrażeń, ile wynosi przewaga."
+            },
+            {
+              "type": "paragraph",
+              "id": "m12-artifice",
+              "content": "W **Niskim Kopniaku I** rzuć na Fortel przeciw Fortelowi albo Sile. Wygrana dodaje 1k4−1 obrażeń. Jeśli Niewrażliwość usunie tę kość, pomiń też −1. W **Sztuce Zabijania I** wygrany test Fortelu przeciw Fechtunkowi albo Fortelowi dodaje do obrażeń bazowy Fortel z karty, bez premii i modyfikatorów profili."
+            },
+            {
+              "type": "paragraph",
+              "id": "m12-grip",
+              "content": "**Chwyt Szelmy I–III** wymaga wygrania testu Fortelu przeciw Sile z premią odpowiednio +3, +2 albo +1. Do ciosu dodaj Siłę przeciwnika z premią, bez modyfikatorów testowych. **Rozprawa Fechmistrza I** po wygranym teście Fechtunku przeciw Fechtunkowi albo Fortelowi dodaje widmową kość obrażeń. Jej ranga to liczba pełnych punktów przewagi, najwyżej 15 (k30)."
+            },
+            {
+              "type": "paragraph",
+              "id": "m12-break",
+              "content": "**Przełamanie Gardy I** wymaga testu Walki Wręcz −3 przeciw Walce Wręcz, Fortelowi albo Zręczności. Wygrana zmienia obrażenia całego ciosu na bezpośrednie. Pomiń parowanie, uniki i blok. Nadal działają odporność, pancerz, pozostała redukcja i bariera. W pozostałych przypadkach rozlicz zwykły cios."
+            },
+            {
+              "type": "paragraph",
+              "id": "m12-dodge",
+              "content": "**Zwinny Zwod I–III** w reakcji na cios bez broni dodaje 1, 2 albo 3 punkty uników od tego ciosu do końca rundy. **Instynkt Przetrwania I** podwaja do końca rundy całą bieżącą pulę uników. Od podwojonej wartości odejmij punkty już wydane. Z 8 uników po wydaniu 3 zostaje 13. Możesz użyć Instynktu także w reakcji na atak pomijający uniki."
+            },
+            {
+              "type": "paragraph",
+              "id": "m12-deflect",
+              "content": "**Zbicie Ciosu I** pozwala odpowiedzieć na cios, także pięścią, lub strzał. Rzuć na Fortel. Atakujący przed rzutem wybiera Fechtunek, Fortel lub Siłę. Jeśli wygrasz, atakujący wybiera i traci jedną kość broni, również widmową. Najpierw rozlicz oszołomienie i przygotuj kości manewru, potem Zbicie Ciosu, a na końcu Niewrażliwość. Zachowaj widmową kopię obrażeń z Szachowej Podmiany. Chybienie zużywa reakcję."
+            },
+            {
+              "type": "paragraph",
+              "id": "m12-anti-zeal",
+              "content": "**Antyzapał I** daje 1 redukcji za każdą faktycznie rzuconą kość broni i obrażeń bieżącego ciosu lub strzału. Uwzględnij kości widmowe i dodatkowe, pomiń ustawione i odrzucone. Przerzut tej samej kości nie zwiększa premii. Zużyj ją przed stałą pulą redukcji. Niewykorzystana część przepada po tym ataku."
             },
             {
               "type": "paragraph",

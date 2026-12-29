@@ -4,6 +4,8 @@ import { restoredRules } from "../../engine/restoredRules";
 import { profileRuleKeys } from "../../engine/profileRules";
 import { allowedCastTimes } from "@/domain/characters/Castable";
 import type { CombatantSnapshot, SnapshotMode } from "../../engine/CombatantSnapshot";
+import { advancedShotsSchema } from "../../persistence/duelSnapshot";
+import { duelRules } from "../../engine/duelRules";
 import { effectSchema, maneuverDefinitionExtrasSchema } from "../../effects/effectSchema";
 import type { ManeuverDefinition } from "../../effects/ManeuverDefinition";
 
@@ -59,7 +61,7 @@ const maneuver = maneuverDefinitionExtrasSchema.extend({
   warrior: z.enum([
     "revenge", "guard", "zeal", "echo", "preciseStrike", "suddenCover", "piercingStrike", "secretGuard",
     "sweepingStrike", "knightlyMove", "steelClad", "shieldAttack", "tailTuck", "boxerGuard", "sureBlow",
-    "sureShot", "steadyShot", "relentlessBlows", "feint", "trickKick", "cleave", "cunningMove", ...profileRuleKeys, ...restoredRules, ...bestiaryRules,
+    "sureShot", "steadyShot", "relentlessBlows", "feint", "trickKick", "cleave", "cunningMove", ...profileRuleKeys, ...restoredRules, ...bestiaryRules, ...duelRules,
   ] satisfies ManeuverDefinition["warrior"][]).optional(),
 }) satisfies z.ZodType<ManeuverDefinition>;
 
@@ -80,6 +82,9 @@ export const studySnapshotSchema = z.object({
   initiative: statistic, precision: statistic, reflex: statistic, skills: z.object({ attributes, characteristics }),
   usesShield: flag, usesHeavyArmor: flag, addMartialParry: flag, addMartialDamage: flag, defensiveMartialMissing: flag,
   unarmedOffenseId: text.optional(), unarmedAdvantage: z.enum(["weapon", "damage"]).optional(),
+  baseArtifice: number.optional(),
+  deflectedWeapon: z.enum(["leadingWeapon", "secondaryWeapon"]).optional(),
+  advancedShots: advancedShotsSchema.optional(),
   gloveGuard: z.enum(["strength", "dexterity"]).optional(),
   devilPool: z.enum(["damageBonus", "additionalDamageBonus"]).optional(),
   knightWeapon: z.enum(["leadingWeapon", "secondaryWeapon"]).optional(),

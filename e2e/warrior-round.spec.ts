@@ -136,10 +136,9 @@ test('W4 round budget, defense, stun and determination stay local to the fight',
   expect(errors).toEqual([]);
 });
 
-test('the round bar carries attack details and local fight changes across the sheet', async ({ page }) => {
+test('round history preserves attack details after leaving and returning to combat', async ({ page }) => {
   await mockApplication(page);
   const c = fixtureCharacter();
-  const health = { ...c.health, barrier: 0 };
   const firstProfile = {
     id: 'attack-sword', name: 'Miecz wartownika',
     leadingWeapon: { amount: 1, grade: 3, bonus: 2, isPhantom: false, critical: { power: 0, range: 0 } },
@@ -147,7 +146,7 @@ test('the round bar carries attack details and local fight changes across the sh
   };
   const secondProfile = { ...firstProfile, id: 'attack-dagger', name: 'Sztylet zwiadowcy' };
   await page.route(`**/api/search/${characterId}*`, route => route.fulfill({ json: {
-    ...c, health, defenses: [{ ...c.defenses[0], protection: 6, resistance: 0, parry: 0, dodge: 0, block: 0, bonus: 0 }],
+    ...c,
     maneuvers: Array.from({ length: 10 }, (_, index) => ({
       ...c.maneuvers[0], id: `test-maneuver-${index}`, name: `Manewr próby ${index + 1}`,
     })),
@@ -155,60 +154,19 @@ test('the round bar carries attack details and local fight changes across the sh
   } }));
   await page.goto(`/characters/${characterId}?tab=combat`);
   const button = (name: string) => page.getByRole('button', { name, exact: true });
-  const start = button('Zacznij walkę');
-  const undo = button('Cofnij');
   const history = button('Historia rund');
   const archive = page.getByRole('dialog', { name: 'Historia rund' });
   const attack = button('Zapisz w rundzie');
-  const healthAmount = page.getByRole('textbox', { name: 'O ile zmienić zdrowie', exact: true });
-  const barrierAmount = page.getByRole('textbox', { name: 'O ile zmienić barierę', exact: true });
-  const healthCard = page.getByRole('group', { name: /^zdrowie$/i });
-  const currentHp = (hp: number) => healthCard.getByText(String(hp), { exact: true }).first();
+  const start = button('Zacznij walkę');
 
   await expect(start).toBeVisible();
   await expect(attack).toBeHidden();
-  await expect(healthAmount).toHaveCount(1);
-  await expect(barrierAmount).toHaveCount(1);
-  const baseHp = Number(await healthCard.getByText(/^\d+$/).first().textContent());
-  await healthAmount.fill('3');
-  await button('Odejmij zdrowie').click();
-  await expect(currentHp(baseHp - 3)).toBeVisible();
   await start.click();
   await history.click();
   await expect(archive.getByRole('heading', { name: 'Runda 1' })).toBeVisible();
   await expect(archive.getByText('Bez rzutu', { exact: true })).toHaveCount(0);
   await page.keyboard.press('Escape');
-
-  await barrierAmount.fill('5');
-  await button('Dodaj barierę').click();
-  const barrierCard = page.getByRole('group', { name: /^bariera$/i });
-  await expect(barrierCard.getByText('5', { exact: true }).first()).toBeVisible();
-  await barrierAmount.fill('5');
-  await button('Odejmij barierę').click();
-  await expect(barrierCard.getByText('0', { exact: true }).first()).toBeVisible();
-  await expect(barrierCard.getByText('5', { exact: true }).filter({ visible: true })).toHaveCount(0);
-
-  await healthAmount.fill('2');
-  await button('Dodaj zdrowie').click();
-  await expect(currentHp(baseHp - 1)).toBeVisible();
-  await undo.click();
-  await expect(currentHp(baseHp - 3)).toBeVisible();
-
-  const openHit = button('Otwórz rozliczenie trafienia');
-  const hit = page.getByRole('dialog', { name: 'Rozliczenie trafienia' });
-  const applyHit = async () => {
-    await openHit.click();
-    await hit.getByRole('spinbutton', { name: 'Obrażenia przed redukcją' }).fill('13');
-    await hit.getByRole('button', { name: 'Rozlicz trafienie' }).click();
-    await expect(hit.getByText('Obrażenia po redukcji: 7')).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(hit).toBeHidden();
-    await expect(currentHp(baseHp - 10)).toBeVisible();
-  };
-  await applyHit();
-  await undo.click();
-  await expect(currentHp(baseHp - 3)).toBeVisible();
-  await applyHit();
+  await expect(archive).toBeHidden();
 
   const offense = page.locator('[data-slot="card"]').filter({ has: attack });
   const roll = offense.getByRole('button', { name: /^(Rzut|Rzuć|Roll)$/i });
@@ -226,7 +184,12 @@ test('the round bar carries attack details and local fight changes across the sh
   await expect(button('Następna runda')).toBeInViewport();
   await expectPageFits(page);
   await page.getByRole('tab', { name: /^ekwipunek$/i }).click();
-  await page.getByRole('tab', { name: /^walka$/i }).click();
+  await expect(history).toBeHidden();
+  const combatTab = page.getByRole('tab', { name: /^walka$/i });
+  await combatTab.click();
+  await expect(combatTab).toHaveAttribute('aria-selected', 'true');
+  await expect(history).toBeVisible();
+  await expect(history).toBeEnabled();
   await expect(attack).toBeDisabled();
   await history.click();
   for (const round of ['Runda 1', 'Runda 2']) {
@@ -239,35 +202,110 @@ test('the round bar carries attack details and local fight changes across the sh
   await archive.getByText('Kości i premie', { exact: true }).click();
   await expect(archive.getByText(/broń główna/i)).toBeVisible();
   await expectPageFits(page);
+});
+
+test('local health and barrier changes can be undone and archived', async ({ page }) => {
+  await mockApplication(page);
+  const character = fixtureCharacter();
+  await page.route(`**/api/search/${characterId}*`, route => route.fulfill({ json: {
+    ...character,
+    health: { ...character.health, barrier: 0 },
+    defenses: [{ ...character.defenses[0], protection: 6, resistance: 0, parry: 0, dodge: 0, block: 0, bonus: 0 }],
+  } }));
+  await page.goto(`/characters/${characterId}?tab=combat`);
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const start = button('Zacznij walkę');
+  const healthAmount = page.getByRole('textbox', { name: 'O ile zmienić zdrowie', exact: true });
+  const barrierAmount = page.getByRole('textbox', { name: 'O ile zmienić barierę', exact: true });
+  const healthCard = page.getByRole('group', { name: /^zdrowie$/i });
+  const currentHp = (hp: number) => healthCard.getByText(String(hp), { exact: true }).first();
+
+  await expect(start).toBeVisible();
+  await expect(healthAmount).toHaveCount(1);
+  await expect(barrierAmount).toHaveCount(1);
+  const baseHp = Number(await healthCard.getByText(/^\d+$/).first().textContent());
+  await healthAmount.fill('3');
+  await button('Odejmij zdrowie').click();
+  await expect(currentHp(baseHp - 3)).toBeVisible();
+  await start.click();
+  await barrierAmount.fill('5');
+  await button('Dodaj barierę').click();
+  const barrierCard = page.getByRole('group', { name: /^bariera$/i });
+  await expect(barrierCard.getByText('5', { exact: true }).first()).toBeVisible();
+  await barrierAmount.fill('5');
+  await button('Odejmij barierę').click();
+  await expect(barrierCard.getByText('0', { exact: true }).first()).toBeVisible();
+  await expect(barrierCard.getByText('5', { exact: true }).filter({ visible: true })).toHaveCount(0);
+
+  await healthAmount.fill('2');
+  await button('Dodaj zdrowie').click();
+  await expect(currentHp(baseHp - 1)).toBeVisible();
+  await button('Cofnij').click();
+  await expect(currentHp(baseHp - 3)).toBeVisible();
+
+  const hit = page.getByRole('dialog', { name: 'Rozliczenie trafienia' });
+  await button('Otwórz rozliczenie trafienia').click();
+  await hit.getByRole('spinbutton', { name: 'Obrażenia przed redukcją' }).fill('13');
+  await hit.getByRole('button', { name: 'Rozlicz trafienie' }).click();
+  await expect(hit.getByText('Obrażenia po redukcji: 7')).toBeVisible();
   await page.keyboard.press('Escape');
+  await expect(hit).toBeHidden();
+  await expect(currentHp(baseHp - 10)).toBeVisible();
+  await button('Cofnij').click();
+  await expect(currentHp(baseHp - 3)).toBeVisible();
 
   await button('Zakończ walkę').click();
   await expect(start).toBeVisible();
-  await expect(currentHp(baseHp - 10)).toBeVisible();
+  await expect(currentHp(baseHp - 3)).toBeVisible();
+  const archive = page.getByRole('dialog', { name: 'Historia rund' });
   const lastFight = button('Ostatnia walka');
   await lastFight.click();
+  await expect(archive.getByRole('heading', { name: 'Runda 1' })).toBeVisible();
   const archivedFight = await archive.innerText();
   await page.keyboard.press('Escape');
-  await healthAmount.fill('4');
+  await expect(archive).toBeHidden();
+  await healthAmount.fill('2');
   await button('Dodaj zdrowie').click();
-  await expect(currentHp(baseHp - 6)).toBeVisible();
+  await expect(currentHp(baseHp - 1)).toBeVisible();
   await lastFight.click();
   await expect.poll(() => archive.innerText()).toBe(archivedFight);
-  await page.keyboard.press('Escape');
+});
+
+test('reset confirmation clears the new fight and restores its starting health', async ({ page }) => {
+  await mockApplication(page);
+  await page.goto(`/characters/${characterId}?tab=combat`);
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const start = button('Zacznij walkę');
+  const attack = button('Zapisz w rundzie');
+  const healthAmount = page.getByRole('textbox', { name: 'O ile zmienić zdrowie', exact: true });
+  const healthCard = page.getByRole('group', { name: /^zdrowie$/i });
+  const currentHp = (hp: number) => healthCard.getByText(String(hp), { exact: true }).first();
+  await expect(start).toBeVisible();
+  const baseHp = Number(await healthCard.getByText(/^\d+$/).first().textContent());
+  await start.click();
+  await healthAmount.fill('2');
+  await button('Odejmij zdrowie').click();
+  await button('Zakończ walkę').click();
   await start.click();
   await page.getByRole('alertdialog').getByRole('button', { name: 'Zacznij', exact: true }).click();
   await healthAmount.fill('2');
   await button('Odejmij zdrowie').click();
-  await expect(currentHp(baseHp - 8)).toBeVisible();
+  await expect(currentHp(baseHp - 4)).toBeVisible();
+  await attack.click();
+  await expect(attack).toBeDisabled();
   await button('Reset walki').click();
   const confirmReset = page.getByRole('alertdialog').getByRole('button', { name: 'Resetuj' });
   await expect(confirmReset).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(currentHp(baseHp - 8)).toBeVisible();
+  await expect(confirmReset).toBeHidden();
+  await expect(currentHp(baseHp - 4)).toBeVisible();
   await button('Reset walki').click();
   await confirmReset.click();
+  await expect(confirmReset).toBeHidden();
   await expect(attack).toBeEnabled();
-  await expect(currentHp(baseHp - 6)).toBeVisible();
+  await expect(currentHp(baseHp - 2)).toBeVisible();
+  await button('Historia rund').click();
+  await expect(page.getByRole('dialog', { name: 'Historia rund' }).getByText('Brak wpisów w tej rundzie.')).toBeVisible();
 });
 
 test('resource controls fit, restore a single balance and preserve the last fight', async ({ page }, testInfo) => {
@@ -349,8 +387,22 @@ test('stance and state options distinguish effective, waiting and inactive profi
   await expect(option('Postawa Ochronna 1')).toContainText('Profil oczekuje');
   await expect(option('Postawa Defensywna 1')).toContainText('· profil');
   const menu = page.getByRole('listbox');
-  await expect(menu.getByText('Profil działa')).toBeInViewport({ ratio: 1 });
-  await expect(menu.getByText('Profil oczekuje')).toBeInViewport({ ratio: 1 });
+  for (const label of ['Profil działa', 'Profil oczekuje']) {
+    const status = menu.getByText(label);
+    await expect(status).toBeVisible();
+    await expect.poll(() => status.evaluate(element => new Promise<number>(resolve => {
+      const observer = new IntersectionObserver(([entry]) => {
+        observer.disconnect();
+        const bounds = entry.boundingClientRect;
+        const visible = entry.intersectionRect;
+        resolve(Math.max(
+          visible.top - bounds.top, bounds.bottom - visible.bottom,
+          visible.left - bounds.left, bounds.right - visible.right,
+        ));
+      });
+      observer.observe(element);
+    })), { message: `${label} fits inside the list and viewport` }).toBeLessThanOrEqual(0.25);
+  }
   await menu.screenshot({ path: testInfo.outputPath('stance-options.png') });
   await option('Postawa Ochronna 1').click();
   await stancePicker.click();

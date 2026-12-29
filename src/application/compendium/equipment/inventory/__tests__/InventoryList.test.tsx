@@ -20,16 +20,12 @@ vi.mock("@/application/compendium/character-scope/CharacterOwnedFilter", () => (
 }));
 vi.mock("@/application/common/equipment/ItemAddSheet", () => ({ default: () => null }));
 vi.mock("../InventoryItemView", () => ({ default: ({ item }: { item: Item }) => <p>{item.name}</p> }));
-vi.mock("@/common/components/lists/ListHeader", () => ({
-  default: ({ searchInput, handleSearchInputChange, handleExcludedTagsChange }: {
-    searchInput: string;
-    handleSearchInputChange: React.ChangeEventHandler<HTMLInputElement>;
-    handleExcludedTagsChange: (tags: string[]) => void;
-  }) => (
+vi.mock("@/application/compendium/CatalogListHeader", () => ({
+  default: ({ searchInput, onNameChange, tags }: React.ComponentProps<typeof import("@/application/compendium/CatalogListHeader").default>) => (
     <>
-      <input aria-label={displayedText.searchByName} value={searchInput} onChange={handleSearchInputChange} />
-      <button onClick={() => handleExcludedTagsChange(["heavy"])}>Exclude heavy</button>
-      <button onClick={() => handleExcludedTagsChange([])}>Clear excluded tags</button>
+      <input aria-label={displayedText.searchByName} value={searchInput} onChange={event => onNameChange(event.target.value)} />
+      <button onClick={() => tags.onExcludedTagsChange(["heavy"])}>Exclude heavy</button>
+      <button onClick={() => tags.onExcludedTagsChange([])}>Clear excluded tags</button>
     </>
   ),
 }));

@@ -5,9 +5,10 @@
  */
 
 import type { BalanceBonus } from "@/domain/combat-lab/engine/balance";
+import type { AdvancedShotProfile } from "@/domain/combat-lab/engine/advancedShots";
 import type { Character } from "@/domain/characters/Character";
 import type { CombatantSnapshot, AttackKind, SnapshotMode } from "@/domain/combat-lab/engine/CombatantSnapshot";
-import { toCombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
+import { selectDefaultOffense, toCombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import { passiveModeEffects, stateStanceExclusion } from "@/domain/combat-lab/engine/roundModes";
 import { incompatibleStances } from "@/domain/combat-lab/engine/stanceManeuvers";
 import { modeOmission } from "@/domain/combat-lab/engine/ruleCoverage";
@@ -29,6 +30,8 @@ export type CombatantSelection =
   balanceBonusOverride?: BalanceBonus;
   /** Which offense profile to lead with (defaults to the character's default). */
   offenseId?: string;
+  /** Die choices are tied to the selected physical ranged profile. */
+  advancedShots?: { offenseId: string; profile: AdvancedShotProfile };
   focusOffenseId?: string;
   /** Claws declared for this melee offense in the simulation. */
   clawsOffenseId?: string;
@@ -42,6 +45,7 @@ export type CombatantSelection =
   /** Damage pool chosen for Diabelska Kaźń on this physical profile. */
   devilPool?: { offenseId: string; pool: NonNullable<CombatantSnapshot["devilPool"]> };
   /** Hand chosen for Knightly Move, tied to the selected melee offense. */
+  deflectedWeapon?: { offenseId: string; weapon: NonNullable<CombatantSnapshot["deflectedWeapon"]> };
   knightWeapon?: { offenseId: string; weapon: NonNullable<CombatantSnapshot["knightWeapon"]> };
   /** Glove declaration and chosen trait for the selected duel profiles. */
   gloveGuard?: { offenseId?: string; defenseId?: string; attackKind: AttackKind; trait: NonNullable<CombatantSnapshot["gloveGuard"]> };
@@ -129,6 +133,8 @@ export function validPerfectionStance(mode?: SnapshotMode, primary?: SnapshotMod
 export function buildSnapshotFromSelection(character: Character, selection: CombatantSelection): CombatantSnapshot
 {
   const sameCharacter = selection.characterId === character.id;
+  const offense = character.offenses.find(profile => profile.id === selection.offenseId) ?? selectDefaultOffense(character);
+  const advancedShots = selection.advancedShots;
   const knightWeapon = selection.knightWeapon?.offenseId === selection.offenseId ? selection.knightWeapon?.weapon : undefined;
   const glove = selection.gloveGuard;
   const gloveGuard = sameCharacter && glove?.attackKind === selection.attackKind &&
@@ -136,6 +142,7 @@ export function buildSnapshotFromSelection(character: Character, selection: Comb
   const snapshot = toCombatantSnapshot(duelCardAbilities(character), {
     attackKind: selection.attackKind,
     offenseId: selection.offenseId,
+    advancedShots: sameCharacter && advancedShots?.offenseId === offense?.id ? advancedShots?.profile : undefined,
     focusOffenseId: sameCharacter ? selection.focusOffenseId : undefined,
     clawsOffenseId: sameCharacter ? selection.clawsOffenseId : undefined,
     unarmedOffenseId: sameCharacter ? selection.unarmedOffenseId : undefined,
@@ -144,6 +151,7 @@ export function buildSnapshotFromSelection(character: Character, selection: Comb
     defensiveMartialMissing: sameCharacter ? selection.defensiveMartialMissing : undefined,
     unarmedAdvantage: sameCharacter ? selection.unarmedAdvantage : undefined,
     devilPool: sameCharacter && selection.devilPool?.offenseId === selection.offenseId ? selection.devilPool?.pool : undefined,
+    deflectedWeapon: sameCharacter && selection.deflectedWeapon?.offenseId === selection.offenseId ? selection.deflectedWeapon?.weapon : undefined,
     knightWeapon: sameCharacter ? knightWeapon : undefined,
     gloveGuard,
     usesShield: selection.usesShield,

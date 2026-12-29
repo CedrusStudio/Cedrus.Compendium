@@ -7,17 +7,24 @@ import { forcedTestOutcome, recordOpponentPerkTrigger } from "./opponentMemory";
 import { expectedContestValue, prepareTestRoll, resolveContestedTest } from "./resolveContestedTest";
 import { isUnarmedAttack } from "./unarmed";
 import type { MeleeContestKind } from "./warriorMeleeOffense";
+import type { DuelContestKind, DuelContestSkill } from "./duelContestRules";
 
 export type WarriorContestKind = "relentlessBlows" | "feint" | "trickKick";
 
+type ContestPoolReceipt = { skills: DuelContestSkill[]; value: number; grade: number };
+
 export type WarriorContestDetails =
 {
-  kind: WarriorContestKind | MeleeContestKind;
+  kind: WarriorContestKind | MeleeContestKind | DuelContestKind | "strikeDeflection";
   modifier: number;
   defenderModifier?: number;
-  defense: "martialArt" | "artifice" | "fencing" | "strength" | "dexterity";
+  defense: DuelContestSkill;
   damage: number;
   duration?: number;
+  attackerPool?: ContestPoolReceipt;
+  defenderPool?: ContestPoolReceipt;
+  phantomGrade?: number;
+  damageType?: "bezpośrednie";
 };
 
 const martialArt: SkillRef = { group: "attributes", key: "martialArt" };

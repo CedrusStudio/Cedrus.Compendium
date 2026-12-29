@@ -1,6 +1,7 @@
 import { prepareStanceAccumulation } from "../effects/warriorModes";
 import { incompatibleStances } from "./stanceManeuvers";
 import { stateStanceExclusion } from "./roundModes";
+import { prepareDuelManeuver } from "./duelRules";
 import { prepareBestiaryManeuver } from "./bestiaryRules";
 import { selectDevilDamageDie } from "./bestiaryDamage";
 import { adrenalineBonus } from "./bestiaryTraits";
@@ -16,7 +17,9 @@ import { STEEL_PROTECTION_COST, chooseWeapon } from "./warriorTactics";
 import { selectDefaultDefense, selectDefaultOffense } from "./CombatantSnapshot";
 import { isAttributeBlow } from "./attributeBlows";
 import { warriorMeleeProfile, isWarriorMelee } from "./warriorMeleeOffense";
+import { canUseDuelContest, duelContestProfile, isDuelContest } from "./duelContestRules";
 import { isWarriorShot } from "./warriorShots";
+import { canUseAdvancedShot, isAdvancedShot } from "./advancedShots";
 import { prepareWarriorManeuver } from "./warriorManeuvers";
 import { prepareClaws } from "./graspingClaws";
 import { reviewLegacyDamage } from "./legacyManeuverDamage";
@@ -29,6 +32,8 @@ import type { CombatantSnapshot, SnapshotMode } from "./CombatantSnapshot";
 /** Keep the source in the character editor. Quarantine incomplete projections in the duel only. */
 export function duelManeuver(maneuver: ManeuverDefinition, claws = false, catalogOnly = false): ManeuverDefinition
 {
+  const duel = !catalogOnly && prepareDuelManeuver(maneuver);
+  if (duel) return duel;
   const review = reviewComplexRule("Maneuver", maneuver);
   if (review?.support !== "manual")
   {
@@ -65,7 +70,7 @@ function canGainDevilDamageDie(snapshot: CombatantSnapshot, offense: Offense): b
     mode !== undefined && mode.review?.support !== "manual" && Object.values(mode.variantsByGrade).some(canGrantDie));
 }
 
-export function maneuverOmission(maneuver: ManeuverDefinition, snapshot?: CombatantSnapshot): string | undefined
+export function maneuverOmission(maneuver: ManeuverDefinition, snapshot?: CombatantSnapshot, opponent?: CombatantSnapshot): string | undefined
 {
   if (maneuver.simulatable === false)
     return maneuver.unsupportedReason || "Manewr oznaczony jako nieobsługiwany.";
@@ -111,6 +116,8 @@ export function maneuverOmission(maneuver: ManeuverDefinition, snapshot?: Combat
     if (!canGainEssence) return `Diabelska Egida wymaga ${DEVIL_AEGIS_COST} esencji. Ustaw startową esencję we wspólnej puli z czarami.`;
     return;
   }
+  if (maneuver.warrior === "nimbleFeint" || maneuver.warrior === "survivalInstinct" ||
+    maneuver.warrior === "strikeDeflection" || maneuver.warrior === "antiZeal") return;
   if (maneuver.warrior === "boxerGuard" || maneuver.warrior === "vampireBarrier" || maneuver.warrior === "wingSpread") return;
   if (maneuver.warrior === "steelClad")
     return snapshot && snapshot.usesHeavyArmor !== true
@@ -132,8 +139,16 @@ export function maneuverOmission(maneuver: ManeuverDefinition, snapshot?: Combat
     return "Cios Zawodowca wymaga walki bez broni.";
   if (snapshot && isWarriorMelee(maneuver.warrior) && !warriorMeleeProfile(snapshot, maneuver.warrior))
     return "Manewr wymaga zgodnego profilu ataku w zwarciu.";
+  if (snapshot && isDuelContest(maneuver.warrior))
+  {
+    if (!duelContestProfile(snapshot)) return "Manewr wymaga zgodnego profilu ataku w zwarciu.";
+    if (opponent && !canUseDuelContest(snapshot, maneuver.warrior, opponent))
+      return "Manewr wymaga przeciwnika walczącego bez broni.";
+  }
   if (snapshot && (maneuver.warrior === "sureShot" || maneuver.warrior === "steadyShot" || isWarriorShot(maneuver.warrior)) && snapshot.attackKind !== "rangedPhysical")
     return "Ten manewr wymaga fizycznego strzału.";
+  if (snapshot && isAdvancedShot(maneuver.warrior) && !canUseAdvancedShot(snapshot, maneuver.warrior, maneuver.grade))
+    return "Ten manewr wymaga profilu strzału i poprawnej kości dla swojej rangi.";
   if (snapshot && (maneuver.warrior === "feint" || maneuver.warrior === "trickKick" ||
     maneuver.warrior === "sureBlow" || maneuver.warrior === "cleave") && snapshot.attackKind !== "melee")
     return "Ten manewr wymaga ciosu wręcz.";
@@ -178,9 +193,14 @@ export function ruleNotes(snapshot: CombatantSnapshot, opponent?: CombatantSnaps
   {
     const reason = maneuver.warrior === "relentlessBlows" && opponent && !isUnarmedAttack(opponent)
       ? "Ustawiczne Ciosy wymagają także przeciwnika walczącego bez broni."
+      : maneuver.warrior === "nimbleFeint" && opponent && !isUnarmedAttack(opponent)
+      ? "Zwinny Zwod działa tylko przeciw atakowi bez broni."
+      : (maneuver.warrior === "antiZeal" || maneuver.warrior === "strikeDeflection") && opponent &&
+        (opponent.attackKind === "rangedMagic" || !selectDefaultOffense(opponent))
+      ? "Ta reakcja wymaga fizycznego ciosu lub strzału przeciwnika."
       : maneuver.warrior === "boxerGuard" && opponent && !isUnarmedAttack(opponent)
       ? "Garda Pięściarza wymaga ataku bez broni. Sprawdź deklarację przy profilu przeciwnika."
-      : maneuverOmission(maneuver, snapshot);
+      : maneuverOmission(maneuver, snapshot, opponent);
     if (!reason && maneuver.warrior === "devilAegis" && (snapshot.startingResources?.essence ?? 0) < DEVIL_AEGIS_COST)
       notes.push({
         name: maneuver.name, grade: maneuver.grade, area: "cost", support: "partial",

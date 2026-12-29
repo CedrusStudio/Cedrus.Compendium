@@ -1,10 +1,43 @@
-import type { ComponentProps, ReactNode } from 'react';
+import { useSyncExternalStore, type ComponentProps, type PropsWithChildren, type ReactNode } from 'react';
+import { SearchParamsContext } from 'next/dist/shared/lib/hooks-client-context.shared-runtime';
 import type { TagFacetFilter } from '@/domain/tags/tagFacets';
 import type { RequirementSearchFilter } from '@/common/global/SearchPayloads';
 import type ListHeader from '@/common/components/lists/ListHeader';
 
 export const requirementFilter = { kind: 'text', text: 'trening' } satisfies RequirementSearchFilter;
 export const facetFilter = { facetKey: 'role', tags: ['obrona'] } satisfies TagFacetFilter;
+
+function subscribeToHistory(update: () => void) {
+  const pushState = window.history.pushState;
+  window.history.pushState = (...args) => {
+    pushState.apply(window.history, args);
+    update();
+  };
+  window.addEventListener('popstate', update);
+  return () => {
+    window.history.pushState = pushState;
+    window.removeEventListener('popstate', update);
+  };
+}
+
+export function CatalogSearchParams({ children }: PropsWithChildren) {
+  const search = useSyncExternalStore(subscribeToHistory, () => window.location.search);
+  return <SearchParamsContext value={new URLSearchParams(search)}>{children}</SearchParamsContext>;
+}
+
+export function TagControls({ onIncludedTagsChange, onExcludedTagsChange, onFacetFiltersChange }: {
+  onIncludedTagsChange: (tags: string[]) => void;
+  onExcludedTagsChange: (tags: string[]) => void;
+  onFacetFiltersChange?: (filters: TagFacetFilter[]) => void;
+}) {
+  return (
+    <>
+      <button type="button" onClick={() => onIncludedTagsChange(['walka'])}>Include combat</button>
+      <button type="button" onClick={() => onExcludedTagsChange(['dystans'])}>Exclude ranged</button>
+      <button type="button" onClick={() => onFacetFiltersChange?.([facetFilter])}>Filter defense facet</button>
+    </>
+  );
+}
 
 export function ListControls({
   children, searchInput, handleSearchInputChange, handleGradeFilterChange,
@@ -15,9 +48,8 @@ export function ListControls({
     <div>
       <input aria-label="Search by name" value={searchInput} onChange={handleSearchInputChange} />
       <input aria-label="Filter by grade" onChange={handleGradeFilterChange} />
-      <button type="button" onClick={() => handleSearchTagsChange(['walka'])}>Include combat</button>
-      <button type="button" onClick={() => handleExcludedTagsChange(['dystans'])}>Exclude ranged</button>
-      <button type="button" onClick={() => handleFacetFiltersChange?.([facetFilter])}>Filter defense facet</button>
+      <TagControls onIncludedTagsChange={handleSearchTagsChange}
+        onExcludedTagsChange={handleExcludedTagsChange} onFacetFiltersChange={handleFacetFiltersChange} />
       {extraFilters}
       {children}
     </div>

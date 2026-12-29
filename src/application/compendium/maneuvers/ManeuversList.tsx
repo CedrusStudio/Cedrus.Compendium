@@ -25,28 +25,26 @@ import { useDebounce } from "use-debounce";
 import { normalizeGradeFilterInput, parseGradeFilterInput } from "@/common/global/gradeFilter";
 import { DEFAULT_PAGE_SIZE } from "@/common/global/pagination";
 import { useEntityTags } from '@/common/hooks/useEntityTags';
-import ListHeader from "@/common/components/lists/ListHeader";
+import CatalogListHeader from "@/application/compendium/CatalogListHeader";
 import PerkableAddSheet from "@/application/common/PerkableAddSheet";
-import RequirementFilter from "@/application/common/requirements/RequirementFilter";
 import type { RequirementSearchFilter } from "@/common/global/SearchPayloads";
 import type { TagFacetFilter } from "@/domain/tags/tagFacets";
-import { narrowToGroup, useGroupedNameSearch } from "@/application/compendium/useGroupedNameSearch";
+import { catalogOffsetSearchKey, narrowToGroup } from "@/application/compendium/catalogNameSearch";
+import { useGroupedNameSearch } from "@/application/compendium/useGroupedNameSearch";
+import { useGroupedCatalogView } from "@/application/compendium/useGroupedCatalogView";
 import GroupedItemsList from "@/common/components/lists/GroupedItemsList";
 import { Button } from "@/ui/button";
-import { List, Layers, Wand2 } from "lucide-react";
 import { narrowToOwned } from '@/application/compendium/characterOwnership';
-import { CharacterOwnedFilter, useCharacterOwnedFilter } from '@/application/compendium/character-scope/CharacterOwnedFilter';
-import CastTimeFilter from "@/common/components/filters/CastTimeFilter";
+import { useCharacterOwnedFilter } from '@/application/compendium/character-scope/CharacterOwnedFilter';
+import { classifyCatalogManeuver } from "@/application/combat-lab/classifyCatalogManeuver";
 
+const loadedChoices = {
+  all: "Wszystkie",
+  stored: "Bez zapisanych efektów",
+  manual: "Wymaga ręcznego rozliczenia",
+};
 const pageSize = DEFAULT_PAGE_SIZE;
 const EMPTY_ARRAY: never[] = [];
-
-/** A maneuver still awaiting effect authoring (no effects and not marked unsupported). */
-function needsEffects(m: Maneuver): boolean
-{
-  const hasEffects = Array.isArray(m.effects) && m.effects.length > 0;
-  return m.simulatable !== false && !hasEffects;
-}
 
 export default function ManeuversList()
 {
@@ -56,35 +54,36 @@ export default function ManeuversList()
   const [searchTags, setSearchTags] = useState<string[]>(EMPTY_ARRAY);
   const [excludedTags, setExcludedTags] = useState<string[]>(EMPTY_ARRAY);
   const [selectedCastTimes, setSelectedCastTimes] = useState<CastTime[]>(EMPTY_ARRAY);
-  const [isGroupedView, setIsGroupedView] = useState(() => {
-    if (typeof window !== 'undefined') {
-      return localStorage.getItem('maneuvers-grouped-view') === 'true';
-    }
-    return false;
-  });
+  const { isGroupedView, toggleViewMode } = useGroupedCatalogView('maneuvers');
 
   const [displayedManeuvers, setDisplayedManeuvers] = useState<Maneuver[]>(EMPTY_ARRAY);
 
   const { filter: ownedFilter, key: ownedKey } = useCharacterOwnedFilter('maneuvers');
-  const [onlyNeedsEffects, setOnlyNeedsEffects] = useState(false);
+  const [loadedFilter, setLoadedFilter] = useState("all");
   const [hasMore, setHasMore] = useState(true);
   const [pageNumber, setPageNumber] = useState<number>(1);
-  const { searchInput, searchTerm, groupName, handleSearchInputChange, handleScopeToGroup } = useGroupedNameSearch(setPageNumber);
+  const { searchInput, searchTerm, groupName, onNameChange, handleScopeToGroup } = useGroupedNameSearch();
   const [requirementFilters, setRequirementFilters] = useState<RequirementSearchFilter[]>(EMPTY_ARRAY);
   const [facetFilters, setFacetFilters] = useState<TagFacetFilter[]>(EMPTY_ARRAY);
   const selectedGrade = parseGradeFilterInput(debouncedGradeFilter);
 
-  const [previousOwnedKey, setPreviousOwnedKey] = useState(ownedKey);
-  // Adjust during render so a cached page from the old scope cannot be appended.
-  if (previousOwnedKey !== ownedKey) {
-    setPreviousOwnedKey(ownedKey);
+  const [previousScope, setPreviousScope] = useState({ ownedKey, searchTerm, groupName, selectedGrade });
+  const scopeChanged = previousScope.ownedKey !== ownedKey ||
+    previousScope.searchTerm !== searchTerm || previousScope.groupName !== groupName ||
+    previousScope.selectedGrade !== selectedGrade;
+  // Invalidate pages when the debounced search changes, including rank.
+  if (scopeChanged) {
+    setPreviousScope({ ownedKey, searchTerm, groupName, selectedGrade });
     setPageNumber(1);
     setDisplayedManeuvers([]);
     setHasMore(true);
   }
 
-  const queryKey = [...[createOffsetSearchManeuversKey(searchTerm, pageNumber, searchTags, pageSize, excludedTags, selectedCastTimes, selectedGrade), requirementFilters, facetFilters], ownedKey, ...(groupName === null ? [] : [groupName])];
-  const { data: searchResults } = useQuery
+  const queryKey = catalogOffsetSearchKey(
+    createOffsetSearchManeuversKey(searchTerm, pageNumber, searchTags, pageSize, excludedTags, selectedCastTimes, selectedGrade),
+    groupName, requirementFilters, facetFilters, ownedKey,
+  );
+  const { data: searchResults, isPending, isFetching, isError, refetch } = useQuery
   ({
     queryKey,
     queryFn: async () =>
@@ -101,7 +100,8 @@ export default function ManeuversList()
   });
 
   const [previousPage, setPreviousPage] = useState<{ pageNumber: typeof pageNumber; searchResults: typeof searchResults; ownedKey: typeof ownedKey } | null>(null);
-  if (searchResults && (!previousPage || previousPage.pageNumber !== pageNumber || previousPage.searchResults !== searchResults || previousPage.ownedKey !== ownedKey))
+  if (scopeChanged) setPreviousPage(null);
+  else if (searchResults && (!previousPage || previousPage.pageNumber !== pageNumber || previousPage.searchResults !== searchResults || previousPage.ownedKey !== ownedKey))
   {
     setPreviousPage({ pageNumber, searchResults, ownedKey });
     setHasMore(searchResults.length === pageSize);
@@ -125,9 +125,8 @@ export default function ManeuversList()
 
   const handleGradeFilterChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) =>
   {
-    clearResults();
     setGradeFilter(normalizeGradeFilterInput(e.target.value));
-  }, [clearResults]);
+  }, []);
 
   const handleSearchTagsChange = useCallback((tags: string[]) => 
   {
@@ -165,67 +164,44 @@ export default function ManeuversList()
     setDisplayedManeuvers(prev => prev.filter(maneuver => maneuver.id !== id));
   }, []);
 
-  const toggleViewMode = useCallback(() => {
-    setIsGroupedView(prev => {
-      const newValue = !prev;
-      if (typeof window !== 'undefined') {
-        localStorage.setItem('maneuvers-grouped-view', String(newValue));
-      }
-      return newValue;
-    });
-  }, []);
-
-  // Client-side view filter over the already-loaded page(s). For the full-roster
-  // picture use `scripts/maneuver-coverage.ts`.
-  const visibleManeuvers = onlyNeedsEffects ? displayedManeuvers.filter(needsEffects) : displayedManeuvers;
+  const visibleManeuvers = loadedFilter === "all" ? displayedManeuvers : displayedManeuvers.filter(maneuver => {
+    if (loadedFilter === "stored") return !maneuver.effects?.length;
+    return classifyCatalogManeuver(maneuver).requiresManualResolution;
+  });
+  const gradePending = gradeFilter !== debouncedGradeFilter;
+  const canLoadMore = hasMore && !!searchResults && !gradePending && !isError;
+  const loadingPage = gradePending || isFetching || isPending;
+  const loadNextPage = () => setPageNumber(previous => previous + 1);
 
   return (
     <>
-      <ListHeader
+      <CatalogListHeader
+        kind="maneuvers"
         searchInput={searchInput}
-        handleSearchInputChange={handleSearchInputChange}
-        gradeFilter={gradeFilter}
-        handleGradeFilterChange={handleGradeFilterChange}
-        searchTags={searchTags}
-        handleSearchTagsChange={handleSearchTagsChange}
-        excludedTags={excludedTags}
-        handleExcludedTagsChange={handleExcludedTagsChange}
-        availableTags={availableTags}
-        tagsLoading={tagsLoading}
-        personalizationContext="maneuvers"
-        facetEntity="maneuvers"
-        facetFilters={facetFilters}
-        handleFacetFiltersChange={handleFacetFiltersChange}
-        extraFilters={<><RequirementFilter value={requirementFilters} onChange={handleRequirementFiltersChange} /><CharacterOwnedFilter kind="maneuvers" /></>}
+        onNameChange={onNameChange}
+        ranking={{ gradeFilter, handleGradeFilterChange, isGroupedView, toggleViewMode }}
+        tags={{
+          includedTags: searchTags, onIncludedTagsChange: handleSearchTagsChange,
+          excludedTags, onExcludedTagsChange: handleExcludedTagsChange,
+          facetFilters, onFacetFiltersChange: handleFacetFiltersChange,
+          availableTags, isLoading: tagsLoading,
+        }}
+        requirements={{ value: requirementFilters, onChange: handleRequirementFiltersChange }}
+        cast={{ selectedCastTimes, onSelectedCastTimesChange: handleSelectedCastTimesChange }}
+        selection={{
+          label: "Załadowane manewry", choices: loadedChoices, defaultValue: "all",
+          value: loadedFilter, onChange: setLoadedFilter,
+        }}
       >
-        <CastTimeFilter selectedCastTimes={selectedCastTimes} onSelectedCastTimesChange={handleSelectedCastTimesChange} />
-        <Button
-          variant={onlyNeedsEffects ? "default" : "outline"}
-          size="icon"
-          onClick={() => setOnlyNeedsEffects(v => !v)}
-          title={onlyNeedsEffects ? "Pokaż wszystkie manewry" : "Tylko wymagające efektów (z załadowanych)"}
-        >
-          <Wand2 className="h-4 w-4" />
-        </Button>
-        <Button
-          variant="outline"
-          size="icon"
-          onClick={toggleViewMode}
-          title={isGroupedView ? "Switch to flat view" : "Switch to grouped view"}
-        >
-          {isGroupedView ? <List className="h-4 w-4" /> : <Layers className="h-4 w-4" />}
-        </Button>
         <AddManeuverForm />
-      </ListHeader>
+      </CatalogListHeader>
 
       {isGroupedView ? (
         <GroupedItemsList<Maneuver>
           items={visibleManeuvers}
           renderItem={maneuver => <ManeuverView characterScope key={maneuver.id} maneuver={maneuver} onDelete={handleDelete} onDeleteUncertain={() => setPageNumber(1)} />}
-          triggerNext={() => {
-            setPageNumber(prev => prev + 1);
-          }}
-          hasMore={hasMore && !!searchResults}
+          triggerNext={loadNextPage}
+          hasMore={loadedFilter === "all" && canLoadMore}
           groupName={groupName}
           onScopeToGroup={handleScopeToGroup}
         />
@@ -233,13 +209,27 @@ export default function ManeuversList()
         <WithScroll<Maneuver>
           parentClassName="flex flex-col gap-2"
           items={visibleManeuvers}
-          triggerNext={() => 
-          {
-            setPageNumber(prev => prev + 1);
-          }}
-          hasMore={hasMore}
+          triggerNext={loadNextPage}
+          hasMore={loadedFilter === "all" && canLoadMore}
           renderItem={maneuver => <ManeuverView characterScope key={maneuver.id} maneuver={maneuver} onDelete={handleDelete} onDeleteUncertain={() => setPageNumber(1)} />}
         />
+      )}
+      {(loadedFilter !== "all" || isError) && (
+        <div className="my-4 flex flex-wrap items-center justify-center gap-2">
+          {isError ? <p role="alert">{displayedText.error}</p>
+            : isPending ? <p role="status">{displayedText.loading}</p>
+            : visibleManeuvers.length === 0 && <p role="status">Brak pasujących manewrów w załadowanych rekordach.</p>}
+          {(isError || (hasMore && (pageNumber > 1 || searchResults))) && (
+            <Button type="button" variant="outline" aria-disabled={loadingPage}
+              onClick={() => {
+                if (loadingPage) return;
+                if (isError) void refetch();
+                else loadNextPage();
+              }}>
+              {isError ? displayedText.compendium_retry : "Wczytaj więcej manewrów"}
+            </Button>
+          )}
+        </div>
       )}
     </>
   );

@@ -17,6 +17,7 @@ import { membershipSnapshot } from "@/domain/characters/characterMembership";
 import type { ModeFamily } from "@/domain/combat-lab/effects/ModeDefinition";
 import { makeDefense, makeOffense, makeSnapshot } from "@/domain/combat-lab/engine/__tests__/engineFixtures";
 import { w10WarriorManeuverReviews } from "@/domain/combat-lab/engine/warriorManeuvers";
+import { duelRanks } from "@/domain/combat-lab/engine/duelRules";
 import { COMBAT_RULES_VERSION, type SavedSimulationConfiguration } from "@/domain/combat-lab/persistence/SavedSimulation";
 import { reproduceFight } from "@/domain/combat-lab/persistence/reproduceFight";
 
@@ -179,7 +180,66 @@ const perfectionFighter = {
     ...character.stances[0], id: `stance-${index}`, name, grade: 1,
   })),
 };
-const characters = [character, devil, gloveFighter, clawFighter, otherClawFighter, shieldFighter, knight, preflightFighter, caster, perfectionFighter, ...shieldSpecialists];
+const sharpshooter = {
+  ...knight,
+  id: "sharpshooter",
+  name: "Strzelec wyborowy",
+  maneuvers: duelRanks.filter(rank =>
+    (rank.rule === "jager" && rank.grade === 1) || (rank.rule === "serialShot" && rank.grade === 3) ||
+    rank.rule === "sensibleShot",
+  ).map(({ rule, name, grade, castTime, cooldown, tags, description, structuredRequirements, historicalReason }) => ({
+    ...defaultManeuver, id: rule, name, grade, castTime, cooldown, tags: [...tags], description,
+    structuredRequirements: structuredRequirements ? [...structuredRequirements] : undefined,
+    ...(historicalReason && { simulatable: false, unsupportedReason: historicalReason }),
+  })),
+};
+const characters = [character, devil, gloveFighter, clawFighter, otherClawFighter, shieldFighter, knight, preflightFighter, caster, perfectionFighter,
+  sharpshooter, ...shieldSpecialists];
+
+it("keeps each advanced shot die choice on its selected offense and clears it on a profile change", async () =>
+{
+  const user = userEvent.setup();
+  const updates = vi.fn<(selection: CombatantSelection | null) => void>();
+  function Picker()
+  {
+    const [selection, setSelection] = useState<CombatantSelection | null>(() =>
+      ({ ...createSelection(sharpshooter.id, sharpshooter.name), attackKind: "rangedPhysical" }));
+    return <CombatantPicker title="A" value={selection} onChange={(next) => {
+      updates(next);
+      setSelection(next);
+    }} />;
+  }
+  render(<Picker />);
+
+  const jager = () => screen.getByRole("combobox", { name: /Jager I.*widmowa kość/ });
+  const serial = screen.getByRole("combobox", { name: /Seryjny Strzał III.*widmowa kość/ });
+  const sensible = screen.getByRole("combobox", { name: /Rozsądny Strzał.*kość broni/ });
+  expect(jager()).toHaveTextContent("k4");
+  await user.click(jager());
+  await user.click(screen.getByRole("option", { name: "k10 · −3 do trafienia" }));
+  await user.click(serial);
+  await user.click(screen.getByRole("option", { name: "k8 · −3 do trafienia" }));
+  await user.click(sensible);
+  await user.click(screen.getByRole("option", { name: "Broń dodatkowa" }));
+
+  await user.click(screen.getByRole("combobox", { name: "Kość tracona przy Zbiciu Ciosu" }));
+  await user.click(screen.getByRole("option", { name: "Broń dodatkowa" }));
+  const selected = updates.mock.lastCall![0]!;
+  expect(buildSnapshotFromSelection(sharpshooter, selected).deflectedWeapon).toBe("secondaryWeapon");
+  expect(buildSnapshotFromSelection(sharpshooter, { ...selected, offenseId: "fists" }).deflectedWeapon).toBeUndefined();
+  expect(buildSnapshotFromSelection(sharpshooter, selected).advancedShots).toEqual({
+    jagerDieGrades: { 1: 5 }, serialShotDieGrades: { 3: 4 }, sensibleShotWeapon: "secondaryWeapon",
+  });
+  expect(buildSnapshotFromSelection(sharpshooter, { ...selected, offenseId: "fists" }).advancedShots).toBeUndefined();
+  expect(buildSnapshotFromSelection(sharpshooter, { ...selected, attackKind: "melee" }).advancedShots).toBeUndefined();
+
+  await user.click(screen.getByRole("combobox", { name: "Ofensywa" }));
+  await user.click(screen.getByRole("option", { name: "Pięści bez broni" }));
+  expect(updates.mock.lastCall![0]!.advancedShots).toBeUndefined();
+  expect(updates.mock.lastCall![0]!.deflectedWeapon).toBeUndefined();
+  expect(jager()).toHaveTextContent("k4");
+  expect(screen.queryByRole("combobox", { name: /Rozsądny Strzał.*kość broni/ })).not.toBeInTheDocument();
+});
 
 it("keeps the picker's resolved spell offense when capturing the roster for Matchups or Designer", async () =>
 {

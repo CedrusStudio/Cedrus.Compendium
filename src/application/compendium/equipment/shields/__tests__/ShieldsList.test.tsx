@@ -47,7 +47,7 @@ vi.mock('@/ui/form', () => ({
   FormMessage: () => null,
 }));
 
-vi.mock('@/common/components/lists/ListHeader', () => ({
+vi.mock('@/application/compendium/CatalogListHeader', () => ({
   default: ({ children }: { children: React.ReactNode }) => <div data-testid="list-header">{children}</div>
 }));
 

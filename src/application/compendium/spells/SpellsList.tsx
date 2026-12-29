@@ -22,17 +22,15 @@ import { normalizeGradeFilterInput, parseGradeFilterInput } from "@/common/globa
 import { DEFAULT_PAGE_SIZE } from "@/common/global/pagination";
 import { useEntityTags } from '@/common/hooks/useEntityTags';
 import type { TagFacetFilter } from '@/domain/tags/tagFacets';
-import ListHeader from "@/common/components/lists/ListHeader";
+import CatalogListHeader from "@/application/compendium/CatalogListHeader";
 import PerkableAddSheet from "@/application/common/PerkableAddSheet";
-import RequirementFilter from "@/application/common/requirements/RequirementFilter";
 import type { RequirementSearchFilter } from "@/common/global/SearchPayloads";
-import { narrowToGroup, useGroupedNameSearch } from "@/application/compendium/useGroupedNameSearch";
+import { catalogOffsetSearchKey, narrowToGroup } from "@/application/compendium/catalogNameSearch";
+import { useGroupedNameSearch } from "@/application/compendium/useGroupedNameSearch";
+import { useGroupedCatalogView } from "@/application/compendium/useGroupedCatalogView";
 import GroupedItemsList from "@/common/components/lists/GroupedItemsList";
-import { Button } from "@/ui/button";
-import { List, Layers } from "lucide-react";
-import CastTimeFilter from "@/common/components/filters/CastTimeFilter";
 import { narrowToOwned } from '@/application/compendium/characterOwnership';
-import { CharacterOwnedFilter, useCharacterOwnedFilter } from '@/application/compendium/character-scope/CharacterOwnedFilter';
+import { useCharacterOwnedFilter } from '@/application/compendium/character-scope/CharacterOwnedFilter';
 import SpellEditableFields from '@/application/common/combat/SpellEditableFields';
 
 const pageSize = DEFAULT_PAGE_SIZE;
@@ -48,32 +46,33 @@ export default function SpellsList()
   const [excludedTags, setExcludedTags] = useState<string[]>(EMPTY_ARRAY);
   const [facetFilters, setFacetFilters] = useState<TagFacetFilter[]>(EMPTY_ARRAY);
   const [selectedCastTimes, setSelectedCastTimes] = useState<CastTime[]>(EMPTY_ARRAY);
-  const [isGroupedView, setIsGroupedView] = useState(() => {
-    if (typeof window !== 'undefined') {
-      return localStorage.getItem('spells-grouped-view') === 'true';
-    }
-    return false;
-  });
+  const { isGroupedView, toggleViewMode } = useGroupedCatalogView('spells');
 
   const [displayedSpells, setDisplayedSpells] = useState<Spell[]>(EMPTY_ARRAY);
 
   const { filter: ownedFilter, key: ownedKey } = useCharacterOwnedFilter('spells');
   const [hasMore, setHasMore] = useState(true);
   const [pageNumber, setPageNumber] = useState<number>(1);
-  const { searchInput, searchTerm, groupName, handleSearchInputChange, handleScopeToGroup } = useGroupedNameSearch(setPageNumber);
+  const { searchInput, searchTerm, groupName, onNameChange, handleScopeToGroup } = useGroupedNameSearch();
   const [requirementFilters, setRequirementFilters] = useState<RequirementSearchFilter[]>(EMPTY_ARRAY);
   const selectedGrade = parseGradeFilterInput(debouncedGradeFilter);
 
-  const [previousOwnedKey, setPreviousOwnedKey] = useState(ownedKey);
-  // Adjust during render so a cached page from the old scope cannot be appended.
-  if (previousOwnedKey !== ownedKey) {
-    setPreviousOwnedKey(ownedKey);
+  const [previousScope, setPreviousScope] = useState({ ownedKey, searchTerm, groupName, selectedGrade });
+  const scopeChanged = previousScope.ownedKey !== ownedKey ||
+    previousScope.searchTerm !== searchTerm || previousScope.groupName !== groupName ||
+    previousScope.selectedGrade !== selectedGrade;
+  // Invalidate pages when the debounced search changes, including rank.
+  if (scopeChanged) {
+    setPreviousScope({ ownedKey, searchTerm, groupName, selectedGrade });
     setPageNumber(1);
     setDisplayedSpells([]);
     setHasMore(true);
   }
 
-  const queryKey = [...[createOffsetSearchSpellsKey(searchTerm, pageNumber, searchTags, pageSize, excludedTags, selectedCastTimes, selectedGrade), requirementFilters, facetFilters], ownedKey, ...(groupName === null ? [] : [groupName])];
+  const queryKey = catalogOffsetSearchKey(
+    createOffsetSearchSpellsKey(searchTerm, pageNumber, searchTags, pageSize, excludedTags, selectedCastTimes, selectedGrade),
+    groupName, requirementFilters, facetFilters, ownedKey,
+  );
   const { data: searchResults } = useQuery
   ({
     queryKey,
@@ -92,7 +91,8 @@ export default function SpellsList()
   });
 
   const [previousPage, setPreviousPage] = useState<{ pageNumber: typeof pageNumber; searchResults: typeof searchResults; ownedKey: typeof ownedKey } | null>(null);
-  if (searchResults && (!previousPage || previousPage.pageNumber !== pageNumber || previousPage.searchResults !== searchResults || previousPage.ownedKey !== ownedKey))
+  if (scopeChanged) setPreviousPage(null);
+  else if (searchResults && (!previousPage || previousPage.pageNumber !== pageNumber || previousPage.searchResults !== searchResults || previousPage.ownedKey !== ownedKey))
   {
     setPreviousPage({ pageNumber, searchResults, ownedKey });
     setHasMore(searchResults.length === pageSize);
@@ -115,9 +115,8 @@ export default function SpellsList()
 
   const handleGradeFilterChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) =>
   {
-    clearResults();
     setGradeFilter(normalizeGradeFilterInput(e.target.value));
-  }, [clearResults]);
+  }, []);
 
   const handleFacetFiltersChange = useCallback((filters: TagFacetFilter[]) =>
 
@@ -162,46 +161,24 @@ export default function SpellsList()
     setDisplayedSpells(prev => prev.filter(spell => spell.id !== id));
   }, []);
 
-  const toggleViewMode = useCallback(() => {
-    setIsGroupedView(prev => {
-      const newValue = !prev;
-      if (typeof window !== 'undefined') {
-        localStorage.setItem('spells-grouped-view', String(newValue));
-      }
-      return newValue;
-    });
-  }, []);
-
   return (
     <>
-      <ListHeader
+      <CatalogListHeader
+        kind="spells"
         searchInput={searchInput}
-        handleSearchInputChange={handleSearchInputChange}
-        gradeFilter={gradeFilter}
-        handleGradeFilterChange={handleGradeFilterChange}
-        searchTags={searchTags}
-        handleSearchTagsChange={handleSearchTagsChange}
-        excludedTags={excludedTags}
-        handleExcludedTagsChange={handleExcludedTagsChange}
-        availableTags={availableTags}
-        tagsLoading={tagsLoading}
-        personalizationContext="spells"
-        facetEntity="spells"
-        facetFilters={facetFilters}
-        handleFacetFiltersChange={handleFacetFiltersChange}
-        extraFilters={<><RequirementFilter value={requirementFilters} onChange={handleRequirementFiltersChange} /><CharacterOwnedFilter kind="spells" /></>}
+        onNameChange={onNameChange}
+        ranking={{ gradeFilter, handleGradeFilterChange, isGroupedView, toggleViewMode }}
+        tags={{
+          includedTags: searchTags, onIncludedTagsChange: handleSearchTagsChange,
+          excludedTags, onExcludedTagsChange: handleExcludedTagsChange,
+          facetFilters, onFacetFiltersChange: handleFacetFiltersChange,
+          availableTags, isLoading: tagsLoading,
+        }}
+        requirements={{ value: requirementFilters, onChange: handleRequirementFiltersChange }}
+        cast={{ selectedCastTimes, onSelectedCastTimesChange: handleSelectedCastTimesChange }}
       >
-        <CastTimeFilter selectedCastTimes={selectedCastTimes} onSelectedCastTimesChange={handleSelectedCastTimesChange} />
-        <Button
-          variant="outline"
-          size="icon"
-          onClick={toggleViewMode}
-          title={isGroupedView ? "Switch to flat view" : "Switch to grouped view"}
-        >
-          {isGroupedView ? <List className="h-4 w-4" /> : <Layers className="h-4 w-4" />}
-        </Button>
         <AddSpellForm />
-      </ListHeader>
+      </CatalogListHeader>
 
       {isGroupedView ? (
         <GroupedItemsList<Spell>
@@ -222,7 +199,7 @@ export default function SpellsList()
           {
             setPageNumber(prev => prev + 1);
           }}
-          hasMore={hasMore}
+          hasMore={hasMore && !!searchResults}
           renderItem={spell => <SpellView characterScope key={spell.id} spell={spell} onDelete={handleDelete} onDeleteUncertain={() => setPageNumber(1)} />}
         />
       )}

@@ -10,11 +10,15 @@ import { WING_SPREAD_RESISTANCE } from "./wingSpread";
 import { attributeAddition, changeRoundDefense, isAttributeBlow, powerParryValue } from "./attributeBlows";
 import { expectedWarriorShotGain, isWarriorShot } from "./warriorShots";
 import { expectedWarriorMeleeValue, isWarriorMelee } from "./warriorMelee";
+import { isDuelContest } from "./duelContestRules";
+import { expectedDeflectionWin, expectedDuelContestGain } from "./duelContests";
 import { activeBuffProfiles, isStaggered, suppressCriticals } from "./CombatState";
 import { isUnarmedAttack } from "./unarmed";
 import { selectDefaultOffense } from "./CombatantSnapshot";
 import { availableRerolls, recordAction, type Action } from "./actionEconomy";
 import { defenseForHit, effectiveOffense, effectiveSkills } from "./buffs";
+import { deflectWeapon, countOffenseDice } from "./duelDefense";
+import { applyStaggerToOffense, stripCritical } from "@/domain/characters/combat/Offense";
 import { applyImmunity } from "./rollOffense";
 import { expectedEchoGain, type PreciseStrikeRank, type WarriorDiceDetails, type WarriorDiceModifiers } from "./warriorDice";
 import { expectedShieldAttackBonus } from "./shieldAttack";
@@ -114,6 +118,7 @@ export function warriorScore(
   if (maneuver.warrior === "awareness" || maneuver.warrior === "devilAegis") return includeDefense ? expectedTacticGain(self, opponent, "awareness") : 0;
   if (maneuver.warrior === "elusiveness") return includeDefense ? elusivenessValue(self) : 0;
   if (isWarriorMelee(maneuver.warrior)) return expectedWarriorMeleeValue(self, opponent, maneuver.warrior, maneuver.grade);
+  if (isDuelContest(maneuver.warrior)) return expectedDuelContestGain(self, opponent, maneuver.warrior, maneuver.grade);
   if (maneuver.warrior === "cunningMove") return includeDefense ? cunningValue(self) : 0;
   if (maneuver.warrior === "relentlessBlows" || maneuver.warrior === "feint" || maneuver.warrior === "trickKick")
     return expectedWarriorContestValue(self, opponent, maneuver.warrior, maneuver.grade);
@@ -123,6 +128,21 @@ export function warriorScore(
   if (maneuver.warrior === "knightlyMove") return expectedTacticGain(self, opponent, "knightlyMove");
   if (maneuver.warrior === "tailTuck") return includeDefense ? tailBlock(maneuver.grade) : 0;
   if (maneuver.warrior === "suddenCover") return includeDefense ? maneuver.grade : 0;
+  if (maneuver.warrior === "nimbleFeint") return includeDefense ? maneuver.grade : 0;
+  if (maneuver.warrior === "survivalInstinct") return includeDefense ? dodgeValue(self) : 0;
+  if (maneuver.warrior === "strikeDeflection" || maneuver.warrior === "antiZeal")
+  {
+    const base = selectDefaultOffense(opponent.snapshot);
+    if (!base || !includeDefense) return 0;
+    const current = effectiveOffense(base, activeBuffProfiles(opponent));
+    const offense = isStaggered(opponent) ? applyStaggerToOffense(current) : suppressCriticals(opponent) ? stripCritical(current) : current;
+    const immunity = defenseForHit(self.snapshot, activeBuffProfiles(self), false)?.immunity ?? 0;
+    const remaining = applyImmunity(offense, immunity);
+    if (maneuver.warrior === "antiZeal") return countOffenseDice(remaining);
+    const after = deflectWeapon(offense, opponent.snapshot.deflectedWeapon);
+    const gain = expectedOffenseDamage(remaining) - expectedOffenseDamage(applyImmunity(after.offense, immunity));
+    return expectedDeflectionWin(self, opponent) * Math.max(0, gain);
+  }
   if (maneuver.warrior === "secretGuard") return includeDefense ? parryValue(self, isUnarmedAttack(opponent.snapshot)) : 0;
   if (maneuver.warrior === "sweepingStrike") return 0;
   if (maneuver.warrior === "guard") return includeDefense && !self.guardPenalty ? guardValue(self) : 0;
@@ -152,6 +172,7 @@ export function warriorScore(
       shotManeuver: maneuver.warrior, shotGrade: maneuver.grade, immunity: guard?.immunity,
       attackerStaggered: isStaggered(self), suppressCrit: suppressCriticals(self),
       damageDelta: -(self.guardPenalty ?? 0) - (self.boxerPenalty ?? 0),
+      rollMods: self.rollMods, legacyW16: self.legacyW16,
     });
   const pools = applyImmunity(current, guard?.immunity ?? 0);
   if (maneuver.warrior === "snakeMove")
@@ -185,6 +206,11 @@ export function warriorScore(
 function parryValue(actor: CombatantRuntime, incomingUnarmed = false): number
 {
   return Math.max(0, defenseForHit(actor.snapshot, activeBuffProfiles(actor), isStaggered(actor), false, actor.prone, incomingUnarmed)?.parry ?? 0);
+}
+
+function dodgeValue(actor: CombatantRuntime)
+{
+  return Math.max(0, defenseForHit(actor.snapshot, activeBuffProfiles(actor), isStaggered(actor), false, actor.prone)?.dodge ?? 0);
 }
 
 export const SUDDEN_COVER_SHOT_REFLEX = 1;
@@ -234,6 +260,14 @@ export function declareDefense(actor: CombatantRuntime, maneuver: ManeuverDefini
   }
   if (maneuver.warrior === "boxerGuard") return { boxerParry: declareGuard(actor, true) };
   if (maneuver.warrior === "guard") return { guardParry: declareGuard(actor) };
+  if (maneuver.warrior === "nimbleFeint" || maneuver.warrior === "survivalInstinct")
+  {
+    const before = dodgeValue(actor);
+    const dodge = maneuver.warrior === "nimbleFeint" ? maneuver.grade : before * (actor.prone ? 2 : 1);
+    const profile = statEffectToProfile({ type: "stat", mode: "self", dodge, duration: 1, roundEnd: true });
+    actor.activeBuffs.push({ profile, remaining: 1, roundEnd: true });
+    return { dodgeGrant: dodgeValue(actor) - before };
+  }
   if (maneuver.warrior === "secretGuard")
   {
     const parry = parryValue(actor, incomingUnarmed);

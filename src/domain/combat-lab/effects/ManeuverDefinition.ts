@@ -44,6 +44,7 @@ export type ManeuverDefinition = Maneuver &
     | "knightlyMove" | "steelClad" | "shieldAttack" | "tailTuck" | "boxerGuard"
     | "sureBlow" | "sureShot" | "steadyShot" | "relentlessBlows" | "feint" | "trickKick" | "cleave" | "cunningMove"
     | import("../engine/profileRules").ProfileRule
+    | import("../engine/duelRules").DuelRule
     | import("../engine/bestiaryRules").BestiaryRule
     | import("../engine/restoredRules").RestoredRule;
   hardRequirements: MechanicalRequirement[];
@@ -67,6 +68,9 @@ export function toManeuverDefinition(maneuver: Maneuver): ManeuverDefinition
     hardRequirements: [],
     cost: { castTime: maneuver.castTime },
   };
+  // Never treat a quarantined, nonempty authored effect as an empty historical Jager hold.
+  if (maneuver.name === "Jager" && maneuver.simulatable === false && maneuver.effects?.length)
+    definition.unsupportedReason = "Definicja zawiera odrębne efekty i wymaga sprawdzenia.";
   delete definition.warrior;
   return definition;
 }

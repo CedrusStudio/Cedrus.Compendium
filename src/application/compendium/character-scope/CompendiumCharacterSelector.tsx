@@ -17,7 +17,8 @@ export function CompendiumCharacterSelector() {
   return <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
     <Sheet open={open} onOpenChange={setOpen}>
       <SheetTrigger asChild>
-        <Button variant="outline" className="max-w-[min(15rem,100%)] gap-2" aria-busy={scope.isLoading || scope.isFetching}>
+        <Button variant="outline" className="max-w-[min(15rem,100%)] gap-2" disabled={!scope.sessionReady}
+          aria-busy={!scope.sessionReady || scope.isLoading || scope.isFetching}>
           {scope.isLoading || scope.isFetching
             ? <LoaderCircle aria-hidden="true" className="size-4 shrink-0 animate-spin" />
             : <User aria-hidden="true" className="size-4 shrink-0" />}

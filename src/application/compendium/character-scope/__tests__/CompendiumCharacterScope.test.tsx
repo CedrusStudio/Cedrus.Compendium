@@ -1,6 +1,9 @@
 import { StrictMode } from 'react';
+import { renderToString } from 'react-dom/server';
+import CatalogListHeader from '../../CatalogListHeader';
+import { CompendiumCharacterSelector } from '../CompendiumCharacterSelector';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { webcrypto } from 'node:crypto';
@@ -21,7 +24,10 @@ const transport = vi.hoisted(() => ({ get: vi.fn(), save: vi.fn(), race: vi.fn()
 const profiles = vi.hoisted(() => ({ mainByKey: {} as Record<string, string | undefined>, loaded: true }));
 vi.mock('@/common/hooks/usePersonalization', () => ({
   usePersonalization: () => ({
-    profile: { mainCharacterId: profiles.mainByKey[localStorage.getItem(API_KEY_STORAGE_KEY) ?? 'public'] },
+    profile: {
+      mainCharacterId: profiles.mainByKey[localStorage.getItem(API_KEY_STORAGE_KEY) ?? 'public'],
+      quickTagsByContext: {}, quickExcludeTagsByContext: {},
+    },
     isLoaded: profiles.loaded,
   }),
 }));
@@ -84,6 +90,30 @@ describe('compendium shared character scope', () => {
     transport.success.mockClear(); transport.error.mockClear();
   });
   afterEach(() => vi.unstubAllGlobals());
+
+  it('enables the picker and catalog toolbar only after the temporary server session is replaced', async () => {
+    const client = new QueryClient();
+    const picker = (
+      <QueryClientProvider client={client}>
+        <CompendiumCharacterScopeProvider>
+          <CompendiumCharacterSelector />
+          <CatalogListHeader kind="perks" searchInput="" onNameChange={vi.fn()} tags={{
+            includedTags: [], onIncludedTagsChange: vi.fn(), excludedTags: [], onExcludedTagsChange: vi.fn(),
+            availableTags: [], facetFilters: [], onFacetFiltersChange: vi.fn(),
+          }} />
+        </CompendiumCharacterScopeProvider>
+      </QueryClientProvider>
+    );
+    const container = document.body.appendChild(document.createElement('div'));
+    container.innerHTML = renderToString(picker);
+    const trigger = () => within(container).getByRole('button', { name: 'Wybierz postać' });
+    const toolbar = () => container.querySelector('[data-slot="list-header"]');
+    expect(toolbar()).toHaveAttribute('inert');
+    expect(trigger()).toBeDisabled();
+    render(picker, { container, hydrate: true });
+    await waitFor(() => expect(trigger()).toBeEnabled());
+    expect(toolbar()).not.toHaveAttribute('inert');
+  });
 
   it('defaults to the current API key main character without enabling owned filtering or writing membership', async () => {
     profiles.mainByKey.valid = 'Aldara';

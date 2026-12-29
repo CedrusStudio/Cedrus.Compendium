@@ -10,6 +10,7 @@
  * Crossing the inclusive survival range stops the combatant immediately.
  */
 
+import { resolveDeflection } from "./duelContests";
 import { selectDefaultOffense, type CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { CombatLog, CombatEndReason } from "@/domain/combat-lab/engine/CombatLog";
 import { CombatLogBuilder } from "@/domain/combat-lab/engine/CombatLog";
@@ -34,6 +35,7 @@ import { tickRelentlessBlows } from "./warriorContests";
 import { declareAttributeBlow, type AttributeAddition } from "./attributeBlows";
 import { isBestiaryRule } from "./bestiaryRules";
 import { isProfileRule } from "./profileRules";
+import { isAdvancedShot } from "./advancedShots";
 import { advanceElusiveness } from "./elusiveness";
 import { declareAdrenaline, finishAdrenalineTurn, resolveBestiaryAttackBonus } from "./bestiaryTraits";
 import { declareWingSpread } from "./wingSpread";
@@ -333,7 +335,8 @@ function takeTurn(
       maneuverRollCount = 0;
     }
     if (supplement && (supplement.warrior === "sureBlow" || supplement.warrior === "sureShot" || supplement.warrior === "steadyShot" ||
-      supplement.warrior === "snakeMove" || isProfileRule(supplement.warrior) || isBestiaryRule(supplement.warrior))
+      supplement.warrior === "snakeMove" || isProfileRule(supplement.warrior) ||
+      isBestiaryRule(supplement.warrior) || isAdvancedShot(supplement.warrior))
       && (isActionForbidden(actor, "maneuvers") || isTagForbidden(actor, supplement.tags, "maneuvers")))
       supplement = undefined;
     const queuedRolls = actor.rollMods;
@@ -346,7 +349,8 @@ function takeTurn(
       rollModsBeforeManeuver = rollModifiersAfterSpell(actor, queuedRolls.slice(0, rollModsBeforeManeuver)).length;
     }
     else maneuverRollCount = 0;
-    if (chosen.kind !== "spell" && (supplement?.warrior === "snakeMove" || isProfileRule(supplement?.warrior) || isBestiaryRule(supplement?.warrior))) supplement = undefined;
+    if (chosen.kind !== "spell" && (supplement?.warrior === "snakeMove" || isProfileRule(supplement?.warrior) ||
+      isBestiaryRule(supplement?.warrior) || isAdvancedShot(supplement?.warrior))) supplement = undefined;
     recordAction(actor, chosen);
     checkLethalHealthForBoth(actor, opponent, log);
     if (!canAct(actor) || !opponent.alive) return;
@@ -399,7 +403,7 @@ function executeAttack(
   log: CombatLogBuilder,
   rules: TurnRules,
   policy: ActionPolicy,
-  { aegisActive, antiCleaveId }: AttackReaction,
+  { aegisActive, antiCleaveId, deflected, antiZeal }: AttackReaction,
   supplement?: ManeuverDefinition,
   kick?: ManeuverDefinition,
   addition?: AttributeAddition,
@@ -441,12 +445,14 @@ function executeAttack(
     const result = resolveAttack(actor.snapshot, opponent.snapshot, random, {
       knightWeapon: weapon,
       meleeManeuver: additions.meleeManeuver,
+      contestDamageDie: additions.duelContest?.die,
+      contestDamageType: additions.duelContest?.damageType,
       snakeMove: marker === "snakeMove",
       cleave: marker === "cleave",
       rend: marker === "rend",
       devilPunishment: marker === "devilPunishment",
       chessSwap: marker === "chessSwap",
-      antiCleaveId,
+      antiCleaveId, deflected, antiZeal,
       defenderProne: opponent.prone,
       defenderIncapacitated: !rules.legacyDuel && !canAct(opponent),
       attackerStaggered: staggered,
@@ -473,10 +479,15 @@ function executeAttack(
       ...(result.snakeMove && { snakeMove: result.snakeMove }),
       ...effects,
       ...(riposte && { riposte }),
-      ...(steelResistance && { steelResistance: { ...steelResistance, amount: result.breakdown.temporaryReduction ?? 0 } }),
+      ...(result.antiZeal && { antiZeal: result.antiZeal }),
+      ...(result.deflectedWeapon && { deflectedWeapon: result.deflectedWeapon }),
+      ...(steelResistance && { steelResistance: {
+        ...steelResistance, amount: Math.min(steelResistance.rank, result.breakdown.temporaryReduction ?? 0),
+      } }),
       ...(piercingBonus !== undefined && { piercingBonus }),
       ...(attributeHit && { attributeHit }),
       ...(additions.meleeManeuver && { meleeManeuver: additions.meleeManeuver }),
+      ...(result.contestDie && { contestDie: result.contestDie }),
       ...(relentlessBonus && { relentlessBonus }),
       ...(result.cleaveBonus !== undefined && { cleaveBonus: result.cleaveBonus }),
       ...(result.rend && { rend: result.rend }),
@@ -526,7 +537,7 @@ function executeAttack(
       shotGrade: supplement?.grade,
       snakeMove: supplement?.warrior === "snakeMove",
       devilPunishment: supplement?.warrior === "devilPunishment",
-      antiCleaveId,
+      antiCleaveId, deflected, antiZeal,
       shotReflex: activeShotReflex(opponent),
       disabledGuards: !canAct(opponent),
       defenderStaggered: isStaggered(opponent),
@@ -563,7 +574,11 @@ function executeAttack(
       ...(result.antiCleave && { antiCleave: result.antiCleave }),
       ...effects,
       ...(result.hit && riposte && { riposte }),
-      ...(steelResistance && { steelResistance: { ...steelResistance, amount: result.breakdown?.temporaryReduction ?? 0 } }),
+      ...(result.antiZeal && { antiZeal: result.antiZeal }),
+      ...(result.deflectedWeapon && { deflectedWeapon: result.deflectedWeapon }),
+      ...(steelResistance && { steelResistance: {
+        ...steelResistance, amount: Math.min(steelResistance.rank, result.breakdown?.temporaryReduction ?? 0),
+      } }),
       ...(staggered && kind === "rangedPhysical" && { staggered }),
       ...(result.breakdown && {
         immunityRemoved: result.breakdown.immunityDice,
@@ -638,7 +653,7 @@ function executeAttack(
   }
 }
 
-type AttackReaction = { aegisActive: boolean; antiCleaveId?: string };
+type AttackReaction = { aegisActive: boolean; antiCleaveId?: string; deflected?: boolean; antiZeal?: boolean };
 
 /** Reactions resolve before rolling an independent damaging action. */
 function reactToAttack(
@@ -659,6 +674,8 @@ function reactToAttack(
   const policy = policies.get(defender.snapshot.id)!;
   let aegisActive = false;
   let antiCleaveId: string | undefined;
+  let deflected = false;
+  let antiZeal = false;
   for (let i = 0; i < 2; i++)
   {
     const reactive = availableReactiveManeuvers(defender, window, unarmed, declaration.kind === "attack", legacyReactionWindows);
@@ -673,7 +690,8 @@ function reactToAttack(
     const aegisAvailable = reactive.some(action => action.kind === "maneuver" && action.maneuver.warrior === "devilAegis");
     const scoreDeclaredSpell = !legacySpellEstimate && !!spell && aegisAvailable;
     const estimatesReduction = reactive.some(action => action.kind === "maneuver" &&
-      (action.maneuver.warrior === "antiCleave" || action.maneuver.warrior === "gloveGuard"));
+      (action.maneuver.warrior === "antiZeal" || action.maneuver.warrior === "strikeDeflection" ||
+        action.maneuver.warrior === "antiCleave" || action.maneuver.warrior === "gloveGuard"));
     const flashAvailable = reactive.some(action => action.kind === "maneuver" && action.maneuver.warrior === "flash");
     const threat = policy.decide || bypassesReaction || scoreDeclaredSpell || estimatesReduction || flashAvailable
       ? declaredThreat(attacker, defender, window, declaration, distanceST) : undefined;
@@ -700,6 +718,9 @@ function reactToAttack(
       kind: "reaction", actorId: defender.snapshot.id, targetId: attacker.snapshot.id,
       maneuverId: maneuver.id, maneuverName: maneuver.name, castTime: maneuver.castTime, cooldown: maneuver.cooldown,
     });
+    if (maneuver.warrior === "strikeDeflection")
+      deflected = resolveDeflection(defender, attacker, random, event => log.push(event));
+    if (maneuver.warrior === "antiZeal") antiZeal = true;
     if (maneuver.warrior === "flash") flashStances(defender, attacker, { random, log });
     applyEffects(maneuver.effects, defender, attacker, {
       random, log, maneuverAttack: true, onDamage: target => checkLethalHealth(target, log),
@@ -708,7 +729,7 @@ function reactToAttack(
     checkLethalHealthForBoth(attacker, defender, log);
     if (!canAct(attacker) || !canAct(defender)) break;
   }
-  return { aegisActive, antiCleaveId };
+  return { aegisActive, antiCleaveId, deflected, antiZeal };
 }
 
 function tickStatuses(

@@ -21,10 +21,10 @@ import { WithScroll } from "@/common/components/WithScroll";
 import { DEFAULT_PAGE_SIZE, emptyUlid } from "@/common/global/pagination";
 import { useEntityTags } from "@/common/hooks/useEntityTags";
 import type { TagFacetFilter } from "@/domain/tags/tagFacets";
-import ListHeader from "@/common/components/lists/ListHeader";
+import CatalogListHeader from "@/application/compendium/CatalogListHeader";
 import ItemAddSheet from "@/application/common/equipment/ItemAddSheet";
 import { narrowToOwned } from "@/application/compendium/characterOwnership";
-import { CharacterOwnedFilter, useCharacterOwnedFilter } from "@/application/compendium/character-scope/CharacterOwnedFilter";
+import { useCharacterOwnedFilter } from "@/application/compendium/character-scope/CharacterOwnedFilter";
 import { displayedText } from "@/common/translations";
 
 type InventoryFilters = {
@@ -101,26 +101,19 @@ export default function InventoryList()
 
   return (
     <>
-      <ListHeader
+      <CatalogListHeader
+        kind="inventory"
         searchInput={searchInput}
-        handleSearchInputChange={event => {
-          const value = event.currentTarget.value;
-          setFilters(current => ({ ...current, searchInput: value }));
+        onNameChange={value => setFilters(current => ({ ...current, searchInput: value }))}
+        tags={{
+          includedTags: searchTags, onIncludedTagsChange: tags => setFilters(current => ({ ...current, searchTags: tags })),
+          excludedTags, onExcludedTagsChange: tags => setFilters(current => ({ ...current, excludedTags: tags })),
+          facetFilters, onFacetFiltersChange: facets => setFilters(current => ({ ...current, facetFilters: facets })),
+          availableTags, isLoading: tagsLoading,
         }}
-        searchTags={searchTags}
-        handleSearchTagsChange={tags => setFilters(current => ({ ...current, searchTags: tags }))}
-        excludedTags={excludedTags}
-        handleExcludedTagsChange={tags => setFilters(current => ({ ...current, excludedTags: tags }))}
-        availableTags={availableTags}
-        tagsLoading={tagsLoading}
-        personalizationContext="inventory"
-        extraFilters={<CharacterOwnedFilter kind="inventory" />}
-        facetEntity="inventory"
-        facetFilters={facetFilters}
-        handleFacetFiltersChange={facets => setFilters(current => ({ ...current, facetFilters: facets }))}
       >
         <AddInventoryItemForm />
-      </ListHeader>
+      </CatalogListHeader>
 
       {isLoading && <p role="status" className="px-2 py-4 text-center">{displayedText.loading}</p>}
       {!isLoading && inventory.isError && (

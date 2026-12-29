@@ -67,7 +67,7 @@ describe("weapon dice and criticals", () => {
   it("keeps maneuver dice ordinary and counts a removed maneuver die", () => {
     const base = { ...offense, leadingWeapon: { ...offense.leadingWeapon, amount: 0 } };
     const modifiers = [{ type: "roll", modifier: "meleeDamage", grade: 1, bonus: 2 }] as const;
-    expect(rollMeleeDamage(base, 0, maximum, [...modifiers])).toEqual({ total: 8, critical: false, criticalBonus: 0, removedDice: 0, weaponDice: 0 });
-    expect(rollMeleeDamage(base, 1, maximum, [...modifiers])).toEqual({ total: 6, critical: false, criticalBonus: 0, removedDice: 1, weaponDice: 0 });
+    expect(rollMeleeDamage(base, 0, maximum, [...modifiers])).toEqual({ total: 8, critical: false, criticalBonus: 0, removedDice: 0, weaponDice: 0, rolledDice: 2 });
+    expect(rollMeleeDamage(base, 1, maximum, [...modifiers])).toEqual({ total: 6, critical: false, criticalBonus: 0, removedDice: 1, weaponDice: 0, rolledDice: 1 });
   });
 });

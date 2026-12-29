@@ -122,7 +122,7 @@ test('quick tags share the filter toolbar and collapse without losing selections
     for (const width of widths) {
       await page.setViewportSize({ width, height: page.viewportSize()!.height });
       await page.goto(path);
-      if (path === '/bestiary' && page.viewportSize()!.width < 768) await page.getByRole('button', { name: /^Filtry/ }).click();
+      if (path === '/compendium/maneuvers' || page.viewportSize()!.width < 768) await page.getByRole('button', { name: /^Filtry/ }).click();
       const toggle = page.getByRole('button', { name: 'Szybkie tagi', exact: true });
       await expect(toggle).toBeVisible();
       const panel = page.locator('[data-slot="quick-tags-panel"]');

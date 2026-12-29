@@ -15,6 +15,7 @@ import { readEventPerks, type EventPerks, type RuleNote } from "@/domain/charact
 import type { WarlordChoice } from "@/domain/characters/combat/warlord";
 import { defensiveMartialRank, unarmedBaseDice, withoutBaseDamageDice } from "./unarmed";
 import { balanceForDuel, type BalanceBonus, type BalanceRoll } from "./balance";
+import { isAdvancedShot } from "./advancedShots";
 import { usesClaws } from "./graspingClaws";
 import { duelManeuver, duelStanceOption } from "./ruleCoverage";
 import { canFocusOffense, readWarriorPerks, withWeaponFocus, type FocusContribution, type WarriorPerks } from "@/domain/characters/combat/warriorPerks";
@@ -80,6 +81,8 @@ export type SnapshotMode =
 };
 
 type WarriorEquipment = {
+  /** Choices for the selected bow or crossbow profile. */
+  advancedShots?: import("./advancedShots").AdvancedShotProfile;
   usesHeavyArmor?: boolean;
   unarmedOffenseId?: string;
   addMartialParry?: boolean;
@@ -87,6 +90,7 @@ type WarriorEquipment = {
   defensiveMartialMissing?: boolean;
   unarmedAdvantage?: "weapon" | "damage";
   knightWeapon?: WeaponSlot;
+  deflectedWeapon?: WeaponSlot;
   /** Explicit offhand glove declaration and choice for Chwyt:Blokada. */
   gloveGuard?: import("./bestiaryRounds").GloveGuardTrait;
   devilPool?: import("./bestiaryDamage").DevilDamagePool;
@@ -145,6 +149,8 @@ export type CombatantSnapshot = WarriorEquipment & EventPerks &
   balance?: BalanceRoll;
   balanceVariant?: true;
   unarmedDamageDiceOmitted?: number;
+  /** Character's authored Fortel value before active profiles, used by Sztuka Zabijania. */
+  baseArtifice?: number;
   /**
    * Raw attributes + characteristics (post-buff) for contested tests (T2c).
    * `precision`/`initiative`/`reflex` above are duplicated here for convenience;
@@ -366,15 +372,21 @@ export function toCombatantSnapshot(character: Character, options: SnapshotOptio
     ...(meleeProfile && options.unarmedOffenseId !== meleeProfile.id && options.unarmedAdvantage &&
       { unarmedAdvantage: options.unarmedAdvantage }),
     ...(options.gloveGuard && maneuvers.some(m => m.warrior === "gloveGuard") && { gloveGuard: options.gloveGuard }),
+    ...(selected && options.attackKind === "rangedPhysical" && options.advancedShots &&
+      maneuvers.some(m => isAdvancedShot(m.warrior)) && { advancedShots: options.advancedShots }),
     ...(selected && options.devilPool && options.attackKind !== "rangedMagic" &&
       (!options.offenseId || options.offenseId === selected.id) && maneuvers.some(m => m.warrior === "devilPunishment") &&
       { devilPool: options.devilPool }),
+    ...(selected && options.attackKind !== "rangedMagic" && options.deflectedWeapon &&
+      (!options.offenseId || options.offenseId === selected.id) && selected[options.deflectedWeapon]?.amount &&
+      { deflectedWeapon: options.deflectedWeapon }),
     ...(meleeProfile && !unarmed && options.knightWeapon && selected?.[options.knightWeapon]?.amount && { knightWeapon: options.knightWeapon }),
     ...(omitted > 0 && { unarmedDamageDiceOmitted: omitted }),
     ...balanceForDuel(buffed.talents, options.balanceBonusOverride),
     initiative: buffed.attributes.initiative,
     precision: buffed.attributes.precision,
     reflex: buffed.attributes.reflex,
+    ...(maneuvers.some(maneuver => maneuver.warrior === "killingArt") && { baseArtifice: character.attributes.artifice.value }),
     skills: { attributes: buffed.attributes, characteristics: buffed.characteristics },
     positional: options.positional,
     startingResources: options.startingResources,

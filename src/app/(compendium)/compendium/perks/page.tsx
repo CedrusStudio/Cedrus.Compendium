@@ -4,11 +4,11 @@ import {
   QueryClient,
 } from '@tanstack/react-query';
 import { Suspense } from 'react';
-import { createKeysetSearchPerksKey } from "@/persistence/cacheKeys";
-import { getSearchQuery } from "@/common/global/httpUtils";
+import { createOffsetSearchPerksKey } from "@/persistence/cacheKeys";
 import { searchEntity } from "@/persistence/searchEntity";
 import ItemListSkeleton from "@/common/components/skeletons/ItemListSkeleton";
-import { createPerkKeysetQuery } from '@/infrastructure/searchQueries/perks/createPerkKeysetQuery';
+import { createPerkOffsetQuery } from '@/infrastructure/searchQueries/perks/createPerkOffsetQuery';
+import { catalogOffsetSearchKey, getCatalogPageNameSearch, narrowToGroup } from "@/application/compendium/catalogNameSearch";
 import PerksList from '@/application/compendium/perks/PerksList';
 import { Perk } from '@/domain/characters/Perk';
 
@@ -29,9 +29,10 @@ export default function PerksPage(input: PerksPageProps)
 async function PerksContent(input: PerksPageProps)
 {
   const searchParams = await input.searchParams;
-  const searchQuery = getSearchQuery(searchParams);
-  const perksQuery = createPerkKeysetQuery(searchQuery);
-  const queryKey = createKeysetSearchPerksKey(searchQuery);
+  const { searchTerm, groupName } = getCatalogPageNameSearch(searchParams);
+  const perksQuery = createPerkOffsetQuery(searchTerm);
+  narrowToGroup(perksQuery, groupName);
+  const queryKey = catalogOffsetSearchKey(createOffsetSearchPerksKey(searchTerm), groupName);
 
   const queryClient = new QueryClient();
   await queryClient.prefetchQuery<Perk[]>

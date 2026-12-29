@@ -2,6 +2,7 @@ import { flattenEffects, type Effect, type SkillRef, type TestSide } from "../ef
 import type { CombatantSnapshot } from "./CombatantSnapshot";
 import type { CombatantRuntime } from "./CombatState";
 import { warriorMeleeProfile } from "./warriorMeleeOffense";
+import { duelContestProfile, duelContestTestsSkill, isDuelContest } from "./duelContestRules";
 
 type ForcedTestStat = "fencing" | "strength";
 
@@ -152,6 +153,8 @@ export function hasForcedTest(snapshot: CombatantSnapshot, stat: ForcedTestStat)
         (maneuver.warrior === "heavyBlow" || maneuver.warrior === "shatter" ||
           maneuver.warrior === "barrage" || maneuver.warrior === "furiousCharge") &&
         !!warriorMeleeProfile(snapshot, maneuver.warrior)) ||
+      maneuver.warrior === "strikeDeflection" ||
+      (isDuelContest(maneuver.warrior) && !!duelContestProfile(snapshot) && duelContestTestsSkill(maneuver.warrior, stat)) ||
       includesTest(maneuver.effects)))) return true;
   return [snapshot.stance, snapshot.perfectionStance, snapshot.state, ...(snapshot.stanceOptions ?? [])].some(mode =>
     mode !== undefined && Object.values(mode.variantsByGrade).some(includesTest),

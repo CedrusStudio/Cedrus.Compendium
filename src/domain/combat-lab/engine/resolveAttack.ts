@@ -9,6 +9,7 @@
  * reduction.
  */
 
+import { duelDefenseReceipt, type DuelDefenseModifiers, type DuelDefenseReceipt } from "./duelDefense";
 import type { ChessSwapReceipt } from "./chessSwap";
 import type { WarriorDiceDetails, WarriorDiceModifiers } from "./warriorDice";
 import type { CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
@@ -21,7 +22,7 @@ import { prepareWarriorMeleeOffense, type WarriorMeleeModifier } from "./warrior
 import { SNAKE_MOVE_CRITICAL, withSnakeMove } from "./snakeMove";
 import { applyStaggerToOffense, stripCritical, type WeaponSlot } from "@/domain/characters/combat/Offense";
 import { applyCriticalDamageReduction } from "@/domain/characters/combat/DefenseResolution";
-import { rollMeleeDamage } from "@/domain/combat-lab/engine/rollOffense";
+import { rollMeleeDamage, type ContestDamageDie, type ContestDieReceipt } from "@/domain/combat-lab/engine/rollOffense";
 import { resolveDamageReduction, type RoundDefense } from "@/domain/combat-lab/engine/damage";
 import type { RollModifierEffect } from "@/domain/combat-lab/effects/Effect";
 import { effectiveOffense, defenseForHit, unarmedDamageAdjustment, unarmedParryAdjustment } from "@/domain/combat-lab/engine/buffs";
@@ -45,7 +46,7 @@ export type ReductionBreakdown =
   temporaryReduction?: number;
 };
 
-export type AttackResolution =
+export type AttackResolution = DuelDefenseReceipt &
 {
   raw: number;
   reduced: number;
@@ -61,6 +62,7 @@ export type AttackResolution =
   proneWeapon?: WeaponSlot;
   advantageDie?: AdvantagePool;
   martialDamage?: number;
+  contestDie?: ContestDieReceipt;
   martialParry?: number;
   cleaveBonus?: number;
   rend?: RendReceipt;
@@ -68,7 +70,7 @@ export type AttackResolution =
   antiCleave?: AntiCleaveReceipt;
 };
 
-export type AttackModifiers =
+export type AttackModifiers = DuelDefenseModifiers &
 {
   /** Attacker is staggered → one fewer weapon die. */
   attackerStaggered?: boolean;
@@ -98,6 +100,8 @@ export type AttackModifiers =
   snakeMove?: boolean;
   /** A flat modifier on this physical hit, applied once before defense. */
   damageDelta?: number;
+  contestDamageDie?: ContestDamageDie;
+  contestDamageType?: "bezpośrednie";
   temporaryReductionCapacity?: number;
   /** Attacker's crits are suppressed this attack ("nie można zadać krytyka"). */
   suppressCrit?: boolean;
@@ -155,22 +159,29 @@ export function resolveAttack(
   const rolled = rollMeleeDamage(
     pending.offense, defense?.immunity ?? 0, random, modifiers.rollMods ?? [], followUpStrikeRank,
     modifiers.warriorDice, modifiers.legacyW16, pending.discardLowestWeapon, modifiers.legacyFollowUpStrike,
-    devilDie, attacker.attackKind === "melee" && !unarmed && modifiers.chessSwap,
+    devilDie, attacker.attackKind === "melee" && !unarmed && modifiers.chessSwap, modifiers.contestDamageDie,
+    modifiers.deflected ? { preferred: attacker.deflectedWeapon } : undefined,
   );
   const adjustment = (modifiers.damageDelta ?? 0) + martialDamage;
   const beforeBonus = adjustment || modifiers.cleave || modifiers.rend ? Math.max(0, rolled.total + adjustment) : rolled.total;
   const cleaveBonus = modifiers.cleave && attacker.attackKind === "melee" ? Math.floor(beforeBonus / 10) : undefined;
   const rend = modifiers.rend && attacker.attackKind === "melee" ? { before: beforeBonus, bonus: rendBonus(beforeBonus) } : undefined;
   const raw = beforeBonus + (cleaveBonus ?? 0) + (rend?.bonus ?? 0);
-  const antiCleave = resolveAntiCleave(raw, "zwyczajne", modifiers.antiCleaveId);
+  const damageType = modifiers.contestDamageType ?? "zwyczajne";
+  const antiCleave = resolveAntiCleave(raw, damageType, modifiers.antiCleaveId);
   const beforeCritical = raw - (antiCleave?.reduction ?? 0);
   const afterCritical = applyCriticalDamageReduction(beforeCritical, rolled.criticalBonus, defender.criticalReduction ?? 0);
   const { dealt, resistance, reduction, temporaryReduction } = resolveDamageReduction(
-    afterCritical, defense, "zwyczajne", modifiers.defenseSpent, modifiers.temporaryReductionCapacity,
+    afterCritical, defense, damageType, modifiers.defenseSpent,
+    (modifiers.temporaryReductionCapacity ?? 0) + (modifiers.antiZeal ? rolled.rolledDice : 0),
   );
 
   return {
     raw,
+    ...(modifiers.contestDamageDie && { contestDie: {
+      grade: modifiers.contestDamageDie.grade, bonus: modifiers.contestDamageDie.bonus, isPhantom: modifiers.contestDamageDie.isPhantom,
+      ...(rolled.contestDieFace !== undefined && { roll: rolled.contestDieFace }),
+    } }),
     reduced: raw - dealt,
     ...(cleaveBonus !== undefined && { cleaveBonus }),
     ...(rend && { rend }),
@@ -179,6 +190,7 @@ export function resolveAttack(
       ...(rolled.devilDamageRoll !== undefined && { roll: rolled.devilDamageRoll }),
     } }),
     ...(antiCleave && { antiCleave }),
+    ...duelDefenseReceipt(rolled.deflectedWeapon, modifiers.antiZeal, rolled.rolledDice, temporaryReduction, modifiers.temporaryReductionCapacity),
     ...(proneWeapon && { proneWeapon }),
     ...(advantageDie && { advantageDie }),
     ...(martialParry && { martialParry }),

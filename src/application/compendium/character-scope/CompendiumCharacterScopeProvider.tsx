@@ -20,6 +20,7 @@ export type CharacterScope = {
   character: Character | null;
   selectedCharacterId?: string;
   onlyOwned: boolean;
+  sessionReady: boolean;
   isLoading: boolean;
   isError: boolean;
   isFetching: boolean;
@@ -200,6 +201,8 @@ function ScopeSession({ apiKey, restore, loaded, children }: PropsWithChildren<{
     character: query.character,
     selectedCharacterId: selection.id,
     onlyOwned: selection.onlyOwned,
+    // The initial loading session is replaced once browser storage has been read.
+    sessionReady: loaded,
     isLoading: !!selection.id && query.isPending,
     isFetching: query.isFetching,
     isError: query.isError || refreshFailed,

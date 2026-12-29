@@ -31,7 +31,7 @@ test('maneuver cards contain their text and controls in flat and grouped views',
 
   for (const grouped of [false, true]) {
     if (grouped) {
-      await page.getByTitle('Switch to grouped view').click();
+      await page.getByTitle('Grupuj według nazwy').click();
       await page.getByRole('button', { name: `${maneuver.name} ${maneuver.grade}`, exact: true }).click();
     }
     await expect(card).toBeVisible();

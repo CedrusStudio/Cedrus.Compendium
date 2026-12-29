@@ -15,6 +15,8 @@ import { prepareMeleeOffense } from "../resolveAttack";
 import { prepareRangedHitTest, rangedHitChance } from "../resolveRangedAttack";
 import { attributeAddition, isAttributeBlow } from "../attributeBlows";
 import { expectedWarriorMeleeValue, isWarriorMelee } from "../warriorMelee";
+import { isDuelContest } from "../duelContestRules";
+import { expectedDuelContestGain, expectedDuelContestWin } from "../duelContests";
 import { activeShotReflex } from "../warriorRuntime";
 import { knightWeapon } from "../warriorTactics";
 import { expectedDamageSpec, expectedOffenseDamage } from "./expectedDamage";
@@ -70,7 +72,8 @@ function profileDamage(actor: CombatantRuntime, target: CombatantRuntime, action
     const martialDamage = actor.legacyS1 ? 0 : unarmedDamageAdjustment(actor.snapshot, attackerBuffs);
     const marker = supplement?.warrior;
     const addition = isAttributeBlow(marker) ? attributeAddition(actor, marker).damage
-      : supplement && isWarriorMelee(marker) ? expectedWarriorMeleeValue(actor, target, marker, supplement.grade) : 0;
+      : supplement && isWarriorMelee(marker) ? expectedWarriorMeleeValue(actor, target, marker, supplement.grade)
+      : supplement && isDuelContest(marker) && marker !== "guardBreak" ? expectedDuelContestGain(actor, target, marker, supplement.grade) : 0;
     const raw = expectedOffenseDamage(prepared.offense) + addition + bonus + strength + martialDamage - (actor.guardPenalty ?? 0) - (actor.boxerPenalty ?? 0);
     return Math.max(0, raw + bestiaryHitBonus(actor, target, prepared.offense, raw, supplement));
   }
@@ -127,8 +130,12 @@ export function declaredThreat(
     : declaration.supplement?.warrior === "shieldAttack";
   return {
     window, controlRisk,
+    ...(attached?.warrior === "knightlyMove" && { knightlyMove: true as const }),
+    ...((attached?.warrior === "rogueAttack" || attached?.warrior === "fencerDuel" || attached?.warrior === "lowKick") &&
+      { contestDie: { chance: expectedDuelContestWin(actor, target, attached.warrior, attached.grade), lowKick: attached.warrior === "lowKick" } }),
     ...(attached?.warrior === "chessSwap" && { chessSwap: true as const }),
     ...(attached?.warrior === "devilPunishment" && { devilPunishment: true as const }),
+    ...(attached?.warrior === "guardBreak" && { directDamageChance: expectedDuelContestWin(actor, target, "guardBreak", attached.grade) }),
     ...(attached?.warrior === "impale" && { impale: true as const }),
     ...(attached?.warrior === "foulBreath" && { expectedBreath: expectedBestiarySaveDamage(target, "foulBreath", attached.grade) }),
     source: independent ? "maneuver" : declaration.action.kind === "spell" ? "spell" : "attack",

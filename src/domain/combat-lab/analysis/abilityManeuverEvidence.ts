@@ -1,10 +1,12 @@
 import { flattenEffects, type Effect } from "../effects/Effect";
+import { SENSIBLE_SHOT_MARGIN } from "../engine/advancedShots";
 import type { ManeuverDefinition } from "../effects/ManeuverDefinition";
 import { canApplyStatEffect } from "../effects/statBuff";
 import { usesClaws } from "../engine/graspingClaws";
 import type { DecisionEvent } from "../engine/ai/decisionTrace";
 import { scriptedManeuverPhase } from "../engine/ai/decisionPhase";
 import type { CombatEvent } from "../engine/CombatLog";
+import { isDuelContest } from "../engine/duelContestRules";
 import { selectDefaultOffense, type CombatantSnapshot } from "../engine/CombatantSnapshot";
 import type { AbilityObservation, AbilityObservationKind } from "./abilityEvidence";
 
@@ -125,6 +127,7 @@ export function maneuverEvidenceReader(
   let primary: Frame | undefined;
   let reaction: Frame | undefined;
   let antiCleave: Frame | undefined;
+  let diceDefense: Frame | undefined;
   let lastReactionIndex: number | undefined;
   let shieldSave: Frame | undefined;
   let foulBreathSave: Frame | undefined;
@@ -202,6 +205,7 @@ export function maneuverEvidenceReader(
     reactingToManeuver = false;
     primary = undefined;
     reaction = undefined;
+    diceDefense = undefined;
     antiCleave = undefined;
     lastReactionIndex = undefined;
     interrupted = undefined;
@@ -209,6 +213,8 @@ export function maneuverEvidenceReader(
 
   function flush(eventIndex: number, detail: string, endTurn = false): void
   {
+    if (diceDefense)
+      observe(diceDefense, interrupted ?? eventIndex, interrupted === undefined ? "limited" : "interrupted", "dice-defense-interrupted");
     if (antiCleave)
     {
       if (interrupted !== undefined) observe(antiCleave, interrupted, "interrupted", "reaction-interruption");
@@ -242,6 +248,20 @@ export function maneuverEvidenceReader(
     {
       const { spent, remaining } = event.defense.temporaryBarrier;
       spendTemporaryBarrier(event.targetId, spent, remaining, index);
+    }
+    if (diceDefense && (event.kind === "attack" || event.kind === "rangedAttack") &&
+      event.targetId === diceDefense.source.id && event.actorId === diceDefense.targetId)
+    {
+      if (event.kind === "rangedAttack" && !event.hit)
+        observe(diceDefense, index, "limited", "dice-defense-miss");
+      else if (diceDefense.maneuver.warrior === "strikeDeflection")
+        observe(diceDefense, index, event.deflectedWeapon ? "effect" : "limited", "deflection-weapon");
+      else
+      {
+        if (event.antiZeal?.dice) observe(diceDefense, index, "capacity", "anti-zeal-capacity");
+        observe(diceDefense, index, event.antiZeal?.used ? "effect" : "limited", "anti-zeal-reduction");
+      }
+      diceDefense = undefined;
     }
     if (antiCleave && (event.kind === "attack" || event.kind === "rangedAttack" || event.kind === "spellCast" || event.kind === "damage")
       && event.targetId === antiCleave.source.id
@@ -354,9 +374,11 @@ export function maneuverEvidenceReader(
         else
         {
           reaction = frame;
+          if (maneuver.warrior === "antiZeal") diceDefense = frame;
           if (maneuver.warrior === "antiCleave") antiCleave = frame;
           observe(frame, index, "reactive", event.kind);
           const receipts = {
+            "duel-dodge-capacity": event.dodgeGrant,
             "elusiveness-dodge-capacity": event.elusiveness?.dodge,
             "power-reduction-capacity": event.powerReduction,
             "awareness-immunity": event.awareness ? 1 : undefined,
@@ -496,6 +518,22 @@ export function maneuverEvidenceReader(
         consumeGuard(actorId, "boxerGuard", event.boxerPenalty, index, hit);
         if (event.kind === "attack")
         {
+          for (const [warrior, frame] of pending)
+          {
+            const testIndex = frame.pendingHit;
+            if (!isDuelContest(warrior) || frame.source.id !== actorId || frame.targetId !== targetId || testIndex === undefined)
+              continue;
+            frame.resolutionSeen = true;
+            if (event.contestDie && (event.contestDie.roll === undefined || event.contestDie.roll + event.contestDie.bonus === 0))
+            {
+              observe(frame, index, "limited", event.contestDie.roll === undefined ? "duel-contest-immunity" : "duel-contest-zero", testIndex);
+              continue;
+            }
+            const barrierLoss = event.defense?.barrierLoss ?? 0;
+            const wound = event.dealt > barrierLoss;
+            observe(frame, index, wound ? "effect" : "limited",
+              wound ? "duel-contest-hit" : barrierLoss > 0 ? "duel-contest-barrier" : "duel-contest-mitigated", testIndex);
+          }
           if (event.attributeHit) report(event.attributeHit.kind, event.attributeHit.damage ? "effect" : "limited");
           if (event.meleeManeuver)
             report(event.meleeManeuver.kind, event.immunityDice || event.staggered ? "limited" : "effect");
@@ -541,11 +579,23 @@ export function maneuverEvidenceReader(
         if (event.kind === "rangedAttack" && event.shotTest)
         {
           const shot = event.warriorShot;
-          const resolved = !shot || shot.maneuver === "preciseShot" || shot.maneuver === "excellentShot" ||
-            shot.maneuver === "scatterShot" || shot.damageBonus || shot.weaponGradeBonus ||
-            shot.criticalPowerBonus || shot.criticalRangeBonus;
-          report(event.shotTest.maneuver, !event.hit ? "failed" : resolved ? "effect" : "limited",
-            !event.hit ? "shot-missed" : resolved ? "shot-test" : "shot-no-adjustment");
+          const advanced = shot?.advanced;
+          if (advanced)
+          {
+            const resolved = advanced.phantomDie?.face !== undefined || !!advanced.placedWeapon;
+            const detail = !event.hit ? "shot-missed" : advanced.placedWeapon ? "shot-placed-weapon" : resolved ? "shot-phantom-die"
+              : event.shotTest.maneuver === "masterShot" ? "shot-no-full-margin"
+              : advanced.margin < SENSIBLE_SHOT_MARGIN ? "shot-insufficient-margin" : "shot-no-surviving-weapon";
+            report(event.shotTest.maneuver, !event.hit ? "failed" : resolved ? "effect" : "limited", detail);
+          }
+          else
+          {
+            const resolved = !shot || shot.maneuver === "preciseShot" || shot.maneuver === "excellentShot" ||
+              shot.maneuver === "scatterShot" || shot.damageBonus || shot.weaponGradeBonus ||
+              shot.criticalPowerBonus || shot.criticalRangeBonus;
+            report(event.shotTest.maneuver, !event.hit ? "failed" : resolved ? "effect" : "limited",
+              !event.hit ? "shot-missed" : resolved ? "shot-test" : "shot-no-adjustment");
+          }
         }
         flush(index, "no-effect-receipt");
         return;
@@ -579,10 +629,30 @@ export function maneuverEvidenceReader(
     if (event.kind === "contestedTest" && !event.modeSource)
     {
       const warrior = event.warriorContest?.kind ?? (event.shieldAttack ? "shieldAttack" : event.piercing ? "piercingStrike" : undefined);
+      if (warrior === "strikeDeflection")
+      {
+        if (reaction?.maneuver.warrior === warrior && reaction.source.id === event.sourceId && reaction.targetId === event.targetId)
+        {
+          if (event.win) diceDefense = reaction;
+          observe(reaction, index, event.win ? "active" : "failed", "deflection-contest");
+          reaction.resolutionSeen = true;
+        }
+        return;
+      }
       const declaration = warrior && pending.get(warrior);
       const frame = declaration && declaration.source.id === event.sourceId && declaration.targetId === event.targetId
         ? declaration : undefined;
       const duration = event.warriorContest?.duration ?? 0;
+      if (frame && event.warriorContest && isDuelContest(warrior))
+      {
+        const { damage, phantomGrade, damageType } = event.warriorContest;
+        const applied = event.win && (damage !== 0 || !!phantomGrade || !!damageType || warrior === "lowKick");
+        observe(frame, index, applied ? "active" : event.win ? "limited" : "failed",
+          event.win && !applied ? "duel-contest-zero" : "duel-contest");
+        frame.pendingHit = applied ? index : undefined;
+        frame.resolutionSeen = !applied;
+        return;
+      }
       if (warrior === "relentlessBlows" && event.win && duration > 0)
       {
         const previous = relentless.get(event.sourceId);

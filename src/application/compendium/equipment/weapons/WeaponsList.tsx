@@ -16,17 +16,17 @@ import { CreateDefaultWeapon, Weapon, allowedStyles, Style } from "@/domain/char
 import { useState, useCallback } from "react";
 import { WithScroll } from "@/common/components/WithScroll";
 import { useQuery } from "@tanstack/react-query";
-import StyleFilter from "@/common/components/filters/StyleFilter";
 import { useDebounce } from "use-debounce";
 import { DEFAULT_PAGE_SIZE, emptyUlid } from "@/common/global/pagination";
 import { useEntityTags } from '@/common/hooks/useEntityTags';
 import type { TagFacetFilter } from '@/domain/tags/tagFacets';
-import ListHeader from "@/common/components/lists/ListHeader";
+import CatalogListHeader from "@/application/compendium/CatalogListHeader";
 import ItemAddSheet from "@/application/common/equipment/ItemAddSheet";
 import { narrowToOwned } from '@/application/compendium/characterOwnership';
-import { CharacterOwnedFilter, useCharacterOwnedFilter } from '@/application/compendium/character-scope/CharacterOwnedFilter';
+import { useCharacterOwnedFilter } from '@/application/compendium/character-scope/CharacterOwnedFilter';
 import WeaponEditableFields from "@/application/common/equipment/EditSheets/WeaponEditableFields";
 
+const styleChoices = { All: "Wszystkie", ...Object.fromEntries(allowedStyles.map(style => [style, style])) };
 const pageSize = DEFAULT_PAGE_SIZE;
 const EMPTY_ARRAY: never[] = [];
 
@@ -46,10 +46,10 @@ export default function WeaponsList()
   const [hasMore, setHasMore] = useState(true);
   const [cursor, setCursor] = useState<string>(emptyUlid);
   
-  const [previousOwnedKey, setPreviousOwnedKey] = useState(ownedKey);
+  const [previousScope, setPreviousScope] = useState({ ownedKey, debouncedSearchTerm });
   // Adjust during render so a cached page from the old scope cannot be appended.
-  if (previousOwnedKey !== ownedKey) {
-    setPreviousOwnedKey(ownedKey);
+  if (previousScope.ownedKey !== ownedKey || previousScope.debouncedSearchTerm !== debouncedSearchTerm) {
+    setPreviousScope({ ownedKey, debouncedSearchTerm });
     setCursor(emptyUlid);
     setDisplayedWeapons([]);
     setHasMore(true);
@@ -96,12 +96,6 @@ export default function WeaponsList()
     setCursor(emptyUlid);
   }, []);
 
-  const handleSearchInputChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => 
-  {
-    clearResults();
-    setSearchInput(e.target.value);
-  }, [clearResults]);
-
   const handleFacetFiltersChange = useCallback((filters: TagFacetFilter[]) =>
 
   {
@@ -140,24 +134,23 @@ export default function WeaponsList()
 
   return (
     <>
-      <ListHeader
+      <CatalogListHeader
+        kind="weapons"
         searchInput={searchInput}
-        handleSearchInputChange={handleSearchInputChange}
-        searchTags={searchTags}
-        handleSearchTagsChange={handleSearchTagsChange}
-        excludedTags={excludedTags}
-        handleExcludedTagsChange={handleExcludedTagsChange}
-        availableTags={availableTags}
-        tagsLoading={tagsLoading}
-        personalizationContext="weapons"
-        extraFilters={<CharacterOwnedFilter kind="weapons" />}
-        facetEntity="weapons"
-        facetFilters={facetFilters}
-        handleFacetFiltersChange={handleFacetFiltersChange}
+        onNameChange={setSearchInput}
+        tags={{
+          includedTags: searchTags, onIncludedTagsChange: handleSearchTagsChange,
+          excludedTags, onExcludedTagsChange: handleExcludedTagsChange,
+          facetFilters, onFacetFiltersChange: handleFacetFiltersChange,
+          availableTags, isLoading: tagsLoading,
+        }}
+        selection={{
+          label: "Styl broni", choices: styleChoices, defaultValue: "All", value: selectedStyle,
+          onChange: value => handleStyleChange(allowedStyles.find(style => style === value) ?? "All"),
+        }}
       >
-        <StyleFilter selectedStyle={selectedStyle} onStyleChange={handleStyleChange} styles={allowedStyles} />
         <AddWeaponForm />
-      </ListHeader>
+      </CatalogListHeader>
 
       <WithScroll<Weapon>
         parentClassName="flex flex-col gap-2"

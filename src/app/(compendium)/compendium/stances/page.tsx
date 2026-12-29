@@ -4,11 +4,11 @@ import {
   QueryClient,
 } from '@tanstack/react-query';
 import { Suspense } from 'react';
-import { createKeysetSearchStancesKey } from "@/persistence/cacheKeys";
-import { getSearchQuery } from "@/common/global/httpUtils";
+import { createOffsetSearchStancesKey } from "@/persistence/cacheKeys";
 import { searchEntity } from "@/persistence/searchEntity";
 import ItemListSkeleton from "@/common/components/skeletons/ItemListSkeleton";
-import { createStanceKeysetQuery } from '@/infrastructure/searchQueries/stances/createStanceKeysetQuery';
+import { createStanceOffsetQuery } from '@/infrastructure/searchQueries/stances/createStanceOffsetQuery';
+import { catalogOffsetSearchKey, getCatalogPageNameSearch, narrowToGroup } from "@/application/compendium/catalogNameSearch";
 import StancesList from '@/application/compendium/stances/StancesList';
 import { Mode } from '@/domain/characters/combat/Mode';
 
@@ -29,9 +29,10 @@ export default function StancesPage(input: StancesPageProps)
 async function StancesContent(input: StancesPageProps)
 {
   const searchParams = await input.searchParams;
-  const searchQuery = getSearchQuery(searchParams);
-  const stancesQuery = createStanceKeysetQuery(searchQuery);
-  const queryKey = createKeysetSearchStancesKey(searchQuery);
+  const { searchTerm, groupName } = getCatalogPageNameSearch(searchParams);
+  const stancesQuery = createStanceOffsetQuery(searchTerm);
+  narrowToGroup(stancesQuery, groupName);
+  const queryKey = catalogOffsetSearchKey(createOffsetSearchStancesKey(searchTerm), groupName);
 
   const queryClient = new QueryClient();
   await queryClient.prefetchQuery<Mode[]>

@@ -28,6 +28,7 @@ import type { ModeContribution, ModeSource } from "./modeProvenance";
 import type { AntiCleaveReceipt, DevilDamageReceipt, ImpaleReceipt, RendReceipt } from "./bestiaryDamage";
 import type { GatherStrengthReceipt, GloveGuardReceipt } from "./bestiaryRounds";
 import type { ChessSwapReceipt } from "./chessSwap";
+import type { ContestDieReceipt } from "./rollOffense";
 
 export type CombatEndReason = "knockout" | "lethal" | "timeout" | "draw";
 
@@ -44,7 +45,7 @@ type PhysicalReceipt = {
   snakeMove?: { criticalPowerBonus: number; criticalRangeBonus: number };
   warriorDice?: WarriorDiceDetails; revenge?: number; guardPenalty?: number; boxerPenalty?: number };
 type ActionReceipt = { castTime?: CastTime; cooldown?: number };
-type HitReceipt = {
+type HitReceipt = import("./duelDefense").DuelDefenseReceipt & {
   defense?: DefenseTrace; staggered?: boolean; immunityRemoved?: number;
   riposte?: OpponentPerkApplication; steelResistance?: OpponentPerkApplication;
   antiCleave?: AntiCleaveReceipt;
@@ -63,7 +64,7 @@ export type CombatEvent = ModeReceipt & (
   | { kind: "initiative"; tieBreakDie?: 6; order: { id: string; roll: number; tieBreaks?: number[] }[] }
   | { kind: "roundStart"; round: number }
   | { kind: "turnStart"; round: number; actorId: string }
-  | HitReceipt & PhysicalReceipt & ActionReceipt & ModeAttackReceipt & { kind: "attack"; chessSwap?: ChessSwapReceipt; attributeHit?: AttributeAddition; meleeManeuver?: WarriorMeleeModifier; cleaveBonus?: number; relentlessBonus?: number; knightWeapon?: WeaponSlot; advantageDie?: AdvantagePool; martialParry?: number; martialDamage?: number; proneWeapon?: WeaponSlot; shieldBonus?: number; piercingBonus?: number; claws?: { own: number; opponent: number }; weaponFocus?: FocusContribution; followUpStrike?: FollowUpStrikeRoll; followUpStrikePending?: true; actorId: string; targetId: string; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number; resistance: number; reduction: number; immunityDice: number }
+  | HitReceipt & PhysicalReceipt & ActionReceipt & ModeAttackReceipt & { kind: "attack"; contestDie?: ContestDieReceipt; chessSwap?: ChessSwapReceipt; attributeHit?: AttributeAddition; meleeManeuver?: WarriorMeleeModifier; cleaveBonus?: number; relentlessBonus?: number; knightWeapon?: WeaponSlot; advantageDie?: AdvantagePool; martialParry?: number; martialDamage?: number; proneWeapon?: WeaponSlot; shieldBonus?: number; piercingBonus?: number; claws?: { own: number; opponent: number }; weaponFocus?: FocusContribution; followUpStrike?: FollowUpStrikeRoll; followUpStrikePending?: true; actorId: string; targetId: string; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number; resistance: number; reduction: number; immunityDice: number }
   | HitReceipt & PhysicalReceipt & ActionReceipt & ModeAttackReceipt & { kind: "rangedAttack"; dissonance?: import("./dissonance").DissonanceReceipt; warriorShot?: WarriorShotDetails; shotTest?: ShotTestDetails; stWithoutCover?: number; weaponFocus?: FocusContribution; actorId: string; targetId: string; hit: boolean; attackRoll: number; st: number; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number }
   | HitReceipt & ActionReceipt & ModeAttackReceipt & { kind: "spellCast"; actorId: string; targetId: string; spellId: string; spellName: string; hit: boolean; attackRoll: number; st: number; raw: number; reduced: number; dealt: number; critical: boolean; remainingHp: number; costEssence: number; remainingEssence: number; retainedMeleeRolls?: number }
   | ActionReceipt & { kind: "maneuver";
@@ -74,6 +75,7 @@ export type CombatEvent = ModeReceipt & (
     gloveGuard?: GloveGuardReceipt;
     vampireBarrier?: { gained: number; remaining: number };
     devilAegis?: { immunity: number; costEssence: number; remainingEssence: number };
+    dodgeGrant?: number;
     elusiveness?: { dodge: number; ownTurns: number }; awareness?: true; powerReduction?: number; cunningReduction?: number; steelCost?: number; boxerParry?: number; coverBlock?: number; secretParry?: number; guardParry?: number; actorId: string; targetId: string; maneuverId: string; maneuverName: string }
   | HitReceipt & { kind: "damage"; sourceId: string; targetId: string; amount: number; damageType: DamageType; remainingHp: number;
     bestiarySave?: BestiarySaveSource & { damageRolls?: { grade: number; faces: number[] } } }

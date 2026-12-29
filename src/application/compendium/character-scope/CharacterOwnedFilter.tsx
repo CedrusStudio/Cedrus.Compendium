@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import { CreatePowerLink } from './CharacterSpellAction';
 import { Checkbox } from '@/ui/checkbox';
 import { displayedText as t } from '@/common/translations';
-import { ownedFilterFor, ownedFilterKey, type CharacterOwnedKind } from '../characterOwnership';
+import { catalogCharacterScopeKey, ownedFilterFor, type CharacterOwnedKind } from '../characterOwnership';
 import { useOptionalCompendiumCharacterScope } from './CompendiumCharacterScopeProvider';
 
 export function CharacterOwnedFilter({ kind }: { kind: CharacterOwnedKind }) {
@@ -25,6 +25,6 @@ export function useCharacterOwnedFilter(kind: CharacterOwnedKind) {
   const character = scope?.character;
   const active = !!scope?.onlyOwned && !!scope.selectedCharacterId;
   const filter = useMemo(() => active ? character ? ownedFilterFor(character, kind) : { values: [] } : null, [active, character, kind]);
-  const key = JSON.stringify([scope?.selectedCharacterId ?? '', scope?.apiKey ?? '', active, ownedFilterKey(filter)]);
+  const key = catalogCharacterScopeKey(scope?.selectedCharacterId ?? '', scope?.apiKey ?? '', active, filter);
   return { filter, key };
 }

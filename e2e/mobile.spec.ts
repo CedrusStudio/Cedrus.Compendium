@@ -231,11 +231,21 @@ test('compendium rank search stays compact while name search remains wide', asyn
   for (const category of ['maneuvers', 'perks', 'stances', 'states', 'spells']) {
     await page.goto(`/compendium/${category}`);
     const rank = page.getByRole('spinbutton', { name: 'ranga', exact: true });
-    const name = page.locator('input[name="search"]');
+    const name = page.getByRole('textbox', { name: 'Szukaj po nazwie...' });
     await expect(rank).toBeVisible();
     await expect.poll(() => rank.evaluate(element => element.getBoundingClientRect().width)).toBeLessThanOrEqual(120);
     await expect.poll(() => rank.evaluate(element => element.getBoundingClientRect().width)).toBeGreaterThanOrEqual(90);
     await expect.poll(() => name.evaluate(element => element.getBoundingClientRect().width)).toBeGreaterThan(120);
+    const filters = page.getByRole('button', { name: 'Filtry', exact: true });
+    await expect(filters).toHaveAttribute('aria-expanded', 'false');
+    // Compare the three controls in the same frame while the initial catalog loads.
+    await expect.poll(() => filters.evaluate(toggle => {
+      const header = toggle.closest('[data-slot="list-header"]');
+      const search = header?.querySelector('input[name="search"]')?.getBoundingClientRect();
+      const grade = header?.querySelector('input[name="grade"]')?.getBoundingClientRect();
+      const { height } = toggle.getBoundingClientRect();
+      return height > 0 && search?.height === height && grade?.height === height && search.top === grade.top;
+    })).toBe(true);
     await rank.click();
     await rank.fill('15');
     await expect(rank).toHaveValue('15');
@@ -248,6 +258,7 @@ test('compendium rank search stays compact while name search remains wide', asyn
 
 test('category filter stays inside the phone and its only-action needs no hover', async ({ page }) => {
   await page.goto('/compendium/maneuvers');
+  await page.getByRole('button', { name: 'Filtry', exact: true }).click();
   await page.getByRole('button', { name: 'Filtruj', exact: true }).click();
   const popover = page.locator('[data-slot="popover-content"]');
   await expect(popover).toBeVisible();
@@ -257,8 +268,14 @@ test('category filter stays inside the phone and its only-action needs no hover'
   expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
   await popover.getByRole('button', { name: /Rola/ }).click();
   await popover.getByRole('button', { name: 'tylko', exact: true }).first().click();
+  await popover.getByRole('button', { name: '— brak —', exact: true }).click();
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: /Rola:\s*defensywa/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Filtry (2)' }).click();
+  await page.getByRole('button', { name: 'Usuń filtr Rola: — brak —' }).click();
+  await expect(page.getByRole('button', { name: 'Filtry (1)' })).toBeVisible();
+  await page.getByRole('button', { name: 'Usuń filtr Rola: defensywa' }).click();
+  await expect(page.getByRole('button', { name: 'Filtry', exact: true })).toBeVisible();
   await expectPageFits(page);
 });
 
@@ -315,6 +332,7 @@ test('membership failure can be retried; character and owned filter survive relo
   await page.getByRole('checkbox', { name: 'Tylko posiadane' }).check();
   await page.reload();
   await expect(page.getByRole('checkbox', { name: 'Tylko posiadane' })).toBeChecked();
+  await expect.poll(() => page.getByRole('textbox', { name: 'Szukaj po nazwie...' }).evaluate(input => input.clientWidth)).toBeGreaterThan(120);
   await expect(page.getByRole('button', { name: new RegExp(`Postać: ${characterName}`) })).toBeVisible();
   await expectPageFits(page);
 });

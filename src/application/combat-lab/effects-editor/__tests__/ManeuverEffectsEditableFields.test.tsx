@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { FormProvider, useForm } from 'react-hook-form';
 import { expect, it, vi } from 'vitest';
 import { ManeuverEffectsEditableFields } from '../ManeuverEffectsEditableFields';
+import { duelRanks } from '@/domain/combat-lab/engine/duelRules';
 
 function renderManeuver(initial: Record<string, unknown>)
 {
@@ -100,4 +101,10 @@ it('shows an empty reason field for a legacy maneuver marked unsupported', () =>
   renderManeuver({ name: 'Stary manewr', simulatable: false, effects: [{ type: 'push', distance: 2 }] });
   expect(screen.getByRole('textbox')).toHaveValue('');
   expect(screen.getByText('Efekty wyłączone: rekord oznaczono jako niesymulowalny.')).toBeVisible();
+});
+
+it('previews the reviewed Jager rule from its historical hold', () => {
+  const jager = duelRanks.find(rank => rank.rule === 'jager' && rank.grade === 1)!;
+  renderManeuver({ ...jager, effects: [], simulatable: false, unsupportedReason: jager.historicalReason });
+  expect(screen.getByRole('status')).toHaveTextContent('Działanie zgodne z opisem.');
 });
