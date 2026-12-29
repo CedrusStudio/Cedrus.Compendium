@@ -1,6 +1,8 @@
 import { StrictMode } from 'react';
+import { renderToString } from 'react-dom/server';
+import { CompendiumCharacterSelector } from '../CompendiumCharacterSelector';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { webcrypto } from 'node:crypto';
@@ -84,6 +86,21 @@ describe('compendium shared character scope', () => {
     transport.success.mockClear(); transport.error.mockClear();
   });
   afterEach(() => vi.unstubAllGlobals());
+
+  it('keeps the picker disabled in the temporary server session and enables it after hydration', async () => {
+    const client = new QueryClient();
+    const picker = (
+      <QueryClientProvider client={client}>
+        <CompendiumCharacterScopeProvider><CompendiumCharacterSelector /></CompendiumCharacterScopeProvider>
+      </QueryClientProvider>
+    );
+    const container = document.body.appendChild(document.createElement('div'));
+    container.innerHTML = renderToString(picker);
+    const trigger = () => within(container).getByRole('button', { name: 'Wybierz postać' });
+    expect(trigger()).toBeDisabled();
+    render(picker, { container, hydrate: true });
+    await waitFor(() => expect(trigger()).toBeEnabled());
+  });
 
   it('defaults to the current API key main character without enabling owned filtering or writing membership', async () => {
     profiles.mainByKey.valid = 'Aldara';
