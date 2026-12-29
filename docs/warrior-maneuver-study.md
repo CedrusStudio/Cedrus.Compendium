@@ -1,5 +1,9 @@
 # M13 warrior maneuver study
 
+[M14](combat-lab-m14.md) corrects the attribution of Fortel in these
+panels and tests Cios W Słaby Punkt on new seeds. The original
+elimination outcomes below are unchanged.
+
 ## Run the panel
 
 From the checkout under review, run the local engine against the verified
@@ -94,6 +98,11 @@ of this panel. Active equipment buffs remain on the snapshot.
 Offers count actual appearances in a decision's legal choices, picks count
 policy selections, and declarations count maneuver or reaction events. Test
 wins, ties, capacity, confirmed effects and interruptions are separate.
+In the local study output, `associatedCriticalHits` replaces `criticalHits`
+and includes physical shots. It counts critical events on the whole
+associated hit. `attacksWithCriticalDamageLoss` replaces
+`lostCriticalDamageOnModifiedAttacks` and counts attacks with a loss of
+critical damage. Earlier local reports keep their original keys.
 HP loss at an attributed attack or tick establishes a wound associated with
 that use. It does not identify how much of the loss the ability caused. The
 fight reports count actual turns started, control-related lost turns, final

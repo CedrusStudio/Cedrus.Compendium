@@ -34,6 +34,10 @@ Counts stay outside the combat snapshot and portable files.
 
 ## Inspect the result
 
+[M14](combat-lab-m14.md) gives a worked example of a bonus that changes
+a test while the target loses no HP. A decisive test has priority over
+an ordinary use when choosing the single example for a series.
+
 - For one live or saved duel, expand **Zdolności w tej walce** and a
   named ability. Choose a numbered entry to pause playback, leave the
   decisions filter and focus the original event. A related entry can
@@ -54,7 +58,7 @@ Counts stay outside the combat snapshot and portable files.
 | --- | --- |
 | Declaration or reaction | Exact maneuver ID and actor in the log. This alone cannot establish resolution. |
 | Activation | Entry, rank change, trigger or successful setup. |
-| Capacity or cost | Change in available defense or an incurred cost. A pool can remain unspent. |
+| Capacity or cost | A granted bonus, a defense pool, a change to critical parameters, added bleeding turns or an incurred cost. A pool can remain unspent. |
 | Confirmed effect | A specific receipt or unambiguous linked sequence shows resolution, for example a bonus applied before defense. It need not change final HP or the winner. |
 | Failure or interruption | A failed test or a recorded interruption during the relevant window. |
 | Partial trace | Examples include queued rolls, consumption without a measurable result, a capped heal or a deferred change. |

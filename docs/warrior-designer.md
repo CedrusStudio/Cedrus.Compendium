@@ -25,6 +25,12 @@ inspect individual ranks or jump to their events. The price panel counts
 declarations by fighter and maneuver ID. A strategy may avoid one move
 entirely or spend its action without a confirmed effect.
 
+For a worked comparison with one maneuver removed from a full profile,
+see [the M14 loadout study](combat-lab-m14.md#reproduce-locally). A
+decisive Fortel sample shows the test with the bonus removed at the
+recorded rolls. If a matching attack immediately follows, the replay
+also shows how much HP its target lost on the entire attack.
+
 ## Reading prices in W18
 
 In **Cena manewrów**, check each move against the control without either

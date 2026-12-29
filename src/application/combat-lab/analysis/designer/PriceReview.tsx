@@ -1,3 +1,4 @@
+import { capacityLabel, isDefenseCapacity } from "../../report/abilityLabels";
 import { Input } from "@/ui/input";
 import type { AbilityTotal } from "@/domain/combat-lab/analysis/abilitySeries";
 import { priceEffect, type Study } from "@/domain/combat-lab/analysis/designer/study";
@@ -21,6 +22,8 @@ function traceWarning(row: AbilityTotal | undefined): string | undefined
 {
   if (!row?.declarations) return "Brak użyć. Sprawdź warunki użycia i strategię przed oceną ceny.";
   if (row.effectFights) return;
+  if (row.capacityFights && !isDefenseCapacity(row.capacityDetail))
+    return "Dziennik potwierdza przygotowanie efektu. Sprawdź w powtórce, czy został wykorzystany.";
   if (row.capacityFights)
     return "Dziennik potwierdza dostępną pulę obrony. Do oceny, ile obrażeń zatrzymała, potrzebny jest ślad rozliczenia.";
   return "Efekt prób pozostaje niepotwierdzony. Sprawdź częściowe ślady, niepowodzenia i przerwania przed oceną ceny.";
@@ -88,7 +91,8 @@ export function PriceReview({ study, price, setPrice, invalid }: {
             <div className="space-y-1 border-t pt-2">
               <p>Deklaracje i reakcje · {row?.declarations ?? 0}</p>
               <p>Walki z potwierdzonym efektem · {row?.effectFights ?? 0}</p>
-              {!!row?.capacityFights && <p>Walki ze zwiększoną pulą obrony · {row.capacityFights}</p>}
+              {!!row?.capacityFights && <p>{isDefenseCapacity(row.capacityDetail)
+                ? "Walki ze zwiększoną pulą obrony" : capacityLabel(row.capacityDetail) + " · liczba walk"} · {row.capacityFights}</p>}
               {!!row?.limitedFights && <p>Walki z częściowym śladem · {row.limitedFights}</p>}
               {traceWarning && <p className="font-medium">{traceWarning}</p>}
               {gainWarning && <p className="font-medium">{gainWarning}</p>}

@@ -7,6 +7,9 @@ original wording, action, cooldown, tags and learning requirements. Changing
 one of them or adding a stored effect sends that entry back for review.
 This update needs no database migration.
 
+[M14](combat-lab-m14.md) corrects the report for the active Fortel bonus
+and tests the contribution of Cios W Słaby Punkt without changing these rules.
+
 ## Rules confirmed with the owner
 
 The offensive maneuvers accompany a single physical attack, including a shot

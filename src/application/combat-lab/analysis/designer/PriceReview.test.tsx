@@ -17,7 +17,7 @@ function evidenceFor(move: typeof first, counts: Partial<AbilityTotal> = {}): Ab
 {
   return {
     kind: "maneuver", combatantId: subject.id, id: move.id, name: move.name, grade: move.grade,
-    declarations: 5, declaredFights: 4, activeFights: 0, capacityFights: 0, costFights: 0,
+    declarations: 5, declaredFights: 4, activeFights: 0, capacityFights: 0, decisiveContestFights: 0, costFights: 0,
     effectFights: 4, failedFights: 0, interruptedFights: 0, limitedFights: 0, ...counts,
   };
 }
@@ -70,6 +70,17 @@ describe("PriceReview", () =>
     expect(secondMove.getByText("Walki z potwierdzonym efektem · 0")).toBeInTheDocument();
     expect(secondMove.getByText("Walki ze zwiększoną pulą obrony · 3")).toBeInTheDocument();
     expect(secondMove.getByText(/Do oceny, ile obrażeń zatrzymała, potrzebny jest ślad rozliczenia/)).toBeInTheDocument();
+  });
+
+  it("distinguishes a queued Artifice bonus from defense capacity", () =>
+  {
+    const study = trial([6, 4], [6, 4]);
+    study.evidence.baseline = [evidenceFor(first, { effectFights: 0, capacityFights: 3, capacityDetail: "artifice-bonus-queued" })];
+    render(<PriceReview study={study} price="2" setPrice={vi.fn()} invalid={false} />);
+    const move = within(screen.getByRole("group", { name: first.name }));
+    expect(move.getByText("Premia do Fortelu · liczba walk · 3")).toBeInTheDocument();
+    expect(move.getByText(/potwierdza przygotowanie efektu/)).toBeInTheDocument();
+    expect(move.queryByText(/pulę obrony/)).toBeNull();
   });
 
   it("warns about an unresolved trace even when the ranking stays the same", () =>

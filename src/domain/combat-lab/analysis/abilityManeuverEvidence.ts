@@ -447,6 +447,13 @@ export function maneuverEvidenceReader(
           return frame;
         }
         observeAssassinDice(event, report);
+        if (interrupted === undefined && !event.assassinDice?.weakPoint)
+        {
+          if (event.kind === "rangedAttack" && !event.hit)
+            report("weakPoint", "failed", "weak-point-missed");
+          else if ((event.kind === "attack" ? event.immunityDice : event.immunityRemoved) === 0)
+            report("weakPoint", "limited", "weak-point-no-removed-dice");
+        }
         const dice = event.warriorDice;
         if (dice?.echo) report("echo", dice.echo.kept !== dice.echo.faces[0] ? "effect" : "limited");
         if (dice?.zeal) report("zeal", dice.zeal.bonus > 0 ? "effect" : "limited");

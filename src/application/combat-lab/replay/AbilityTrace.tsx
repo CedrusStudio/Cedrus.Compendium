@@ -4,7 +4,7 @@ import type { SavedSimulationConfiguration } from "@/domain/combat-lab/persisten
 import { collectAbilityEvidence } from "@/domain/combat-lab/analysis/abilityEvidence";
 import { duelParticipants } from "@/domain/combat-lab/engine/participants";
 import { abilityKey } from "@/domain/combat-lab/analysis/abilitySeries";
-import { abilityLabel, observationLabels, traceReason } from "../report/abilityLabels";
+import { abilityLabel, observationLabel, traceReason } from "../report/abilityLabels";
 
 type Props = {
   log: CombatLog;
@@ -24,7 +24,7 @@ export function AbilityTrace({ log, configuration, onJump }: Props)
       <summary className="cursor-pointer font-semibold">Zdolności w tej walce</summary>
       {open && <>
         <p>Wybierz zdarzenie, by przejść do dziennika. Efekt potwierdza rozliczenie zdolności, nawet jeśli obrona pochłonęła obrażenia.
-          Zmianę puli obrony i koszt pokazujemy osobno. Częściowy ślad może oznaczać samo przygotowanie premii. Brak śladu nie wyklucza działania stałej premii w profilu.</p>
+          Przyznane premie i koszty pokazujemy osobno. Częściowy ślad może oznaczać samo przygotowanie premii. Brak śladu nie wyklucza działania stałej premii w profilu.</p>
         <div className="grid gap-3 sm:grid-cols-2">
           {[a, b].map(({ id, name }) => {
             const abilities = rows.filter(row => row.combatantId === id);
@@ -43,7 +43,7 @@ export function AbilityTrace({ log, configuration, onJump }: Props)
                           <li key={i}>
                             <button type="button" className="min-h-9 text-left underline underline-offset-2"
                               onClick={() => onJump(eventIndex)}>
-                              {observationLabels[kind]} · zdarzenie {eventIndex + 1}
+                              {observationLabel({ kind, detail })} · zdarzenie {eventIndex + 1}
                               {grade !== undefined && (row.family || grade !== row.grade) && " · ranga " + grade}
                               {choice && (choice === "attack" ? " · atak" : " · obrona")}
                             </button>

@@ -7,7 +7,7 @@ export function abilityLabel({ kind, name, grade, family }: Pick<AbilityEvidence
   return kinds[kind] + " · " + name + (family ? " · wszystkie warianty" : grade > 0 ? " · ranga " + grade : "");
 }
 
-export const observationLabels: Record<AbilityObservationKind, string> = {
+const observationLabels: Record<AbilityObservationKind, string> = {
   declared: "Deklaracja",
   reactive: "Reakcja",
   active: "Aktywacja",
@@ -18,6 +18,28 @@ export const observationLabels: Record<AbilityObservationKind, string> = {
   interrupted: "Przerwanie",
   limited: "Częściowy ślad",
 };
+
+const capacityLabels = new Map([
+  ["artifice-bonus-queued", "Premia do Fortelu"],
+  ["bleeding-applied", "Nałożenie lub przedłużenie krwawienia"],
+  ["critical-profile", "Zmiana parametrów krytyka"],
+  ["phantom-critical", "Krytyk na kości widmowej"],
+]);
+
+export function isDefenseCapacity(detail?: string)
+{
+  return !capacityLabels.has(detail ?? "");
+}
+
+export function capacityLabel(detail?: string)
+{
+  return capacityLabels.get(detail ?? "") ?? observationLabels.capacity;
+}
+
+export function observationLabel({ kind, detail }: Pick<AbilityObservation, "kind" | "detail">)
+{
+  return kind === "capacity" ? capacityLabel(detail) : observationLabels[kind];
+}
 
 const reasons = new Map([
   ["echo", "Drugi wynik nie poprawił pierwszego."],
@@ -46,6 +68,22 @@ const reasons = new Map([
 ]);
 
 const receiptDetails = new Map([
+  ["artifice-bonus-queued", "Przyznano premię do Fortelu na najbliższą własną turę."],
+  ["artifice-bonus-active", "Premia do Fortelu zaczęła działać."],
+  ["artifice-bonus-expired-unused", "Premia wygasła bez zarejestrowanego użycia."],
+  ["artifice-contest", "W tym teście użyto Fortelu z aktywną premią."],
+  ["artifice-contest-win-changed", "Premia do Fortelu przesądziła o wygraniu testu. Przy tych samych rzutach i tej samej obronie bez premii byłby remis lub porażka."],
+  ["artifice-cunning-reduction", "Przyznaną redukcję obliczono z podwyższonego Fortelu."],
+  ["weak-point-dice", "Za każdą usuniętą kość rzucono widmową k4. Oczka zwiększają obrażenia przed obroną."],
+  ["weak-point-missed", "Strzał chybił. Nie rzucono widmowymi k4."],
+  ["weak-point-no-removed-dice", "Niewrażliwość nie usunęła żadnej kości, więc nie dodano widmowych k4."],
+  ["false-feint-spent", "Wykorzystano dodatkową redukcję z Fałszywego Zwodu."],
+  ["bleeding-hp", "Rozliczono krwawienie na początku tury celu."],
+  ["phantom-critical", "Wybrana widmowa kość obrażeń przejęła parametry krytyka broni."],
+  ["phantom-critical-damage", "Widmowa kość zadała dodatkowe obrażenia krytyczne."],
+  ["critical-triggered", "Zmiana krytyka zwiększyła obrażenia przed obroną."],
+  ["critical-damage-lost", "Zmiana parametrów zmniejszyła obrażenia krytyczne."],
+  ["sixth-sense-raised-die", "Przeciwnik rzucił podwyższoną kością obrażeń."],
   ["snake-move-critical", "Rozliczono wyższą siłę i szansę krytyka dla kości broni w tym ataku."],
   ["wing-spread-resistance", "Zwiększono odporność do końca rundy."],
   ["wing-spread-initiative", "Obniżono ustalony wynik inicjatywy. Nowa kolejność obowiązuje od następnej rundy."],
@@ -88,5 +126,10 @@ const receiptDetails = new Map([
 
 export function traceReason({ kind, detail }: Pick<AbilityObservation, "kind" | "detail">)
 {
+  if (detail === "trick-contest") return kind === "failed" ? "Nie wygrano testu spornego." : "Wygrano test sporny.";
+  if (detail === "bleeding-applied") return kind === "limited" ? "Czas krwawienia nie wydłużył się." : "Dodano tury krwawienia.";
+  if (detail === "critical-profile") return kind === "limited" ? "Parametry krytyka pozostały bez zmian." : "Zmodyfikowano parametry krytyka.";
+  if (detail === "converted-die") return kind === "effect" ? "Rzucono zamienioną kością broni." : "Zamieniona kość nie przetrwała obrony.";
+  if (detail === "sixth-sense-removal") return kind === "effect" ? "Usunięto dodatkową kość." : "Nie usunięto dodatkowej kości.";
   return receiptDetails.get(detail) ?? (kind === "limited" ? reasons.get(detail) : undefined);
 }
