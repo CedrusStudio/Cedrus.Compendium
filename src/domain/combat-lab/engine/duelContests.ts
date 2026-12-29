@@ -1,6 +1,6 @@
 import { damageDieGradeForMargin, expectedDie } from "@/domain/characters/combat/Offense";
 import type { RandomSource } from "../rng/Rng";
-import { expectedOffenseDamage } from "./ai/expectedDamage";
+import { expectedOffenseDamage, expectedPreparedDamage } from "./ai/expectedDamage";
 import { defenseForHit, effectiveSkills } from "./buffs";
 import type { CombatEvent, CombatLogBuilder } from "./CombatLog";
 import { activeBuffProfiles, canAct, isStaggered, suppressCriticals, type CombatantRuntime } from "./CombatState";
@@ -12,7 +12,7 @@ import { prepareMeleeOffense } from "./resolveAttack";
 import { expectedContestValue, prepareTestRoll, resolvePreparedContest } from "./resolveContestedTest";
 import { applyImmunity, prepareDamageDice, type ContestDamageDie } from "./rollOffense";
 
-const LOW_KICK_DIE: ContestDamageDie = { amount: 1, grade: 2, bonus: -1, isPhantom: false };
+export const LOW_KICK_DIE: ContestDamageDie = { amount: 1, grade: 2, bonus: -1, isPhantom: false };
 
 function prepareDuelPool(skills: ReturnType<typeof opposedSkills>, side: ReturnType<typeof duelContestPools>["attacker"])
 {
@@ -160,9 +160,7 @@ function expectedLowKickGain(actor: CombatantRuntime, opponent: CombatantRuntime
   function expectedWithDie(die?: ContestDamageDie)
   {
     const prepared = prepareDamageDice(offense, immunity, actor.rollMods, true, actor.legacyW16, undefined, false, die);
-    return expectedOffenseDamage(prepared.offense)
-      + prepared.additions.reduce((sum, item) => sum + item.amount * expectedDie(item.grade) + item.bonus, 0)
-      + prepared.survivors.reduce((sum, mod) => sum + (mod.modifier === "extraDie" ? expectedDie(Math.max(1, mod.grade ?? 3)) : 0), 0);
+    return expectedPreparedDamage(prepared);
   }
   return expectedWithDie(LOW_KICK_DIE) - expectedWithDie();
 }

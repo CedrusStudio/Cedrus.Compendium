@@ -9,6 +9,8 @@ import { declareDefense } from "../warriorRuntime";
 import { availableReactiveManeuvers } from "../actionEconomy";
 import { resolveAttack } from "../resolveAttack";
 import { resolveRangedAttack } from "../resolveRangedAttack";
+import { tacticalPolicy } from "../ai/tacticalPolicy";
+import { reactionProjection } from "../ai/reactionProjection";
 import { scriptedPolicy, valuePolicy } from "../ai/policy";
 import { runCombat } from "../runCombat";
 import { duelManeuver, ruleNotes } from "../ruleCoverage";
@@ -48,6 +50,17 @@ describe("physical reactions", () =>
     const attacks = log.events.filter(e => e.kind === "attack" && e.targetId === "B");
     expect(attacks).toHaveLength(2);
     expect(attacks[1]).toMatchObject({ reduced: 8 });
+  });
+
+  it("applies the prone divisor to the whole modified dodge pool before subtracting spending", () =>
+  {
+    const b = makeSnapshot("B", { defense: makeDefense("d", { dodge: 8 }) });
+    const defender = createRuntime(b);
+    defender.prone = true;
+    defender.defenseSpent.dodge = 1;
+    expect(declareDefense(defender, definition("nimbleFeint", 3), true)).toEqual({ dodgeGrant: 1 });
+    const defense = defenseForHit(b, activeBuffProfiles(defender), false, false, true, true)!;
+    expect(defense.dodge - defender.defenseSpent.dodge).toBe(4);
   });
 
   it.each([1, 2, 3])("only requires an incoming unarmed blow for feint rank %i", grade =>
@@ -141,6 +154,42 @@ describe("physical reactions", () =>
       resolveRangedAttack(shooter, target, highRoll, { ...options, shotManeuver });
     expect(shoot("jager").antiZeal).toEqual({ dice: 4, used: 4 });
     expect(shoot("sensibleShot").antiZeal).toEqual({ dice: 2, used: 2 });
+  });
+
+  it.each([valuePolicy, tacticalPolicy("balanced")])("counts the phantom contest die after immunity with $name", policyB =>
+  {
+    const move = definition("rogueAttack");
+    const a = makeSnapshot("A", {
+      initiativeValue: 20, offense: makeOffense("sword", 1, 5), maneuvers: [move],
+      attributes: { martialArt: high, artifice: high },
+    });
+    const defender = makeSnapshot("B", { defense: makeDefense("d", { immunity: 2 }), maneuvers: [definition("antiZeal")] });
+    const b = { ...defender, unarmedOffenseId: defender.defaultOffenseId };
+    const log = runCombat(a, b, { seed: 0, policyA: scriptedPolicy([move.name]), policyB, maxRounds: 1 });
+    expect(log.events).toContainEqual(expect.objectContaining({
+      kind: "attack", immunityDice: 2, antiZeal: { dice: 1, used: 1 },
+    }));
+  });
+
+  it("scores only surviving added dice without consuming a roll or revealing a contest result", () =>
+  {
+    const flat = makeOffense("flat", 0, 3);
+    flat.damageBonus.bonus = 10;
+    const attacker = createRuntime(makeSnapshot("A", { offense: flat }));
+    attacker.rollMods.push({ type: "roll", modifier: "extraDie", grade: 2 });
+    const gain = (immunity: number, lowKick: boolean) => {
+      const defender = createRuntime(makeSnapshot("B", { defense: makeDefense("d", { immunity }) }));
+      const { projection, diceDefenseGain } = reactionProjection(defender, attacker, { kind: "reaction", threat: {
+        source: "attack", window: "zwyczajne", expectedDamage: 10, possibleFollowUp: 0, controlRisk: false,
+        contestDie: { chance: 0.5, lowKick },
+      } }, 10);
+      return diceDefenseGain(definition("antiZeal"), projection(defender));
+    };
+    expect(gain(0, true)).toBe(1.5);
+    expect(gain(1, true)).toBe(0.5);
+    expect(gain(2, true)).toBe(0);
+    expect(gain(2, false)).toBe(0.5);
+    expect(attacker.rollMods).toHaveLength(1);
   });
 
   it("can spend Anti-Zeal on Jager against immunity, but saves Deflection against a fully removed weapon", () =>

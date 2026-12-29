@@ -57,7 +57,7 @@ The attack does not open a second reaction window for its added dice.
 
 | Reaction | Resolution |
 | --- | --- |
-| Zwinny Zwod I–III | Only against an unarmed melee hit. Add 1, 2 or 3 dodge points starting with that hit through the end of the round. |
+| Zwinny Zwod I–III | Only against an unarmed melee hit. Add 1, 2 or 3 dodge points from that hit through round end. While prone, halve the modified pool and round down before subtracting spending. |
 | Instynkt Przetrwania I | Double the full dodge pool until round end and preserve all spending. A pool of 8 with 3 spent leaves 13. It can be activated against an attack that skips dodge. The points remain available for later hits. |
 | Zbicie Ciosu I | The defender rolls Fortel against the attacker's Fechtunek, Fortel or Siła, selected before rolling. Only a strict win removes one weapon die from this physical attack, including a shot or fist attack. A miss consumes the reaction. |
 | Antyzapał I | Gain one temporary point per weapon or damage die actually rolled for this physical attack, including phantom and added dice. Removed and placed dice give no points. Count each die once even after a reroll. |
@@ -76,6 +76,12 @@ and Stalowy Opór covers it, Antyzapał absorbs zero. Its remaining capacity
 expires immediately. See the [defense cases](../src/domain/combat-lab/engine/__tests__/duelDefense.test.ts)
 and the [combat chapter](../public/data/rulebook/system-walki.json).
 
+The value and tactical strategies estimate Antyzapał and Zbicie Ciosu from
+the prepared attack, including extra dice against an unarmed opponent and
+the spectral copies from Szachowa Podmiana. A pending contest contributes
+its chance of adding a die. The estimate uses no future rolls. The log shows
+actual dice and points absorbed, which can differ from the forecast.
+
 ## M12.5 verification
 
 Use a checksum-verified local copy. Keep the inputs, comparison files and
@@ -88,8 +94,8 @@ regression sample. They do not measure campaign balance.
   20-round limit. Compare the full events with the duel-25 baseline from
   main at a8c46a41. All 11,448 archived logs matched on replay. All 11,448
   new logs also matched their duel-26 replays. The 2,517 changed logs first
-  diverged at an M12 declaration or reaction. In 150 cases the final winner
-  field differed. In 142 of those fights both versions ended in a knockout
+  diverged at an M12 declaration or reaction. In 153 cases the final winner
+  field differed. In 145 of those fights both versions ended in a knockout
   with opposite winners. Draws and round limits account for the other eight.
   The default melee sample exercised eight families.
 - Isolate each of the 44 assignments with the correct attack and opponent.
@@ -121,8 +127,9 @@ emulated viewports.
 The owner accepted the six functional examples locally, covering Przeszycie,
 Atak Szubrawcy III, Zbicie Ciosu I, Antyzapał I, Przełamanie Gardy I and the
 Jager I comparison in Designer. The owner separately accepted the layout of the
-[compact search bar](catalog-search.md) and requested more space between the
-maneuver selector arrow and its border. The catalog browser test checks this
-spacing with the longest option. The follow-up covers equipment, powers and
-races as well. These seven lists retain their own search and pagination
-rules. The automatic Mobile UI check runs on a future pull request.
+[compact search bar](catalog-search.md) and the revised filter panel spacing.
+Browser automation checks all twelve lists, including the maneuver selector
+arrow with the longest label. Equipment, powers and races retain their own
+search and pagination rules. Technical checks after the review also cover
+retrying a failed page, changing rank during pagination, keeping a selected
+perk group open and replaying the five local M12 Designer files.

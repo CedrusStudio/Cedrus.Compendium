@@ -23,9 +23,10 @@ wyszukiwania i filtrów. Zapisane wcześniej walki zachowują własne reguły.
   z 50 przypisaniami na 18 kartach. Osobną grupą jest 36 rang pomijanych
   poza zakresem zwykłego pojedynku. Przed kolejnym rozszerzeniem sprawdź,
   które efekty są potrzebne w rozgrywanych walkach.
-- Właściciel przyjął sześć przykładów funkcjonalnych M12 i osobno układ
-  [wyszukiwarki i filtrów](docs/catalog-search.md). Po otwarciu przyszłego PR
-  pozostaje automatyczna kontrola interfejsu. Kod nie wymaga migracji.
+- Właściciel przyjął sześć przykładów funkcjonalnych M12, układ
+  [wyszukiwarki i filtrów](docs/catalog-search.md) oraz odstępy po rozwinięciu
+  panelu. Testy techniczne obejmują 12 list, ponowienie pobierania strony
+  i ocenę dodatkowych kości przez strategie obrony. Kod nie wymaga migracji.
 - Zachowujemy ceny i skupiamy się na pojedynkach. Walka grupowa, ruch,
   zasięg i kalibracja spotkań pozostają odłożone.
 

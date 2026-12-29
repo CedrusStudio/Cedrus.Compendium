@@ -36,6 +36,8 @@ export type AttackThreat = Readonly<{
   impale?: true;
   devilPunishment?: true;
   chessSwap?: true;
+  knightlyMove?: true;
+  contestDie?: { chance: number; lowKick: boolean };
   possibleFollowUp: number;
   controlRisk: boolean;
 }>;

@@ -1,11 +1,11 @@
 import { applyGloveGuard } from "../bestiaryRounds";
 import { prepareChessSwap } from "../chessSwap";
-import { meleeProfileForSwap } from "./bestiaryValue";
+import { projectMeleeOffense } from "./bestiaryValue";
 import { antiCleaveReduction, impaleDamage, selectDevilDamageDie, withDevilDamageDie } from "../bestiaryDamage";
 import { canKeepFighting } from "@/domain/characters/combat/FightingAbility";
 import { applyStaggerToOffense, stripCritical } from "@/domain/characters/combat/Offense";
-import { countOffenseDice, deflectWeapon } from "../duelDefense";
-import { expectedDeflectionWin } from "../duelContests";
+import { countOffenseDice } from "../duelDefense";
+import { expectedDeflectionWin, LOW_KICK_DIE } from "../duelContests";
 import { isAdvancedShot, SENSIBLE_SHOT_MARGIN, sensibleWeaponPlacement } from "../advancedShots";
 import { selectDefaultOffense } from "../CombatantSnapshot";
 import { activeBuffProfiles, isStaggered, suppressCriticals, type CombatantRuntime } from "../CombatState";
@@ -15,9 +15,9 @@ import { prepareRangedHitTest, rangedCategory, rangedHitChance } from "../resolv
 import { attackDefenseProfiles } from "../restoredReactions";
 import { applyImmunity, prepareDamageDice } from "../rollOffense";
 import { isUnarmedAttack } from "../unarmed";
-import { activeShotReflex, warriorScore } from "../warriorRuntime";
+import { activeShotReflex } from "../warriorRuntime";
 import { expectedShotBonusOnHit, modifyShotWeapons } from "../warriorShots";
-import { expectedOffenseDamage } from "./expectedDamage";
+import { expectedOffenseDamage, expectedPreparedDamage } from "./expectedDamage";
 import type { ActionContext } from "./policy";
 
 export type ReactionContext = Extract<ActionContext, { kind: "reaction" | "shotReaction" }>;
@@ -38,7 +38,7 @@ export function reactionProjection(
   const attackerProfiles = baseOffense || shot ? activeBuffProfiles(opponent, spell ? "rangedMagic" : opponent.snapshot.attackKind) : [];
   const profile = baseOffense && effectiveOffense(baseOffense, attackerProfiles);
   const addedDie = profile && threat?.devilPunishment && selectDevilDamageDie(profile, opponent.snapshot.devilPool);
-  const swapped = threat?.chessSwap && meleeProfileForSwap(opponent, self);
+  const swapped = threat?.chessSwap && projectMeleeOffense(opponent, self);
   const offense = swapped ? prepareChessSwap(swapped).offense
     : profile && addedDie ? withDevilDamageDie(profile, addedDie) : profile;
   const baseDamage = offense ? expectedOffenseDamage(offense) : 0;
@@ -93,25 +93,41 @@ export function reactionProjection(
   // Forecast surviving dice only. Never read or consume a future die face.
   function diceDefenseGain(maneuver: import("../../effects/ManeuverDefinition").ManeuverDefinition, before: ReturnType<typeof projection>)
   {
-    if (!before.hit || !before.dealt) return 0;
-    if (!shot || !ranged || !offense || !isAdvancedShot(ranged.shotManeuver))
-      return before.hit * Math.min(before.dealt, Math.max(0, warriorScore(self, opponent, maneuver, true)));
-    const profiles = attackDefenseProfiles(self, context.aegisActive, false);
-    const test = prepareRangedHitTest(opponent.snapshot, self.snapshot, {
+    if (!before.hit || !before.dealt || !physicalAttack || !profile) return 0;
+    const profiles = attackDefenseProfiles(self, context.aegisActive, incomingUnarmed);
+    const test = shot && ranged ? prepareRangedHitTest(opponent.snapshot, self.snapshot, {
       ...ranged, shotReflex: activeShotReflex(self), defenderBuffs: profiles, attackerBuffs: attackerProfiles,
-    });
-    const ready = isStaggered(opponent) ? applyStaggerToOffense(offense) : suppressCriticals(opponent) ? stripCritical(offense) : offense;
-    const immunity = defenseForHit(self.snapshot, profiles, isStaggered(self))?.immunity ?? 0;
-    const surviving = (pools: typeof ready) => prepareDamageDice(pools, immunity, opponent.rollMods, false, opponent.legacyW16);
-    const initial = surviving(ready);
+    }) : undefined;
+    const bow = test && modifyShotWeapons(profile, test.modifiers);
+    const ready = bow
+      ? isStaggered(opponent) ? applyStaggerToOffense(bow) : suppressCriticals(opponent) ? stripCritical(bow) : bow
+      : swapped || projectMeleeOffense(opponent, self, threat?.knightlyMove);
+    if (!ready) return 0;
+    const immunity = defenseForHit(self.snapshot, profiles, isStaggered(self), false, self.prone, incomingUnarmed)?.immunity ?? 0;
+    const prepare = (deflect: boolean, kick = false) => prepareDamageDice(
+      ready, immunity, opponent.rollMods, !shot, opponent.legacyW16, addedDie || undefined, threat?.chessSwap,
+      kick ? LOW_KICK_DIE : undefined, deflect ? { preferred: opponent.snapshot.deflectedWeapon } : undefined,
+    );
+    const initial = prepare(false);
     if (maneuver.warrior === "strikeDeflection")
     {
-      const after = surviving(deflectWeapon(ready, opponent.snapshot.deflectedWeapon).offense);
-      const damage = (pool: typeof initial) => expectedOffenseDamage(pool.offense)
-        + expectedShotBonusOnHit(test, opponent.snapshot, attackerProfiles, before.hit, pool.offense);
-      return before.hit * expectedDeflectionWin(self, opponent) * Math.min(before.dealt, Math.max(0, damage(initial) - damage(after)));
+      const damage = (pool: typeof initial) => expectedPreparedDamage(pool)
+        + (test ? expectedShotBonusOnHit(test, opponent.snapshot, attackerProfiles, before.hit, pool.offense) : 0);
+      const lost = damage(initial) - damage(prepare(true));
+      return before.hit * expectedDeflectionWin(self, opponent) * Math.min(before.dealt, Math.max(0, lost));
     }
-    const count = countOffenseDice(initial.offense) + initial.survivors.filter(mod => mod.modifier === "extraDie").length;
+    const dice = (pool: typeof initial) => countOffenseDice(pool.offense)
+      + pool.survivors.filter(mod => mod.modifier === "extraDie").length
+      + pool.additions.reduce((sum, die) => sum + die.amount, 0)
+      + (pool.chessSwap?.additions.reduce((sum, die) => sum + die.amount, 0) ?? 0);
+    const count = dice(initial);
+    if (!test || !isAdvancedShot(test.shotManeuver))
+    {
+      // Only a won contest adds a die. The ordinary kick die still competes for immunity.
+      const contest = threat?.contestDie;
+      const bonus = contest ? contest.chance * (contest.lowKick ? dice(prepare(false, true)) - count : 1) : 0;
+      return before.hit * Math.min(before.dealt, count + bonus);
+    }
     const placed = test.shotManeuver === "sensibleShot" && sensibleWeaponPlacement(initial.offense);
     const chanceAtMargin = (margin: number) => {
       const faces = Math.max(1, test.precisionGrade * 2);

@@ -1,4 +1,5 @@
 import type { Offense } from "@/domain/characters/combat/Offense";
+import { knightWeapon } from "../warriorTactics";
 import { prepareMeleeOffense } from "../resolveAttack";
 import { prepareChessSwap } from "../chessSwap";
 import { gloveGuardReduction } from "../bestiaryRounds";
@@ -15,10 +16,10 @@ import { antiCleaveReduction, impaleDamage, rendBonus, selectDevilDamageDie, wit
 import { expectedDamageSpec, expectedOffenseDamage } from "./expectedDamage";
 import { expectedDissonanceValue, expectedStanceManeuverValue } from "./stanceProjection";
 
-export function meleeProfileForSwap(actor: CombatantRuntime, target: CombatantRuntime)
+export function projectMeleeOffense(actor: CombatantRuntime, target: CombatantRuntime, knightlyMove = false)
 {
   return prepareMeleeOffense(actor.snapshot, target.snapshot, {
-    attackerBuffs: activeBuffProfiles(actor, "melee"),
+    attackerBuffs: activeBuffProfiles(actor, "melee"), knightWeapon: knightlyMove ? knightWeapon(actor) : undefined,
     defenderProne: target.prone, defenderIncapacitated: !canAct(target),
     attackerStaggered: isStaggered(actor), suppressCrit: suppressCriticals(actor),
   })?.offense;
@@ -71,7 +72,7 @@ export function bestiaryValue(
   const immunity = defense?.immunity ?? 0;
   if (warrior === "chessSwap")
   {
-    const melee = meleeProfileForSwap(self, opponent);
+    const melee = projectMeleeOffense(self, opponent);
     return melee ? expectedSwapGain(melee, immunity) : 0;
   }
   const raw = expectedOffenseDamage(applyImmunity(profile, immunity));

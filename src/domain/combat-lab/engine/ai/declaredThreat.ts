@@ -130,6 +130,9 @@ export function declaredThreat(
     : declaration.supplement?.warrior === "shieldAttack";
   return {
     window, controlRisk,
+    ...(attached?.warrior === "knightlyMove" && { knightlyMove: true as const }),
+    ...((attached?.warrior === "rogueAttack" || attached?.warrior === "fencerDuel" || attached?.warrior === "lowKick") &&
+      { contestDie: { chance: expectedDuelContestWin(actor, target, attached.warrior, attached.grade), lowKick: attached.warrior === "lowKick" } }),
     ...(attached?.warrior === "chessSwap" && { chessSwap: true as const }),
     ...(attached?.warrior === "devilPunishment" && { devilPunishment: true as const }),
     ...(attached?.warrior === "guardBreak" && { directDamageChance: expectedDuelContestWin(actor, target, "guardBreak", attached.grade) }),

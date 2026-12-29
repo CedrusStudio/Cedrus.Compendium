@@ -4,6 +4,7 @@
  * an import cycle.
  */
 
+import type { prepareDamageDice } from "../rollOffense";
 import type { Effect, DamageSpec } from "@/domain/combat-lab/effects/Effect";
 import { expectedDie, expectedWeaponDie, type Offense } from "@/domain/characters/combat/Offense";
 
@@ -19,6 +20,15 @@ export function expectedOffenseDamage(offense: Offense): number
   total += expectedDamageSpec(offense.damageBonus);
   if (offense.additionalDamageBonus) total += expectedDamageSpec(offense.additionalDamageBonus);
   return total;
+}
+
+/** All surviving additions are part of the same blow, including late and spectral dice. */
+export function expectedPreparedDamage(prepared: ReturnType<typeof prepareDamageDice>): number
+{
+  return expectedOffenseDamage(prepared.offense)
+    + prepared.additions.reduce((sum, item) => sum + expectedDamageSpec(item), 0)
+    + (prepared.chessSwap?.additions.reduce((sum, item) => sum + expectedDamageSpec(item), 0) ?? 0)
+    + prepared.survivors.reduce((sum, mod) => sum + (mod.modifier === "extraDie" ? expectedDie(Math.max(1, mod.grade ?? 3)) : 0), 0);
 }
 
 /** Expected DIRECT damage a maneuver's effects produce (chance-weighted). */
