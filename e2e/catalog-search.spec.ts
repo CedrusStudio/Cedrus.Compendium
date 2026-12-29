@@ -125,7 +125,19 @@ test('catalog bars share edges and controls with and without ranks', async ({ pa
         return name && add && toggle && [name.left, innerWidth - add.right, name.height - add.height, name.height - toggle.height];
       })).toEqual([inset, inset, 0, 0]);
       await filters.click();
-      await expect(bar.getByRole('button', { name: 'Szybkie tagi' })).toBeVisible();
+      const quickTags = bar.getByRole('button', { name: 'Szybkie tagi' });
+      await expect(quickTags).toBeVisible();
+      await quickTags.click();
+      // A hidden quick tag section must not reserve a trailing row gap.
+      await expect.poll(() => filters.evaluate(toggle => {
+        const panel = document.getElementById(toggle.getAttribute('aria-controls')!)?.firstElementChild;
+        if (!panel) return null;
+        const rows = [...panel.children].filter(row => row.getClientRects().length);
+        const box = panel.getBoundingClientRect();
+        const top = rows[0].getBoundingClientRect().top - box.top;
+        const bottom = box.bottom - rows.at(-1)!.getBoundingClientRect().bottom;
+        return top === bottom && top > 0 && top <= 9;
+      })).toBe(true);
       await expectPageFits(page);
       await filters.click();
       await expect(bar.getByRole('button', { name: 'Szybkie tagi' })).toBeHidden();

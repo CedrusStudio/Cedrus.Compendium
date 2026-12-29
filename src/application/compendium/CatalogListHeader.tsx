@@ -102,15 +102,15 @@ function FilterPanel({ kind, tags, requirements, cast, selection }: CatalogFilte
   const [tagsOpen, setTagsOpen] = useState(true);
   const tagsId = useId();
   return (
-    <div className="mt-2 space-y-3 rounded-lg border bg-card p-3 text-card-foreground [&_[data-slot=quick-tags-panel]:empty]:hidden">
+    <div className="mt-1.5 flex flex-col gap-2 rounded-lg border bg-card px-2 py-1.5 text-card-foreground [&_[data-slot=quick-tags-panel]:empty]:hidden">
       {(cast || selection) && (
-        <div className="flex flex-wrap items-end gap-x-6 gap-y-3 border-b pb-3">
-          {cast && <div className="min-w-0 space-y-1.5">
+        <div className="flex flex-wrap items-end gap-x-6 gap-y-2 border-b pb-2">
+          {cast && <div className="min-w-0 space-y-1">
             <div className="text-xs font-medium text-muted-foreground">Rodzaj akcji</div>
             <CastTimeFilter {...cast} />
           </div>}
           {selection && (
-            <label className="flex min-w-0 max-w-full flex-col gap-1.5 text-xs font-medium text-muted-foreground max-sm:w-full">
+            <label className="flex min-w-0 max-w-full flex-col gap-1 text-xs font-medium text-muted-foreground max-sm:w-full">
               {selection.label}
               <span className="relative min-w-0">
                 <select
