@@ -20,7 +20,8 @@ vi.mock('@/application/compendium/character-scope/CharacterOwnedFilter', () => (
   useCharacterOwnedFilter: () => ownership,
 }));
 
-vi.mock('@/application/common/requirements/RequirementFilter', async () => ({
+vi.mock('@/application/common/requirements/RequirementFilter', async importOriginal => ({
+  ...await importOriginal<typeof import('@/application/common/requirements/RequirementFilter')>(),
   default: (await import('@/__tests__/fixtures/compendiumList')).RequirementControl,
 }));
 
@@ -66,8 +67,13 @@ vi.mock('@/ui/form', () => ({
   Form: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 
-vi.mock('@/common/components/lists/ListHeader', async () => ({
-  default: (await import('@/__tests__/fixtures/compendiumList')).ListControls,
+vi.mock('@/common/components/filters/TagFilterSwitcher', async () => ({
+  default: (await import('@/__tests__/fixtures/compendiumList')).TagControls,
+}));
+
+vi.mock('@/application/personalization/QuickTagsSection', () => ({
+  QuickTagsPanel: () => null,
+  QuickTagsToggle: () => null,
 }));
 
 vi.mock('@/application/common/PerkableAddSheet', () => ({
@@ -126,7 +132,7 @@ describe('ManeuversList', () => {
     render(<QueryClientProvider client={queryClient}><CatalogSearchParams><ManeuversList /></CatalogSearchParams></QueryClientProvider>);
     expect(await screen.findByText('Original entry 0')).toBeVisible();
     if (mode === 'grouped') {
-      fireEvent.click(screen.getByTitle('Switch to grouped view'));
+      fireEvent.click(screen.getByTitle('Grupuj według nazwy'));
       expect(localStorage.getItem('maneuvers-grouped-view')).toBe('true');
     }
     const results = within(screen.getByRole('region', { name: mode === 'grouped' ? 'Grouped results' : 'Flat results' }));
@@ -141,7 +147,7 @@ describe('ManeuversList', () => {
     expect(results.queryByText('Next page entry')).not.toBeInTheDocument();
 
     if (mode === 'grouped') fireEvent.click(results.getByRole('button', { name: 'Search this group' }));
-    else fireEvent.change(screen.getByLabelText('Search by name'), { target: { value: 'Zasłona' } });
+    else fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Zasłona' } });
     expect(await results.findByText('Zasłona')).toBeVisible();
     expect(results.queryByText('Original entry 1')).not.toBeInTheDocument();
     expect(search).toHaveBeenLastCalledWith(expect.objectContaining({
@@ -151,18 +157,47 @@ describe('ManeuversList', () => {
     window.history.back();
     expect(await results.findByText('Original entry 1')).toBeVisible();
     expect(results.queryByText('Updated entry 0')).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Search by name')).toHaveValue('');
+    expect(screen.getByRole('textbox')).toHaveValue('');
     window.history.forward();
     expect(await results.findByText('Zasłona')).toBeVisible();
-    expect(screen.getByLabelText('Search by name')).toHaveValue('Zasłona');
+    expect(screen.getByRole('textbox')).toHaveValue('Zasłona');
     if (mode === 'grouped') {
       const calls = search.mock.calls.length;
       fireEvent.click(results.getByRole('button', { name: 'Search this group' }));
       expect(results.getByText('Zasłona')).toBeVisible();
       expect(search).toHaveBeenCalledTimes(calls);
-      fireEvent.change(screen.getByLabelText('Search by name'), { target: { value: '' } });
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: '' } });
       expect(await results.findByText('Original entry 1')).toBeVisible();
     }
+  });
+
+  it('summarizes each active criterion and clears the panel without losing name or rank', () => {
+    window.history.replaceState(null, '', '/compendium/maneuvers?search=Sok');
+    render(<QueryClientProvider client={createTestQueryClient()}><CatalogSearchParams><ManeuversList /></CatalogSearchParams></QueryClientProvider>);
+    const button = (name: string) => screen.getByRole('button', { name });
+    fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '7' } });
+    const toggle = button('Filtry');
+    fireEvent.click(toggle);
+    for (const name of ['Include combat', 'Exclude ranged', 'Filter defense facet', 'Filter training requirement', 'Natychmiastowa']) {
+      fireEvent.click(button(name));
+    }
+    const loaded = screen.getByRole('combobox', { name: 'Załadowane manewry' });
+    fireEvent.change(loaded, { target: { value: 'manual' } });
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAccessibleName('Filtry (6)');
+    expect(loaded).not.toBeVisible();
+    expect(screen.getAllByRole('button', { name: /^Usuń filtr / })).toHaveLength(6);
+    fireEvent.click(button('Usuń filtr Bez tagu dystans'));
+    expect(toggle).toHaveAccessibleName('Filtry (5)');
+    expect(button('Usuń filtr walka')).toBeVisible();
+    fireEvent.click(button('Wyczyść filtry'));
+    expect(toggle).toHaveAccessibleName('Filtry');
+    expect(screen.queryByRole('group', { name: 'Aktywne filtry' })).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox')).toHaveValue('Sok');
+    expect(screen.getByRole('spinbutton')).toHaveValue(7);
+    fireEvent.click(toggle);
+    expect(loaded).toHaveValue('all');
+    expect(button('Natychmiastowa')).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('composes the filters and clears displayed results for a character with no owned entries', async () => {
@@ -177,7 +212,8 @@ describe('ManeuversList', () => {
     const { rerender } = render(view());
     expect(await screen.findByText(item.name)).toBeVisible();
 
-    fireEvent.change(screen.getByLabelText('Filter by grade'), { target: { value: '7' } });
+    fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '7' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Filtry' }));
     fireEvent.click(screen.getByRole('button', { name: 'Include combat' }));
     fireEvent.click(screen.getByRole('button', { name: 'Exclude ranged' }));
     fireEvent.click(screen.getByRole('button', { name: 'Filter defense facet' }));
@@ -221,6 +257,7 @@ describe('ManeuversList', () => {
     vi.mocked(searchClient.search).mockResolvedValue(items);
     render(<QueryClientProvider client={createTestQueryClient()}><CatalogSearchParams><ManeuversList /></CatalogSearchParams></QueryClientProvider>);
     expect(await screen.findByText('Has effects')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Filtry' }));
     const filter = screen.getByRole('combobox', { name: 'Załadowane manewry' });
     const expectVisible = (expected: string[]) => {
       for (const { id } of items) {
@@ -250,6 +287,7 @@ describe('ManeuversList', () => {
 
     await waitFor(() => expect(searchClient.search).toHaveBeenCalled());
 
+    fireEvent.click(screen.getByRole('button', { name: 'Filtry' }));
     await user.click(screen.getByRole('button', { name: 'Natychmiastowa' }));
 
     await waitFor(() =>

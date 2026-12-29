@@ -25,6 +25,20 @@ export function CatalogSearchParams({ children }: PropsWithChildren) {
   return <SearchParamsContext value={new URLSearchParams(search)}>{children}</SearchParamsContext>;
 }
 
+export function TagControls({ onIncludedTagsChange, onExcludedTagsChange, onFacetFiltersChange }: {
+  onIncludedTagsChange: (tags: string[]) => void;
+  onExcludedTagsChange: (tags: string[]) => void;
+  onFacetFiltersChange?: (filters: TagFacetFilter[]) => void;
+}) {
+  return (
+    <>
+      <button type="button" onClick={() => onIncludedTagsChange(['walka'])}>Include combat</button>
+      <button type="button" onClick={() => onExcludedTagsChange(['dystans'])}>Exclude ranged</button>
+      <button type="button" onClick={() => onFacetFiltersChange?.([facetFilter])}>Filter defense facet</button>
+    </>
+  );
+}
+
 export function ListControls({
   children, searchInput, handleSearchInputChange, handleGradeFilterChange,
   handleSearchTagsChange, handleExcludedTagsChange, handleFacetFiltersChange, extraFilters,
@@ -34,9 +48,8 @@ export function ListControls({
     <div>
       <input aria-label="Search by name" value={searchInput} onChange={handleSearchInputChange} />
       <input aria-label="Filter by grade" onChange={handleGradeFilterChange} />
-      <button type="button" onClick={() => handleSearchTagsChange(['walka'])}>Include combat</button>
-      <button type="button" onClick={() => handleExcludedTagsChange(['dystans'])}>Exclude ranged</button>
-      <button type="button" onClick={() => handleFacetFiltersChange?.([facetFilter])}>Filter defense facet</button>
+      <TagControls onIncludedTagsChange={handleSearchTagsChange}
+        onExcludedTagsChange={handleExcludedTagsChange} onFacetFiltersChange={handleFacetFiltersChange} />
       {extraFilters}
       {children}
     </div>

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ChangeEvent } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useDebouncedCallback } from "use-debounce";
 import { searchParamKey } from "@/common/global/httpUtils";
@@ -32,14 +32,16 @@ export function useGroupedNameSearch() {
     };
   }, [commit]);
 
-  const handleSearchInputChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const text = event.target.value;
+  const clearSearch = () => {
+    commit.cancel();
+    setDraft(null);
+    changeCatalogNameSearch("", false);
+  };
+
+  const onNameChange = (text: string) => {
     setDraft({ base: new URLSearchParams(window.location.search).toString(), text });
     if (text) commit(text, window.location.href);
-    else {
-      commit.cancel();
-      changeCatalogNameSearch("", false);
-    }
+    else clearSearch();
   };
 
   const handleScopeToGroup = (name: string) => {
@@ -52,7 +54,7 @@ export function useGroupedNameSearch() {
     searchInput: draft?.base === urlQuery ? draft.text : searchTerm,
     searchTerm,
     groupName,
-    handleSearchInputChange,
+    onNameChange,
     handleScopeToGroup,
   };
 }

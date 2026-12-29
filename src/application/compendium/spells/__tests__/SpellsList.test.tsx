@@ -20,7 +20,8 @@ vi.mock('@/application/compendium/character-scope/CharacterOwnedFilter', () => (
   useCharacterOwnedFilter: () => ownership,
 }));
 
-vi.mock('@/application/common/requirements/RequirementFilter', async () => ({
+vi.mock('@/application/common/requirements/RequirementFilter', async importOriginal => ({
+  ...await importOriginal<typeof import('@/application/common/requirements/RequirementFilter')>(),
   default: (await import('@/__tests__/fixtures/compendiumList')).RequirementControl,
 }));
 
@@ -66,8 +67,13 @@ vi.mock('@/ui/form', () => ({
   Form: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 
-vi.mock('@/common/components/lists/ListHeader', async () => ({
-  default: (await import('@/__tests__/fixtures/compendiumList')).ListControls,
+vi.mock('@/common/components/filters/TagFilterSwitcher', async () => ({
+  default: (await import('@/__tests__/fixtures/compendiumList')).TagControls,
+}));
+
+vi.mock('@/application/personalization/QuickTagsSection', () => ({
+  QuickTagsPanel: () => null,
+  QuickTagsToggle: () => null,
 }));
 
 vi.mock('@/application/common/PerkableAddSheet', () => ({
@@ -120,7 +126,7 @@ describe('SpellsList', () => {
         </HydrationBoundary>
       </QueryClientProvider>
     );
-    expect(screen.getByLabelText('Search by name')).toHaveValue(spell.name);
+    expect(screen.getByRole('textbox')).toHaveValue(spell.name);
     expect(screen.getByText(spell.name)).toBeVisible();
     expect(searchClient.search).not.toHaveBeenCalled();
   });
@@ -144,7 +150,7 @@ describe('SpellsList', () => {
     render(<QueryClientProvider client={queryClient}><CatalogSearchParams><SpellsList /></CatalogSearchParams></QueryClientProvider>);
     expect(await screen.findByText('Original entry 0')).toBeVisible();
     if (mode === 'grouped') {
-      fireEvent.click(screen.getByTitle('Switch to grouped view'));
+      fireEvent.click(screen.getByTitle('Grupuj według nazwy'));
       expect(localStorage.getItem('spells-grouped-view')).toBe('true');
     }
     const results = within(screen.getByRole('region', { name: mode === 'grouped' ? 'Grouped results' : 'Flat results' }));
@@ -159,7 +165,7 @@ describe('SpellsList', () => {
     expect(results.queryByText('Next page entry')).not.toBeInTheDocument();
 
     if (mode === 'grouped') fireEvent.click(results.getByRole('button', { name: 'Search this group' }));
-    else fireEvent.change(screen.getByLabelText('Search by name'), { target: { value: 'Zasłona' } });
+    else fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Zasłona' } });
     expect(await results.findByText('Zasłona')).toBeVisible();
     expect(results.queryByText('Original entry 1')).not.toBeInTheDocument();
     expect(search).toHaveBeenLastCalledWith(expect.objectContaining({
@@ -171,7 +177,7 @@ describe('SpellsList', () => {
       fireEvent.click(results.getByRole('button', { name: 'Search this group' }));
       expect(results.getByText('Zasłona')).toBeVisible();
       expect(search).toHaveBeenCalledTimes(calls);
-      fireEvent.change(screen.getByLabelText('Search by name'), { target: { value: '' } });
+      fireEvent.change(screen.getByRole('textbox'), { target: { value: '' } });
       expect(await results.findByText('Original entry 1')).toBeVisible();
     }
   });
@@ -188,7 +194,8 @@ describe('SpellsList', () => {
     const { rerender } = render(view());
     expect(await screen.findByText(item.name)).toBeVisible();
 
-    fireEvent.change(screen.getByLabelText('Filter by grade'), { target: { value: '7' } });
+    fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '7' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Filtry' }));
     fireEvent.click(screen.getByRole('button', { name: 'Include combat' }));
     fireEvent.click(screen.getByRole('button', { name: 'Exclude ranged' }));
     fireEvent.click(screen.getByRole('button', { name: 'Filter defense facet' }));
@@ -222,6 +229,7 @@ describe('SpellsList', () => {
 
     await waitFor(() => expect(searchClient.search).toHaveBeenCalled());
 
+    fireEvent.click(screen.getByRole('button', { name: 'Filtry' }));
     await user.click(screen.getByRole('button', { name: 'Standardowa' }));
 
     await waitFor(() =>
@@ -248,7 +256,7 @@ describe('SpellsList', () => {
 
     await waitFor(() => expect(searchClient.search).toHaveBeenCalled());
 
-    fireEvent.change(screen.getByLabelText('Filter by grade'), { target: { value: '7' } });
+    fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '7' } });
 
     await waitFor(() =>
       expect(searchClient.search).toHaveBeenLastCalledWith(

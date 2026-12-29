@@ -22,19 +22,15 @@ import { normalizeGradeFilterInput, parseGradeFilterInput } from "@/common/globa
 import { DEFAULT_PAGE_SIZE } from "@/common/global/pagination";
 import { useEntityTags } from '@/common/hooks/useEntityTags';
 import type { TagFacetFilter } from '@/domain/tags/tagFacets';
-import ListHeader from "@/common/components/lists/ListHeader";
+import CatalogListHeader from "@/application/compendium/CatalogListHeader";
 import PerkableAddSheet from "@/application/common/PerkableAddSheet";
-import RequirementFilter from "@/application/common/requirements/RequirementFilter";
 import type { RequirementSearchFilter } from "@/common/global/SearchPayloads";
 import { catalogOffsetSearchKey, narrowToGroup } from "@/application/compendium/catalogNameSearch";
 import { useGroupedNameSearch } from "@/application/compendium/useGroupedNameSearch";
 import { useGroupedCatalogView } from "@/application/compendium/useGroupedCatalogView";
 import GroupedItemsList from "@/common/components/lists/GroupedItemsList";
-import { Button } from "@/ui/button";
-import { List, Layers } from "lucide-react";
-import CastTimeFilter from "@/common/components/filters/CastTimeFilter";
 import { narrowToOwned } from '@/application/compendium/characterOwnership';
-import { CharacterOwnedFilter, useCharacterOwnedFilter } from '@/application/compendium/character-scope/CharacterOwnedFilter';
+import { useCharacterOwnedFilter } from '@/application/compendium/character-scope/CharacterOwnedFilter';
 import SpellEditableFields from '@/application/common/combat/SpellEditableFields';
 
 const pageSize = DEFAULT_PAGE_SIZE;
@@ -57,7 +53,7 @@ export default function SpellsList()
   const { filter: ownedFilter, key: ownedKey } = useCharacterOwnedFilter('spells');
   const [hasMore, setHasMore] = useState(true);
   const [pageNumber, setPageNumber] = useState<number>(1);
-  const { searchInput, searchTerm, groupName, handleSearchInputChange, handleScopeToGroup } = useGroupedNameSearch();
+  const { searchInput, searchTerm, groupName, onNameChange, handleScopeToGroup } = useGroupedNameSearch();
   const [requirementFilters, setRequirementFilters] = useState<RequirementSearchFilter[]>(EMPTY_ARRAY);
   const selectedGrade = parseGradeFilterInput(debouncedGradeFilter);
 
@@ -167,34 +163,22 @@ export default function SpellsList()
 
   return (
     <>
-      <ListHeader
+      <CatalogListHeader
+        kind="spells"
         searchInput={searchInput}
-        handleSearchInputChange={handleSearchInputChange}
-        gradeFilter={gradeFilter}
-        handleGradeFilterChange={handleGradeFilterChange}
-        searchTags={searchTags}
-        handleSearchTagsChange={handleSearchTagsChange}
-        excludedTags={excludedTags}
-        handleExcludedTagsChange={handleExcludedTagsChange}
-        availableTags={availableTags}
-        tagsLoading={tagsLoading}
-        personalizationContext="spells"
-        facetEntity="spells"
-        facetFilters={facetFilters}
-        handleFacetFiltersChange={handleFacetFiltersChange}
-        extraFilters={<><RequirementFilter value={requirementFilters} onChange={handleRequirementFiltersChange} /><CharacterOwnedFilter kind="spells" /></>}
+        onNameChange={onNameChange}
+        ranking={{ gradeFilter, handleGradeFilterChange, isGroupedView, toggleViewMode }}
+        tags={{
+          includedTags: searchTags, onIncludedTagsChange: handleSearchTagsChange,
+          excludedTags, onExcludedTagsChange: handleExcludedTagsChange,
+          facetFilters, onFacetFiltersChange: handleFacetFiltersChange,
+          availableTags, isLoading: tagsLoading,
+        }}
+        requirements={{ value: requirementFilters, onChange: handleRequirementFiltersChange }}
+        cast={{ selectedCastTimes, onSelectedCastTimesChange: handleSelectedCastTimesChange }}
       >
-        <CastTimeFilter selectedCastTimes={selectedCastTimes} onSelectedCastTimesChange={handleSelectedCastTimesChange} />
-        <Button
-          variant="outline"
-          size="icon"
-          onClick={toggleViewMode}
-          title={isGroupedView ? "Switch to flat view" : "Switch to grouped view"}
-        >
-          {isGroupedView ? <List className="h-4 w-4" /> : <Layers className="h-4 w-4" />}
-        </Button>
         <AddSpellForm />
-      </ListHeader>
+      </CatalogListHeader>
 
       {isGroupedView ? (
         <GroupedItemsList<Spell>

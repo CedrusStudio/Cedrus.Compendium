@@ -25,9 +25,8 @@ import { useDebounce } from "use-debounce";
 import { normalizeGradeFilterInput, parseGradeFilterInput } from "@/common/global/gradeFilter";
 import { DEFAULT_PAGE_SIZE } from "@/common/global/pagination";
 import { useEntityTags } from '@/common/hooks/useEntityTags';
-import ListHeader from "@/common/components/lists/ListHeader";
+import CatalogListHeader from "@/application/compendium/CatalogListHeader";
 import PerkableAddSheet from "@/application/common/PerkableAddSheet";
-import RequirementFilter from "@/application/common/requirements/RequirementFilter";
 import type { RequirementSearchFilter } from "@/common/global/SearchPayloads";
 import type { TagFacetFilter } from "@/domain/tags/tagFacets";
 import { catalogOffsetSearchKey, narrowToGroup } from "@/application/compendium/catalogNameSearch";
@@ -35,12 +34,15 @@ import { useGroupedNameSearch } from "@/application/compendium/useGroupedNameSea
 import { useGroupedCatalogView } from "@/application/compendium/useGroupedCatalogView";
 import GroupedItemsList from "@/common/components/lists/GroupedItemsList";
 import { Button } from "@/ui/button";
-import { List, Layers } from "lucide-react";
 import { narrowToOwned } from '@/application/compendium/characterOwnership';
-import { CharacterOwnedFilter, useCharacterOwnedFilter } from '@/application/compendium/character-scope/CharacterOwnedFilter';
-import CastTimeFilter from "@/common/components/filters/CastTimeFilter";
+import { useCharacterOwnedFilter } from '@/application/compendium/character-scope/CharacterOwnedFilter';
 import { classifyCatalogManeuver } from "@/application/combat-lab/classifyCatalogManeuver";
 
+const loadedChoices = {
+  all: "Wszystkie",
+  stored: "Bez zapisanych efektów",
+  manual: "Wymaga ręcznego rozliczenia",
+};
 const pageSize = DEFAULT_PAGE_SIZE;
 const EMPTY_ARRAY: never[] = [];
 
@@ -60,7 +62,7 @@ export default function ManeuversList()
   const [loadedFilter, setLoadedFilter] = useState("all");
   const [hasMore, setHasMore] = useState(true);
   const [pageNumber, setPageNumber] = useState<number>(1);
-  const { searchInput, searchTerm, groupName, handleSearchInputChange, handleScopeToGroup } = useGroupedNameSearch();
+  const { searchInput, searchTerm, groupName, onNameChange, handleScopeToGroup } = useGroupedNameSearch();
   const [requirementFilters, setRequirementFilters] = useState<RequirementSearchFilter[]>(EMPTY_ARRAY);
   const [facetFilters, setFacetFilters] = useState<TagFacetFilter[]>(EMPTY_ARRAY);
   const selectedGrade = parseGradeFilterInput(debouncedGradeFilter);
@@ -171,46 +173,26 @@ export default function ManeuversList()
 
   return (
     <>
-      <ListHeader
+      <CatalogListHeader
+        kind="maneuvers"
         searchInput={searchInput}
-        handleSearchInputChange={handleSearchInputChange}
-        gradeFilter={gradeFilter}
-        handleGradeFilterChange={handleGradeFilterChange}
-        searchTags={searchTags}
-        handleSearchTagsChange={handleSearchTagsChange}
-        excludedTags={excludedTags}
-        handleExcludedTagsChange={handleExcludedTagsChange}
-        availableTags={availableTags}
-        tagsLoading={tagsLoading}
-        personalizationContext="maneuvers"
-        facetEntity="maneuvers"
-        facetFilters={facetFilters}
-        handleFacetFiltersChange={handleFacetFiltersChange}
-        extraFilters={<><RequirementFilter value={requirementFilters} onChange={handleRequirementFiltersChange} /><CharacterOwnedFilter kind="maneuvers" /></>}
+        onNameChange={onNameChange}
+        ranking={{ gradeFilter, handleGradeFilterChange, isGroupedView, toggleViewMode }}
+        tags={{
+          includedTags: searchTags, onIncludedTagsChange: handleSearchTagsChange,
+          excludedTags, onExcludedTagsChange: handleExcludedTagsChange,
+          facetFilters, onFacetFiltersChange: handleFacetFiltersChange,
+          availableTags, isLoading: tagsLoading,
+        }}
+        requirements={{ value: requirementFilters, onChange: handleRequirementFiltersChange }}
+        cast={{ selectedCastTimes, onSelectedCastTimesChange: handleSelectedCastTimesChange }}
+        selection={{
+          label: "Załadowane manewry", choices: loadedChoices, defaultValue: "all",
+          value: loadedFilter, onChange: setLoadedFilter,
+        }}
       >
-        <CastTimeFilter selectedCastTimes={selectedCastTimes} onSelectedCastTimesChange={handleSelectedCastTimesChange} />
-        <label className="flex min-w-0 max-w-full flex-col gap-1 text-xs">
-          Załadowane manewry
-          <select
-            className="h-9 min-w-0 rounded-md border bg-background px-2 text-sm"
-            value={loadedFilter}
-            onChange={event => setLoadedFilter(event.target.value)}
-          >
-            <option value="all">Wszystkie</option>
-            <option value="stored">Bez zapisanych efektów</option>
-            <option value="manual">Wymaga ręcznego rozliczenia</option>
-          </select>
-        </label>
-        <Button
-          variant="outline"
-          size="icon"
-          onClick={toggleViewMode}
-          title={isGroupedView ? "Switch to flat view" : "Switch to grouped view"}
-        >
-          {isGroupedView ? <List className="h-4 w-4" /> : <Layers className="h-4 w-4" />}
-        </Button>
         <AddManeuverForm />
-      </ListHeader>
+      </CatalogListHeader>
 
       {isGroupedView ? (
         <GroupedItemsList<Maneuver>

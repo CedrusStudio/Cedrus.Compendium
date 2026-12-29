@@ -14,17 +14,18 @@ i normalizacji opisów przez silnik po narzędzia projektanta. Szczegóły
 zawierają [rejestr rozstrzygnięć](docs/warrior-rulings.md), [plan W11–W16](features-to-implement/warriors-w11-w16.md)
 i [status Combat Lab](features-to-implement/combat-lab-STATUS.md).
 
-[M12.0–M12.5](docs/combat-lab-m12.md) obejmują wyszukiwanie w pięciu
-katalogach, rozróżnienie zapisanych efektów i reguł Lab oraz 27 rang
-w pojedynkach. Do lokalnego odbioru użyj nowej wersji aplikacji i nowych
-profili. Zapisane wcześniej walki zachowują własne reguły.
+[M12.0–M12.5](docs/combat-lab-m12.md) obejmują odsyłacze do wyszukiwania
+w pięciu katalogach z rangami, rozróżnienie zapisanych efektów i reguł Lab
+oraz 27 rang w pojedynkach. Wszystkie 12 list Kompendium ma wspólny pasek
+wyszukiwania i filtrów. Zapisane wcześniej walki zachowują własne reguły.
 
 - Na kopii po M10 z wcześniejszych 64 ręcznych rang pozostaje 40 rang
   z 50 przypisaniami na 18 kartach. Osobną grupą jest 36 rang pomijanych
   poza zakresem zwykłego pojedynku. Przed kolejnym rozszerzeniem sprawdź,
   które efekty są potrzebne w rozgrywanych walkach.
-- Do potwierdzenia pozostają odbiór właścicielski M12 i automatyczna
-  kontrola interfejsu po otwarciu przyszłego PR. Kod nie wymaga migracji.
+- Właściciel przyjął sześć przykładów funkcjonalnych M12 i osobno układ
+  [wyszukiwarki i filtrów](docs/catalog-search.md). Po otwarciu przyszłego PR
+  pozostaje automatyczna kontrola interfejsu. Kod nie wymaga migracji.
 - Zachowujemy ceny i skupiamy się na pojedynkach. Walka grupowa, ruch,
   zasięg i kalibracja spotkań pozostają odłożone.
 

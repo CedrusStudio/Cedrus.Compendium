@@ -19,11 +19,11 @@ import { useDebounce } from "use-debounce";
 import { DEFAULT_PAGE_SIZE, emptyUlid } from "@/common/global/pagination";
 import { useEntityTags } from '@/common/hooks/useEntityTags';
 import type { TagFacetFilter } from '@/domain/tags/tagFacets';
-import ListHeader from "@/common/components/lists/ListHeader";
+import CatalogListHeader from "@/application/compendium/CatalogListHeader";
 import RaceAddSheet from "@/application/compendium/races/RaceAddSheet";
 import { displayedText } from "@/common/translations";
 import { narrowToOwned } from '@/application/compendium/characterOwnership';
-import { CharacterOwnedFilter, useCharacterOwnedFilter } from '@/application/compendium/character-scope/CharacterOwnedFilter';
+import { useCharacterOwnedFilter } from '@/application/compendium/character-scope/CharacterOwnedFilter';
 import { useSearchParams } from "next/navigation";
 
 const pageSize = DEFAULT_PAGE_SIZE;
@@ -46,10 +46,10 @@ export default function RacesList()
   const [hasMore, setHasMore] = useState(true);
   const [cursor, setCursor] = useState<string>(emptyUlid);
   
-  const [previousOwnedKey, setPreviousOwnedKey] = useState(ownedKey);
+  const [previousScope, setPreviousScope] = useState({ ownedKey, debouncedSearchTerm });
   // Adjust during render so a cached page from the old scope cannot be appended.
-  if (previousOwnedKey !== ownedKey) {
-    setPreviousOwnedKey(ownedKey);
+  if (previousScope.ownedKey !== ownedKey || previousScope.debouncedSearchTerm !== debouncedSearchTerm) {
+    setPreviousScope({ ownedKey, debouncedSearchTerm });
     setCursor(emptyUlid);
     setDisplayedRaces([]);
     setHasMore(true);
@@ -96,12 +96,6 @@ export default function RacesList()
     setCursor(emptyUlid);
   }, []);
 
-  const handleSearchInputChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => 
-  {
-    clearResults();
-    setSearchInput(e.target.value);
-  }, [clearResults]);
-
   const handleFacetFiltersChange = useCallback((filters: TagFacetFilter[]) =>
 
   {
@@ -134,23 +128,19 @@ export default function RacesList()
 
   return (
     <>
-      <ListHeader
+      <CatalogListHeader
+        kind="races"
         searchInput={searchInput}
-        handleSearchInputChange={handleSearchInputChange}
-        searchTags={searchTags}
-        handleSearchTagsChange={handleSearchTagsChange}
-        excludedTags={excludedTags}
-        handleExcludedTagsChange={handleExcludedTagsChange}
-        availableTags={availableTags}
-        tagsLoading={tagsLoading}
-        personalizationContext="races"
-        extraFilters={<CharacterOwnedFilter kind="races" />}
-        facetEntity="races"
-        facetFilters={facetFilters}
-        handleFacetFiltersChange={handleFacetFiltersChange}
+        onNameChange={setSearchInput}
+        tags={{
+          includedTags: searchTags, onIncludedTagsChange: handleSearchTagsChange,
+          excludedTags, onExcludedTagsChange: handleExcludedTagsChange,
+          facetFilters, onFacetFiltersChange: handleFacetFiltersChange,
+          availableTags, isLoading: tagsLoading,
+        }}
       >
         <AddRaceForm />
-      </ListHeader>
+      </CatalogListHeader>
 
       <WithScroll<Race>
         parentClassName="flex flex-col gap-2"

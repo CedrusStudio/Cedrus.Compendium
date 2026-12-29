@@ -116,5 +116,13 @@ Recheck the three duel-24 and three duel-25 Designer comparisons over 100
 seeds each, plus the W6 and W7 reference files. Run the [catalog](../e2e/catalog-search.spec.ts),
 [mobile card](../e2e/warrior-round.spec.ts) and [Designer journey](../e2e/warrior-m12.spec.ts)
 tests on the built application with fixtures. The local browser checks use
-emulated viewports. Owner acceptance and the automatic Mobile UI check on
-a future pull request remain separate steps.
+emulated viewports.
+
+The owner accepted the six functional examples locally, covering Przeszycie,
+Atak Szubrawcy III, Zbicie Ciosu I, Antyzapał I, Przełamanie Gardy I and the
+Jager I comparison in Designer. The owner separately accepted the layout of the
+[compact search bar](catalog-search.md) and requested more space between the
+maneuver selector arrow and its border. The catalog browser test checks this
+spacing with the longest option. The follow-up covers equipment, powers and
+races as well. These seven lists retain their own search and pagination
+rules. The automatic Mobile UI check runs on a future pull request.

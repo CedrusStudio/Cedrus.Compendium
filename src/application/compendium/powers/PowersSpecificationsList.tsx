@@ -18,12 +18,12 @@ import { useDebounce } from "use-debounce";
 import { DEFAULT_PAGE_SIZE, emptyUlid } from "@/common/global/pagination";
 import { useEntityTags } from '@/common/hooks/useEntityTags';
 import type { TagFacetFilter } from '@/domain/tags/tagFacets';
-import ListHeader from "@/common/components/lists/ListHeader";
+import CatalogListHeader from "@/application/compendium/CatalogListHeader";
 import { createPowerSpecificationKeysetQuery } from "@/infrastructure/searchQueries/powers/createPowerSpecificationKeysetQuery";
 import PowersSpecificationView from "@/application/compendium/powers/PowerSpecificationView";
 import PowerSpecificationEditableFields from "@/application/common/combat/PowerSpecificationEditableFields";
 import { narrowToOwned } from '@/application/compendium/characterOwnership';
-import { CharacterOwnedFilter, useCharacterOwnedFilter } from '@/application/compendium/character-scope/CharacterOwnedFilter';
+import { useCharacterOwnedFilter } from '@/application/compendium/character-scope/CharacterOwnedFilter';
 import AddSheet from "@/common/components/sheets/AddSheet";
 
 const pageSize = DEFAULT_PAGE_SIZE;
@@ -44,10 +44,10 @@ export default function PowersSpecificationList()
   const [hasMore, setHasMore] = useState(true);
   const [cursor, setCursor] = useState<string>(emptyUlid);
   
-  const [previousOwnedKey, setPreviousOwnedKey] = useState(ownedKey);
+  const [previousScope, setPreviousScope] = useState({ ownedKey, debouncedSearchTerm });
   // Adjust during render so a cached page from the old scope cannot be appended.
-  if (previousOwnedKey !== ownedKey) {
-    setPreviousOwnedKey(ownedKey);
+  if (previousScope.ownedKey !== ownedKey || previousScope.debouncedSearchTerm !== debouncedSearchTerm) {
+    setPreviousScope({ ownedKey, debouncedSearchTerm });
     setCursor(emptyUlid);
     setDisplayedPowerSpecifications([]);
     setHasMore(true);
@@ -94,12 +94,6 @@ export default function PowersSpecificationList()
     setCursor(emptyUlid);
   }, []);
 
-  const handleSearchInputChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => 
-  {
-    clearResults();
-    setSearchInput(e.target.value);
-  }, [clearResults]);
-
   const handleFacetFiltersChange = useCallback((filters: TagFacetFilter[]) =>
 
   {
@@ -132,23 +126,19 @@ export default function PowersSpecificationList()
 
   return (
     <>
-      <ListHeader
+      <CatalogListHeader
+        kind="powerSpecifications"
         searchInput={searchInput}
-        handleSearchInputChange={handleSearchInputChange}
-        searchTags={searchTags}
-        handleSearchTagsChange={handleSearchTagsChange}
-        excludedTags={excludedTags}
-        handleExcludedTagsChange={handleExcludedTagsChange}
-        availableTags={availableTags}
-        tagsLoading={tagsLoading}
-        personalizationContext="powers"
-        extraFilters={<CharacterOwnedFilter kind="powerSpecifications" />}
-        facetEntity="powerSpecifications"
-        facetFilters={facetFilters}
-        handleFacetFiltersChange={handleFacetFiltersChange}
+        onNameChange={setSearchInput}
+        tags={{
+          includedTags: searchTags, onIncludedTagsChange: handleSearchTagsChange,
+          excludedTags, onExcludedTagsChange: handleExcludedTagsChange,
+          facetFilters, onFacetFiltersChange: handleFacetFiltersChange,
+          availableTags, isLoading: tagsLoading,
+        }}
       >
         <AddPowerSpecificationForm />
-      </ListHeader>
+      </CatalogListHeader>
 
       <WithScroll<PowerSpecification>
         parentClassName="flex flex-col gap-2"

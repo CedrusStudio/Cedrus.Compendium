@@ -69,7 +69,7 @@ test('catalog history restores text, exact groups and cleared searches', async (
   const requests = await mockCatalog(page, 'maneuver', rows);
   await page.goto('/compendium/maneuvers?search=Przeszycie&source=fixture#catalog');
   await expect(page.getByText('Przeszycie księżycowe 1', { exact: true })).toBeVisible();
-  await page.getByTitle('Switch to grouped view').click();
+  await page.getByTitle('Grupuj według nazwy').click();
   await page.getByRole('button', { name: 'Zawęź do grupy „Przeszycie”' }).click();
   await expect(page.getByRole('button', { name: 'Wybrana grupa „Przeszycie”' })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Zawęź do grupy „Przeszycie księżycowe”' })).toHaveCount(0);
@@ -106,6 +106,76 @@ test('catalog history restores text, exact groups and cleared searches', async (
   expect(errors).toEqual([]);
 });
 
+test('catalog bars share edges and controls with and without ranks', async ({ page }) => {
+  await mockApplication(page, { admin: false });
+  const unranked = ['powers', 'races', ...['weapons', 'armors', 'shields', 'inventory', 'mounts'].map(name => 'equipment/' + name)];
+  const width = page.viewportSize()!.width;
+  const inset = width >= 640 ? 16 : 12;
+  for (const section of ['maneuvers', 'perks', 'spells', 'stances', 'states', ...unranked]) {
+    await test.step(section, async () => {
+      await page.goto('/compendium/' + section);
+      const bar = page.locator('[data-slot="list-header"]').filter({ visible: true });
+      const filters = bar.getByRole('button', { name: 'Filtry', exact: true });
+      await expect(filters).toHaveAttribute('aria-expanded', 'false');
+      await expect(bar.getByRole('spinbutton')).toHaveCount(unranked.includes(section) ? 0 : 1);
+      await expect.poll(() => bar.evaluate(header => {
+        const name = header.querySelector('input[name=search]')?.getBoundingClientRect();
+        const add = header.querySelector('[data-slot=sheet-trigger]')?.getBoundingClientRect();
+        const toggle = header.querySelector('button[aria-controls]')?.getBoundingClientRect();
+        return name && add && toggle && [name.left, innerWidth - add.right, name.height - add.height, name.height - toggle.height];
+      })).toEqual([inset, inset, 0, 0]);
+      await filters.click();
+      await expect(bar.getByRole('button', { name: 'Szybkie tagi' })).toBeVisible();
+      await expectPageFits(page);
+      await filters.click();
+      await expect(bar.getByRole('button', { name: 'Szybkie tagi' })).toBeHidden();
+    });
+  }
+});
+
+test('the weapon style selection narrows results and can be removed from the compact bar', async ({ page }) => {
+  const requests = await mockCatalog(page, 'weapon', []);
+  await page.goto('/compendium/equipment/weapons');
+  const filters = page.getByRole('button', { name: /^Filtry/ });
+  await filters.click();
+  const style = page.getByRole('combobox', { name: 'Styl broni' });
+  await style.selectOption('Półtoraręczny');
+  await expect.poll(() => requests.at(-1)?.search?.style).toBe('Półtoraręczny');
+  await filters.click();
+  await expect(filters).toHaveAccessibleName('Filtry (1)');
+  await page.getByRole('button', { name: 'Usuń filtr Półtoraręczny' }).click();
+  await filters.click();
+  await expect(style).toHaveValue('All');
+  await expectPageFits(page);
+});
+
+test('the compact bar keeps selections visible and allows keyboard dismissal', async ({ page }) => {
+  await mockCatalog(page, 'maneuver', [{ ...defaultManeuver, id: 'arrow', name: 'Strzał' }]);
+  await page.goto('/compendium/maneuvers?search=Strzał');
+  const filters = page.getByRole('button', { name: /^Filtry/ });
+  const loaded = page.getByRole('combobox', { name: 'Załadowane manewry' });
+  await expect(filters).toHaveAttribute('aria-expanded', 'false');
+  await expect(loaded).toBeHidden();
+  await filters.click();
+  await page.getByRole('button', { name: 'Standardowa', exact: true }).click();
+  await loaded.selectOption('stored');
+  await loaded.press('Escape');
+  await expect(filters).toBeFocused();
+  await expect(filters).toHaveAccessibleName('Filtry (2)');
+  await expect(loaded).toBeHidden();
+  await expectPageFits(page);
+  await page.getByRole('button', { name: 'Usuń filtr Standardowa' }).click();
+  await expect(filters).toHaveAccessibleName('Filtry (1)');
+  await expect(page.getByRole('button', { name: 'Usuń filtr Bez zapisanych efektów' })).toBeVisible();
+  await page.getByRole('button', { name: 'Wyczyść filtry' }).click();
+  await expect(filters).toHaveAccessibleName('Filtry');
+  await expect(nameSearch(page)).toHaveValue('Strzał');
+  await page.getByRole('button', { name: 'Wyczyść nazwę' }).click();
+  await expect(nameSearch(page)).toBeFocused();
+  await expect(nameSearch(page)).toHaveValue('');
+  await expect(page).toHaveURL(/\/compendium\/maneuvers$/);
+});
+
 test('maneuver filters distinguish a Lab rule from missing stored effects', async ({ page }) => {
   const rank = bestiaryRanks.find(item => item.rule === 'impale')!;
   const jager = duelRanks.find(item => item.rule === 'jager' && item.grade === 1)!;
@@ -123,6 +193,7 @@ test('maneuver filters distinguish a Lab rule from missing stored effects', asyn
   ];
   await mockCatalog(page, 'maneuver', rows);
   await page.goto('/compendium/maneuvers');
+  await page.getByRole('button', { name: 'Filtry', exact: true }).click();
   const filter = page.getByRole('combobox', { name: 'Załadowane manewry' });
   for (const name of ['Przeszycie 1', 'Jager 1']) {
     const card = page.locator('[data-slot="compendium-card"]').filter({ has: page.getByText(name, { exact: true }) });
@@ -137,6 +208,19 @@ test('maneuver filters distinguish a Lab rule from missing stored effects', asyn
   await expect(page.getByText('Próba bez reguły 1', { exact: true })).toBeVisible();
   await expect(page.getByText('Przeszycie 2', { exact: true })).toHaveCount(0);
   await filter.selectOption({ label: 'Wymaga ręcznego rozliczenia' });
+  const spacing = await filter.evaluate(select => {
+    const field = select.getBoundingClientRect();
+    const arrow = select.parentElement!.querySelector('svg')!.getBoundingClientRect();
+    const inset = field.right - arrow.right;
+    return {
+      inset,
+      labelGap: parseFloat(getComputedStyle(select).paddingInlineEnd) - inset - arrow.width,
+      centerOffset: Math.abs(arrow.top + arrow.height / 2 - field.top - field.height / 2),
+    };
+  });
+  expect(spacing.inset).toBeGreaterThanOrEqual(10);
+  expect(spacing.labelGap).toBeGreaterThanOrEqual(8);
+  expect(spacing.centerOffset).toBeLessThanOrEqual(1);
   await expect(page.getByText('Przeszycie 2', { exact: true })).toBeVisible();
   await expect(page.getByText('Próba bez reguły 1', { exact: true })).toBeVisible();
   await expect(page.getByText('Przeszycie 1', { exact: true })).toHaveCount(0);

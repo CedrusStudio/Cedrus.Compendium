@@ -48,6 +48,7 @@ test('M01 latest search combines name, rank and facet; return restores character
     ]);
     await search.fill('najnowszy');
     await page.getByRole('spinbutton', { name: 'ranga', exact: true }).fill('1');
+    await page.getByRole('button', { name: 'Filtry', exact: true }).click();
     await page.getByRole('button', { name: 'Filtruj', exact: true }).click();
     const filter = page.locator('[data-slot="popover-content"]');
     await filter.getByRole('button', { name: /Rola/ }).click();
