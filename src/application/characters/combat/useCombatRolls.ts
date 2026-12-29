@@ -2,7 +2,7 @@
 
 import { setWithSideEffect } from '@/common/global/setterUtils';
 import { applyStaggerToOffense, calculateCriticalDamage, calculateWeaponDamageRoll, DamageOffense, handleDamageOffenseRolls, handleWeaponDamageRolls, Offense, roll, WeaponOffense, type WeaponSlot } from '@/domain/characters/combat/Offense';
-import { Dispatch, SetStateAction, useEffect, useMemo, useState } from 'react';
+import { Dispatch, SetStateAction, useCallback, useEffect, useMemo, useState } from 'react';
 import { useOptionalDiceRoller } from '@/application/dice-roller/DiceRollerProvider';
 import { makeRollRecord, offensePreset } from '@/domain/diceRoller';
 import { canFocusOffense, withWeaponFocus } from '@/domain/characters/combat/warriorPerks';
@@ -15,6 +15,7 @@ export const useCombatRolls = (
   focus?: { offenseId?: string; grade: number },
   stagger?: { weapon?: WeaponSlot },
   followUpStrikeRank?: number,
+  roundKey?: string,
 ) =>
 {
   const record = useOptionalDiceRoller()?.record;
@@ -91,21 +92,27 @@ export const useCombatRolls = (
       ? { grade: followUpGrade, roll: roll(followUpGrade) } : undefined);
   };
 
-  useEffect(() => {
-    if (!hasRolled || !record) return;
+  const snapshotRoll = useCallback(() => {
+    if (!hasRolled) return;
     const preset = offensePreset(effectiveOffense, dicePoolNames);
     if (followUpStrike)
     {
       preset.pools.push({ label: 'Cios za ciosem', amount: 1, grade: followUpStrike.grade, bonus: 0, bonusScope: 'pool' });
     }
-    record(makeRollRecord(preset, [
+    return makeRollRecord(preset, [
       leadingRolls.map(([value, critical]) => ({ value, critical })),
       ...(effectiveOffense.secondaryWeapon ? [secondaryRolls.map(([value, critical]) => ({ value, critical }))] : []),
       damageBonusRolls.map(value => ({ value, critical: false })),
       ...(effectiveOffense.additionalDamageBonus ? [additionalDamageBonusRolls.map(value => ({ value, critical: false }))] : []),
       ...(followUpStrike ? [[{ value: followUpStrike.roll, critical: false }]] : []),
-    ]));
-  }, [hasRolled, leadingRolls, secondaryRolls, damageBonusRolls, additionalDamageBonusRolls, effectiveOffense, followUpStrike, record]);
+    ]);
+  }, [hasRolled, leadingRolls, secondaryRolls, damageBonusRolls, additionalDamageBonusRolls, effectiveOffense, followUpStrike]);
+
+  useEffect(() => {
+    if (!record) return;
+    const snapshot = snapshotRoll();
+    if (snapshot) record(snapshot);
+  }, [snapshotRoll, record]);
 
   const handleWeaponReroll = (
     rollIndex: number,
@@ -200,21 +207,18 @@ export const useCombatRolls = (
     setCurrentAdditionalDamageBonus(offense.additionalDamageBonus);
   }
 
-  const leadingAmount = effectiveOffense.leadingWeapon.amount;
-  const secondaryAmount = effectiveOffense.secondaryWeapon?.amount ?? 0;
-  const leadingGrade = effectiveOffense.leadingWeapon.grade;
-  const secondaryGrade = effectiveOffense.secondaryWeapon?.grade ?? 0;
-  const modifiers = { appliedFocus, staggered, removedWeapon, leadingAmount, secondaryAmount, followUpGrade, leadingGrade, secondaryGrade };
+  // A change in the pool invalidates its dice, even for an attack without a conditional perk.
+  // Flat bonuses and critical thresholds can still be edited on the current roll.
+  const pools = [effectiveOffense.leadingWeapon, effectiveOffense.secondaryWeapon, currentDamageBonus, currentAdditionalDamageBonus];
+  const shape = pools.map(pool => pool ? `${pool.amount}k${pool.grade}` : '-').join('/');
+  const modifiers = { roundKey, appliedFocus, staggered, removedWeapon, followUpGrade, shape };
   const [previousModifiers, setPreviousModifiers] = useState(modifiers);
-  // A roll from a different pool cannot establish a natural pair in the edited strike.
-  const changedAmount = previousModifiers.leadingAmount !== leadingAmount || previousModifiers.secondaryAmount !== secondaryAmount;
-  const changedGrade = previousModifiers.leadingGrade !== leadingGrade || previousModifiers.secondaryGrade !== secondaryGrade;
-  if (previousModifiers.appliedFocus !== appliedFocus || previousModifiers.staggered !== staggered
+  if (previousModifiers.roundKey !== roundKey || previousModifiers.appliedFocus !== appliedFocus || previousModifiers.staggered !== staggered
     || previousModifiers.removedWeapon !== removedWeapon || previousModifiers.followUpGrade !== followUpGrade
-    || (staggered && changedAmount) || (followUpGrade && (changedGrade || changedAmount)))
+    || previousModifiers.shape !== shape)
   {
     setPreviousModifiers(modifiers);
-    clearRolls();
+    if (hasRolled || staggered || followUpGrade) clearRolls();
   }
 
   return { 
@@ -222,6 +226,7 @@ export const useCombatRolls = (
     followUpStrike,
     totalResult: () => calculateDamageParts()?.total ?? 0,
     damageParts: calculateDamageParts,
+    snapshotRoll,
     handleRoll, 
     handleWeaponReroll, 
     handleDamageOffenseReroll,

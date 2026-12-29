@@ -75,11 +75,11 @@ describe('DefenseCard', () => {
     await user.clear(damage);
     await user.type(damage, '21');
     await user.click(apply);
-    expect(onApplyDamage.mock.calls).toEqual([[0, false], [19, false]]);
+    expect(onApplyDamage.mock.calls.map(([hit, bypass]) => [hit.dealt, bypass])).toEqual([[0, false], [19, false]]);
 
     rerender(<DefenseCard defenses={defenses} round={2} onApplyDamage={onApplyDamage} />);
     await user.click(apply);
-    expect(onApplyDamage).toHaveBeenLastCalledWith(9, false);
+    expect(onApplyDamage).toHaveBeenLastCalledWith(expect.objectContaining({ dealt: 9 }), false, expect.any(Function));
 
     await user.keyboard('{Escape}');
     expect(sheetTrigger).toHaveFocus();
@@ -105,15 +105,15 @@ describe('DefenseCard', () => {
     }
     const apply = screen.getByRole('button', { name: 'Rozlicz trafienie' });
     await user.click(apply);
-    expect(onApplyDamage).toHaveBeenLastCalledWith(5, false);
+    expect(onApplyDamage).toHaveBeenLastCalledWith(expect.objectContaining({ dealt: 5 }), false, expect.any(Function));
 
     rerender(<DefenseCard defenses={defenses} round={1} disabledGuards onApplyDamage={onApplyDamage} />);
     await user.click(apply);
-    expect(onApplyDamage).toHaveBeenLastCalledWith(10, false);
+    expect(onApplyDamage).toHaveBeenLastCalledWith(expect.objectContaining({ dealt: 10 }), false, expect.any(Function));
 
     rerender(<DefenseCard defenses={defenses} round={1} onApplyDamage={onApplyDamage} />);
     await user.click(apply);
-    expect(onApplyDamage).toHaveBeenLastCalledWith(6, false);
+    expect(onApplyDamage).toHaveBeenLastCalledWith(expect.objectContaining({ dealt: 6 }), false, expect.any(Function));
   });
 
   it('applies manual corrections within the same resistance and reduction limits', async () => {
@@ -133,14 +133,14 @@ describe('DefenseCard', () => {
 
     const apply = screen.getByRole('button', { name: 'Rozlicz trafienie' });
     await user.click(apply);
-    expect(onApplyDamage).toHaveBeenLastCalledWith(1, false);
+    expect(onApplyDamage).toHaveBeenLastCalledWith(expect.objectContaining({ dealt: 1 }), false, expect.any(Function));
     for (let source = 1; source < RESISTANCE_SOURCE_LIMIT; source++)
     {
       await user.click(apply);
-      expect(onApplyDamage).toHaveBeenLastCalledWith(3, false);
+      expect(onApplyDamage).toHaveBeenLastCalledWith(expect.objectContaining({ dealt: 3 }), false, expect.any(Function));
     }
     await user.click(apply);
-    expect(onApplyDamage).toHaveBeenLastCalledWith(5, false);
+    expect(onApplyDamage).toHaveBeenLastCalledWith(expect.objectContaining({ dealt: 5 }), false, expect.any(Function));
     await user.click(screen.getByRole('button', { name: 'Wyzeruj premię do redukcji' }));
     expect(bonus).toHaveValue(0);
   });

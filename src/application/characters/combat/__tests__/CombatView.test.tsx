@@ -6,21 +6,34 @@ import { useCombatRound } from '@/application/characters/combat/CombatRound';
 import { createDefaultStanceModifierProfile, createDefaultStateModifierProfile } from '@/domain/characters/buffs/BuffProfile';
 import { CreateEmptyCharacter } from '@/domain/characters/Character';
 import { defaultPerk } from '@/domain/characters/Perk';
+import type { CombatVitalState, VitalTotals } from '@/application/characters/combat/combatVitalState';
 
 vi.mock('@/application/characters/combat/CombatVitals', () => ({
-  default: ({ character, disabledGuards, onVitalsChange }: {
+  default: function MockCombatVitals({ character, disabledGuards, vitals, onVitalsChange }: {
     character: Character;
     disabledGuards: boolean;
-    onVitalsChange: (vitals: { hp: number; barrier: number }) => void;
-  }) => (
-    <div>
-      <button onClick={() => onVitalsChange({ hp: -5, barrier: 0 })}>Do -5 HP</button>
-      <button onClick={() => onVitalsChange({ hp: -6, barrier: 0 })}>Do -6 HP</button>
-      <button onClick={() => onVitalsChange({ hp: 1, barrier: 0 })}>Ulecz</button>
-      <span>{disabledGuards ? 'Obrony zablokowane' : 'Obrony dostępne'}</span>
-      <span>Odporność: {character.defenses[0]?.resistance}</span>
-    </div>
-  ),
+    vitals: CombatVitalState;
+    onVitalsChange: (vitals: VitalTotals) => () => void;
+  })
+  {
+    const combat = useCombatRound();
+    function change(hp: number)
+    {
+      const undo = onVitalsChange({ hp, barrier: 0 });
+      combat.recordVital({ source: "manual", hpBefore: vitals.hp.balance, hpAfter: hp, barrierBefore: vitals.barrier.balance, barrierAfter: 0, undo });
+    }
+
+    return (
+      <div>
+        <button onClick={() => change(-5)}>Do -5 HP</button>
+        <button onClick={() => change(-6)}>Do -6 HP</button>
+        <button onClick={() => change(1)}>Ulecz</button>
+        <span>Bieżące HP: {vitals.hp.balance}</span>
+        <span>{disabledGuards ? 'Obrony zablokowane' : 'Obrony dostępne'}</span>
+        <span>Odporność: {character.defenses[0]?.resistance}</span>
+      </div>
+    );
+  },
 }));
 
 vi.mock('@/application/characters/combat/offense/OffenseCard', () => ({
@@ -59,8 +72,8 @@ vi.mock('@/application/characters/combat/power/PowerCard', () => ({
   default: () => <div>Power card</div>,
 }));
 
-vi.mock('@/infrastructure/hooks/useFormMutation', () => ({
-  useFormMutation: () => ({
+vi.mock('@/application/characters/buffs/useProfileMutation', () => ({
+  useProfileMutation: () => ({
     handleSubmit: vi.fn(),
     isPending: false,
   }),
@@ -121,6 +134,8 @@ describe('CombatView', () => {
     render(<CombatView character={character} selectedStanceId="full" />);
     const attack = screen.getByRole("button", { name: "Atak" });
     expect(attack).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Zacznij walkę" }));
+    expect(attack).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Postawy" }));
     expect(attack).toBeEnabled();
   });
@@ -171,6 +186,7 @@ describe('CombatView', () => {
     const baseResistance = character.defenses[0].resistance;
 
     render(<CombatView character={character} selectedStanceId={stance.id} />);
+    fireEvent.click(screen.getByRole("button", { name: "Zacznij walkę" }));
 
     expect(screen.getByText(`Odporność: ${baseResistance + 3}`)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Oszołomienie' }));
@@ -211,6 +227,7 @@ describe('CombatView', () => {
     const baseResistance = character.defenses[0].resistance;
 
     render(<CombatView character={character} />);
+    fireEvent.click(screen.getByRole("button", { name: "Zacznij walkę" }));
 
     const states = screen.getByRole('button', { name: 'Stany' });
     expect(screen.getByText(`Odporność: ${baseResistance + 5}`)).toBeInTheDocument();
@@ -259,15 +276,29 @@ describe('CombatView', () => {
     expect(screen.getByText('Riposta 1')).toBeInTheDocument();
   });
 
-  it('groups turn conditions between the mode picker and offense, omitting empty passives', () => {
+  it('shows the fight controls before vitals and mode selection, omitting empty passives', () => {
     render(<CombatView character={createCharacter({ perks: [] })} />);
     const toolbar = screen.getByRole('region', { name: 'Historia akcji' });
     const picker = screen.getByRole('button', { name: 'Postawy' });
-    const attack = screen.getByRole('button', { name: 'Atak' });
-    expect(picker.compareDocumentPosition(toolbar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(toolbar.compareDocumentPosition(attack) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const vitals = screen.getByText(/^Bieżące HP:/);
+    expect(toolbar.compareDocumentPosition(vitals) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(vitals.compareDocumentPosition(picker) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(toolbar).getAllByRole('checkbox')).toHaveLength(2);
     expect(screen.queryByRole('button', { name: 'Pasywy' })).not.toBeInTheDocument();
+  });
+
+  it('keeps a prepared condition for round one and restores it on reset', () => {
+    render(<CombatView character={createCharacter()} />);
+    const stun = () => screen.getByRole('checkbox', { name: 'Ogłuszenie' });
+    fireEvent.click(stun());
+    fireEvent.click(screen.getByRole('button', { name: 'Zacznij walkę' }));
+    expect(stun()).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Atak' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Następna runda' }));
+    expect(stun()).not.toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Reset walki' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Resetuj' }));
+    expect(stun()).toBeChecked();
   });
 
   it('clears stun at the end of the player turn and tracks fighting below zero', () => {
@@ -275,6 +306,7 @@ describe('CombatView', () => {
     character.health.lethalHealth = 5;
     character.health.lethalRounds = 2;
     render(<CombatView character={character} />);
+    fireEvent.click(screen.getByRole("button", { name: "Zacznij walkę" }));
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'Ogłuszenie' }));
     expect(screen.getByRole('button', { name: 'Atak' })).toBeDisabled();
@@ -285,21 +317,63 @@ describe('CombatView', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Następna runda' }));
     fireEvent.click(screen.getByRole('button', { name: 'Do -5 HP' }));
-    expect(screen.getByRole('status')).toHaveTextContent('Pozostałe tury walki: 2');
+    expect(screen.getByText('Pozostałe tury walki: 2')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Następna runda' }));
-    expect(screen.getByRole('status')).toHaveTextContent('Pozostałe tury walki: 1');
+    expect(screen.getByText('Pozostałe tury walki: 1')).toBeVisible();
 
     fireEvent.click(screen.getByRole('button', { name: 'Ulecz' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cofnij' }));
+    expect(screen.getByText('Pozostałe tury walki: 1')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Ulecz' }));
     fireEvent.click(screen.getByRole('button', { name: 'Do -5 HP' }));
-    expect(screen.getByRole('status')).toHaveTextContent('Pozostałe tury walki: 2');
+    expect(screen.getByText('Pozostałe tury walki: 2')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Następna runda' }));
     fireEvent.click(screen.getByRole('button', { name: 'Następna runda' }));
-    expect(screen.getByRole('status')).toHaveTextContent('Postać nie może walczyć');
+    expect(screen.getByText('Postać nie może walczyć')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Atak' })).toBeDisabled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Reset walki' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Resetuj' }));
     expect(screen.getByRole('button', { name: 'Atak' })).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: 'Do -6 HP' }));
-    expect(screen.getByRole('status')).toHaveTextContent('Postać nie może walczyć');
+    expect(screen.getByText('Postać nie może walczyć')).toBeVisible();
+  });
+
+  it('restores prepared health and stance on reset, and keeps finished health for the next fight', () =>
+  {
+    const character = createCharacter();
+    const stance = character.stances[0];
+    const profile = { ...createDefaultStanceModifierProfile(), id: "profile", linkedEntityId: stance.id };
+    profile.health.bonus = 4;
+    character.stanceModifierProfiles = [profile];
+    character.activeStanceModifierProfileIds = [profile.id];
+    const modesChanged = vi.fn();
+    render(<CombatView character={character} onCombatModesChange={modesChanged} />);
+    expect(modesChanged).toHaveBeenLastCalledWith({ stanceId: stance.id, stateId: undefined, stanceSuspended: false });
+
+    fireEvent.click(screen.getByRole("button", { name: "Ulecz" }));
+    fireEvent.click(screen.getByRole("button", { name: "Zacznij walkę" }));
+    expect(screen.getByText("Bieżące HP: 1")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Postawy" }));
+    fireEvent.click(screen.getByRole("button", { name: "Do -5 HP" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Ogłuszenie" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Reset walki" }));
+    fireEvent.click(screen.getByRole("button", { name: "Resetuj" }));
+    expect(screen.getByText("Bieżące HP: 1")).toBeVisible();
+    expect(modesChanged).toHaveBeenLastCalledWith({ stanceId: stance.id, stateId: undefined, stanceSuspended: false });
+    expect(screen.getByRole("checkbox", { name: "Ogłuszenie" })).not.toBeChecked();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Oszołomienie" }));
+    fireEvent.click(screen.getByRole("button", { name: "Do -6 HP" }));
+    fireEvent.click(screen.getByRole("button", { name: "Zakończ walkę" }));
+    expect(screen.getByRole("checkbox", { name: "Oszołomienie" })).not.toBeChecked();
+    expect(screen.getByText("Bieżące HP: -6")).toBeVisible();
+    expect(modesChanged).toHaveBeenLastCalledWith({ stanceId: stance.id, stateId: undefined, stanceSuspended: false });
+
+    fireEvent.click(screen.getByRole("button", { name: "Zacznij walkę" }));
+    fireEvent.click(screen.getByRole("button", { name: "Zacznij" }));
+    expect(screen.getByText("Bieżące HP: -6")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Cofnij" })).toBeDisabled();
   });
 });

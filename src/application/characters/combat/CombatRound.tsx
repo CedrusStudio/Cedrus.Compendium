@@ -1,85 +1,14 @@
 "use client";
 
-import { createContext, useContext, useState, type ReactNode } from "react";
-import { ChevronRight, History, RotateCcw, Undo2 } from "lucide-react";
-import { Badge } from "@/ui/badge";
+import { createContext, useContext, type ReactNode } from "react";
+import { ChevronRight, RotateCcw, Swords, Undo2 } from "lucide-react";
 import { Button } from "@/ui/button";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/ui/sheet";
-import { actionCostLabel, canUseCombatAction, type CombatAction } from "@/domain/characters/combat/CombatActions";
-
-type RecordedAction = CombatAction &
-{
-  label: string;
-  powerId?: string;
-  essenceCost?: number;
-};
-
-type Entry = RecordedAction | "end" | "turnEnd";
-type ActionRestriction = "all" | "maneuvers";
-
-function turnHasEnded(history: readonly Entry[]): boolean
-{
-  return history.lastIndexOf("turnEnd") > history.lastIndexOf("end");
-}
-
-function allowsPostTurnAction(action: CombatAction): boolean
-{
-  return "castTime" in action
-    && (action.castTime === "Natychmiastowa" || action.castTime === "Nadnatychmiastowa");
-}
-
-type RoundOptions = {
-  actionRestriction?: ActionRestriction;
-  allowAction?: (action: CombatAction) => boolean;
-  onEndTurn?: () => void;
-  onNextRound?: () => void;
-  onReset?: () => void;
-};
-
-function useRoundHistory({ actionRestriction, allowAction, onEndTurn, onNextRound, onReset }: RoundOptions = {})
-{
-  const [history, setHistory] = useState<Entry[]>([]);
-  const [resetCount, setResetCount] = useState(0);
-
-  const canUse = (action: CombatAction, entries: readonly Entry[]) =>
-    actionRestriction !== "all"
-    && (!allowAction || allowAction(action))
-    && !(actionRestriction === "maneuvers" && action.kind === "maneuver")
-    && (!turnHasEnded(entries) || allowsPostTurnAction(action))
-    && canUseCombatAction(action, entries.filter(entry => entry !== "turnEnd"));
-
-  return {
-    history: history.filter(entry => entry !== "turnEnd"),
-    entries: history,
-    resetCount,
-    round: history.filter(entry => entry === "end").length + 1,
-    turnEnded: turnHasEnded(history),
-    canUndo: history.length > 0 && typeof history.at(-1) !== "string",
-    hasActed: history.slice(history.lastIndexOf("end") + 1).some(entry => typeof entry !== "string"),
-    canUse: (action: CombatAction) => canUse(action, history),
-    useAction: (action: RecordedAction) =>
-      setHistory(previous => canUse(action, previous) ? [...previous, action] : previous),
-    endTurn: () =>
-    {
-      if (turnHasEnded(history)) return;
-      setHistory(previous => [...previous, "turnEnd"]);
-      onEndTurn?.();
-    },
-    next: () =>
-    {
-      if (!turnHasEnded(history)) onEndTurn?.();
-      setHistory(previous => turnHasEnded(previous) ? [...previous, "end"] : [...previous, "turnEnd", "end"]);
-      onNextRound?.();
-    },
-    undo: () => setHistory(previous => typeof previous.at(-1) === "string" ? previous : previous.slice(0, -1)),
-    reset: () =>
-    {
-      onReset?.();
-      setHistory([]);
-      setResetCount(previous => previous + 1);
-    },
-  };
-}
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger,
+} from "@/ui/alert-dialog";
+import { RoundHistory, LatestEvent } from "./RoundHistory";
+import { useRoundHistory, type RoundOptions } from "./useRoundHistory";
 
 const CombatRoundContext = createContext<ReturnType<typeof useRoundHistory> | null>(null);
 
@@ -92,92 +21,93 @@ export function CombatRoundProvider({ children, ...options }: RoundOptions & { c
 export function useCombatRound()
 {
   const shared = useContext(CombatRoundContext);
-  const local = useRoundHistory();
+  const local = useRoundHistory({}, true);
   return { ...(shared ?? local), shared: shared !== null };
 }
 
-function RoundEntries({ entries }: { entries: Entry[] })
+function ConfirmFightChange({ reset, onConfirm, children }: { reset?: boolean; onConfirm: () => void; children: ReactNode })
 {
   return (
-    <ol className="flex flex-wrap gap-1">
-      {entries.map((entry, index) => (
-        <li key={index} className="min-w-0 max-w-full [overflow-wrap:anywhere]">
-          <Badge className="max-w-full whitespace-normal break-words" variant={typeof entry === "string" ? "secondary" : "outline"}>
-            {typeof entry === "string" ? "Koniec tury" : (
-              <span>{entry.label}{entry.essenceCost !== undefined && ` (${entry.essenceCost} es.)`} · {actionCostLabel(entry)}</span>
-            )}
-          </Badge>
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-function PreviousRounds({ entries }: { entries: Entry[] })
-{
-  const rounds: Entry[][] = [];
-  let start = 0;
-  entries.forEach((entry, index) => {
-    if (entry !== "end") return;
-    rounds.push(entries.slice(start, index));
-    start = index + 1;
-  });
-
-  return (
-    <Sheet>
-      <SheetTrigger asChild>
-        <Button type="button" size="icon" className="size-8" variant="ghost" aria-label="Historia rund" title="Historia rund">
-          <History aria-hidden />
-        </Button>
-      </SheetTrigger>
-      <SheetContent>
-        <SheetHeader>
-          <SheetTitle>Historia rund</SheetTitle>
-          <SheetDescription>Akcje z zakończonych rund, od najnowszej.</SheetDescription>
-        </SheetHeader>
-        <div className="space-y-4 px-4 pb-6">
-          {rounds.reverse().map((round, index) => (
-            <section key={rounds.length - index}>
-              <h3 className="mb-1 text-sm font-semibold">Runda {rounds.length - index}</h3>
-              <RoundEntries entries={round} />
-            </section>
-          ))}
-        </div>
-      </SheetContent>
-    </Sheet>
+    <AlertDialog>
+      <AlertDialogTrigger asChild>{children}</AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{reset ? "Zresetować walkę?" : "Rozpocząć nową walkę?"}</AlertDialogTitle>
+          <AlertDialogDescription>
+            {reset
+              ? "Historia rund zostanie wyczyszczona. Zdrowie, bariera i esencja wrócą do stanu z początku walki."
+              : "Nowa walka zastąpi historię poprzedniej. Zachowasz bieżące zdrowie, barierę i esencję."}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Anuluj</AlertDialogCancel>
+          <AlertDialogAction onClick={onConfirm}>{reset ? "Resetuj" : "Zacznij"}</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 
 export function CombatRoundControls({ children, passives }: { children?: ReactNode; passives?: ReactNode })
 {
   const combat = useCombatRound();
-  const current = combat.entries.slice(combat.entries.lastIndexOf("end") + 1);
+  const hasPrevious = combat.entries.some(entry => typeof entry !== "string");
+  const start = (
+    <Button type="button" className="min-h-11 px-5" onClick={hasPrevious ? undefined : combat.start}>
+      <Swords aria-hidden />Zacznij walkę
+    </Button>
+  );
 
   return (
-    <section aria-label="Historia akcji" className="@container min-w-0 space-y-2 rounded-xl border bg-card px-2 py-2 shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-1">
-        <span className="px-1 text-sm font-semibold whitespace-nowrap tabular-nums" aria-live="polite">Runda {combat.round}</span>
-        {children && <div className="order-3 w-full @min-[34rem]:order-none @min-[34rem]:w-auto">{children}</div>}
-        {passives}
-        <div className="order-4 flex w-full flex-wrap gap-1 @min-[48rem]:order-none @min-[48rem]:ml-auto @min-[48rem]:w-auto">
-          <Button type="button" size="sm" className="flex-1" variant="outline" onClick={combat.endTurn} disabled={combat.turnEnded}>
-            Zakończ turę
-          </Button>
-          <Button type="button" size="sm" className="flex-1" onClick={combat.next}>
-            Następna runda<ChevronRight className="hidden @min-[22rem]:block" aria-hidden />
-          </Button>
-        </div>
-        <div className="flex items-center gap-0.5">
-          {combat.round > 1 && <PreviousRounds entries={combat.entries} />}
-          <Button type="button" size="icon" className="size-8" variant="ghost" aria-label="Cofnij" title="Cofnij ostatnią akcję" onClick={combat.undo} disabled={!combat.canUndo}>
-            <Undo2 aria-hidden />
-          </Button>
-          <Button type="button" size="icon" className="size-8 text-muted-foreground" variant="ghost" aria-label="Reset walki" title="Reset walki" onClick={combat.reset}>
-            <RotateCcw aria-hidden />
-          </Button>
+    <section aria-label="Historia akcji" className="contents">
+      <div className="@container min-w-0">
+        <div className={combat.inCombat
+          ? "flex flex-wrap items-center justify-between gap-1"
+          : "grid grid-cols-1 items-center gap-x-3 gap-y-1.5 @min-[32rem]:grid-cols-[1fr_auto] @min-[45rem]:grid-cols-[1fr_auto_1fr]"}>
+          {children}
+          {!combat.inCombat && (
+            <div className="order-last justify-self-center @min-[32rem]:col-span-full @min-[45rem]:order-none @min-[45rem]:col-span-1">
+              {hasPrevious ? <ConfirmFightChange onConfirm={combat.start}>{start}</ConfirmFightChange> : start}
+            </div>
+          )}
+          <div className="flex flex-wrap items-center justify-center gap-x-1 empty:hidden @min-[32rem]:justify-end">
+            {passives}
+            {combat.inCombat ? (
+              <Button type="button" variant="ghost" size="sm" className="min-h-10 px-2 text-muted-foreground" onClick={combat.finish}>Zakończ walkę</Button>
+            ) : hasPrevious && <RoundHistory entries={combat.entries} archived />}
+          </div>
         </div>
       </div>
-      {current.length > 0 && <RoundEntries entries={current} />}
+      {combat.inCombat && (
+        <div className="@container sticky top-0 z-20 min-w-0 rounded-xl border bg-card p-2 shadow-sm [@media(max-height:400px)]:static">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 @min-[36rem]:grid-cols-[minmax(0,1fr)_auto_auto]">
+            <div className="min-w-0 pl-1" aria-live="polite">
+              <div className="text-sm font-semibold tabular-nums">Runda {combat.round}</div>
+              <p className="text-xs text-muted-foreground">{combat.turnEnded ? "Po turze · reakcje" : "Twoja tura"}</p>
+            </div>
+            <div className="flex items-center">
+              <Button type="button" size="icon" className="size-11" variant="ghost" aria-label="Cofnij" title="Cofnij ostatni wpis" onClick={combat.undo} disabled={!combat.canUndo}>
+                <Undo2 aria-hidden />
+              </Button>
+              <ConfirmFightChange reset onConfirm={combat.reset}>
+                <Button type="button" size="icon" className="size-11 text-muted-foreground" variant="ghost" aria-label="Reset walki" title="Reset walki">
+                  <RotateCcw aria-hidden />
+                </Button>
+              </ConfirmFightChange>
+              <RoundHistory entries={combat.entries} />
+            </div>
+            <div className="col-span-full grid grid-cols-2 gap-3.5 @min-[36rem]:col-span-1 @min-[36rem]:flex">
+              <Button type="button" className="h-auto min-h-11 min-w-0 px-1 text-[13px] whitespace-normal @min-[24rem]:px-3 @min-[24rem]:text-sm" variant="outline" onClick={combat.endTurn} disabled={combat.turnEnded}>
+                Zakończ turę
+              </Button>
+              <Button type="button" className="h-auto min-h-11 min-w-0 px-1 text-[13px] whitespace-normal @min-[24rem]:px-3 @min-[24rem]:text-sm" onClick={combat.next}>
+                Następna runda<ChevronRight className="hidden @min-[24rem]:block" aria-hidden />
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+      {combat.inCombat && <LatestEvent entries={combat.entries} />}
     </section>
   );
 }

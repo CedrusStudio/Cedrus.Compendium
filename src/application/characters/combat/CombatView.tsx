@@ -1,27 +1,27 @@
 "use client";
 
-import { excludedStanceIds, stanceActionFilter } from "@/domain/characters/combat/sheetModeRules";
+import { excludedStanceIds, savedCombatModes, stanceActionFilter } from "@/domain/characters/combat/sheetModeRules";
 import { readEventPerks } from "@/domain/characters/combat/complexRules";
 import { Character } from "@/domain/characters/Character";
 import OffenseCard from "@/application/characters/combat/offense/OffenseCard";
 import ModesCard from "@/application/characters/combat/ModesCard";
 import ManeuversCard from "@/application/characters/combat/ManeuversCard";
 import PowerCard from "@/application/characters/combat/power/PowerCard";
-import { Activity, useCallback, useMemo, useState } from "react";
+import { Activity, useEffect, useMemo, useState, type ReactNode } from "react";
 import CombatVitals from "@/application/characters/combat/CombatVitals";
 import { CombatRoundControls, CombatRoundProvider, useCombatRound } from "@/application/characters/combat/CombatRound";
 import { applyActiveBuffProfile } from "@/domain/characters/buffs/applyBuffProfile";
 import { canKeepFighting } from "@/domain/characters/combat/FightingAbility";
-import { calculateTotalHealth } from "@/domain/characters/combat/Health";
+import { applyCombatVitals, combatVitalBases, createCombatVitals, rebaseCombatVitals, type CombatVitalState, type VitalTotals } from "./combatVitalState";
 import { reviewedWarlord, warlordBonuses } from "@/domain/characters/combat/warlord";
 import CombatPassives from "./CombatPassives";
 import { combatProfileSources, type CombatProfileSource } from "@/application/common/combat/combatProfileSources";
-import charactersClient from "@/infrastructure/clients/charactersClient";
-import { createCharacterCacheKeys } from "@/application/characters/edit/editFormConstants";
-import { useFormMutation } from "@/infrastructure/hooks/useFormMutation";
-import { BuffsDto } from "@/persistence/schemas/characters/buffs/buffsSchema";
+import { createBuffsPayload, useProfileMutation } from "../buffs/useProfileMutation";
+import type { BuffsDto } from "@/persistence/schemas/characters/buffs/buffsSchema";
 
 type ActiveModifierProfileIdsFieldName = 'activeBuffProfileIds' | 'activeStanceModifierProfileIds' | 'activeStateModifierProfileIds' | 'activeOtherModifierProfileIds';
+
+export type CombatModes = { stanceId?: string; stateId?: string; stanceSuspended: boolean };
 
 type CombatViewProps =
 {
@@ -31,6 +31,7 @@ type CombatViewProps =
   selectedStateId?: string;
   onSelectedStanceIdChange?: (modeId: string | undefined) => void;
   onSelectedStateIdChange?: (modeId: string | undefined) => void;
+  onCombatModesChange?: (modes: CombatModes) => void;
 };
 
 export default function CombatView(props: CombatViewProps)
@@ -38,39 +39,40 @@ export default function CombatView(props: CombatViewProps)
   return <CombatViewSession key={props.character.id} {...props} />;
 }
 
-function useSelectedProfiles(character: Character, selectedStanceId: string | undefined, selectedStateId: string | undefined, suspended: boolean)
+function selectProfiles(character: Character, selectedStanceId: string | undefined, selectedStateId: string | undefined, suspended: boolean)
+{
+  const activeStanceModifierProfileIds = suspended
+    ? []
+    : character.activeStanceModifierProfileIds.filter(id =>
+      character.stanceModifierProfiles.some(profile =>
+        profile.id === id && (!profile.linkedEntityId || profile.linkedEntityId === selectedStanceId)));
+  const activeStateModifierProfileIds = character.activeStateModifierProfileIds.filter(id =>
+    character.stateModifierProfiles.some(profile =>
+      profile.id === id && (!profile.linkedEntityId || profile.linkedEntityId === selectedStateId)));
+  return { ...character, activeStanceModifierProfileIds, activeStateModifierProfileIds };
+}
+
+function useSelectedProfiles(character: Character, stanceId: string | undefined, stateId: string | undefined, suspended: boolean)
 {
   return useMemo(() =>
   {
-    const activeStanceModifierProfileIds = suspended
-      ? []
-      : character.activeStanceModifierProfileIds.filter(id =>
-        character.stanceModifierProfiles.some(profile =>
-          profile.id === id && (!profile.linkedEntityId || profile.linkedEntityId === selectedStanceId)));
-    const activeStateModifierProfileIds = character.activeStateModifierProfileIds.filter(id =>
-      character.stateModifierProfiles.some(profile =>
-        profile.id === id && (!profile.linkedEntityId || profile.linkedEntityId === selectedStateId)));
-    const selected = { ...character, activeStanceModifierProfileIds, activeStateModifierProfileIds };
+    const selected = selectProfiles(character, stanceId, stateId, suspended);
     return { effectiveCharacter: applyActiveBuffProfile(selected), profileSources: combatProfileSources(selected) };
-  }, [character, selectedStanceId, selectedStateId, suspended]);
+  }, [character, stanceId, stateId, suspended]);
 }
 
 function CombatViewSession(props: CombatViewProps)
 {
-  const { character } = props;
+  const { character, onCombatModesChange } = props;
   const [stanceSelection, setStanceSelection] = useState<{ id?: string }>();
   const [stateSelection, setStateSelection] = useState<{ id?: string }>();
-  const savedStanceId = character.stanceModifierProfiles.find(profile =>
-    character.activeStanceModifierProfileIds.includes(profile.id)
-    && character.stances.some(stance => stance.id === profile.linkedEntityId))?.linkedEntityId;
-  const savedStateId = character.stateModifierProfiles.find(profile =>
-    character.activeStateModifierProfileIds.includes(profile.id)
-    && character.states.some(state => state.id === profile.linkedEntityId))?.linkedEntityId;
-  const requestedStanceId = stanceSelection ? stanceSelection.id : props.selectedStanceId ?? savedStanceId;
-  const selectedStateId = stateSelection ? stateSelection.id : props.selectedStateId ?? savedStateId;
+  const savedModes = savedCombatModes(character);
+  const requestedStanceId = stanceSelection ? stanceSelection.id : props.selectedStanceId ?? savedModes.stanceId;
+  const requestedStateId = stateSelection ? stateSelection.id : props.selectedStateId ?? savedModes.stateId;
+  const selectedStateId = character.states.find(state => state.id === requestedStateId)?.id;
 
   const excluded = excludedStanceIds(character, selectedStateId);
-  const selectedStanceId = requestedStanceId && excluded.includes(requestedStanceId) ? undefined : requestedStanceId;
+  const selectedStanceId = character.stances.find(stance => stance.id === requestedStanceId && !excluded.includes(stance.id))?.id;
   // A conflicting pair can also arrive from the saved card. Never restore the excluded stance implicitly.
   if (requestedStanceId !== selectedStanceId) setStanceSelection({});
 
@@ -90,71 +92,116 @@ function CombatViewSession(props: CombatViewProps)
 
   const [staggered, setStaggered] = useState(false);
   const [stunned, setStunned] = useState(false);
-  const [turnsAtOrBelowZero, setTurnsAtOrBelowZero] = useState(0);
-  const [vitals, setVitals] = useState<{ hp: number; barrier: number }>();
-  const { effectiveCharacter, profileSources } = useSelectedProfiles(character, selectedStanceId, selectedStateId, staggered || stunned);
-  const hp = vitals?.hp ?? calculateTotalHealth(
-    effectiveCharacter.health,
-    effectiveCharacter.characteristics.constitution,
-    effectiveCharacter.attributes.fortitude,
-  );
+  const stanceSuspended = staggered || stunned;
+  const { effectiveCharacter, profileSources } = useSelectedProfiles(character, selectedStanceId, selectedStateId, stanceSuspended);
+  const bases = combatVitalBases(effectiveCharacter);
+  const [vitals, setVitals] = useState(() => createCombatVitals(bases));
+  const [startSnapshot, setStartSnapshot] = useState<{
+    vitals: CombatVitalState; stanceId?: string; stateId?: string; staggered: boolean; stunned: boolean;
+  }>();
+  const { balance: hp } = vitals.hp;
+  const { turnsAtOrBelowZero } = vitals;
+  // Effective stat changes move the current balances by the same amount.
+  if (vitals.hp.base !== bases.hp || vitals.barrier.base !== bases.barrier)
+    setVitals(rebaseCombatVitals(vitals, bases));
+
+  useEffect(() =>
+  {
+    onCombatModesChange?.({ stanceId: selectedStanceId, stateId: selectedStateId, stanceSuspended });
+  }, [onCombatModesChange, selectedStanceId, selectedStateId, stanceSuspended]);
+
   const canFight = canKeepFighting(effectiveCharacter.health, hp, turnsAtOrBelowZero);
   const actionRestriction = stunned || !canFight ? "all" : staggered ? "maneuvers" : undefined;
 
-  const handleVitalsChange = useCallback((next: { hp: number; barrier: number }) =>
+  function changeVitals(next: VitalTotals, reset?: keyof VitalTotals)
   {
-    setVitals(next);
-    if (next.hp > 0) setTurnsAtOrBelowZero(0);
-  }, []);
+    setVitals(applyCombatVitals(vitals, next, reset));
+    return () => setVitals(current => rebaseCombatVitals(vitals, { hp: current.hp.base, barrier: current.barrier.base }));
+  }
+
+  function clearTurnConditions()
+  {
+    setStaggered(false);
+    setStunned(false);
+  }
 
   function endTurn()
   {
-    if (hp <= 0) setTurnsAtOrBelowZero(previous => previous + 1);
-    setStaggered(false);
-    setStunned(false);
+    setVitals(current => current.hp.balance > 0 ? current : { ...current, turnsAtOrBelowZero: current.turnsAtOrBelowZero + 1 });
+    clearTurnConditions();
+  }
+
+  function restoreVitals(snapshot: CombatVitalState, stanceId?: string, stateId?: string, suspended = false)
+  {
+    const restored = applyActiveBuffProfile(selectProfiles(character, stanceId, stateId, suspended));
+    setVitals(rebaseCombatVitals({ ...snapshot, turnsAtOrBelowZero: 0 }, combatVitalBases(restored), true));
+  }
+
+  function startCombat()
+  {
+    setStartSnapshot({ vitals, stanceId: selectedStanceId, stateId: selectedStateId, staggered, stunned });
+    setVitals(current => ({ ...current, turnsAtOrBelowZero: 0 }));
+  }
+
+  function finishCombat()
+  {
+    clearTurnConditions();
+    restoreVitals(vitals, selectedStanceId, selectedStateId);
+    setStartSnapshot(undefined);
   }
 
   function resetCombat()
   {
-    setStaggered(false);
-    setStunned(false);
-    setTurnsAtOrBelowZero(0);
-    setVitals(undefined);
-    setStance(undefined);
-    setState(undefined);
+    if (!startSnapshot) return;
+
+    const stateId = character.states.find(mode => mode.id === startSnapshot.stateId)?.id;
+    const unavailable = excludedStanceIds(character, stateId);
+    const stanceId = character.stances.find(mode => mode.id === startSnapshot.stanceId && !unavailable.includes(mode.id))?.id;
+    setStanceSelection({ id: stanceId });
+    setStateSelection({ id: stateId });
+    props.onSelectedStanceIdChange?.(stanceId);
+    props.onSelectedStateIdChange?.(stateId);
+    setStaggered(startSnapshot.staggered);
+    setStunned(startSnapshot.stunned);
+    restoreVitals(startSnapshot.vitals, stanceId, stateId, startSnapshot.staggered || startSnapshot.stunned);
   }
 
-  const allowAction = !staggered && !stunned ? stanceActionFilter(character, selectedStanceId) : undefined;
+  const allowAction = !stanceSuspended ? stanceActionFilter(character, selectedStanceId) : undefined;
   return (
-    <CombatRoundProvider actionRestriction={actionRestriction} allowAction={allowAction} onEndTurn={endTurn} onReset={resetCombat}>
-      {excluded.length > 0 && (
-        <p className="mb-2 text-xs">Aktywny stan wyklucza postawy: {character.stances.filter(s => excluded.includes(s.id)).map(s => s.name).join(", ")}. Po zmianie stanu wybierz postawę ponownie.</p>
-      )}
-      {allowAction && <p className="mb-2 text-xs">Postawa wyklucza atak oraz ofensywne manewry i zaklęcia. Przy braku oznaczenia sprawdź opis. Możesz reagować obronnie.</p>}
-      {hp <= 0 && (
-        <p role="status" className="mb-2 text-sm font-medium">
-          {canFight ? `Pozostałe tury walki: ${Math.max(0, effectiveCharacter.health.lethalRounds - turnsAtOrBelowZero)}` : "Postać nie może walczyć"}
-        </p>
-      )}
+    <CombatRoundProvider powers={character.powers} actionRestriction={actionRestriction} allowAction={allowAction} onEndTurn={endTurn} onStart={startCombat} onFinish={finishCombat} onReset={resetCombat}>
       <CombatViewContent
         {...props}
         effectiveCharacter={effectiveCharacter}
         profileSources={profileSources}
         excludedStances={excluded}
-        stanceSuspended={staggered || stunned}
+        stanceSuspended={stanceSuspended}
         selectedStanceId={selectedStanceId}
         onSelectedStanceIdChange={setStance}
         selectedStateId={selectedStateId}
         onSelectedStateIdChange={setState}
         staggered={staggered}
         roundConditions={
-          <div role="group" aria-label="Stan w walce" className="flex flex-wrap gap-1">
+          <div role="group" aria-label="Stan w walce" className="flex flex-wrap items-center justify-center gap-1.5 @min-[32rem]:justify-start">
             <RoundCondition label="Oszołomienie" active={staggered} onChange={setStaggered} />
             <RoundCondition label="Ogłuszenie" active={stunned} onChange={setStunned} />
           </div>
         }
         disabledActions={stunned || !canFight}
-        onVitalsChange={handleVitalsChange}
+        vitals={vitals}
+        onVitalsChange={changeVitals}
+        notices={
+          <>
+            {excluded.length > 0 && (
+              <p className="text-xs">Aktywny stan wyklucza postawy: {character.stances.filter(s => excluded.includes(s.id)).map(s => s.name).join(", ")}. Po zmianie stanu wybierz postawę ponownie.</p>
+            )}
+            {allowAction && <p className="text-xs">Postawa wyklucza atak oraz ofensywne manewry i zaklęcia. Przy braku oznaczenia sprawdź opis. Możesz reagować obronnie.</p>}
+            {hp <= 0 && (
+              <p role="status" className="text-sm font-medium">
+                {canFight ? `Pozostałe tury walki: ${Math.max(0, effectiveCharacter.health.lethalRounds - turnsAtOrBelowZero)}` : "Postać nie może walczyć"}
+              </p>
+            )}
+          </>
+        }
       />
     </CombatRoundProvider>
   );
@@ -163,52 +210,45 @@ function CombatViewSession(props: CombatViewProps)
 function RoundCondition({ label, active, onChange }: { label: string; active: boolean; onChange: (value: boolean) => void })
 {
   return (
-    <label className="flex min-h-8 cursor-pointer items-center gap-1.5 rounded-md px-2 text-xs font-medium text-muted-foreground hover:bg-accent has-checked:bg-amber-500/15 has-checked:text-foreground">
-      <input type="checkbox" className="size-3.5 accent-amber-500" checked={active} onChange={event => onChange(event.target.checked)} />
+    <label className="flex min-h-10 cursor-pointer items-center gap-2 rounded-lg border px-2.5 text-xs font-medium hover:bg-accent has-checked:border-amber-500/60 has-checked:bg-amber-500/15 has-focus-visible:ring-2 has-focus-visible:ring-ring">
+      <input type="checkbox" className="size-4 accent-amber-500" checked={active} onChange={event => onChange(event.target.checked)} />
       {label}
     </label>
   );
 }
 
 type CombatViewContentProps = CombatViewProps & {
-  roundConditions: React.ReactNode;
+  roundConditions: ReactNode;
+  notices: ReactNode;
   effectiveCharacter: Character;
   profileSources: CombatProfileSource[];
   excludedStances: string[];
   stanceSuspended: boolean;
   staggered: boolean;
   disabledActions: boolean;
-  onVitalsChange: (vitals: { hp: number; barrier: number }) => void;
+  vitals: CombatVitalState;
+  onVitalsChange: (vitals: VitalTotals, reset?: keyof VitalTotals) => () => void;
 };
 
 function CombatViewContent({
   character, effectiveCharacter, profileSources, stanceSuspended, excludedStances, weaponFocus, selectedStanceId, selectedStateId,
-  onSelectedStanceIdChange, onSelectedStateIdChange, staggered, disabledActions, onVitalsChange, roundConditions,
+  onSelectedStanceIdChange, onSelectedStateIdChange, staggered, disabledActions, vitals, onVitalsChange, roundConditions, notices,
 }: CombatViewContentProps)
 {
-  const { round, resetCount, hasActed, turnEnded } = useCombatRound();
+  const { resetCount, hasActed, turnEnded } = useCombatRound();
   const modesLocked = disabledActions || hasActed || turnEnded;
   const hasStances = character.stances.length > 0;
   const hasStates = character.states.length > 0;
   const hasSplitModesLayout = hasStances && hasStates;
 
-  const { handleSubmit, isPending } = useFormMutation<BuffsDto>
-  (
-    async (data) => await charactersClient.updateBuffs(character.id, data),
-    {
-      invalidateOnSuccess: createCharacterCacheKeys(character.id),
-      toastPosition: 'bottom-left',
-    }
-  );
+  const { handleSubmit, isPending } = useProfileMutation(character.id);
 
   const linkedStanceProfiles = createLinkedModeProfiles
   (
     character,
     character.stanceModifierProfiles,
     'activeStanceModifierProfileIds',
-    selectedStanceId,
     handleSubmit,
-    isPending,
   );
 
   const linkedStateProfiles = createLinkedModeProfiles
@@ -216,28 +256,28 @@ function CombatViewContent({
     character,
     character.stateModifierProfiles,
     'activeStateModifierProfileIds',
-    selectedStateId,
     handleSubmit,
-    isPending,
   );
 
-  // Mode ids that have at least one linked wzmocnienie — surfaced in the picker.
-  const stanceLinkedModeIds = collectLinkedModeIds(character.stanceModifierProfiles);
-  const stateLinkedModeIds = collectLinkedModeIds(character.stateModifierProfiles);
   const eventPerks = readEventPerks(character.perks).ranks;
   const stance = character.stances.find(mode => mode.id === selectedStanceId);
 
   return (
     <div className='flex flex-col gap-3'>
 
+      <CombatRoundControls passives={<CombatPassives perks={character.perks} ranks={eventPerks} />}>
+        {roundConditions}
+      </CombatRoundControls>
+
+      {notices}
+
       <CombatVitals
-        key={resetCount}
         character={effectiveCharacter}
         baseDefenses={character.defenses}
         profileSources={profileSources}
-        round={round}
         staggered={staggered}
         disabledGuards={disabledActions}
+        vitals={vitals}
         onVitalsChange={onVitalsChange}
       />
 
@@ -254,7 +294,8 @@ function CombatViewContent({
                   disabled={modesLocked || staggered}
                   onSelectedModeIdChange={onSelectedStanceIdChange}
                   linkedProfiles={linkedStanceProfiles}
-                  linkedModeIds={stanceLinkedModeIds}
+                  profilesPending={isPending}
+                  effectsSuspended={stanceSuspended}
                 />
               )
             }
@@ -267,7 +308,7 @@ function CombatViewContent({
                   disabled={modesLocked}
                   onSelectedModeIdChange={onSelectedStateIdChange}
                   linkedProfiles={linkedStateProfiles}
-                  linkedModeIds={stateLinkedModeIds}
+                  profilesPending={isPending}
                 />
               )
             }
@@ -276,10 +317,6 @@ function CombatViewContent({
       }
 
       {stance && reviewedWarlord(stance) && <WarlordNote grade={stance.grade} suspended={stanceSuspended} />}
-
-      <CombatRoundControls passives={<CombatPassives perks={character.perks} ranks={eventPerks} />}>
-        {roundConditions}
-      </CombatRoundControls>
 
       <Activity mode={effectiveCharacter.offenses.length > 0 ? "visible" : "hidden"}>
         <div className="lg:col-span-2 flex w-full">
@@ -327,22 +364,16 @@ function createLinkedModeProfiles(
   character: Character,
   profiles: Character['stanceModifierProfiles'] | Character['stateModifierProfiles'],
   activeIdsFieldName: ActiveModifierProfileIdsFieldName,
-  selectedModeId: string | undefined,
   handleSubmit: (data: BuffsDto) => void,
-  isPending: boolean,
 )
 {
-  if (!selectedModeId)
-  {
-    return [];
-  }
-
-  return profiles
-    .filter(profile => profile.linkedEntityId === selectedModeId)
-    .map(profile => ({
+  return profiles.flatMap(profile => {
+    if (!profile.linkedEntityId) return [];
+    return [{
+      modeId: profile.linkedEntityId,
       id: profile.id,
       name: profile.name,
-      isActive: character[activeIdsFieldName].includes(profile.id) || isPending,
+      isActive: character[activeIdsFieldName].includes(profile.id),
       onApply: () => handleSubmit(createBuffsPayload(character,
       {
         [activeIdsFieldName]: character[activeIdsFieldName].includes(profile.id)
@@ -353,25 +384,6 @@ function createLinkedModeProfiles(
       {
         [activeIdsFieldName]: character[activeIdsFieldName].filter(activeId => activeId !== profile.id),
       })),
-    }));
-}
-
-function collectLinkedModeIds(profiles: Character['stanceModifierProfiles'] | Character['stateModifierProfiles']): string[]
-{
-  return [...new Set(profiles.map(profile => profile.linkedEntityId).filter((id): id is string => Boolean(id)))];
-}
-
-function createBuffsPayload(character: Character, overrides: Partial<BuffsDto>): BuffsDto
-{
-  return {
-    buffProfiles: character.buffProfiles,
-    activeBuffProfileIds: character.activeBuffProfileIds,
-    stanceModifierProfiles: character.stanceModifierProfiles,
-    activeStanceModifierProfileIds: character.activeStanceModifierProfileIds,
-    stateModifierProfiles: character.stateModifierProfiles,
-    activeStateModifierProfileIds: character.activeStateModifierProfileIds,
-    otherModifierProfiles: character.otherModifierProfiles,
-    activeOtherModifierProfileIds: character.activeOtherModifierProfileIds,
-    ...overrides,
-  };
+    }];
+  });
 }

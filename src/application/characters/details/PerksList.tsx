@@ -6,11 +6,9 @@ import { displayedText } from "@/common/translations";
 import SummaryView from "@/application/common/SummaryView";
 import { Input } from "@/common/components/ui/input";
 
-export default function PerksList({ perks }: { perks: Perk[] })
+export default function PerksList({ perks, title = displayedText.perks }: { perks: Perk[]; title?: string })
 {
   const [query, setQuery] = useState('');
-
-  // Client-side, instant filtering over the already-loaded perks — no refetch.
   const q = query.trim().toLowerCase();
 
   const filteredPerks = useMemo(() =>
@@ -21,49 +19,39 @@ export default function PerksList({ perks }: { perks: Perk[] })
       || (perk.description ?? '').toLowerCase().includes(q)
       || perk.tags.some(tag => String(tag).toLowerCase().includes(q)),
     );
-  },
-  [perks, q]);
+  }, [perks, q]);
+
+  if (perks.length === 0) return null;
 
   return (
-    <>
-      {
-        perks.length > 0 && (
-          <h3 className="text-lg font-semibold text-center text-primary pb-4 capitalize">
-          {displayedText.perks}
-          </h3>
-        )
-      }
+    <section className="min-w-0 space-y-3 border-t pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-semibold capitalize">
+          {title} <span className="text-sm font-normal text-muted-foreground">· {perks.length}</span>
+        </h2>
+        <Input
+          type="search"
+          value={query}
+          onChange={event => setQuery(event.target.value)}
+          placeholder="Szukaj atutów"
+          aria-label="Szukaj atutów"
+          className="w-full sm:max-w-xs pointer-coarse:min-h-11"
+        />
+      </div>
 
-      {
-        perks.length > 0 && (
-          <Input
-            type="text"
-            value={query}
-            onChange={e => setQuery(e.target.value)}
-            placeholder={displayedText.searchByName}
-            aria-label={displayedText.searchByName}
-            className="w-full sm:max-w-xs mb-2"
-          />
-        )
-      }
-
-      <ul className="list-inside grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
-      {
-        filteredPerks.map(perk => (
-          <li key={perk.id} className="flex min-w-0 flex-row items-center rounded-md p-2 bg-muted">
-            <SummaryView entity={perk} tagsVariant="outline" />
-          </li>
-        ))
-      }
-      </ul>
-
-      {
-        perks.length > 0 && filteredPerks.length === 0 && (
-          <p className="px-2 py-4 text-center text-sm text-muted-foreground">
-            {displayedText.notFound}
-          </p>
-        )
-      }
-    </>
+      {filteredPerks.length > 0 ? (
+        <ul className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
+          {filteredPerks.map(perk => (
+            <li key={perk.id} className="flex min-w-0 items-center rounded-md bg-muted p-2 wrap-anywhere">
+              <SummaryView entity={perk} tagsVariant="outline" />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p role="status" className="text-sm text-muted-foreground">
+          {displayedText.notFound}
+        </p>
+      )}
+    </section>
   );
 }

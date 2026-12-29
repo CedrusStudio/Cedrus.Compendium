@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { characterId, characterName, fixtureCharacter, mockApplication } from './fixtures';
 
-test('opens a character from the keyboard and returns to the list', async ({ page }) => {
+test('opens a character from the keyboard and returns to the list', async ({ page }, testInfo) => {
   await mockApplication(page);
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -17,7 +17,12 @@ test('opens a character from the keyboard and returns to the list', async ({ pag
   }
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(new RegExp(`/characters/${characterId}$`));
-  await expect(page.getByRole('heading', { level: 1, name: characterName })).toBeVisible();
+  const heading = page.getByRole('heading', { level: 1, name: fixtureCharacter().shortName, exact: true });
+  await expect(heading).toBeVisible();
+  await expect(page.getByRole('tabpanel').getByText(characterName, { exact: true })).toBeVisible();
+  await expect(heading).toHaveCSS('text-align', 'center');
+  const identity = page.getByRole('tabpanel').locator('header').filter({ has: heading });
+  await identity.screenshot({ path: testInfo.outputPath('character-identity.png') });
   await page.goBack();
   await expect(link).toBeVisible();
   expect(errors).toEqual([]);

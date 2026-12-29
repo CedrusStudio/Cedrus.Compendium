@@ -23,7 +23,7 @@ import type { DamageType } from '@/domain/combat-lab/effects/Effect';
 import {
   applyCriticalDamageReduction, bypassesBarrier, bypassesDefense, createRoundDefense,
   disableGuards, halveGuards, reductionModeFor,
-  remainingDefense, RESISTANCE_SOURCE_LIMIT, resolveDamageReduction,
+  remainingDefense, RESISTANCE_SOURCE_LIMIT, resolveDamageReduction, type RoundDefense,
 } from '@/domain/characters/combat/DefenseResolution';
 
 type DefenseCardProps = 
@@ -33,18 +33,21 @@ type DefenseCardProps =
   profileSources?: readonly CombatProfileSource[];
   defaultDefenseId?: string;
   round?: number;
+  sessionKey?: string;
   staggered?: boolean;
   disabledGuards?: boolean;
-  onApplyDamage?: (amount: number, bypassBarrier: boolean) => void;
+  onApplyDamage?: (result: IncomingHitResult, bypassBarrier: boolean, undo: () => void) => void;
 };
 
-export default function DefenseCard({ defenses, baseDefenses, profileSources = [], defaultDefenseId, round, staggered, disabledGuards, onApplyDamage }: DefenseCardProps)
+export default function DefenseCard({ defenses, baseDefenses, profileSources = [], defaultDefenseId, round, sessionKey, staggered, disabledGuards, onApplyDamage }: DefenseCardProps)
 {
   const [reductionIncrease, setReductionIncrease] = useState<number>(0);
   const [damageType, setDamageType] = useState<DamageType>("zwyczajne");
-  const [ledger, setLedger] = useState(() => ({ round, spent: createRoundDefense() }));
-  const spent = ledger.round === round ? ledger.spent : createRoundDefense();
-  const [lastDamage, setLastDamage] = useState<IncomingHitResult & { round: number | undefined }>();
+  const [ledger, setLedger] = useState<{ round?: number; sessionKey?: string; spent: RoundDefense; result?: IncomingHitResult }>(
+    () => ({ round, sessionKey, spent: createRoundDefense() }),
+  );
+  const currentLedger = ledger.round === round && ledger.sessionKey === sessionKey ? ledger : undefined;
+  const spent = currentLedger?.spent ?? createRoundDefense();
 
   const getInitialDefenseIndex = () => {
     if (!defaultDefenseId) return 0;
@@ -79,15 +82,14 @@ export default function DefenseCard({ defenses, baseDefenses, profileSources = [
     const updated = { ...spent };
     const damage = applyCriticalDamageReduction(amount, bonus, critReduction);
     const result = resolveDamageReduction(damage, defense, damageType, updated);
-    setLedger({ round, spent: updated });
-    setLastDamage({ ...result, round, raw: amount, critical: amount - damage, parry: updated.parry - spent.parry });
-    onApplyDamage?.(result.dealt, bypassesBarrier(damageType));
+    const hit = { ...result, raw: amount, critical: amount - damage, parry: updated.parry - spent.parry };
+    setLedger({ round, sessionKey, spent: updated, result: hit });
+    onApplyDamage?.(hit, bypassesBarrier(damageType), () => setLedger(ledger));
   }
 
   function resetDefense()
   {
-    setLedger({ round, spent: createRoundDefense() });
-    setLastDamage(undefined);
+    setLedger({ round, sessionKey, spent: createRoundDefense() });
   }
 
   const toggleDescriptionVisibility = () =>
@@ -141,7 +143,7 @@ export default function DefenseCard({ defenses, baseDefenses, profileSources = [
               damageType={damageType}
               onDamageTypeChange={setDamageType}
               onApplyDamage={applyDamage}
-              result={lastDamage && lastDamage.round === round ? lastDamage : undefined}
+              result={currentLedger?.result}
               onResetDefense={round === undefined ? resetDefense : undefined}
             >
               {selectedDefense && (

@@ -55,6 +55,7 @@ function OffenseCardContent({ offenses, baseOffenses, profileSources = [], defau
     followUpStrike: rolledFollowUpStrike,
     totalResult,
     damageParts,
+    snapshotRoll,
     handleRoll, 
     handleWeaponReroll, 
     handleDamageOffenseReroll,
@@ -82,6 +83,7 @@ function OffenseCardContent({ offenses, baseOffenses, profileSources = [], defau
     { offenseId: focusOffenseId, grade: weaponFocus },
     staggered ? { weapon: staggerWeapon } : undefined,
     meleeAttack ? followUpStrike : undefined,
+    combat.inCombat ? `${combat.sessionId}:${combat.round}` : undefined,
   );
 
   const selectedOffense = offenses[selectedOffenseIndex];
@@ -97,7 +99,7 @@ function OffenseCardContent({ offenses, baseOffenses, profileSources = [], defau
   const secondaryOffense = selectedOffense.secondaryWeapon;
   const damageBonus = selectedOffense.damageBonus;
   const additionalDamageBonus = selectedOffense.additionalDamageBonus;
-  const attack = { kind: 'attack', label: selectedOffense.name } as const;
+  const attack = { kind: 'attack', label: selectedOffense.name, offenseId: selectedOffense.id } as const;
   const [isDescriptionVisible, setIsDescriptionVisible] = useState<boolean>(true);
 
   const offenseDescription = selectedOffense.description?.trim();
@@ -129,7 +131,7 @@ function OffenseCardContent({ offenses, baseOffenses, profileSources = [], defau
                 <p>Rzut (z premiami i krytykami): {parts.leading} broń wiodąca + {parts.secondary} broń dodatkowa
                   {' + '}{parts.bonus} obrażenia + {parts.additional} dodatkowe obrażenia + {parts.followUp} Cios za ciosem = {parts.total}</p>
               )}
-              {combat.shared && <p className='text-muted-foreground'>{attackRecordDescription}</p>}
+              {combat.shared && combat.inCombat && <p className='text-muted-foreground'>{attackRecordDescription}</p>}
               {weaponFocus > 0 && (
                 <div className='space-y-2 border-t pt-2'>
                   {canCompareFocus ? (
@@ -183,13 +185,13 @@ function OffenseCardContent({ offenses, baseOffenses, profileSources = [], defau
           totalResult={totalResult}
           handleRoll={handleRoll}
           preset={offensePreset(effectiveOffense, dicePoolNames)}
-          rollAction={combat.shared && (
+          rollAction={combat.shared && combat.inCombat && (
             <Button
               type='button'
               variant='outline'
               className='min-h-11 px-3'
               disabled={!combat.canUse(attack)}
-              onClick={() => combat.useAction(attack)}
+              onClick={() => combat.useAction({ ...attack, roll: parts ? snapshotRoll() : undefined })}
               title={attackRecordDescription}
             >
               Zapisz w rundzie

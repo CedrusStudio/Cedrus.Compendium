@@ -295,5 +295,5 @@ test('M07 named print action opens a locally scrollable A4 preview and returns t
   await page.screenshot({ path: testInfo.outputPath('sheet-local-scroll.png') });
   await page.getByRole('link', { name: 'Wróć do postaci', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/characters/${characterId}$`));
-  await expect(page.getByRole('heading', { name: characterName, exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: fixtureCharacter().shortName, exact: true })).toBeVisible();
 });
