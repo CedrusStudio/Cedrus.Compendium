@@ -3,6 +3,7 @@ import type { Offense, WeaponOffense } from "@/domain/characters/combat/Offense"
 import { canFocusOffense } from "@/domain/characters/combat/warriorPerks";
 import { selectDefaultDefense, selectDefaultOffense, type CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import { defensiveMartialRank, unarmedBaseDice } from "@/domain/combat-lab/engine/unarmed";
+import { isAdvancedShot } from "@/domain/combat-lab/engine/advancedShots";
 
 export type ProfileAttackKind = "rangedPhysical" | "unarmed";
 type AttackBasis = "offense-name" | "card-tag" | "linked-weapon" | "ability";
@@ -38,7 +39,8 @@ export function selectedAttackChoices(card: Character, snapshot: CombatantSnapsh
   const { weapons } = card.equipment;
   const rangedWeapons = weapons.filter(weapon => weapon.tags.includes("dystansowe") || profileAttackKind(weapon.name) === "rangedPhysical");
   const maneuvers = snapshot.maneuvers.filter(maneuver => maneuver.simulatable !== false);
-  const rangedAbilities = maneuvers.filter(({ warrior }) => warrior === "sureShot" || warrior === "steadyShot").map(({ name }) => name);
+  const rangedAbilities = maneuvers.filter(({ warrior }) =>
+    warrior === "sureShot" || warrior === "steadyShot" || isAdvancedShot(warrior)).map(({ name }) => name);
   const unarmedAbilities = [
     ...(defensiveMartialRank(card.perks) > 0 ? ["Defensywna walka wręcz"] : []),
     ...maneuvers.filter(({ warrior }) => warrior === "boxerGuard" || warrior === "relentlessBlows").map(({ name }) => name),

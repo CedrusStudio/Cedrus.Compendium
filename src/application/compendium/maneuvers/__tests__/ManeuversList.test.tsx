@@ -4,12 +4,14 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from '@/__tests__/utils/testUtils';
 
-import { facetFilter, requirementFilter } from '@/__tests__/fixtures/compendiumList';
+import { CatalogSearchParams, facetFilter, requirementFilter } from '@/__tests__/fixtures/compendiumList';
 import searchClient from '@/infrastructure/clients/searchClient';
 
 import { DEFAULT_PAGE_SIZE } from '@/common/global/pagination';
 import type { OwnedFilter } from '@/application/compendium/characterOwnership';
 import { CreateDefaultManeuver, type Maneuver } from '@/domain/characters/combat/Maneuver';
+import { bestiaryDescription, bestiaryRanks } from '@/domain/combat-lab/engine/bestiaryRules';
+import { duelRanks } from '@/domain/combat-lab/engine/duelRules';
 
 const ownership = vi.hoisted(() => ({ filter: null as OwnedFilter | null, key: '' }));
 
@@ -38,7 +40,8 @@ vi.mock('@/infrastructure/hooks/useFormMutation', () => ({
   useFormMutation: () => ({ handleSubmit: vi.fn(), isPending: false })
 }));
 
-vi.mock('use-debounce', () => ({
+vi.mock('use-debounce', async importOriginal => ({
+  ...await importOriginal<typeof import('use-debounce')>(),
   useDebounce: (value: string) => [value],
 }));
 
@@ -98,6 +101,7 @@ describe('ManeuversList', () => {
     vi.resetAllMocks();
     vi.mocked(searchClient.search).mockResolvedValue([]);
     localStorage.clear();
+    window.history.replaceState(null, '', '/compendium/maneuvers');
     ownership.key = '';
     ownership.filter = null;
   });
@@ -119,7 +123,7 @@ describe('ManeuversList', () => {
       return pagination && 'pageNumber' in pagination && pagination.pageNumber === 2 ? next : first;
     });
     const queryClient = createTestQueryClient();
-    render(<QueryClientProvider client={queryClient}><ManeuversList /></QueryClientProvider>);
+    render(<QueryClientProvider client={queryClient}><CatalogSearchParams><ManeuversList /></CatalogSearchParams></QueryClientProvider>);
     expect(await screen.findByText('Original entry 0')).toBeVisible();
     if (mode === 'grouped') {
       fireEvent.click(screen.getByTitle('Switch to grouped view'));
@@ -144,6 +148,13 @@ describe('ManeuversList', () => {
       pagination: { pageNumber: 1, pageSize: DEFAULT_PAGE_SIZE },
       search: expect.objectContaining({ name: nameFilter }),
     }));
+    window.history.back();
+    expect(await results.findByText('Original entry 1')).toBeVisible();
+    expect(results.queryByText('Updated entry 0')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Search by name')).toHaveValue('');
+    window.history.forward();
+    expect(await results.findByText('Zasłona')).toBeVisible();
+    expect(screen.getByLabelText('Search by name')).toHaveValue('Zasłona');
     if (mode === 'grouped') {
       const calls = search.mock.calls.length;
       fireEvent.click(results.getByRole('button', { name: 'Search this group' }));
@@ -162,7 +173,7 @@ describe('ManeuversList', () => {
     ownership.filter = { values: [item.id] };
     ownership.key = item.id;
     const queryClient = createTestQueryClient();
-    const view = () => <QueryClientProvider client={queryClient}><ManeuversList /></QueryClientProvider>;
+    const view = () => <QueryClientProvider client={queryClient}><CatalogSearchParams><ManeuversList /></CatalogSearchParams></QueryClientProvider>;
     const { rerender } = render(view());
     expect(await screen.findByText(item.name)).toBeVisible();
 
@@ -186,23 +197,43 @@ describe('ManeuversList', () => {
     expect(search).toHaveBeenCalledTimes(callsBeforeScopeChange);
   });
 
-  it('shows unassessed maneuvers and hides both authored and intentionally unsupported entries', async () => {
+  it('filters stored effects independently from Combat Lab coverage', async () => {
     const { default: searchClient } = await import('@/infrastructure/clients/searchClient');
     const base = CreateDefaultManeuver();
-    vi.mocked(searchClient.search).mockResolvedValue([
-      { ...base, id: 'unassessed', name: 'Needs effects' },
-      { ...base, id: 'supported', name: 'Has effects', effects: [{ type: 'push', distance: 1 }] },
-      { ...base, id: 'unsupported', name: 'Unsupported', simulatable: false },
-    ]);
-    render(<QueryClientProvider client={createTestQueryClient()}><ManeuversList /></QueryClientProvider>);
+    const impaleRank = bestiaryRanks.find(rank => rank.rule === 'impale')!;
+    const masterShot = duelRanks.find(rank => rank.rule === 'masterShot')!;
+    const jager = duelRanks.find(rank => rank.rule === 'jager' && rank.grade === 1)!;
+    const damage = { type: 'damage', damageType: 'zwyczajne', damage: { amount: 0, grade: 0, bonus: 1 } } as const;
+    const items: Maneuver[] = [
+      { ...base, id: 'unassessed', name: 'Unmapped' },
+      { ...base, id: 'supported', name: 'Has effects', effects: [damage] },
+      { ...base, id: 'unsupported', name: 'Excluded manually', simulatable: false },
+      { ...base, id: 'impale', name: impaleRank.name, grade: impaleRank.grade, castTime: impaleRank.castTime,
+        cooldown: impaleRank.cooldown, tags: [...impaleRank.tags], description: bestiaryDescription(impaleRank.name, impaleRank.grade)! },
+      { ...base, id: 'claws', name: 'Chwytne Szpony', cooldown: 3, effects: [damage],
+        description: 'Zadaje 1 obrażeń za każdą kość broni i obrażeń twoją i atakowanego przeciwnika.' },
+      { ...base, id: 'rejected', name: impaleRank.name, effects: [damage], description: 'An unreviewed variant' },
+      { ...base, ...masterShot, id: 'unreviewed-shot', tags: [...masterShot.tags], description: 'A different description',
+        structuredRequirements: [...(masterShot.structuredRequirements ?? [])] },
+      { ...base, ...jager, id: 'jager', tags: [...jager.tags], structuredRequirements: [...(jager.structuredRequirements ?? [])],
+        simulatable: false, unsupportedReason: jager.historicalReason },
+    ];
+    vi.mocked(searchClient.search).mockResolvedValue(items);
+    render(<QueryClientProvider client={createTestQueryClient()}><CatalogSearchParams><ManeuversList /></CatalogSearchParams></QueryClientProvider>);
     expect(await screen.findByText('Has effects')).toBeVisible();
-    fireEvent.click(screen.getByTitle('Tylko wymagające efektów (z załadowanych)'));
-    expect(screen.getByText('Needs effects')).toBeVisible();
-    expect(screen.queryByText('Has effects')).not.toBeInTheDocument();
-    expect(screen.queryByText('Unsupported')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByTitle('Pokaż wszystkie manewry'));
-    expect(screen.getByText('Has effects')).toBeVisible();
-    expect(screen.getByText('Unsupported')).toBeVisible();
+    const filter = screen.getByRole('combobox', { name: 'Załadowane manewry' });
+    const expectVisible = (expected: string[]) => {
+      for (const { id } of items) {
+        expect(screen.queryByTestId(`maneuver-${id}`) !== null, id).toBe(expected.includes(id));
+      }
+    };
+    fireEvent.change(filter, { target: { value: 'stored' } });
+    expectVisible(['unassessed', 'unsupported', 'impale', 'unreviewed-shot', 'jager']);
+    fireEvent.change(filter, { target: { value: 'manual' } });
+    expectVisible(['unassessed', 'unsupported', 'rejected', 'unreviewed-shot']);
+    fireEvent.change(filter, { target: { value: 'all' } });
+    expectVisible(items.map(item => item.id));
+    expect(searchClient.search).toHaveBeenCalledTimes(1);
   });
 
   it('sends selected cast times into the maneuver search payload', async () => {
@@ -213,7 +244,7 @@ describe('ManeuversList', () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <ManeuversList />
+        <CatalogSearchParams><ManeuversList /></CatalogSearchParams>
       </QueryClientProvider>
     );
 

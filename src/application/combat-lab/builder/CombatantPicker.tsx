@@ -29,6 +29,7 @@ import { isGraspingClaws } from "@/domain/combat-lab/engine/graspingClaws";
 import { defensiveMartialRank, unarmedBaseDice } from "@/domain/combat-lab/engine/unarmed";
 import { recordedBalance } from "@/domain/combat-lab/engine/balance";
 import { BalancePicker } from "./BalancePicker";
+import { AdvancedShotChoices } from "./AdvancedShotChoices";
 import { CombatantPreflight } from "./CombatantPreflight";
 import { PerfectionStanceSelector } from "./PerfectionStanceSelector";
 import { attackKindLabels, CombatantEquipmentChoices, CombatantProfilePanel } from "./CombatantProfilePanel";
@@ -67,6 +68,7 @@ export function CombatantPicker({ title, value, onChange, addAction }: Combatant
 {
   const [search, setSearch] = useState("");
   const devilPoolId = useId();
+  const deflectedWeaponId = useId();
   const knightWeaponId = useId();
   const gloveGuardId = useId();
   const unarmedHelpId = useId();
@@ -130,7 +132,8 @@ export function CombatantPicker({ title, value, onChange, addAction }: Combatant
     if (!value) return;
     onChange({
       ...value, focusOffenseId: undefined, clawsOffenseId: undefined,
-      unarmedOffenseId: undefined, unarmedAdvantage: undefined, knightWeapon: undefined, devilPool: undefined, gloveGuard: undefined,
+      unarmedOffenseId: undefined, unarmedAdvantage: undefined, knightWeapon: undefined, deflectedWeapon: undefined, devilPool: undefined, gloveGuard: undefined,
+      advancedShots: undefined,
       addMartialParry: undefined, addMartialDamage: undefined, defensiveMartialMissing: undefined,
       ...change,
     });
@@ -237,6 +240,11 @@ export function CombatantPicker({ title, value, onChange, addAction }: Combatant
               </div>
             )}
 
+            {preview && hasUniqueOffense && offenseId && (
+              <AdvancedShotChoices snapshot={preview}
+                onChange={profile => onChange({ ...value, advancedShots: { offenseId, profile } })} />
+            )}
+
             {preview && selectableDefenses.some(profile => profile.id !== selectDefaultDefense(preview)?.id) && (
               <div className="flex flex-col gap-1">
                 <Label htmlFor={defenseProfileId} className="text-xs text-muted-foreground">Obrona</Label>
@@ -309,7 +317,7 @@ export function CombatantPicker({ title, value, onChange, addAction }: Combatant
                       unarmedOffenseId: checked === true ? offenseId : undefined,
                       focusOffenseId: undefined,
                       unarmedAdvantage: undefined,
-                      knightWeapon: undefined, devilPool: undefined, gloveGuard: undefined,
+                      knightWeapon: undefined, deflectedWeapon: undefined, devilPool: undefined, gloveGuard: undefined,
                       addMartialParry: undefined,
                       addMartialDamage: undefined,
                       defensiveMartialMissing: undefined,
@@ -402,6 +410,26 @@ export function CombatantPicker({ title, value, onChange, addAction }: Combatant
                   <SelectContent>
                     <SelectItem value="damageBonus">Podstawowa · k{resolvedOffense.damageBonus.grade * 2}{resolvedOffense.damageBonus.isPhantom && " widmowa"}</SelectItem>
                     <SelectItem value="additionalDamageBonus">Dodatkowa · k{resolvedOffense.additionalDamageBonus.grade * 2}{resolvedOffense.additionalDamageBonus.isPhantom && " widmowa"}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
+            {hasUniqueOffense && offenseId && value.attackKind !== "rangedMagic" && hasLeadingWeapon && hasSecondaryWeapon && (
+              <div className="flex flex-col gap-1">
+                <Label htmlFor={deflectedWeaponId} className="text-xs text-muted-foreground">Kość tracona przy Zbiciu Ciosu</Label>
+                <Select
+                  value={value.deflectedWeapon?.offenseId === offenseId ? value.deflectedWeapon.weapon : "auto"}
+                  onValueChange={weapon => onChange({
+                    ...value, offenseId,
+                    deflectedWeapon: weapon === "leadingWeapon" || weapon === "secondaryWeapon" ? { offenseId, weapon } : undefined,
+                  })}
+                >
+                  <SelectTrigger id={deflectedWeaponId}><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="auto">Automatycznie (najmniejsza oczekiwana strata)</SelectItem>
+                    <SelectItem value="leadingWeapon">Broń główna</SelectItem>
+                    <SelectItem value="secondaryWeapon">Broń dodatkowa</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

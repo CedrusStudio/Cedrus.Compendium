@@ -86,9 +86,11 @@ analizatorów i zapisanych biegów prowadzi `/combat-lab`.
   deklarację, efekt i dodatkową pulę obrony. Usunięcie wyboru drugiej postawy
   z porównania zachowuje tę postawę w repertuarze, jeśli była tam dostępna.
   Starsze powtórki zachowują reguły z chwili zapisu.
-  [Cztery manewry M1](../docs/catalog-m1.md) działają w nowych walkach `duel-25`
+  [M12](../docs/combat-lab-m12.md) dodaje 27 rang, wybory kości przy profilu
+  oraz [dwa osobne kryteria oceny manewrów](../docs/catalog-search.md).
+  [Cztery manewry M1](../docs/catalog-m1.md) działają w nowych walkach `duel-26`
   z [korektą Inicjatywy](../docs/warrior-rulings.md#m4-initiative) i [oceną Egidy wobec zadeklarowanego czaru](../docs/warrior-rulings.md#m5-action-fields-and-spell-estimates). Lab odtwarza zgodne zapisy od `duel-6` do
-  `duel-24`. Od [M6](../docs/warrior-rulings.md#m6-weapon-pairs-and-catalog-rulings) para między broniami, trójka lub kilka par daje jedną kość Ciosu za ciosem. W seriach skryptowanych do `duel-12` nie zapisano pozycji sekwencji
+  `duel-25`. Od [M6](../docs/warrior-rulings.md#m6-weapon-pairs-and-catalog-rulings) para między broniami, trójka lub kilka par daje jedną kość Ciosu za ciosem. W seriach skryptowanych do `duel-12` nie zapisano pozycji sekwencji
   dla poszczególnych walk. Ograniczenia opisuje [zgodność zapisów](../docs/warrior-decisions.md#replay-boundary).
 - [Projektant W15](../docs/warrior-designer.md) otwiera przykłady, kopie postaci
   z widoków Matchupy i Balans oraz parę z obliczonej macierzy. Porównaj archetypy,
@@ -101,7 +103,7 @@ analizatorów i zapisanych biegów prowadzi `/combat-lab`.
   obecnej wersji walki bez zmiany struktury zapisanych biegów.
 - [Kwalifikacja W16](../docs/warrior-qualification.md) oddziela reguły
   automatyczne od częściowych i ręcznych. Projektant sprawdza kompletność
-  profili i odtwarza porównania od `duel-13` do `duel-25` według zapisanej wersji.
+  profili i odtwarza porównania od `duel-13` do `duel-26` według zapisanej wersji.
   Próba zmiany i wycofania opisów odbyła się wyłącznie w izolacji.
 - [Przegląd W17](../docs/warrior-ability-review.md) obejmuje przypisania,
   pominięte reguły i przejście ze zdolności do zdarzenia w walce.

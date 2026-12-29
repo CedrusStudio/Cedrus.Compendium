@@ -44,6 +44,8 @@ client after an actual schema change. Follow the [database schema procedure](../
 before applying it to a database. For data migrations and backfills, follow the
 [backup, dry-run and explicit apply rules](../scripts/README.md#zasady).
 
+See [catalog name search and maneuver coverage](catalog-search.md) for deep links, browser history and the maneuver filters.
+
 ## Character relationships
 
 The compendium adds existing equipment by ID. The five lists use the same

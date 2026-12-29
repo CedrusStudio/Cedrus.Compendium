@@ -14,6 +14,7 @@
  * Randomness is injected. Only damage on a hit can spend the optional round ledger.
  */
 
+import { deflectWeapon, duelDefenseReceipt, type DuelDefenseModifiers, type DuelDefenseReceipt } from "./duelDefense";
 import type { WarriorDiceDetails, WarriorDiceModifiers } from "./warriorDice";
 import type { CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { FocusContribution } from "@/domain/characters/combat/warriorPerks";
@@ -22,11 +23,12 @@ import type { DamageType, RollModifierEffect } from "@/domain/combat-lab/effects
 import { prepareDamageDice, rollOffenseWithModifiers } from "@/domain/combat-lab/engine/rollOffense";
 import { resolveDamageReduction, type RoundDefense } from "@/domain/combat-lab/engine/damage";
 import { effectiveOffense, defenseForHit } from "@/domain/combat-lab/engine/buffs";
-import { roll, applyStaggerToOffense, stripCritical } from "@/domain/characters/combat/Offense";
+import { roll, applyStaggerToOffense, damageDieGradeForMargin, stripCritical } from "@/domain/characters/combat/Offense";
 import { applyCriticalDamageReduction } from "@/domain/characters/combat/DefenseResolution";
 import type { ReductionBreakdown } from "./resolveAttack";
 import type { RandomSource } from "@/domain/combat-lab/rng/Rng";
 import { SNAKE_MOVE_CRITICAL, withSnakeMove } from "./snakeMove";
+import { isAdvancedShot, sensibleWeaponPlacement, SENSIBLE_SHOT_MARGIN } from "./advancedShots";
 import {
   resolveAntiCleave, selectDevilDamageDie, type AntiCleaveReceipt, type DevilDamageReceipt,
 } from "./bestiaryDamage";
@@ -47,7 +49,7 @@ export type ShotTestDetails =
   rolls: [number] | [number, number];
 };
 
-export type RangedAttackResolution =
+export type RangedAttackResolution = DuelDefenseReceipt &
 {
   hit: boolean;
   attackRoll: number;
@@ -67,7 +69,7 @@ export type RangedAttackResolution =
   breakdown?: ReductionBreakdown;
 };
 
-export type RangedAttackOptions = RangedHitTestOptions &
+export type RangedAttackOptions = DuelDefenseModifiers & RangedHitTestOptions &
 {
   /** Damage category on hit. */
   category: DamageType;
@@ -103,7 +105,7 @@ export function resolveRangedAttack(
   const baseOffense = options.offenseOverride ?? selectDefaultOffense(attacker);
   if (!baseOffense) return { ...MISS };
 
-  const { precisionGrade, precisionBonus, st, stWithoutCover, cover, shotManeuver, warriorShot, modifiers } =
+  const { precisionGrade, precisionBonus, st, stWithoutCover, cover, shotManeuver, warriorShot, modifiers, chosenDie } =
     prepareRangedHitTest(attacker, defender, options);
   const first = roll(precisionGrade, random) + precisionBonus;
   const second = shotManeuver === "steadyShot" ? roll(precisionGrade, random) + precisionBonus : undefined;
@@ -112,10 +114,15 @@ export function resolveRangedAttack(
     maneuver: shotManeuver, precisionGrade, precisionBonus, rolls: second === undefined ? [first] : [first, second],
   };
   const test = { attackRoll, st, ...(cover && { stWithoutCover }), ...(shotTest && { shotTest }) };
+  const margin = attackRoll - st;
+  const advanced = isAdvancedShot(shotManeuver) ? {
+    margin,
+    ...(chosenDie && { hitPenalty: chosenDie.hitPenalty, phantomDie: { grade: chosenDie.grade } }),
+  } : undefined;
 
-  if (attackRoll <= st)
+  if (margin <= 0)
   {
-    return { ...MISS, ...test };
+    return { ...MISS, ...test, ...(advanced && warriorShot && { warriorShot: { ...warriorShot, advanced } }) };
   }
 
   const attackerBuffs = options.attackerBuffs ?? [];
@@ -124,24 +131,36 @@ export function resolveRangedAttack(
     && !options.attackerStaggered && !options.suppressCrit;
   const shotOffense = modifyShotWeapons(effectiveOffense(baseOffense, attackerBuffs), modifiers);
   const buffedOffense = snakeMove ? withSnakeMove(shotOffense) : shotOffense;
-  const offense = physical && options.attackerStaggered ? applyStaggerToOffense(buffedOffense)
+  const ready = physical && options.attackerStaggered ? applyStaggerToOffense(buffedOffense)
     : options.suppressCrit ? stripCritical(buffedOffense) : buffedOffense;
+  const { offense, deflectedWeapon } = physical && options.deflected
+    ? deflectWeapon(ready, attacker.deflectedWeapon) : { offense: ready, deflectedWeapon: undefined };
   const defense = defenseForHit(defender, options.defenderBuffs ?? [], !!options.defenderStaggered, options.disabledGuards);
   const devilDie = physical && options.devilPunishment ? selectDevilDamageDie(offense, attacker.devilPool) : undefined;
   const { offense: rolledOffense, removedDice, survivors, grantedDie } = prepareDamageDice(
     offense, defense?.immunity ?? 0, options.rollMods ?? [], false, options.legacyW16, devilDie,
   );
-  const warriorDice = options.warriorDice?.sureBlow ? { ...options.warriorDice, sureBlow: undefined } : options.warriorDice;
+  const phantomShotDieGrade = chosenDie?.grade ?? (shotManeuver === "masterShot" ? damageDieGradeForMargin(margin) : undefined);
+  const placedShotWeapon = shotManeuver === "sensibleShot" && margin >= SENSIBLE_SHOT_MARGIN
+    ? sensibleWeaponPlacement(rolledOffense, attacker.advancedShots?.sensibleShotWeapon)?.die : undefined;
+  const warriorDice = advanced
+    ? { ...options.warriorDice, sureBlow: undefined, phantomShotDieGrade, placedShotWeapon }
+    : options.warriorDice?.sureBlow ? { ...options.warriorDice, sureBlow: undefined } : options.warriorDice;
   const rolled = rollOffenseWithModifiers(
     rolledOffense, random, survivors, [], undefined, physical ? warriorDice : undefined, undefined, false, grantedDie,
   );
-  const damageBonus = shotDamageBonus(modifiers, attackRoll - st, attacker, attackerBuffs);
+  const damageBonus = shotDamageBonus(modifiers, margin, attacker, attackerBuffs);
   const damageDelta = (options.damageDelta ?? 0) + damageBonus;
   const raw = physical && damageDelta ? Math.max(0, rolled.total + damageDelta) : rolled.total;
   const weaponAdjustments = rolled.weaponDice > 0;
   const criticalAdjustments = weaponAdjustments && !options.attackerStaggered && !options.suppressCrit;
   const shotDetails: WarriorShotDetails | undefined = warriorShot && {
     ...warriorShot,
+    ...(advanced && { advanced: {
+      ...advanced,
+      ...(phantomShotDieGrade && { phantomDie: { grade: phantomShotDieGrade, face: rolled.phantomShotDieFace } }),
+      ...(placedShotWeapon && { placedWeapon: placedShotWeapon }),
+    } }),
     ...(damageBonus && { damageBonus }),
     ...(weaponAdjustments && modifiers?.weaponGradeBonus && { weaponGradeBonus: modifiers.weaponGradeBonus }),
     ...(criticalAdjustments && modifiers?.criticalPowerBonus && { criticalPowerBonus: modifiers.criticalPowerBonus }),
@@ -151,7 +170,8 @@ export function resolveRangedAttack(
   const beforeCritical = raw - (antiCleave?.reduction ?? 0);
   const afterCritical = applyCriticalDamageReduction(beforeCritical, rolled.criticalBonus, defender.criticalReduction ?? 0);
   const { dealt, resistance, reduction, temporaryReduction } = resolveDamageReduction(
-    afterCritical, defense, options.category, options.defenseSpent, options.temporaryReductionCapacity,
+    afterCritical, defense, options.category, options.defenseSpent,
+    (options.temporaryReductionCapacity ?? 0) + (options.antiZeal ? rolled.rolledDice : 0),
   );
 
   return {
@@ -164,6 +184,7 @@ export function resolveRangedAttack(
       ...(rolled.devilDamageRoll !== undefined && { roll: rolled.devilDamageRoll }),
     } }),
     ...(antiCleave && { antiCleave }),
+    ...duelDefenseReceipt(deflectedWeapon, options.antiZeal, rolled.rolledDice, temporaryReduction, options.temporaryReductionCapacity),
     ...(rolled.warriorDice && { warriorDice: rolled.warriorDice }),
     ...(snakeMove && weaponAdjustments && { snakeMove: SNAKE_MOVE_CRITICAL }),
     ...(shotDetails && { warriorShot: shotDetails }),

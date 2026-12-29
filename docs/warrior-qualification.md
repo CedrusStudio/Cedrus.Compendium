@@ -60,7 +60,8 @@ and its [boundary tests](../src/__tests__/scripts/warriorQualification.test.ts).
   and Echo Ciosu. Check Garda costs when a separate damage maneuver comes
   first, and combinations of Precyzyjny Cios with Cios za ciosem.
 * Zamaszysty Cios has 16 assignments. Use its separate multi-target
-  calculation. The duel lacks a group turn order. Check Jager manually.
+  calculation. The duel lacks a group turn order. The W16 review treated Jager as manual.
+  [M12.3](combat-lab-advanced-shots.md) covers the three reviewed ranks on a physical shot.
 * The 12 manual stance assignments involve Miecznik, Tygrys and Wąż.
   Pełna Defensywna blocks attacks but the duel has no rest action.
   A neutral fixture does not establish a selectable exit to neutral in

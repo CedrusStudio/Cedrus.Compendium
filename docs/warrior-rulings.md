@@ -293,6 +293,18 @@ documents the selection procedure and strategy limits.
   turn, including a lost turn. Keep the state and the Perfekcja clock.
   Two slots can reopen at the next legal declaration if time remains.
 
+## M12 duel decisions
+
+The [combat chapter](../public/data/rulebook/system-walki.json) carries the
+player rules for all 15 families. The owner confirmed the composite test,
+the eligible opponent, the full dodge pool, the order of die removal, the
+base Artifice value, the two types of damage die and all shot choices.
+See the [melee rulings](combat-lab-contests.md), [reactions and worked
+examples](combat-lab-m12.md#defensive-reactions) and [shot rulings](combat-lab-advanced-shots.md).
+They apply to new duel-26 snapshots. M12 leaves the historical Jager hold
+on the stored catalog entries and replaces it only for the three exact
+reviewed definitions in the simulator.
+
 ## W14 strategy boundary
 
 [W14 decisions](warrior-decisions.md) are automated preferences or an explicit

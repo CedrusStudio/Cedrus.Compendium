@@ -65,11 +65,13 @@ test('M01 latest search combines name, rank and facet; return restores character
   await page.getByRole('link', { name: 'Otwórz kartę postaci' }).click();
   await expect(page).toHaveURL(new RegExp(`/characters/${characterId}$`));
   await page.goBack();
-  await expect(page).toHaveURL(/\/compendium\/perks$/);
+  await expect(page).toHaveURL(/\/compendium\/perks\?search=najnowszy$/);
   await expect(character).toBeVisible();
   await expect(page.getByRole('dialog')).toBeHidden();
   // Browser history restores the prior list and its active filters.
   await expect(search).toHaveValue('najnowszy');
+  await expect(page.getByRole('button', { name: 'Rola: defensywa', exact: true })).toBeVisible();
+  await expect(page.getByText('Najnowszy atut 1', { exact: true })).toBeVisible();
   await expect(page.getByRole('spinbutton', { name: 'ranga', exact: true })).toHaveValue('1');
   await expectPageFits(page);
 });

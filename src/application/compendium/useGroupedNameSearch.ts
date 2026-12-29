@@ -1,26 +1,58 @@
-import { useState, type ChangeEvent } from "react";
-import { useDebounce } from "use-debounce";
-import { anyOfValues, type SearchEntityPayload } from "@/common/global/SearchPayloads";
+import { useEffect, useState, type ChangeEvent } from "react";
+import { useSearchParams } from "next/navigation";
+import { useDebouncedCallback } from "use-debounce";
+import { searchParamKey } from "@/common/global/httpUtils";
+import { catalogNameSearch, changeCatalogNameSearch, groupParamKey } from "./catalogNameSearch";
 
-export function useGroupedNameSearch(resetPage: (page: number) => void) {
-  const [search, setSearch] = useState({ text: "", exact: false });
-  const [debouncedText] = useDebounce(search.text, 300);
-  const groupName = search.exact ? search.text : null;
+export function useGroupedNameSearch() {
+  const params = useSearchParams();
+  const urlQuery = params.toString();
+  const { searchTerm, groupName } = catalogNameSearch(params.get(searchParamKey), params.get(groupParamKey));
+  const [draft, setDraft] = useState<{ base: string; text: string } | null>(null);
+  const [previousUrlQuery, setPreviousUrlQuery] = useState(urlQuery);
+  if (previousUrlQuery !== urlQuery) {
+    setPreviousUrlQuery(urlQuery);
+    if (draft && draft.base !== urlQuery) setDraft(null);
+  }
+
+  const commit = useDebouncedCallback((text: string, from: string) => {
+    if (window.location.href === from) changeCatalogNameSearch(text, false);
+  }, 300);
+
+  useEffect(() => {
+    const restore = () => {
+      commit.cancel();
+      // The router can dispatch popstate while restoring a history entry.
+      queueMicrotask(() => setDraft(null));
+    };
+    window.addEventListener("popstate", restore);
+    return () => {
+      commit.cancel();
+      window.removeEventListener("popstate", restore);
+    };
+  }, [commit]);
 
   const handleSearchInputChange = (event: ChangeEvent<HTMLInputElement>) => {
-    setSearch({ text: event.target.value, exact: false });
-    resetPage(1);
+    const text = event.target.value;
+    setDraft({ base: new URLSearchParams(window.location.search).toString(), text });
+    if (text) commit(text, window.location.href);
+    else {
+      commit.cancel();
+      changeCatalogNameSearch("", false);
+    }
   };
 
   const handleScopeToGroup = (name: string) => {
-    if (name === groupName) return;
-    setSearch({ text: name, exact: true });
-    resetPage(1);
+    commit.cancel();
+    setDraft(null);
+    changeCatalogNameSearch(name, true);
   };
 
-  return { searchInput: search.text, searchTerm: groupName ?? debouncedText, groupName, handleSearchInputChange, handleScopeToGroup };
-}
-
-export function narrowToGroup(query: SearchEntityPayload, groupName: string | null) {
-  if (groupName !== null) query.search = { ...query.search, name: anyOfValues([groupName]) };
+  return {
+    searchInput: draft?.base === urlQuery ? draft.text : searchTerm,
+    searchTerm,
+    groupName,
+    handleSearchInputChange,
+    handleScopeToGroup,
+  };
 }

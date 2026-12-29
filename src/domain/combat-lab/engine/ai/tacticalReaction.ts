@@ -23,7 +23,7 @@ export function reactionEvaluation(
 {
   const threat = context.threat;
   const raw = threat?.expectedDamage ?? valueScore(opponent, self, { kind: "ranged" });
-  const { projection, incomingUnarmed } = reactionProjection(self, opponent, context, raw);
+  const { projection, incomingUnarmed, diceDefenseGain } = reactionProjection(self, opponent, context, raw);
   const before = projection(self, context.aegisActive);
   const later = threat?.possibleFollowUp ?? 0;
   const nextAttack = availableAttack(self);
@@ -43,7 +43,10 @@ export function reactionEvaluation(
       recordAction(projected, action);
       declareDefense(projected, maneuver, incomingUnarmed);
       if (maneuver.warrior === "gloveGuard") applyGloveGuard(projected);
-      let extra = 0;
+      // These reactions change the incoming dice, not the defender's permanent profile.
+      // Score only a possible hit, without inspecting its future rolls.
+      let extra = maneuver.warrior === "strikeDeflection" || maneuver.warrior === "antiZeal"
+        ? diceDefenseGain(maneuver, before) : 0;
       let control = 0;
       for (const effect of maneuver.effects)
       {

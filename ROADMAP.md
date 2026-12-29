@@ -14,58 +14,25 @@ i normalizacji opisów przez silnik po narzędzia projektanta. Szczegóły
 zawierają [rejestr rozstrzygnięć](docs/warrior-rulings.md), [plan W11–W16](features-to-implement/warriors-w11-w16.md)
 i [status Combat Lab](features-to-implement/combat-lab-STATUS.md).
 
-[Etap M1](docs/catalog-m1.md) przywraca w nowych walkach cztery manewry
-z siedmiu kart. [Etap M2](docs/catalog-m2.md) przygotowuje nowy zestaw
-77 paczek, poprawia dwie akcje i rozdziela opis od metadanych w widoku.
-[M2.1](docs/catalog-review.md#description-cleanup) usuwa 15 powtórzeń
-limitu użycia i ostrzega o sprzecznościach podczas edycji. [Próba M3](docs/catalog-m3.md)
-potwierdziła zastosowanie i cofnięcie zmian oraz odtworzenie lokalnej kopii.
-[Lokalny odbiór M4](docs/catalog-m4.md#owner-review-of-the-corrected-pair)
-zakończono po korektach 44 opisów, Inicjatywy i czterech reakcji.
-Właściciel potwierdził też powtórki pojedynku i odtworzenie starszego
-pliku Projektanta. [Przegląd M5](docs/catalog-m5.md)
-objął pięć korekt akcji, weryfikację powiązań i kolejne odtworzenie
-lokalnej kopii. [M6](docs/catalog-review.md#m6-wording-and-compatibility)
-uściśla 30 opisów i wprowadza wspólną regułę dubletów na karcie i w `duel-23`.
+[M12.0–M12.5](docs/combat-lab-m12.md) obejmują wyszukiwanie w pięciu
+katalogach, rozróżnienie zapisanych efektów i reguł Lab oraz 27 rang
+w pojedynkach. Do lokalnego odbioru użyj nowej wersji aplikacji i nowych
+profili. Zapisane wcześniej walki zachowują własne reguły.
 
-- **[M7](docs/catalog-review.md#m7-migration-scope)** — pakiet zachowuje 40
-  historycznych odsyłaczy na 24 kartach i pomija 19 odłożonych korekt.
-  [Próba techniczna](docs/catalog-migration.md#m7-recovery-and-owner-review)
-  objęła 1 939 zmian, ich cofnięcie, odtworzenie odrębnej kopii, karty,
-  uprawnienia, pojedynki i powtórki. Właściciel [przyjął lokalny odbiór](docs/catalog-migration.md#local-owner-decision-on-december-25)
-  po poprawie trzech opisów Akumulacji Postaw i widoków aplikacji.
-  W chwili odbioru M7 karta i Lab obsługiwały jedną aktywną postawę.
-  [Końcowy przegląd 76 partii](docs/catalog-migration.md#final-batch-review)
-  objął też ponowną próbę odtworzenia. Po odbiorze zmieniło się 50 opisów.
-  Te korekty trafiły do ponownego odbioru w M8.
-- **[M8.1–M8.3](docs/catalog-review.md#m8-technical-review)** — właściciel przyjął
-  50 opisów i odnowienie 4 dla Kłów Jadowych I–III. Narzędzia zachowują
-  pierwotną postać pól przy wycofaniu, budują nowy pakiet i sprawdzają
-  521 wpisów w silniku. Decyzje o treści, zastosowaniu i powiązaniach
-  pozostają oddzielne od odbioru opisów.
-- **M8.4 i M9** — po próbie na kopii i weryfikacji wdrożenia właściciel
-  zatwierdził trzy zakresy. [Migrację M9](docs/catalog-migration.md)
-  zamknięto 28 grudnia 2026 r.
-- **[M10](docs/catalog-m10.md)** zamknięto 29 grudnia 2026 r. Wycofano
-  40 martwych powiązań na 24 kartach i poprawiono 19 opisów.
-- **[M11.0–M11.5](docs/combat-lab-bestiary.md)** obejmują wszystkie 19 rang
-  z M10 w nowych pojedynkach. [M11.5](docs/combat-lab-bestiary.md#m115-two-stances)
-  dodaje Przebłysk, Strzał Dysonansu i trzy rangi Perfekcji. Lab rozlicza
-  do dwóch różnych postaw i niezależny stan. Zmiana dotyczy symulacji.
-  [Weryfikacja M11.6](docs/combat-lab-bestiary.md#m116-verification) obejmuje
-  22 rangi, w tym 11 bez przypisań do kart.
+- Na kopii po M10 z wcześniejszych 64 ręcznych rang pozostaje 40 rang
+  z 50 przypisaniami na 18 kartach. Osobną grupą jest 36 rang pomijanych
+  poza zakresem zwykłego pojedynku. Przed kolejnym rozszerzeniem sprawdź,
+  które efekty są potrzebne w rozgrywanych walkach.
+- Do potwierdzenia pozostają odbiór właścicielski M12 i automatyczna
+  kontrola interfejsu po otwarciu przyszłego PR. Kod nie wymaga migracji.
+- Zachowujemy ceny i skupiamy się na pojedynkach. Walka grupowa, ruch,
+  zasięg i kalibracja spotkań pozostają odłożone.
 
 [Próba profili wojowników](docs/warrior-profile-study.md) obejmuje 54 karty,
 42 dodatkowe rangi w silniku, 2862 ustawienia pojedynków i 221 par w tej samej cenie.
 W wybranych profilach każda karta ma przynajmniej jeden dostępny manewr.
 Przed oceną konkretnego pojedynku sprawdź [wybór profilu](docs/warrior-profiles.md)
 oraz to, czy jego manewry faktycznie są używane.
-
-[Przegląd kolejnych 66 rang](docs/catalog-review.md) pozostawia 64 do
-rozstrzygnięcia. [Nieuchwytność i Instynktowny Atak](docs/warrior-priority.md)
-działają od `duel-19`. Przed wdrożeniem porównaj [kartę Dualisty i warianty
-Zachowania Równowagi](docs/warrior-data.md) na lokalnej kopii. Oddziel odbiór
-aplikacji od decyzji o zapisie danych.
 
 [Weryfikacja V1–V4](docs/warrior-validation.md) objęła 54 karty, 47
 propozycji opisów i porównania w symulatorze. Zachowaj ceny. W jednym
@@ -74,19 +41,7 @@ zwycięstw przez eliminację o 67,09 p.p. [W18](docs/warrior-prices.md)
 pokazuje też wpływ limitu rund. Potwierdź wybrane profile i warunki
 zwycięstwa przed dalszą oceną cen.
 
-1. [Stabilizacja S1–S4](docs/warrior-stabilization.md) obejmuje rozliczenie
-   ciosu, powtórki, sprawdzanie profili, rozpoznawanie opisów i ponowną
-   weryfikację wyników. Obie powtórki dały zgodne wyniki. Kod jest gotowy
-   do wspólnego przeglądu. Przed oceną balansu potwierdź używaną broń,
-   rodzaj ataku i premie na kartach z porównania.
-2. Przejrzyj [wyniki kwalifikacji katalogu](docs/catalog-qualification.md),
-   [16 dodatkowych mapowań](docs/catalog-qualification.md#maneuver-coverage),
-   [efekty atutów](docs/catalog-perk-effects.md) i [powiązania kart](docs/catalog-links.md).
-   Przed zapisem zweryfikuj [kolejność zmian i wycofania](docs/catalog-migration.md).
-   Porównaj propozycje ze [wcześniejszą kwalifikacją](docs/warrior-qualification.md). Decyzje o zapisie danych
-   i wdrożeniu pozostają po stronie właściciela.
-3. Pozostajemy przy pojedynkach. Odkładamy walki grupowe, ruch, zasięg,
-   kalibrację spotkań i dalsze rozszerzenia systemu.
+Decyzje o migracjach i wdrożeniach opisuje [historia katalogu](#historia-katalogu-i-symulacji).
 
 ### Pozostałe prace produktowe
 
@@ -132,6 +87,59 @@ w izolowanej replice testowej. Decyzje o treści pilotażu pozostają w tabeli.
   [testy profilu wzmocnienia](src/domain/characters/buffs/__tests__/applyBuffProfile.test.ts).
 - [Decyzje o kategoriach tagów](features-to-implement/tag-facets-plan.md)
   zachowują aliasy, płaski filtr i osobne osie pochodzenia.
+
+## Historia katalogu i symulacji
+
+[Stabilizacja S1–S4](docs/warrior-stabilization.md) objęła rozliczanie
+ciosu, powtórki, profile i rozpoznawanie opisów. Wyniki opisują
+[kwalifikacja katalogu](docs/catalog-qualification.md), [efekty atutów](docs/catalog-perk-effects.md),
+[powiązania kart](docs/catalog-links.md) oraz [dane Dualisty i warianty
+Zachowania Równowagi](docs/warrior-data.md). [Pierwotna kolejka 66 rang](docs/catalog-review.md)
+poprzedzała wdrożenie [Nieuchwytności i Instynktownego Ataku](docs/warrior-priority.md)
+oraz rozszerzenia M12.
+
+[Etap M1](docs/catalog-m1.md) przywrócił w walkach cztery manewry
+z siedmiu kart. [Etap M2](docs/catalog-m2.md) przygotował zestaw
+77 paczek, poprawił dwie akcje i rozdzielił opis od metadanych w widoku.
+[M2.1](docs/catalog-review.md#description-cleanup) usuwa 15 powtórzeń
+limitu użycia i ostrzega o sprzecznościach podczas edycji. [Próba M3](docs/catalog-m3.md)
+potwierdziła zastosowanie i cofnięcie zmian oraz odtworzenie lokalnej kopii.
+[Lokalny odbiór M4](docs/catalog-m4.md#owner-review-of-the-corrected-pair)
+zakończono po korektach 44 opisów, Inicjatywy i czterech reakcji.
+Właściciel potwierdził też powtórki pojedynku i odtworzenie starszego
+pliku Projektanta. [Przegląd M5](docs/catalog-m5.md)
+objął pięć korekt akcji, weryfikację powiązań i kolejne odtworzenie
+lokalnej kopii. [M6](docs/catalog-review.md#m6-wording-and-compatibility)
+uściśla 30 opisów i wprowadza wspólną regułę dubletów na karcie i w `duel-23`.
+
+- **[M7](docs/catalog-review.md#m7-migration-scope)** — ówczesny pakiet zachowywał 40
+  historycznych odsyłaczy na 24 kartach i pomijał 19 odłożonych korekt.
+  [Próba techniczna](docs/catalog-migration.md#m7-recovery-and-owner-review)
+  objęła 1 939 zmian, ich cofnięcie, odtworzenie odrębnej kopii, karty,
+  uprawnienia, pojedynki i powtórki. Właściciel [przyjął lokalny odbiór](docs/catalog-migration.md#local-owner-decision-on-december-25)
+  po poprawie trzech opisów Akumulacji Postaw i widoków aplikacji.
+  W chwili odbioru M7 karta i Lab obsługiwały jedną aktywną postawę.
+  [Końcowy przegląd 76 partii](docs/catalog-migration.md#final-batch-review)
+  objął też ponowną próbę odtworzenia. Po odbiorze zmieniło się 50 opisów.
+  Te korekty trafiły do ponownego odbioru w M8.
+- **[M8.1–M8.3](docs/catalog-review.md#m8-technical-review)** — właściciel przyjął
+  50 opisów i odnowienie 4 dla Kłów Jadowych I–III. Narzędzia zachowują
+  pierwotną postać pól przy wycofaniu, budują nowy pakiet i sprawdzają
+  521 wpisów w silniku. Decyzje o treści, zastosowaniu i powiązaniach
+  pozostają oddzielne od odbioru opisów.
+- **M8.4 i M9** — po próbie na kopii i weryfikacji wdrożenia właściciel
+  zatwierdził trzy zakresy. [Migrację M9](docs/catalog-migration.md)
+  zamknięto 28 grudnia 2026 r.
+- **[M10](docs/catalog-m10.md)** zamknięto 29 grudnia 2026 r. Wycofano
+  40 martwych powiązań na 24 kartach i poprawiono 19 opisów.
+- **[M11.0–M11.5](docs/combat-lab-bestiary.md)** obejmują wszystkie 19 rang
+  z M10 w nowych pojedynkach. [M11.5](docs/combat-lab-bestiary.md#m115-two-stances)
+  dodaje Przebłysk, Strzał Dysonansu i trzy rangi Perfekcji. Lab rozlicza
+  do dwóch różnych postaw i niezależny stan. Zmiana dotyczy symulacji.
+  [Weryfikacja M11.6](docs/combat-lab-bestiary.md#m116-verification) obejmuje
+  22 rangi, w tym 11 bez przypisań do kart.
+
+Właściciel przyjął lokalny odbiór M11.6. Zakres włączono do main w PR #153.
 
 ## Zapisy wdrożeń
 

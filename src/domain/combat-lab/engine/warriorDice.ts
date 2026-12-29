@@ -2,6 +2,7 @@ import { followUpStrikeDamageGrade, followUpStrikeTrigger, type FollowUpStrikeRo
 import { calculateCriticalDamage, roll, type Offense, type WeaponOffense, type WeaponSlot } from "@/domain/characters/combat/Offense";
 import type { DamageSpec, RollModifierEffect } from "@/domain/combat-lab/effects/Effect";
 import type { RandomSource } from "@/domain/combat-lab/rng/Rng";
+import type { PlacedShotWeapon } from "./advancedShots";
 import type { ChessSwapPreparation, ChessSwapReceipt } from "./chessSwap";
 
 export type PreciseStrikeRank = 1 | 2 | 3 | 4;
@@ -48,6 +49,8 @@ export type WarriorDiceModifiers =
   zeal?: true;
   sureBlow?: true;
   instinctiveAttack?: number;
+  placedShotWeapon?: PlacedShotWeapon;
+  phantomShotDieGrade?: number;
 };
 
 export type WarriorDicePool =
@@ -56,6 +59,7 @@ export type WarriorDicePool =
   | "damageBonus"
   | "additionalDamageBonus"
   | "maneuverDamage"
+  | "shotDamage"
   | "chessSwapDamage"
   | "extraDie"
   | "followUpStrike";
@@ -332,9 +336,18 @@ export function rollWarriorAttack(
   legacyFollowUpStrike = false,
   grantedDie?: Pick<DieLocation, "pool" | "index">,
   chessSwap?: ChessSwapPreparation,
+  contestDieIndex?: number,
 )
 {
   const { dice, flatBonus } = offenseDice(offense, additions, chessSwap);
+  if (rules.phantomShotDieGrade)
+    dice.push({ pool: "shotDamage", index: 0, grade: rules.phantomShotDieGrade });
+  const placement = rules.placedShotWeapon;
+  if (placement)
+  {
+    const die = dice.find(candidate => candidate.pool === placement.pool && candidate.index === placement.index);
+    if (die) die.fixedFace = placement.face;
+  }
   const extra = extraDice(mods);
   const allDice = [...dice, ...extra];
   const instinctiveRank = rules.instinctiveAttack;
@@ -342,7 +355,7 @@ export function rollWarriorAttack(
   if (fixed) fixed.die.fixedFace = fixed.face;
   const sureDie = rules.sureBlow ? bestSureBlow(allDice)?.die : undefined;
   if (sureDie) sureDie.sureBlow = true;
-  const echoDie = rules.echo ? selectEchoDie(allDice) : undefined;
+  const echoDie = rules.echo ? selectEchoDie(placement ? allDice.filter(die => die.fixedFace === undefined) : allDice) : undefined;
   let blow = rollWarriorBlow(dice, echoDie, random, discardLowestWeapon);
   const advantage = mods.some(m => m.modifier === "advantage");
   if (advantage || mods.some(m => m.modifier === "disadvantage"))
@@ -395,13 +408,18 @@ export function rollWarriorAttack(
     swapReceipt = { pools: chessSwap.pools, phantomRolls, phantomTotal: phantomRolls.reduce((sum, face) => sum + face, 0) };
   }
   const granted = grantedDie && retained.find(die => die.pool === grantedDie.pool && die.index === grantedDie.index);
+  const contestDie = contestDieIndex !== undefined && retained.find(die => die.pool === "maneuverDamage" && die.index === contestDieIndex);
+  const phantomShotDie = rules.phantomShotDieGrade && retained.find(die => die.pool === "shotDamage");
   return {
     total: result.total + (followUpStrike?.roll ?? 0) + (zeal?.bonus ?? 0),
     critical: result.criticalBonus > 0,
     criticalBonus: result.criticalBonus,
+    rolledDice: retained.filter(die => die.grade > 0 && die.fixedFace === undefined).length,
     weaponDice: result.weaponDice,
     ...(swapReceipt && { chessSwap: swapReceipt }),
     ...(granted && { devilDamageRoll: damageFace(granted, granted.face) }),
+    ...(contestDie && { contestDieFace: contestDie.face }),
+    ...(phantomShotDie && { phantomShotDieFace: phantomShotDie.face }),
     ...(followUpStrike && { followUpStrike }),
     ...(trigger === "manual" && { followUpStrikePending: true as const }),
     ...((echo || reroll || zeal || sureBlow || blow.discardedWeapon || instinctiveAttack) && { warriorDice: details }),

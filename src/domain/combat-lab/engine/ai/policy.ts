@@ -32,6 +32,7 @@ export type AttackThreat = Readonly<{
   source: "maneuver" | "attack" | "spell";
   expectedDamage: number;
   expectedBreath?: number;
+  directDamageChance?: number;
   impale?: true;
   devilPunishment?: true;
   chessSwap?: true;
@@ -254,6 +255,12 @@ export const valuePolicy: ActionPolicy =
     return argmax(self, opponent, available, (defender, attacker, action) =>
     {
       const window = context?.kind === "shotReaction" ? "shot" : context?.kind === "reaction" ? context.threat.window : undefined;
+      if (action.kind === "maneuver" && (action.maneuver.warrior === "antiZeal" || action.maneuver.warrior === "strikeDeflection") &&
+        (context?.kind === "shotReaction" || context?.kind === "reaction") && context.threat)
+      {
+        const { projection, diceDefenseGain } = reactionProjection(defender, attacker, context, context.threat.expectedDamage);
+        return diceDefenseGain(action.maneuver, projection(defender, context.aegisActive));
+      }
       if (action.kind === "maneuver" && (action.maneuver.warrior === "antiCleave" || action.maneuver.warrior === "gloveGuard") &&
         (context?.kind === "shotReaction" || context?.kind === "reaction") && context.threat)
         return expectedBestiaryDefenseGain(defender, attacker, context, action.maneuver.warrior);

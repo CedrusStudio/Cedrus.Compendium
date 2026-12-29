@@ -26,7 +26,9 @@ import ListHeader from "@/common/components/lists/ListHeader";
 import PerkableAddSheet from "@/application/common/PerkableAddSheet";
 import RequirementFilter from "@/application/common/requirements/RequirementFilter";
 import type { RequirementSearchFilter } from "@/common/global/SearchPayloads";
-import { narrowToGroup, useGroupedNameSearch } from "@/application/compendium/useGroupedNameSearch";
+import { catalogOffsetSearchKey, narrowToGroup } from "@/application/compendium/catalogNameSearch";
+import { useGroupedNameSearch } from "@/application/compendium/useGroupedNameSearch";
+import { useGroupedCatalogView } from "@/application/compendium/useGroupedCatalogView";
 import GroupedItemsList from "@/common/components/lists/GroupedItemsList";
 import { Button } from "@/ui/button";
 import { List, Layers } from "lucide-react";
@@ -48,32 +50,32 @@ export default function SpellsList()
   const [excludedTags, setExcludedTags] = useState<string[]>(EMPTY_ARRAY);
   const [facetFilters, setFacetFilters] = useState<TagFacetFilter[]>(EMPTY_ARRAY);
   const [selectedCastTimes, setSelectedCastTimes] = useState<CastTime[]>(EMPTY_ARRAY);
-  const [isGroupedView, setIsGroupedView] = useState(() => {
-    if (typeof window !== 'undefined') {
-      return localStorage.getItem('spells-grouped-view') === 'true';
-    }
-    return false;
-  });
+  const { isGroupedView, toggleViewMode } = useGroupedCatalogView('spells');
 
   const [displayedSpells, setDisplayedSpells] = useState<Spell[]>(EMPTY_ARRAY);
 
   const { filter: ownedFilter, key: ownedKey } = useCharacterOwnedFilter('spells');
   const [hasMore, setHasMore] = useState(true);
   const [pageNumber, setPageNumber] = useState<number>(1);
-  const { searchInput, searchTerm, groupName, handleSearchInputChange, handleScopeToGroup } = useGroupedNameSearch(setPageNumber);
+  const { searchInput, searchTerm, groupName, handleSearchInputChange, handleScopeToGroup } = useGroupedNameSearch();
   const [requirementFilters, setRequirementFilters] = useState<RequirementSearchFilter[]>(EMPTY_ARRAY);
   const selectedGrade = parseGradeFilterInput(debouncedGradeFilter);
 
-  const [previousOwnedKey, setPreviousOwnedKey] = useState(ownedKey);
-  // Adjust during render so a cached page from the old scope cannot be appended.
-  if (previousOwnedKey !== ownedKey) {
-    setPreviousOwnedKey(ownedKey);
+  const [previousScope, setPreviousScope] = useState({ ownedKey, searchTerm, groupName });
+  const scopeChanged = previousScope.ownedKey !== ownedKey ||
+    previousScope.searchTerm !== searchTerm || previousScope.groupName !== groupName;
+  // Reset the accumulated pages before reading results for a new search or character.
+  if (scopeChanged) {
+    setPreviousScope({ ownedKey, searchTerm, groupName });
     setPageNumber(1);
     setDisplayedSpells([]);
     setHasMore(true);
   }
 
-  const queryKey = [...[createOffsetSearchSpellsKey(searchTerm, pageNumber, searchTags, pageSize, excludedTags, selectedCastTimes, selectedGrade), requirementFilters, facetFilters], ownedKey, ...(groupName === null ? [] : [groupName])];
+  const queryKey = catalogOffsetSearchKey(
+    createOffsetSearchSpellsKey(searchTerm, pageNumber, searchTags, pageSize, excludedTags, selectedCastTimes, selectedGrade),
+    groupName, requirementFilters, facetFilters, ownedKey,
+  );
   const { data: searchResults } = useQuery
   ({
     queryKey,
@@ -92,7 +94,8 @@ export default function SpellsList()
   });
 
   const [previousPage, setPreviousPage] = useState<{ pageNumber: typeof pageNumber; searchResults: typeof searchResults; ownedKey: typeof ownedKey } | null>(null);
-  if (searchResults && (!previousPage || previousPage.pageNumber !== pageNumber || previousPage.searchResults !== searchResults || previousPage.ownedKey !== ownedKey))
+  if (scopeChanged) setPreviousPage(null);
+  else if (searchResults && (!previousPage || previousPage.pageNumber !== pageNumber || previousPage.searchResults !== searchResults || previousPage.ownedKey !== ownedKey))
   {
     setPreviousPage({ pageNumber, searchResults, ownedKey });
     setHasMore(searchResults.length === pageSize);
@@ -162,16 +165,6 @@ export default function SpellsList()
     setDisplayedSpells(prev => prev.filter(spell => spell.id !== id));
   }, []);
 
-  const toggleViewMode = useCallback(() => {
-    setIsGroupedView(prev => {
-      const newValue = !prev;
-      if (typeof window !== 'undefined') {
-        localStorage.setItem('spells-grouped-view', String(newValue));
-      }
-      return newValue;
-    });
-  }, []);
-
   return (
     <>
       <ListHeader
@@ -222,7 +215,7 @@ export default function SpellsList()
           {
             setPageNumber(prev => prev + 1);
           }}
-          hasMore={hasMore}
+          hasMore={hasMore && !!searchResults}
           renderItem={spell => <SpellView characterScope key={spell.id} spell={spell} onDelete={handleDelete} onDeleteUncertain={() => setPageNumber(1)} />}
         />
       )}

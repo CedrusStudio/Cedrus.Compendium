@@ -4,11 +4,11 @@ import {
   QueryClient,
 } from '@tanstack/react-query';
 import { Suspense } from 'react';
-import { createKeysetSearchStatesKey } from "@/persistence/cacheKeys";
-import { getSearchQuery } from "@/common/global/httpUtils";
+import { createOffsetSearchStatesKey } from "@/persistence/cacheKeys";
 import { searchEntity } from "@/persistence/searchEntity";
 import ItemListSkeleton from "@/common/components/skeletons/ItemListSkeleton";
-import { createStateKeysetQuery } from '@/infrastructure/searchQueries/states/createStateKeysetQuery';
+import { createStateOffsetQuery } from '@/infrastructure/searchQueries/states/createStateOffsetQuery';
+import { catalogOffsetSearchKey, getCatalogPageNameSearch, narrowToGroup } from "@/application/compendium/catalogNameSearch";
 import StatesList from '@/application/compendium/states/StatesList';
 import { Mode } from '@/domain/characters/combat/Mode';
 
@@ -29,9 +29,10 @@ export default function StatesPage(input: StatesPageProps)
 async function StatesContent(input: StatesPageProps)
 {
   const searchParams = await input.searchParams;
-  const searchQuery = getSearchQuery(searchParams);
-  const statesQuery = createStateKeysetQuery(searchQuery);
-  const queryKey = createKeysetSearchStatesKey(searchQuery);
+  const { searchTerm, groupName } = getCatalogPageNameSearch(searchParams);
+  const statesQuery = createStateOffsetQuery(searchTerm);
+  narrowToGroup(statesQuery, groupName);
+  const queryKey = catalogOffsetSearchKey(createOffsetSearchStatesKey(searchTerm), groupName);
 
   const queryClient = new QueryClient();
   await queryClient.prefetchQuery<Mode[]>

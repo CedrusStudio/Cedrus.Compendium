@@ -74,11 +74,11 @@ describe("warrior damage dice", () =>
     expect(summarizeWarriorBlow(roll.dice, pool.flatBonus).total).toBe(27);
   });
 
-  it("leaves unmodified draws and output unchanged", () =>
+  it("reports the number of rolled dice without changing unmodified draws or damage", () =>
   {
     const random = sequence(0, 0.5, 0.99);
     expect(rollMeleeDamage(offense, 0, random, [])).toEqual({
-      total: 15, critical: false, criticalBonus: 0, removedDice: 0, weaponDice: 1,
+      total: 15, critical: false, criticalBonus: 0, removedDice: 0, weaponDice: 1, rolledDice: 3,
     });
     expect(random).toHaveBeenCalledTimes(3);
   });

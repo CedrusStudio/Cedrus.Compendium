@@ -1,4 +1,7 @@
 import { profileRuleNames } from "../engine/profileRules";
+import { duelRuleNames, isDuelRule } from "../engine/duelRules";
+import type { DuelContestSkill } from "../engine/duelContestRules";
+import { isAdvancedShot, SENSIBLE_SHOT_MARGIN } from "../engine/advancedShots";
 import type { WarriorDicePool } from "../engine/warriorDice";
 import type { CombatEvent } from "../engine/CombatLog";
 
@@ -9,6 +12,7 @@ const pools: Record<WarriorDicePool, string> = {
   additionalDamageBonus: "dodatkowe obrażenia",
   chessSwapDamage: "widmowe obrażenia podmiany",
   maneuverDamage: "obrażenia manewru",
+  shotDamage: "widmowe obrażenia strzału",
   extraDie: "dodatkowa kość",
   followUpStrike: "Cios za Ciosem",
 };
@@ -18,11 +22,32 @@ function dieLabel(die: { pool: WarriorDicePool; index: number; grade: number }):
   return `${pools[die.pool]}, kość ${die.index + 1} (k${die.grade * 2})`;
 }
 
+const contestSkills: Record<DuelContestSkill, string> = {
+  artifice: "Fortel", fencing: "Fechtunek", martialArt: "Walka Wręcz", strength: "Siła", dexterity: "Zręczność",
+};
+
+function duelContestDetails(contest: Extract<CombatEvent, { kind: "contestedTest" }>): string
+{
+  const receipt = contest.warriorContest;
+  if (!receipt || !isDuelRule(receipt.kind) || !receipt.attackerPool || !receipt.defenderPool) return "";
+  const { kind, attackerPool, defenderPool, damage, damageType, phantomGrade } = receipt;
+  const pool = ({ skills, value, grade }: typeof attackerPool) =>
+    `${skills.map(skill => contestSkills[skill]).join(" + ")} (k${grade * 2}${value < 0 ? " − " : " + "}${Math.abs(value)})`;
+  const result = !contest.win ? "bez efektu"
+    : kind === "strikeDeflection" ? "przygotowana utrata kości broni"
+    : damageType ? "cios zadaje obrażenia bezpośrednie"
+    : kind === "lowKick" ? "+1k4−1 do ciosu"
+    : phantomGrade ? `+1k${phantomGrade * 2}w do ciosu`
+    : `${damage >= 0 ? "+" : "−"}${Math.abs(damage)} obr. do ciosu`;
+  return ` · ${duelRuleNames[kind]} · ${pool(attackerPool)} kontra ${pool(defenderPool)} · ${result}`;
+}
+
 export function warriorDetails(event: CombatEvent): string
 {
   if (event.kind === "contestedTest" && event.warriorContest)
   {
     const { kind, modifier, defense, damage, duration } = event.warriorContest;
+    if (isDuelRule(kind)) return duelContestDetails(event);
     const label = { ...profileRuleNames, feint: "Finta", trickKick: "Podstępne Kopnięcie", relentlessBlows: "Ustawiczne Ciosy" }[kind];
     const against = { artifice: "Fortelowi", fencing: "Fechtunkowi", martialArt: "Walce Wręcz", strength: "Sile", dexterity: "Zręczności" }[defense];
     const skill = kind === "relentlessBlows" || kind === "barrage" ? "Walka Wręcz"
@@ -100,11 +125,22 @@ export function warriorDetails(event: CombatEvent): string
     else
     {
       const changed = !event.hit && event.attackRoll > before;
-      parts.push(`Nagła Zasłona · ST ${before} → ${event.st} · ${changed ? "premia zapobiegła trafieniu" : "wynik bez zmian"}`);
+      const outcome = changed ? "premia zapobiegła trafieniu"
+        : event.warriorShot?.advanced && event.hit ? `przewaga ${event.attackRoll - before} → ${event.attackRoll - event.st}`
+        : "wynik bez zmian";
+      parts.push(`Nagła Zasłona · ST ${before} → ${event.st} · ${outcome}`);
     }
   }
   if (event.kind === "attack")
   {
+    if (event.contestDie)
+    {
+      const { grade, bonus, isPhantom, roll } = event.contestDie;
+      const adjustment = bonus ? `${bonus > 0 ? "+" : "−"}${Math.abs(bonus)}` : "";
+      const die = `1k${grade * 2}${isPhantom ? "w" : ""}${adjustment}`;
+      parts.push(roll === undefined ? `${die} · kość manewru odrzucona przez Niewrażliwość`
+        : `${die} · kość manewru → ${roll}${adjustment && ` ${adjustment} = ${roll + bonus}`} obr.`);
+    }
     if (event.martialDamage) parts.push(`Walka Wręcz · korekta obrażeń ${event.martialDamage > 0 ? "+" : ""}${event.martialDamage}`);
     if (event.martialParry) parts.push(`Walka Wręcz · korekta parowania celu ${event.martialParry > 0 ? "+" : ""}${event.martialParry}`);
     if (event.knightWeapon) parts.push(`Rycerski Ruch · +1 kość (${pools[event.knightWeapon]})`);
@@ -123,10 +159,29 @@ export function warriorDetails(event: CombatEvent): string
   {
     const { maneuver, rolls, precisionBonus, precisionGrade } = event.shotTest;
     const test = `k${2 * precisionGrade} ${precisionBonus < 0 ? "−" : "+"} ${Math.abs(precisionBonus)}`;
+    const name = maneuver === "sureShot" ? "Pewny Strzał"
+      : isAdvancedShot(maneuver) ? duelRuleNames[maneuver]
+      : maneuver !== "steadyShot" ? profileRuleNames[maneuver] : "Stabilny Strzał";
     parts.push(maneuver === "steadyShot"
       ? `Stabilny Strzał · ${test} · ${rolls.join(" i ")} → średnia w górę ${event.attackRoll}`
-      : `${maneuver === "sureShot" ? "Pewny Strzał" : profileRuleNames[maneuver]} · Precyzja ${test} → ${event.attackRoll}`);
+      : `${name} · Precyzja ${test} → ${event.attackRoll}`);
     const effect = event.warriorShot;
+    const advanced = effect?.advanced;
+    if (advanced)
+    {
+      parts.push(`przewaga ${advanced.margin}`);
+      if (advanced.hitPenalty !== undefined) parts.push(`kara do trafienia ${advanced.hitPenalty}`);
+      if (advanced.phantomDie)
+      {
+        const { grade, face } = advanced.phantomDie;
+        parts.push(`widmowa k${grade * 2}${face !== undefined ? ` → ${face} obr.` : " · bez rzutu"}`);
+      }
+      if (advanced.placedWeapon)
+        parts.push(`${dieLabel(advanced.placedWeapon)} · ustawiono ${advanced.placedWeapon.face} bez krytyka tej kości`);
+      else if (maneuver === "sensibleShot" && event.hit)
+        parts.push(advanced.margin < SENSIBLE_SHOT_MARGIN
+          ? `wymaga przewagi co najmniej ${SENSIBLE_SHOT_MARGIN}` : "brak kości broni do ustawienia");
+    }
     if (effect?.damageBonus) parts.push(`dodatek do strzału ${effect.damageBonus} obr.`);
     if (effect?.criticalPowerBonus) parts.push(`siła krytyka +${effect.criticalPowerBonus}`);
     if (effect?.criticalRangeBonus) parts.push(`zasięg krytyka +${effect.criticalRangeBonus}`);

@@ -13,8 +13,7 @@ import { useId } from "react";
 import { effectsAuthoringSchema } from "@/domain/combat-lab/effects/effectAuthoringSchema";
 import { displayedText } from "@/common/translations";
 import { Controller, useFormContext, useWatch } from "react-hook-form";
-import { toManeuverDefinition } from "@/domain/combat-lab/effects/ManeuverDefinition";
-import { duelManeuver } from "@/domain/combat-lab/engine/ruleCoverage";
+import { classifyCatalogManeuver } from "@/application/combat-lab/classifyCatalogManeuver";
 import { describeEffects, describeManeuverDetails } from "@/domain/combat-lab/effects/describeManeuver";
 import { EffectListField } from "@/application/combat-lab/effects-editor/EffectListField";
 import { Input } from "@/common/components/ui/input";
@@ -32,22 +31,21 @@ export function ManeuverEffectsEditableFields({ mode = false }: { mode?: boolean
   {
     const parsed = effectsAuthoringSchema.safeParse(effects ?? []);
     if (!parsed.success) return displayedText.effectPreviewInvalid;
-    if (simulatable === false) return displayedText.effectPreviewUnsupported;
-    if (mode) return describeEffects(parsed.data) || displayedText.effectPreviewEmpty;
+    if (mode) return simulatable === false ? displayedText.effectPreviewUnsupported
+      : describeEffects(parsed.data) || displayedText.effectPreviewEmpty;
 
     try
     {
-      const def = toManeuverDefinition({
+      const { active, excluded } = classifyCatalogManeuver({
         id: values.id ?? "x", name: values.name ?? "", grade: values.grade ?? 1, description: values.description ?? "",
         price: values.price ?? 0, tags: values.tags ?? [],
         castTime: values.castTime ?? "Standardowa", cooldown: values.cooldown ?? undefined,
         replaces: values.replaces, structuredRequirements: values.structuredRequirements, effects: parsed.data,
         simulatable: simulatable ?? undefined, unsupportedReason: values.unsupportedReason ?? undefined,
       });
-      const active = duelManeuver(def);
-      if (active.simulatable === false) return active.unsupportedReason || displayedText.effectPreviewUnsupported;
+      if (excluded) return (simulatable !== false && active.unsupportedReason) || displayedText.effectPreviewUnsupported;
       const details = describeManeuverDetails(active);
-      if (details && details === def.description) return "Działanie zgodne z opisem.";
+      if (details && details === values.description) return "Działanie zgodne z opisem.";
       return details || displayedText.effectPreviewEmpty;
     }
     catch { return displayedText.effectPreviewInvalid; }

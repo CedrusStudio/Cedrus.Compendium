@@ -7,6 +7,9 @@ slot and cooldown on declaration. The shot follows the ordinary reaction
 window, accuracy test and damage resolution. Check the replay for the test
 result and any shot modifiers applied on a hit.
 
+See [advanced shots](combat-lab-advanced-shots.md) for Jager, Seryjny Strzał,
+Rozsądny Strzał and Mistrzowski Strzał.
+
 | Maneuver | Rule for one physical shot |
 | --- | --- |
 | Przeszywający Strzał I–III | Add one damage per point by which the complete accuracy result exceeds the effective threshold, capped at +3/+6/+9. The threshold is the higher of the scenario's distance ST and the defender's current Reflex with cover. |

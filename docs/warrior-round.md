@@ -112,7 +112,8 @@ saved with the run. Absence of a note does not certify every legacy effect.
 
 - **Pominięto** means the indicated effect is absent. New duel snapshots suppress
   reviewed invalid projections, including attacks inferred from examples in Jager
-  and ally bonuses in Wezwanie Do Natarcia. Empty and excluded maneuvers spend
+  and ally bonuses in Wezwanie Do Natarcia. [M12.3](combat-lab-advanced-shots.md)
+  applies a chosen Jager die to the same shot. Unmapped and excluded maneuvers spend
   no actions. New setups omit empty or disabled stance ranks from the switch
   repertoire and report them in coverage. The synergy analysis skips omitted
   maneuvers and initial stances or states with no modeled effects.

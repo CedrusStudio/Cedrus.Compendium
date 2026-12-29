@@ -25,3 +25,12 @@ export function narrowToOwned(query: SearchEntityPayload, owned: OwnedFilter | n
 export function ownedFilterKey(owned: OwnedFilter | null): string {
   return owned ? JSON.stringify([...new Set(owned.values)].sort()) : '';
 }
+
+export function catalogCharacterScopeKey(
+  characterId = '',
+  apiKey = '',
+  active = false,
+  filter: OwnedFilter | null = null,
+): string {
+  return JSON.stringify([characterId, apiKey, active, ownedFilterKey(filter)]);
+}

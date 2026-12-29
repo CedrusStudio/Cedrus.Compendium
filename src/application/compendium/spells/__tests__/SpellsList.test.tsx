@@ -1,14 +1,16 @@
 import React from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { dehydrate, HydrationBoundary, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from '@/__tests__/utils/testUtils';
 
- import { facetFilter, requirementFilter } from '@/__tests__/fixtures/compendiumList';
+import { CatalogSearchParams, facetFilter, requirementFilter } from '@/__tests__/fixtures/compendiumList';
 import searchClient from '@/infrastructure/clients/searchClient';
 
 import { DEFAULT_PAGE_SIZE } from '@/common/global/pagination';
-import type { OwnedFilter } from '@/application/compendium/characterOwnership';
+import { catalogCharacterScopeKey, type OwnedFilter } from '@/application/compendium/characterOwnership';
+import { catalogOffsetSearchKey } from '@/application/compendium/catalogNameSearch';
+import { createOffsetSearchSpellsKey } from '@/persistence/cacheKeys';
 import { CreateDefaultSpell, type Spell } from '@/domain/characters/combat/Power';
 
 const ownership = vi.hoisted(() => ({ filter: null as OwnedFilter | null, key: '' }));
@@ -38,7 +40,8 @@ vi.mock('@/infrastructure/hooks/useFormMutation', () => ({
   useFormMutation: () => ({ handleSubmit: vi.fn(), isPending: false })
 }));
 
-vi.mock('use-debounce', () => ({
+vi.mock('use-debounce', async importOriginal => ({
+  ...await importOriginal<typeof import('use-debounce')>(),
   useDebounce: (value: string) => [value],
 }));
 
@@ -98,10 +101,29 @@ describe('SpellsList', () => {
     vi.resetAllMocks();
     vi.mocked(searchClient.search).mockResolvedValue([]);
     localStorage.clear();
+    window.history.replaceState(null, '', '/compendium/spells');
     ownership.key = '';
     ownership.filter = null;
    });
 
+  it('hydrates the first page for the name in the URL', () => {
+    const spell = { ...CreateDefaultSpell(), id: 'm12-deep-link', name: 'Płaszcz Mocy' };
+    window.history.replaceState(null, '', '/compendium/spells?search=' + encodeURIComponent(spell.name));
+    ownership.key = catalogCharacterScopeKey();
+    const server = createTestQueryClient();
+    server.setQueryData(catalogOffsetSearchKey(createOffsetSearchSpellsKey(spell.name), null), [spell]);
+
+    render(
+      <QueryClientProvider client={createTestQueryClient()}>
+        <HydrationBoundary state={dehydrate(server)}>
+          <CatalogSearchParams><SpellsList /></CatalogSearchParams>
+        </HydrationBoundary>
+      </QueryClientProvider>
+    );
+    expect(screen.getByLabelText('Search by name')).toHaveValue(spell.name);
+    expect(screen.getByText(spell.name)).toBeVisible();
+    expect(searchClient.search).not.toHaveBeenCalled();
+  });
 
   it.each(['flat', 'grouped'])('merges overlapping pages in the %s view and resets them on a group search', async (mode) => {
     const { default: searchClient } = await import('@/infrastructure/clients/searchClient');
@@ -119,7 +141,7 @@ describe('SpellsList', () => {
       return pagination && 'pageNumber' in pagination && pagination.pageNumber === 2 ? next : first;
     });
     const queryClient = createTestQueryClient();
-    render(<QueryClientProvider client={queryClient}><SpellsList /></QueryClientProvider>);
+    render(<QueryClientProvider client={queryClient}><CatalogSearchParams><SpellsList /></CatalogSearchParams></QueryClientProvider>);
     expect(await screen.findByText('Original entry 0')).toBeVisible();
     if (mode === 'grouped') {
       fireEvent.click(screen.getByTitle('Switch to grouped view'));
@@ -162,7 +184,7 @@ describe('SpellsList', () => {
     ownership.filter = { values: [item.id] };
     ownership.key = item.id;
     const queryClient = createTestQueryClient();
-    const view = () => <QueryClientProvider client={queryClient}><SpellsList /></QueryClientProvider>;
+    const view = () => <QueryClientProvider client={queryClient}><CatalogSearchParams><SpellsList /></CatalogSearchParams></QueryClientProvider>;
     const { rerender } = render(view());
     expect(await screen.findByText(item.name)).toBeVisible();
 
@@ -194,7 +216,7 @@ describe('SpellsList', () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <SpellsList />
+        <CatalogSearchParams><SpellsList /></CatalogSearchParams>
       </QueryClientProvider>
     );
 
@@ -220,7 +242,7 @@ describe('SpellsList', () => {
 
     render(
       <QueryClientProvider client={queryClient}>
-        <SpellsList />
+        <CatalogSearchParams><SpellsList /></CatalogSearchParams>
       </QueryClientProvider>
     );
 

@@ -9,6 +9,7 @@
  * application/characters/combat/useCombatRolls.ts, but as a pure function.
  */
 
+import { countOffenseDice, deflectWeapon } from "./duelDefense";
 import {
   expectedDie,
   expectedWeaponDie,
@@ -102,7 +103,7 @@ export function applyImmunityWithCount(offense: Offense, immunity: number): { of
 
 /** Ordinary dice granted by a maneuver share the attack's immunity selection.
  * Only temporary dice and the cloned offense are mutated. */
-function removeDice(offense: Offense, immunity: number, extra: DamageOffense[]): { offense: Offense; removedDice: number }
+function removeDice(offense: Offense, immunity: number, extra: DamageOffense[], contestDie?: DamageOffense): { offense: Offense; removedDice: number }
 {
   const requested = Math.max(0, Math.floor(immunity));
   let toRemove = requested;
@@ -121,7 +122,7 @@ function removeDice(offense: Offense, immunity: number, extra: DamageOffense[]):
     .map(pool => ({ pool, loss: expectedWeaponDie(pool) }));
   const damage = [next.damageBonus, next.additionalDamageBonus, ...extra]
     .filter((pool): pool is DamageOffense => !!pool)
-    .map(pool => ({ pool, loss: expectedDie(pool.grade) }));
+    .map(pool => ({ pool, loss: expectedDie(pool.grade) + (pool === contestDie ? pool.bonus : 0) }));
   const candidates = [...weapons, ...damage]
     .filter(({ pool }) => !pool.isPhantom && pool.amount > 0)
     .sort((a, b) => a.loss - b.loss);
@@ -139,7 +140,10 @@ function removeDice(offense: Offense, immunity: number, extra: DamageOffense[]):
 
 type ModifiedOffenseRoll = Pick<OffenseRollBreakdown, "total" | "critical" | "criticalBonus"> & {
   weaponDice: number;
+  rolledDice: number;
   devilDamageRoll?: number;
+  contestDieFace?: number;
+  phantomShotDieFace?: number;
   followUpStrike?: FollowUpStrikeRoll;
   followUpStrikePending?: true;
   warriorDice?: WarriorDiceDetails;
@@ -147,17 +151,21 @@ type ModifiedOffenseRoll = Pick<OffenseRollBreakdown, "total" | "critical" | "cr
 };
 
 type DamageDieLocation = Pick<DevilDamageDie, "pool"> & { index: number };
+export type ContestDamageDie = DamageOffense & { amount: 1 };
+export type ContestDieReceipt = Pick<ContestDamageDie, "grade" | "bonus" | "isPhantom"> & { roll?: number };
 
 /** A late die competes for immunity with the other pools. Only survivors
  * roll once, after choosing a blow, even with advantage or disadvantage. */
 export function prepareDamageDice(
   offense: Offense, immunity: number, mods: readonly RollModifierEffect[], melee: boolean, legacyW16 = false,
-  devilDie?: DevilDamageDie, chessSwap = false,
+  devilDie?: DevilDamageDie, chessSwap = false, contestDamageDie?: ContestDamageDie,
+  deflect?: { preferred?: WeaponSlot },
 )
 {
   const additions = mods.flatMap(mod => melee && mod.modifier === "meleeDamage"
     ? [{ amount: mod.grade ? 1 : 0, grade: mod.grade ?? 0, bonus: mod.bonus ?? 0, isPhantom: false }]
     : []);
+  const contestDie = contestDamageDie && { ...contestDamageDie };
   const late = legacyW16 ? [] : mods.flatMap(mod => mod.modifier === "extraDie"
     ? [{ amount: 1, grade: Math.max(1, mod.grade ?? 3), bonus: 0, isPhantom: false }]
     : []);
@@ -165,30 +173,39 @@ export function prepareDamageDice(
   // are already granted and stay outside that selection.
   const conversion = chessSwap && melee ? prepareChessSwap(offense) : undefined;
   const swapped = conversion?.pools.length ? conversion : undefined;
-  const weaponOffense = swapped?.offense ?? offense;
+  const prepared = swapped?.offense ?? offense;
+  // A deflected weapon cannot revoke the phantom copy already created by Chess Swap.
+  const { offense: weaponOffense, deflectedWeapon } = deflect
+    ? deflectWeapon(prepared, deflect.preferred) : { offense: prepared, deflectedWeapon: undefined };
   const pending = devilDie ? withDevilDamageDie(weaponOffense, devilDie) : weaponOffense;
-  const result = removeDice(pending, immunity, [...additions, ...late]);
+  const extra = contestDie ? [...additions, ...late, contestDie] : [...additions, ...late];
+  const result = removeDice(pending, immunity, extra, contestDie);
+  // Low Kick's −1 belongs to its die. A removed die leaves no flat penalty.
+  const contestDieIndex = contestDie?.amount ? additions.reduce((sum, die) => sum + die.amount, 0) : undefined;
+  if (contestDie?.amount) additions.push(contestDie);
   // Immunity removes from the front of a pool of identical dice. The added
   // die is the last surviving roll in its pool, if any remain.
   const surviving = devilDie ? result.offense[devilDie.pool]?.amount ?? 0 : 0;
   const grantedDie = devilDie && surviving > 0 ? { pool: devilDie.pool, index: surviving - 1 } : undefined;
   let next = 0;
   const survivors = mods.filter(mod => legacyW16 || mod.modifier !== "extraDie" || late[next++]!.amount > 0);
-  return { ...result, additions, survivors, grantedDie, chessSwap: swapped };
+  return { ...result, additions, survivors, grantedDie, chessSwap: swapped, contestDieIndex, deflectedWeapon };
 }
 
 export function rollMeleeDamage(
   offense: Offense, immunity: number, random: RandomSource, mods: RollModifierEffect[], followUpStrikeRank?: number,
   warriorDice?: WarriorDiceModifiers, legacyW16 = false, discardLowestWeapon?: WeaponSlot,
-  legacyFollowUpStrike = false, devilDie?: DevilDamageDie, chessSwap = false,
-): ModifiedOffenseRoll & { removedDice: number }
+  legacyFollowUpStrike = false, devilDie?: DevilDamageDie, chessSwap = false, contestDamageDie?: ContestDamageDie,
+  deflect?: { preferred?: WeaponSlot },
+): ModifiedOffenseRoll & { removedDice: number; deflectedWeapon?: WeaponSlot }
 {
-  const effective = prepareDamageDice(offense, immunity, mods, true, legacyW16, devilDie, chessSwap);
+  const effective = prepareDamageDice(offense, immunity, mods, true, legacyW16, devilDie, chessSwap, contestDamageDie, deflect);
   return {
     ...rollOffenseWithModifiers(
       effective.offense, random, effective.survivors, effective.additions, followUpStrikeRank, warriorDice, discardLowestWeapon, legacyFollowUpStrike,
-      effective.grantedDie, effective.chessSwap,
+      effective.grantedDie, effective.chessSwap, effective.contestDieIndex,
     ),
+    ...(effective.deflectedWeapon && { deflectedWeapon: effective.deflectedWeapon }),
     removedDice: effective.removedDice,
   };
 }
@@ -212,11 +229,13 @@ export function rollOffenseWithModifiers(
   legacyFollowUpStrike = false,
   grantedDie?: DamageDieLocation,
   chessSwap?: ChessSwapPreparation,
+  contestDieIndex?: number,
 ): ModifiedOffenseRoll
 {
-  if (chessSwap || discardLowestWeapon || warriorDice?.echo || warriorDice?.preciseStrike || warriorDice?.zeal || warriorDice?.sureBlow || warriorDice?.instinctiveAttack)
+  if (chessSwap || discardLowestWeapon || warriorDice?.echo || warriorDice?.preciseStrike || warriorDice?.zeal ||
+    warriorDice?.sureBlow || warriorDice?.instinctiveAttack || warriorDice?.placedShotWeapon || warriorDice?.phantomShotDieGrade)
     return rollWarriorAttack(
-      offense, random, rollMods, additions, followUpStrikeRank, warriorDice ?? {}, discardLowestWeapon, legacyFollowUpStrike, grantedDie, chessSwap,
+      offense, random, rollMods, additions, followUpStrikeRank, warriorDice ?? {}, discardLowestWeapon, legacyFollowUpStrike, grantedDie, chessSwap, contestDieIndex,
     );
   const hasAdvantage = rollMods.some(m => m.modifier === "advantage");
   const hasDisadvantage = rollMods.some(m => m.modifier === "disadvantage");
@@ -226,8 +245,14 @@ export function rollOffenseWithModifiers(
   function rollBlow()
   {
     const blow = rollOffensePools(offense, random, grantedDie);
-    for (const extra of additions) blow.breakdown.total += rollDamageSpec(extra, random);
-    return blow;
+    let contestDieFace: number | undefined;
+    for (const [index, extra] of additions.entries())
+    {
+      const damage = rollDamageSpec(extra, random);
+      blow.breakdown.total += damage;
+      if (contestDieIndex !== undefined && index === additions.length - 1) contestDieFace = damage - extra.bonus;
+    }
+    return { ...blow, contestDieFace };
   }
 
   const first = rollBlow();
@@ -259,8 +284,11 @@ export function rollOffenseWithModifiers(
     total: total + (followUpStrike?.roll ?? 0),
     critical: chosen.breakdown.critical,
     criticalBonus: chosen.breakdown.criticalBonus,
+    rolledDice: countOffenseDice(offense) + additions.reduce((n, die) => n + (die.grade > 0 ? die.amount : 0), 0)
+      + rollMods.filter(mod => mod.modifier === "extraDie").length + Number(!!followUpStrike),
     weaponDice: offense.leadingWeapon.amount + (offense.secondaryWeapon?.amount ?? 0),
     ...(chosen.devilDamageRoll !== undefined && { devilDamageRoll: chosen.devilDamageRoll }),
+    ...(chosen.contestDieFace !== undefined && { contestDieFace: chosen.contestDieFace }),
     ...(followUpStrike && { followUpStrike }),
     ...(trigger === "manual" && { followUpStrikePending: true as const }),
   };
