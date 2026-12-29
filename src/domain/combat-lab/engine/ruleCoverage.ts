@@ -1,6 +1,7 @@
 import { prepareStanceAccumulation } from "../effects/warriorModes";
 import { incompatibleStances } from "./stanceManeuvers";
 import { stateStanceExclusion } from "./roundModes";
+import { canUseAssassinAttack, isAssassinAttack } from "./assassinDice";
 import { prepareDuelManeuver } from "./duelRules";
 import { prepareBestiaryManeuver } from "./bestiaryRules";
 import { selectDevilDamageDie } from "./bestiaryDamage";
@@ -17,7 +18,7 @@ import { STEEL_PROTECTION_COST, chooseWeapon } from "./warriorTactics";
 import { selectDefaultDefense, selectDefaultOffense } from "./CombatantSnapshot";
 import { isAttributeBlow } from "./attributeBlows";
 import { warriorMeleeProfile, isWarriorMelee } from "./warriorMeleeOffense";
-import { canUseDuelContest, duelContestProfile, isDuelContest } from "./duelContestRules";
+import { isPhysicalTrickContest, canUseDuelContest, duelContestProfile, isDuelContest } from "./duelContestRules";
 import { isWarriorShot } from "./warriorShots";
 import { canUseAdvancedShot, isAdvancedShot } from "./advancedShots";
 import { prepareWarriorManeuver } from "./warriorManeuvers";
@@ -118,6 +119,7 @@ export function maneuverOmission(maneuver: ManeuverDefinition, snapshot?: Combat
   }
   if (maneuver.warrior === "nimbleFeint" || maneuver.warrior === "survivalInstinct" ||
     maneuver.warrior === "strikeDeflection" || maneuver.warrior === "antiZeal") return;
+  if (maneuver.warrior === "falseFeint" || maneuver.warrior === "sixthSense") return;
   if (maneuver.warrior === "boxerGuard" || maneuver.warrior === "vampireBarrier" || maneuver.warrior === "wingSpread") return;
   if (maneuver.warrior === "steelClad")
     return snapshot && snapshot.usesHeavyArmor !== true
@@ -139,9 +141,21 @@ export function maneuverOmission(maneuver: ManeuverDefinition, snapshot?: Combat
     return "Cios Zawodowca wymaga walki bez broni.";
   if (snapshot && isWarriorMelee(maneuver.warrior) && !warriorMeleeProfile(snapshot, maneuver.warrior))
     return "Manewr wymaga zgodnego profilu ataku w zwarciu.";
+  if (snapshot && isAssassinAttack(maneuver.warrior))
+  {
+    const offense = selectDefaultOffense(snapshot);
+    if (!offense || snapshot.attackKind === "rangedMagic") return "Manewr wymaga fizycznego profilu ataku.";
+    if (!canUseAssassinAttack(offense, maneuver.warrior, snapshot.assassinDice))
+    {
+      if (maneuver.warrior === "throatCut") return "Podrzynanie wymaga kości broni i istniejącej widmowej kości obrażeń.";
+      if (maneuver.warrior === "assassinMove") return "Ruch Skrytobójcy wymaga kości broni i niewidmowej kości obrażeń.";
+      return "Manewr wymaga kości broni.";
+    }
+  }
   if (snapshot && isDuelContest(maneuver.warrior))
   {
-    if (!duelContestProfile(snapshot)) return "Manewr wymaga zgodnego profilu ataku w zwarciu.";
+    if (!duelContestProfile(snapshot, maneuver.warrior)) return isPhysicalTrickContest(maneuver.warrior)
+      ? "Manewr wymaga fizycznego profilu ataku." : "Manewr wymaga zgodnego profilu ataku w zwarciu.";
     if (opponent && !canUseDuelContest(snapshot, maneuver.warrior, opponent))
       return "Manewr wymaga przeciwnika walczącego bez broni.";
   }

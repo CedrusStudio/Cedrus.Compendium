@@ -11,6 +11,8 @@ import { attributeAddition, changeRoundDefense, isAttributeBlow, powerParryValue
 import { expectedWarriorShotGain, isWarriorShot } from "./warriorShots";
 import { expectedWarriorMeleeValue, isWarriorMelee } from "./warriorMelee";
 import { isDuelContest } from "./duelContestRules";
+import { isAssassinAttack } from "./assassinDice";
+import { expectedAssassinGain } from "./ai/assassinValue";
 import { expectedDeflectionWin, expectedDuelContestGain } from "./duelContests";
 import { activeBuffProfiles, isStaggered, suppressCriticals } from "./CombatState";
 import { isUnarmedAttack } from "./unarmed";
@@ -118,7 +120,10 @@ export function warriorScore(
   if (maneuver.warrior === "awareness" || maneuver.warrior === "devilAegis") return includeDefense ? expectedTacticGain(self, opponent, "awareness") : 0;
   if (maneuver.warrior === "elusiveness") return includeDefense ? elusivenessValue(self) : 0;
   if (isWarriorMelee(maneuver.warrior)) return expectedWarriorMeleeValue(self, opponent, maneuver.warrior, maneuver.grade);
-  if (isDuelContest(maneuver.warrior)) return expectedDuelContestGain(self, opponent, maneuver.warrior, maneuver.grade);
+  if (isAssassinAttack(maneuver.warrior)) return expectedAssassinGain(self, opponent, maneuver, distanceST, activeShotReflex(opponent));
+  if (maneuver.warrior === "falseFeint")
+    return includeDefense ? expectedDuelContestGain(self, opponent, "falseFeint", maneuver.grade) : 0;
+  if (isDuelContest(maneuver.warrior)) return expectedDuelContestGain(self, opponent, maneuver.warrior, maneuver.grade, distanceST, activeShotReflex(opponent));
   if (maneuver.warrior === "cunningMove") return includeDefense ? cunningValue(self) : 0;
   if (maneuver.warrior === "relentlessBlows" || maneuver.warrior === "feint" || maneuver.warrior === "trickKick")
     return expectedWarriorContestValue(self, opponent, maneuver.warrior, maneuver.grade);

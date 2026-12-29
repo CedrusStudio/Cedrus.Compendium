@@ -6,6 +6,9 @@ the largest change in the share of elimination wins came from the attack
 selection. Keep current learning prices. Confirm the intended equipment
 and the actual use of both maneuvers before revisiting a price.
 
+For a single-maneuver comparison against an omitted-maneuver control, use
+the [M13 paired study](warrior-maneuver-study.md).
+
 ## What changed
 
 The earlier pass had eight profiles with no eligible maneuver. Seven gained
@@ -142,11 +145,11 @@ Group combat, movement and distance modeling remain outside this study.
 
 The results above remain tied to the recorded revision. See the later
 [card review](warrior-data.md) and [priority rules](warrior-priority.md).
-New selections use [M12 duel rules](combat-lab-m12.md), [M11 bestiary maneuvers](combat-lab-bestiary.md), [M6 weapon pairs](warrior-rulings.md#m6-weapon-pairs-and-catalog-rulings), [the M5 spell policy](warrior-rulings.md#m5-action-fields-and-spell-estimates) and the [M4 initiative rules](warrior-rulings.md#m4-initiative). The [replay adapter](../src/domain/combat-lab/persistence/reproduceFight.ts)
-retains compatible frozen fights from `duel-6` through `duel-25`, subject
+New selections use [M13 duel rules](combat-lab-m13.md), [M12 duel rules](combat-lab-m12.md), [M11 bestiary maneuvers](combat-lab-bestiary.md), [M6 weapon pairs](warrior-rulings.md#m6-weapon-pairs-and-catalog-rulings), [the M5 spell policy](warrior-rulings.md#m5-action-fields-and-spell-estimates) and the [M4 initiative rules](warrior-rulings.md#m4-initiative). The [replay adapter](../src/domain/combat-lab/persistence/reproduceFight.ts)
+retains compatible frozen fights from `duel-6` through `duel-26`, subject
 to the [script cursor limitation](warrior-decisions.md#replay-boundary).
 [Designer](warrior-designer.md) reads comparisons from `duel-13` through
-`duel-26`. A fresh selection is required to apply profile changes.
+`duel-27`. A fresh selection is required to apply profile changes.
 The study round-trips one ten-seed Designer receipt for each sheet against
 the next one, using its first eligible pair or a +2 damage adjustment.
 These receipts check reproducibility. The price results come from the

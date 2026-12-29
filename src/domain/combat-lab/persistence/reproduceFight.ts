@@ -4,12 +4,13 @@
  * can reconstruct a log only when the matching rules are available.
  */
 
-import { advancedShotsSchema } from "./duelSnapshot";
+import { advancedShotsSchema, assassinPreferencesSchema } from "./duelSnapshot";
+import { isTrickRule } from "../engine/trickRules";
 import { isDuelRule, duelRanks, matchesDuelRank } from "../engine/duelRules";
 import { isBestiaryRule, bestiaryRanks } from "../engine/bestiaryRules";
 import { isPriorityRule, isProfileRule } from "../engine/profileRules";
 import { DEVIL_AEGIS_COST, isRestoredRule } from "../engine/restoredRules";
-import { COMBAT_RULES_VERSION, DUEL_25_RULES_VERSION, DUEL_24_RULES_VERSION, DUEL_23_RULES_VERSION, DUEL_22_RULES_VERSION, DUEL_21_RULES_VERSION, DUEL_20_RULES_VERSION, DUEL_19_RULES_VERSION, DUEL_18_RULES_VERSION, DUEL_17_RULES_VERSION, DUEL_16_RULES_VERSION, DUEL_15_RULES_VERSION, DUEL_14_RULES_VERSION, DUEL_13_RULES_VERSION, supportsDecisionReplay, DUEL_6_RULES_VERSION, DUEL_7_RULES_VERSION, DUEL_8_RULES_VERSION, DUEL_9_RULES_VERSION, DUEL_10_RULES_VERSION, DUEL_11_RULES_VERSION, DUEL_12_RULES_VERSION, type SavedPolicy, type SavedSimulationConfiguration } from "@/domain/combat-lab/persistence/SavedSimulation";
+import { COMBAT_RULES_VERSION, DUEL_26_RULES_VERSION, DUEL_25_RULES_VERSION, DUEL_24_RULES_VERSION, DUEL_23_RULES_VERSION, DUEL_22_RULES_VERSION, DUEL_21_RULES_VERSION, DUEL_20_RULES_VERSION, DUEL_19_RULES_VERSION, DUEL_18_RULES_VERSION, DUEL_17_RULES_VERSION, DUEL_16_RULES_VERSION, DUEL_15_RULES_VERSION, DUEL_14_RULES_VERSION, DUEL_13_RULES_VERSION, supportsDecisionReplay, DUEL_6_RULES_VERSION, DUEL_7_RULES_VERSION, DUEL_8_RULES_VERSION, DUEL_9_RULES_VERSION, DUEL_10_RULES_VERSION, DUEL_11_RULES_VERSION, DUEL_12_RULES_VERSION, type SavedPolicy, type SavedSimulationConfiguration } from "@/domain/combat-lab/persistence/SavedSimulation";
 import type { CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { CombatLog } from "@/domain/combat-lab/engine/CombatLog";
 import { isTacticalPolicyName } from "../engine/ai/policyNames";
@@ -81,7 +82,8 @@ export function canReplay(configuration: SavedSimulationConfiguration): boolean
 {
   const { a, b, rulesVersion } = configuration;
   if (a?.id === b?.id) return false;
-  const supportsDuelRules = rulesVersion === COMBAT_RULES_VERSION;
+  const supportsTricks = rulesVersion === COMBAT_RULES_VERSION;
+  const supportsDuelRules = supportsTricks || rulesVersion === DUEL_26_RULES_VERSION;
   const supportsStances = supportsDuelRules || rulesVersion === DUEL_25_RULES_VERSION;
   const supportsBestiary = supportsStances || rulesVersion === DUEL_24_RULES_VERSION;
   // Old runs never re-project a catalog entry. Frozen built-in rules cannot carry a second damage source.
@@ -90,6 +92,8 @@ export function canReplay(configuration: SavedSimulationConfiguration): boolean
     if (snapshot?.baseArtifice !== undefined && (!supportsDuelRules || !Number.isFinite(snapshot.baseArtifice))) return true;
     if (snapshot?.deflectedWeapon !== undefined && (!supportsDuelRules ||
       (snapshot.deflectedWeapon !== "leadingWeapon" && snapshot.deflectedWeapon !== "secondaryWeapon"))) return true;
+    if (snapshot?.assassinDice !== undefined && (!supportsTricks ||
+      !assassinPreferencesSchema.safeParse(snapshot.assassinDice).success)) return true;
     if (snapshot?.advancedShots !== undefined && (!supportsDuelRules ||
       !advancedShotsSchema.safeParse(snapshot.advancedShots).success)) return true;
     if (snapshot?.gloveGuard !== undefined && (!supportsBestiary ||
@@ -99,6 +103,7 @@ export function canReplay(configuration: SavedSimulationConfiguration): boolean
     return Array.isArray(snapshot?.maneuvers) && snapshot.maneuvers.some(m => {
       if (isDuelRule(m?.warrior))
       {
+        if (!supportsTricks && isTrickRule(m.warrior)) return true;
         const rank = duelRanks.find(row => row.rule === m.warrior && row.grade === m.grade);
         return !supportsDuelRules || !rank || !matchesDuelRank(m, rank) ||
           m.simulatable != null || m.unsupportedReason != null;
@@ -151,7 +156,7 @@ export function reproduceFight(configuration: SavedSimulationConfiguration, seed
 {
   if (!canReplay(configuration)) throw new Error("Simulation requires a matching rules version and distinct participants.");
   const { rulesVersion } = configuration;
-  const legacyFollowUpStrike = rulesVersion !== COMBAT_RULES_VERSION && rulesVersion !== DUEL_25_RULES_VERSION && rulesVersion !== DUEL_24_RULES_VERSION && rulesVersion !== DUEL_23_RULES_VERSION;
+  const legacyFollowUpStrike = rulesVersion !== COMBAT_RULES_VERSION && rulesVersion !== DUEL_26_RULES_VERSION && rulesVersion !== DUEL_25_RULES_VERSION && rulesVersion !== DUEL_24_RULES_VERSION && rulesVersion !== DUEL_23_RULES_VERSION;
   const legacySpellEstimate = legacyFollowUpStrike && rulesVersion !== DUEL_22_RULES_VERSION;
   const legacyInitiative = legacySpellEstimate && rulesVersion !== DUEL_21_RULES_VERSION;
   const legacyTargetPenalties = legacyInitiative && rulesVersion !== DUEL_20_RULES_VERSION && rulesVersion !== DUEL_19_RULES_VERSION

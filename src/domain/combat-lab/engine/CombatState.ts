@@ -24,6 +24,8 @@ export type ActiveStatus =
   stacks: number;
   /** The source responsible for a damaging status in a duel. */
   sourceId?: string;
+  /** The reviewed Krwawiący Cios clock is refreshed independently of authored status effects. */
+  bleedingStrike?: true;
   /** Per-round damage, copied from the applying `StatusEffect` if any. */
   tick?: DamageTick;
 };
@@ -54,6 +56,8 @@ export type ActiveBuff =
   elusiveness?: true;
   /** Nagła Zasłona changes only the threshold for physical shots. */
   shotReflex?: number;
+  /** Podstępny Zwrot expires at the end of the wearer's current turn. */
+  cunningTurn?: number;
   unarmedOnly?: boolean;
   remaining: number;
 };
@@ -129,6 +133,8 @@ export type CombatantRuntime =
   adrenaline?: { bonus: number; ownTurns: number; maneuverId: string };
   /** Damage bonus anchored to duel rounds, including the activating hit. */
   gatherStrength?: GatherStrengthReceipt;
+  /** Amount of Fortel scheduled for the wearer's next turn. */
+  pendingCunningTurn?: number;
   defenseSpent: RoundDefense;
   barrier: number;
   /** Temporary points included in the total barrier. Damage spends them first. */

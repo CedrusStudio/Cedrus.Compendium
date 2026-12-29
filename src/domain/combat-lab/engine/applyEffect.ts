@@ -160,7 +160,7 @@ function applyEffect(
     case "status":
     {
       const stacks = effect.stacks ?? 1;
-      const existing = target.statuses.find(s => s.status === effect.status);
+      const existing = target.statuses.find(s => s.status === effect.status && !s.bleedingStrike);
       if (existing)
       {
         existing.remaining = Math.max(existing.remaining, effect.duration);

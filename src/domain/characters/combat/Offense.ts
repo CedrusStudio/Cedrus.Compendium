@@ -125,7 +125,7 @@ export function calculateWeaponDamageRoll(offense: WeaponOffense, random: Random
   return [ weaponDamageRoll, criticalDamage ];
 }
 
-export function calculateCriticalDamage(offense: WeaponOffense, roll: number): number
+export function calculateCriticalDamage(offense: Pick<WeaponOffense, "grade" | "critical">, roll: number): number
 {
   return roll >= (offense.grade * 2 - offense.critical.range) ? offense.critical.power : 0;
 }

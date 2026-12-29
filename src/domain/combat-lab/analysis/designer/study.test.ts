@@ -26,6 +26,20 @@ const changes: DesignerInput["change"][] = [
 
 describe("paired design studies", () =>
 {
+  it("rejects a rank-zero die before it can count toward Weak Point while retaining empty pools and old files", () =>
+  {
+    const input = structuredClone({ ...common, change: changes[0] });
+    const pool = input.subject.offenses[0].damageBonus;
+    pool.grade = 0;
+    pool.amount = 0;
+    expect(() => prepareStudy(input)).not.toThrow();
+    pool.amount = 1;
+    expect(() => prepareStudy(input)).toThrow(/Postać A .*obrażenia.*k2/);
+    const old = exportStudy({ study: runStudy(input, "duel-26"), note: "" });
+    expect(replayStudy(old).study.baseline.rulesVersion).toBe("duel-26");
+    expect(() => replayStudy(JSON.stringify({ ...JSON.parse(old), rulesVersion: COMBAT_RULES_VERSION }))).toThrow(/k2/);
+  });
+
   it.each(changes)("round trips both decisions and events for $kind", change =>
   {
     const input = { ...common, change };
@@ -159,7 +173,7 @@ describe("paired design studies", () =>
     expect(declaration?.kind === "maneuver" && declaration.wingSpread).toEqual({ resistance: 2, initiativeDelta: -1 });
   });
 
-  it.each(["duel-13", "duel-14", "duel-15", "duel-16", "duel-17", "duel-18", "duel-19", DUEL_20_RULES_VERSION, DUEL_21_RULES_VERSION, DUEL_22_RULES_VERSION, "duel-23", "duel-24", "duel-25", COMBAT_RULES_VERSION])("keeps %s receipts frozen and accepts the nested amount of a healing effect", version =>
+  it.each(["duel-13", "duel-14", "duel-15", "duel-16", "duel-17", "duel-18", "duel-19", DUEL_20_RULES_VERSION, DUEL_21_RULES_VERSION, DUEL_22_RULES_VERSION, "duel-23", "duel-24", "duel-25", "duel-26", COMBAT_RULES_VERSION])("keeps %s receipts frozen and accepts the nested amount of a healing effect", version =>
   {
     const healer = structuredClone(subject);
     healer.maneuvers[0].effects = [{ type: "heal", amount: { amount: 1, grade: 3, bonus: 2 } }];

@@ -37,6 +37,8 @@ export type AttackThreat = Readonly<{
   devilPunishment?: true;
   chessSwap?: true;
   knightlyMove?: true;
+  precisionChance?: number;
+  assassinDice?: import("../assassinDice").AssassinAttackModifiers;
   contestDie?: { chance: number; lowKick: boolean };
   possibleFollowUp: number;
   controlRisk: boolean;
@@ -257,7 +259,8 @@ export const valuePolicy: ActionPolicy =
     return argmax(self, opponent, available, (defender, attacker, action) =>
     {
       const window = context?.kind === "shotReaction" ? "shot" : context?.kind === "reaction" ? context.threat.window : undefined;
-      if (action.kind === "maneuver" && (action.maneuver.warrior === "antiZeal" || action.maneuver.warrior === "strikeDeflection") &&
+      if (action.kind === "maneuver" && (action.maneuver.warrior === "antiZeal" || action.maneuver.warrior === "sixthSense" ||
+        action.maneuver.warrior === "strikeDeflection" || action.maneuver.warrior === "falseFeint") &&
         (context?.kind === "shotReaction" || context?.kind === "reaction") && context.threat)
       {
         const { projection, diceDefenseGain } = reactionProjection(defender, attacker, context, context.threat.expectedDamage);

@@ -31,6 +31,7 @@ export type CombatantSelection =
   /** Which offense profile to lead with (defaults to the character's default). */
   offenseId?: string;
   /** Die choices are tied to the selected physical ranged profile. */
+  assassinDice?: { offenseId: string; profile: NonNullable<CombatantSnapshot["assassinDice"]> };
   advancedShots?: { offenseId: string; profile: AdvancedShotProfile };
   focusOffenseId?: string;
   /** Claws declared for this melee offense in the simulation. */
@@ -142,6 +143,7 @@ export function buildSnapshotFromSelection(character: Character, selection: Comb
   const snapshot = toCombatantSnapshot(duelCardAbilities(character), {
     attackKind: selection.attackKind,
     offenseId: selection.offenseId,
+    assassinDice: sameCharacter && selection.assassinDice?.offenseId === offense?.id ? selection.assassinDice?.profile : undefined,
     advancedShots: sameCharacter && advancedShots?.offenseId === offense?.id ? advancedShots?.profile : undefined,
     focusOffenseId: sameCharacter ? selection.focusOffenseId : undefined,
     clawsOffenseId: sameCharacter ? selection.clawsOffenseId : undefined,

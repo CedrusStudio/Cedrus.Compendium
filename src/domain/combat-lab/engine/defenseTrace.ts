@@ -15,12 +15,13 @@ type ModeDefenseTrace =
 export type DefenseTrace =
 {
   source?: number;
-  spent: Omit<RoundDefense, "sources">;
+  spent: Omit<RoundDefense, "sources" | "temporaryUnique">;
   resistance: number;
   criticalReduction: number;
   barrierLoss: number;
   remainingBarrier: number;
   temporaryBarrier?: { spent: number; remaining: number };
+  falseFeint?: { used: number; remaining: number };
   modes?: ModeDefenseTrace;
 };
 
@@ -55,6 +56,8 @@ export function defenseTrace(
   const after = target.defenseSpent;
   const remainingTemporary = target.temporaryBarrier ?? 0;
   const temporarySpent = previousBarrier.temporary - remainingTemporary;
+  const remainingFeint = after.temporaryUnique ?? 0;
+  const feintUsed = (before.temporaryUnique ?? 0) - remainingFeint;
   return {
     source: after.sources > before.sources ? after.sources : undefined,
     spent: {
@@ -69,6 +72,7 @@ export function defenseTrace(
     barrierLoss: previousBarrier.total - target.barrier,
     remainingBarrier: target.barrier,
     ...(temporarySpent > 0 && { temporaryBarrier: { spent: temporarySpent, remaining: remainingTemporary } }),
+    ...(feintUsed > 0 && { falseFeint: { used: feintUsed, remaining: remainingFeint } }),
     ...(modes && { modes }),
   };
 }
@@ -91,6 +95,7 @@ export function describeDefense(trace?: DefenseTrace): string
   {
     if (amount > 0) parts.push(`${label} −${amount}`);
   }
+  if (trace.falseFeint) parts.push(`Fałszywy Zwód −${trace.falseFeint.used}, zostało ${trace.falseFeint.remaining}`);
   if (trace.barrierLoss > 0) parts.push(`bariera −${trace.barrierLoss}, zostało ${trace.remainingBarrier}`);
   if (trace.temporaryBarrier) parts.push(`w tym tymczasowe PŻ −${trace.temporaryBarrier.spent}, zostało ${trace.temporaryBarrier.remaining}`);
   if (trace.modes)

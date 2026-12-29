@@ -1,4 +1,5 @@
-import { flattenEffects, type Effect } from "../effects/Effect";
+import { observeAssassinDice, trickEvidence, type ManeuverFrame as Frame } from "./trickEvidence";
+import { flattenEffects } from "../effects/Effect";
 import { SENSIBLE_SHOT_MARGIN } from "../engine/advancedShots";
 import type { ManeuverDefinition } from "../effects/ManeuverDefinition";
 import { canApplyStatEffect } from "../effects/statBuff";
@@ -6,21 +7,11 @@ import { usesClaws } from "../engine/graspingClaws";
 import type { DecisionEvent } from "../engine/ai/decisionTrace";
 import { scriptedManeuverPhase } from "../engine/ai/decisionPhase";
 import type { CombatEvent } from "../engine/CombatLog";
-import { isDuelContest } from "../engine/duelContestRules";
+import { isDuelContest, isPhysicalTrickContest } from "../engine/duelContestRules";
 import { selectDefaultOffense, type CombatantSnapshot } from "../engine/CombatantSnapshot";
 import type { AbilityObservation, AbilityObservationKind } from "./abilityEvidence";
 
 type Warrior = NonNullable<ManeuverDefinition["warrior"]>;
-type Frame = {
-  source: CombatantSnapshot;
-  targetId: string;
-  maneuver: ManeuverDefinition;
-  index: number;
-  effects: Effect[];
-  resolutionSeen?: boolean;
-  pendingHit?: number;
-};
-
 type RelentlessSpan = { frame?: Frame; contestIndex: number; untilRound: number };
 type RelentlessWindow = { targetId: string; spans: RelentlessSpan[] };
 type TemporaryBarrier = { frame: Frame; remaining: number; relatedEventIndex?: number };
@@ -138,6 +129,7 @@ export function maneuverEvidenceReader(
   let reactingToManeuver = false;
   let round = 0;
   const pending = new Map<Warrior, Frame>();
+  const tricks = trickEvidence(observe);
   const relentless = new Map<string, RelentlessWindow>();
   const hp = new Map<string, number>();
   const strengthWindows = new Map<string, Frame>();
@@ -242,6 +234,7 @@ export function maneuverEvidenceReader(
   }
 
   return (event: CombatEvent, index: number): void => {
+    tricks.follow(event, index);
     const previousHp = event.kind === "heal" ? hp.get(event.targetId) : undefined;
     if ("remainingHp" in event) hp.set(event.targetId, event.remainingHp);
     if ("defense" in event && event.defense?.temporaryBarrier)
@@ -254,6 +247,12 @@ export function maneuverEvidenceReader(
     {
       if (event.kind === "rangedAttack" && !event.hit)
         observe(diceDefense, index, "limited", "dice-defense-miss");
+      else if (diceDefense.maneuver.warrior === "sixthSense")
+      {
+        const die = event.assassinDice?.sixthSense;
+        if (die?.face !== undefined) observe(diceDefense, index, "cost", "sixth-sense-raised-die");
+        observe(diceDefense, index, die && die.extraRemoved > 0 ? "effect" : "limited", "sixth-sense-removal");
+      }
       else if (diceDefense.maneuver.warrior === "strikeDeflection")
         observe(diceDefense, index, event.deflectedWeapon ? "effect" : "limited", "deflection-weapon");
       else
@@ -374,7 +373,7 @@ export function maneuverEvidenceReader(
         else
         {
           reaction = frame;
-          if (maneuver.warrior === "antiZeal") diceDefense = frame;
+          if (maneuver.warrior === "antiZeal" || maneuver.warrior === "sixthSense") diceDefense = frame;
           if (maneuver.warrior === "antiCleave") antiCleave = frame;
           observe(frame, index, "reactive", event.kind);
           const receipts = {
@@ -447,6 +446,7 @@ export function maneuverEvidenceReader(
           observe(frame, index, kind, detail);
           return frame;
         }
+        observeAssassinDice(event, report);
         const dice = event.warriorDice;
         if (dice?.echo) report("echo", dice.echo.kept !== dice.echo.faces[0] ? "effect" : "limited");
         if (dice?.zeal) report("zeal", dice.zeal.bonus > 0 ? "effect" : "limited");
@@ -629,6 +629,12 @@ export function maneuverEvidenceReader(
     if (event.kind === "contestedTest" && !event.modeSource)
     {
       const warrior = event.warriorContest?.kind ?? (event.shieldAttack ? "shieldAttack" : event.piercing ? "piercingStrike" : undefined);
+      if (warrior === "falseFeint")
+      {
+        if (reaction?.maneuver.warrior === warrior && reaction.source.id === event.sourceId && reaction.targetId === event.targetId)
+          tricks.contest(reaction, event, index);
+        return;
+      }
       if (warrior === "strikeDeflection")
       {
         if (reaction?.maneuver.warrior === warrior && reaction.source.id === event.sourceId && reaction.targetId === event.targetId)
@@ -643,6 +649,11 @@ export function maneuverEvidenceReader(
       const frame = declaration && declaration.source.id === event.sourceId && declaration.targetId === event.targetId
         ? declaration : undefined;
       const duration = event.warriorContest?.duration ?? 0;
+      if (frame && isPhysicalTrickContest(warrior))
+      {
+        tricks.contest(frame, event, index);
+        return;
+      }
       if (frame && event.warriorContest && isDuelContest(warrior))
       {
         const { damage, phantomGrade, damageType } = event.warriorContest;

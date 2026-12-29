@@ -9,7 +9,7 @@ import { basicAttackPolicy, scriptedPolicy } from "../ai/policy";
 import { CombatLogBuilder } from "../CombatLog";
 import { toCombatantSnapshot } from "../CombatantSnapshot";
 import { createRuntime } from "../CombatState";
-import { isDuelContest, type DuelContestKind } from "../duelContestRules";
+import { isDuelContest, isPhysicalTrickContest, type DuelContestKind } from "../duelContestRules";
 import { expectedDeflectionWin, expectedDuelContestGain, resolveDeflection, resolveDuelContest } from "../duelContests";
 import { duelRanks } from "../duelRules";
 import { resolveAttack } from "../resolveAttack";
@@ -32,7 +32,7 @@ function flatOffense(bonus: number)
   return offense;
 }
 
-const ranks = duelRanks.filter(rank => isDuelContest(rank.rule));
+const ranks = duelRanks.filter(rank => isDuelContest(rank.rule) && !isPhysicalTrickContest(rank.rule));
 
 function recognized(kind: DuelContestKind, grade: number)
 {

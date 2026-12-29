@@ -4,7 +4,7 @@ import { restoredRules } from "../../engine/restoredRules";
 import { profileRuleKeys } from "../../engine/profileRules";
 import { allowedCastTimes } from "@/domain/characters/Castable";
 import type { CombatantSnapshot, SnapshotMode } from "../../engine/CombatantSnapshot";
-import { advancedShotsSchema } from "../../persistence/duelSnapshot";
+import { advancedShotsSchema, assassinPreferencesSchema } from "../../persistence/duelSnapshot";
 import { duelRules } from "../../engine/duelRules";
 import { effectSchema, maneuverDefinitionExtrasSchema } from "../../effects/effectSchema";
 import type { ManeuverDefinition } from "../../effects/ManeuverDefinition";
@@ -85,6 +85,7 @@ export const studySnapshotSchema = z.object({
   baseArtifice: number.optional(),
   deflectedWeapon: z.enum(["leadingWeapon", "secondaryWeapon"]).optional(),
   advancedShots: advancedShotsSchema.optional(),
+  assassinDice: assassinPreferencesSchema.optional(),
   gloveGuard: z.enum(["strength", "dexterity"]).optional(),
   devilPool: z.enum(["damageBonus", "additionalDamageBonus"]).optional(),
   knightWeapon: z.enum(["leadingWeapon", "secondaryWeapon"]).optional(),

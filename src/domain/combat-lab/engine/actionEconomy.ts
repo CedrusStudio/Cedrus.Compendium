@@ -15,6 +15,7 @@ import { isAttributeBlow, powerParryValue } from "./attributeBlows";
 import { canUseWarriorMelee, isWarriorMelee } from "./warriorMelee";
 import { canUseDuelContest, isDuelContest } from "./duelContestRules";
 import { isWarriorShot } from "./warriorShots";
+import { canUseAssassinAttack, isAssassinAttack } from "./assassinDice";
 import { canUseShotManeuver } from "./resolveRangedAttack";
 import { canUseRelentlessBlows, cunningValue } from "./warriorContests";
 import { effectiveOffense, effectivePrecision, effectiveSkills } from "./buffs";
@@ -114,6 +115,13 @@ export function availableProactiveManeuvers(runtime: CombatantRuntime, opponent?
       if ((maneuver.warrior === "knightlyMove" || maneuver.warrior === "chessSwap") && !knightWeapon(runtime)) continue;
       if (maneuver.warrior !== "wingSpread" && maneuver.warrior !== "adrenaline" && !hasPhysicalAttack(runtime)) continue;
       const marker = maneuver.warrior;
+      if (isAssassinAttack(marker))
+      {
+        const base = selectDefaultOffense(runtime.snapshot);
+        if (!base || !canUseAssassinAttack(
+          effectiveOffense(base, activeBuffProfiles(runtime, runtime.snapshot.attackKind)), marker, runtime.snapshot.assassinDice,
+        )) continue;
+      }
       if (isAttributeBlow(marker) && runtime.snapshot.attackKind !== "melee") continue;
       if (isWarriorMelee(marker) && !canUseWarriorMelee(runtime, marker)) continue;
       if (isDuelContest(marker) && !canUseDuelContest(runtime.snapshot, marker, opponent?.snapshot)) continue;
@@ -196,13 +204,15 @@ export type ReactionWindow = DamageType | "shot";
 export function reactionDefenseApplies(maneuver: ManeuverDefinition, window: ReactionWindow): boolean
 {
   if (maneuver.warrior === "survivalInstinct" || maneuver.warrior === "elusiveness" || maneuver.warrior === "secretGuard") return window === "zwyczajne";
-  if (maneuver.warrior === "powerParry" || maneuver.warrior === "cunningMove" || maneuver.warrior === "gloveGuard")
+  if (maneuver.warrior === "powerParry" || maneuver.warrior === "cunningMove" || maneuver.warrior === "gloveGuard" ||
+    maneuver.warrior === "falseFeint")
     return window === "shot" || !bypassesDefense(window);
   return true;
 }
 
 export function availableReactiveManeuvers(
   runtime: CombatantRuntime, window?: ReactionWindow, unarmed = false, attackRoll = false, legacyReactionWindows = false,
+  sixthSenseAvailable = false,
 ): Action[]
 {
   // Zakaz manewrów obejmuje też reakcje — „nie można używać manewrów" nie ma
@@ -212,6 +222,8 @@ export function availableReactiveManeuvers(
   const actions: Action[] = [];
   for (const maneuver of runtime.snapshot.maneuvers)
   {
+    if (maneuver.warrior === "sixthSense" && (!sixthSenseAvailable || !attackRoll ||
+      (window !== "zwyczajne" && window !== "shot"))) continue;
     if (maneuver.warrior === "nimbleFeint" && (!attackRoll || !unarmed || window !== "zwyczajne")) continue;
     if ((maneuver.warrior === "antiZeal" || maneuver.warrior === "strikeDeflection") &&
       (!attackRoll || (window !== "zwyczajne" && window !== "shot"))) continue;

@@ -83,7 +83,7 @@ only in a duel snapshot. No card, catalog effect or editor field is updated.
 A current catalog selection can therefore differ from an archived fight.
 
 [New fights and Designer comparisons](warrior-profile-study.md#storage-and-replay)
-use [duel-26](combat-lab-m12.md). The optional second stance and the three M11.5 maneuver
+use [duel-27](combat-lab-m13.md). The optional second stance and the three M11.5 maneuver
 markers require duel-25 or later. Duel-24 retains M11.0–M11.4. Duel-23
 retains its cross-weapon pair rule. A replay uses its frozen definitions.
 Selecting a different offense clears the explicit damage-pool choice.

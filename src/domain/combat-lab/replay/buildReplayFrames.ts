@@ -37,6 +37,7 @@ type MutableView =
   maxHp: number;
   temporaryHp: number;
   statuses: Set<StatusId>;
+  bleedingStrike?: true;
 };
 
 export function buildReplayFrames(log: CombatLog): ReplayFrame[]
@@ -110,11 +111,21 @@ function applyToViews(event: CombatEvent, views: Map<string, MutableView>): void
       break;
     }
     case "statusApplied":
-      views.get(event.targetId)?.statuses.add(event.status);
+    {
+      const view = views.get(event.targetId);
+      if (!view) break;
+      if (event.bleedingStrike) view.bleedingStrike = true;
+      else view.statuses.add(event.status);
       break;
+    }
     case "statusExpired":
-      views.get(event.targetId)?.statuses.delete(event.status);
+    {
+      const view = views.get(event.targetId);
+      if (!view) break;
+      if (event.bleedingStrike) delete view.bleedingStrike;
+      else view.statuses.delete(event.status);
       break;
+    }
     default:
       break;
   }
@@ -128,6 +139,6 @@ function snapshotViews(views: Map<string, MutableView>): CombatantView[]
     hp: v.hp,
     maxHp: v.maxHp,
     temporaryHp: v.temporaryHp,
-    statuses: [...v.statuses],
+    statuses: [...v.statuses, ...(v.bleedingStrike && !v.statuses.has("bleeding") ? ["bleeding" as const] : [])],
   }));
 }

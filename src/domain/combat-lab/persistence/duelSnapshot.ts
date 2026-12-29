@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { AssassinPreferences } from "../engine/assassinPreferences";
 import type { AdvancedShotProfile } from "../engine/advancedShots";
 import { shotDieGrades, type ChosenShot, type ShotRank } from "../engine/advancedShots";
 
@@ -13,3 +14,12 @@ export const advancedShotsSchema = z.strictObject({
   serialShotDieGrades: dieChoices("serialShot").optional(),
   sensibleShotWeapon: z.enum(["leadingWeapon", "secondaryWeapon"]).optional(),
 }) satisfies z.ZodType<AdvancedShotProfile>;
+
+const damagePool = z.enum(["damageBonus", "additionalDamageBonus"]);
+
+export const assassinPreferencesSchema = z.strictObject({
+  weapon: z.enum(["leadingWeapon", "secondaryWeapon"]).optional(),
+  sixthSensePool: damagePool.optional(),
+  throatCutPool: damagePool.optional(),
+  assassinMovePool: damagePool.optional(),
+}) satisfies z.ZodType<AssassinPreferences>;

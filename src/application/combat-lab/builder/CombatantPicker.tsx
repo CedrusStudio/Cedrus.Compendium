@@ -29,6 +29,7 @@ import { isGraspingClaws } from "@/domain/combat-lab/engine/graspingClaws";
 import { defensiveMartialRank, unarmedBaseDice } from "@/domain/combat-lab/engine/unarmed";
 import { recordedBalance } from "@/domain/combat-lab/engine/balance";
 import { BalancePicker } from "./BalancePicker";
+import { AssassinChoices } from "./AssassinChoices";
 import { AdvancedShotChoices } from "./AdvancedShotChoices";
 import { CombatantPreflight } from "./CombatantPreflight";
 import { PerfectionStanceSelector } from "./PerfectionStanceSelector";
@@ -133,7 +134,7 @@ export function CombatantPicker({ title, value, onChange, addAction }: Combatant
     onChange({
       ...value, focusOffenseId: undefined, clawsOffenseId: undefined,
       unarmedOffenseId: undefined, unarmedAdvantage: undefined, knightWeapon: undefined, deflectedWeapon: undefined, devilPool: undefined, gloveGuard: undefined,
-      advancedShots: undefined,
+      advancedShots: undefined, assassinDice: undefined,
       addMartialParry: undefined, addMartialDamage: undefined, defensiveMartialMissing: undefined,
       ...change,
     });
@@ -241,6 +242,11 @@ export function CombatantPicker({ title, value, onChange, addAction }: Combatant
             )}
 
             {preview && hasUniqueOffense && offenseId && (
+              <AssassinChoices snapshot={preview}
+                onChange={profile => onChange({ ...value, assassinDice: { offenseId, profile } })} />
+            )}
+
+            {preview && hasUniqueOffense && offenseId && (
               <AdvancedShotChoices snapshot={preview}
                 onChange={profile => onChange({ ...value, advancedShots: { offenseId, profile } })} />
             )}
@@ -317,7 +323,7 @@ export function CombatantPicker({ title, value, onChange, addAction }: Combatant
                       unarmedOffenseId: checked === true ? offenseId : undefined,
                       focusOffenseId: undefined,
                       unarmedAdvantage: undefined,
-                      knightWeapon: undefined, deflectedWeapon: undefined, devilPool: undefined, gloveGuard: undefined,
+                      assassinDice: undefined, knightWeapon: undefined, deflectedWeapon: undefined, devilPool: undefined, gloveGuard: undefined,
                       addMartialParry: undefined,
                       addMartialDamage: undefined,
                       defensiveMartialMissing: undefined,

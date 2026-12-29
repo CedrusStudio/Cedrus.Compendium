@@ -45,7 +45,8 @@ export function reactionEvaluation(
       if (maneuver.warrior === "gloveGuard") applyGloveGuard(projected);
       // These reactions change the incoming dice, not the defender's permanent profile.
       // Score only a possible hit, without inspecting its future rolls.
-      let extra = maneuver.warrior === "strikeDeflection" || maneuver.warrior === "antiZeal"
+      let extra = maneuver.warrior === "strikeDeflection" || maneuver.warrior === "antiZeal" ||
+        maneuver.warrior === "sixthSense" || maneuver.warrior === "falseFeint"
         ? diceDefenseGain(maneuver, before) : 0;
       let control = 0;
       for (const effect of maneuver.effects)
