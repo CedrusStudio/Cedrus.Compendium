@@ -17,7 +17,8 @@ test('opens a character from the keyboard and returns to the list', async ({ pag
   }
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(new RegExp(`/characters/${characterId}$`));
-  await expect(page.getByRole('heading', { level: 1, name: characterName })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: fixtureCharacter().shortName, exact: true })).toBeVisible();
+  await expect(page.getByRole('tabpanel').getByText(characterName, { exact: true })).toBeVisible();
   await page.goBack();
   await expect(link).toBeVisible();
   expect(errors).toEqual([]);

@@ -6,7 +6,7 @@ import { TalentsTable } from "@/application/characters/talents/TalentsTable";
 import { Tabs, TabsContent, TabsList } from "@/ui/tabs";
 import { Separator } from '@/ui/separator';
 import EquipmentView from '@/application/characters/equipment/EquipmentView';
-import CombatView from '@/application/characters/combat/CombatView';
+import CombatView, { type CombatModes } from '@/application/characters/combat/CombatView';
 import Link from 'next/link';
 import { Button } from '@/ui/button';
 import TabsTriggerCapitalized from '@/ui/TabsTriggerCapitalized';
@@ -43,8 +43,7 @@ export default function CharacterView({ tab }: CharacterViewProps)
   const [activeTab, setActiveTab] = useState<CharacterTabs>(tab ?? defaultTab);
   // Start loading combat on first use and preserve the local fight across tab changes.
   const [combatOpened, setCombatOpened] = useState(tab === "combat");
-    const [selectedStanceId, setSelectedStanceId] = useState<string | undefined>(undefined);
-    const [selectedStateId, setSelectedStateId] = useState<string | undefined>(undefined);
+  const [combatModes, setCombatModes] = useState<CombatModes>();
   const { deleteCharacter, isPending: isDeleting } = useDeleteCharacterById();
   const dispatch = useDispatch();
 
@@ -127,19 +126,12 @@ export default function CharacterView({ tab }: CharacterViewProps)
                     <CombatView
                       character={character}
                       weaponFocus={warriorPerks.weaponFocus}
-                      selectedStanceId={selectedStanceId}
-                      selectedStateId={selectedStateId}
-                      onSelectedStanceIdChange={setSelectedStanceId}
-                      onSelectedStateIdChange={setSelectedStateId}
+                      onCombatModesChange={setCombatModes}
                     />
                 </TabsContent>
 
                 <TabsContent value="buffs">
-                                        <CharacterBuffsView
-                                            character={character}
-                                            selectedStanceId={selectedStanceId}
-                                            selectedStateId={selectedStateId}
-                                        />
+                    <CharacterBuffsView character={character} combatModes={combatModes} />
                 </TabsContent>
 
                 <TabsContent value="talents">

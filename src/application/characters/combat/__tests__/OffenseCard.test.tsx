@@ -241,6 +241,8 @@ describe('OffenseCard', () => {
       </CombatRoundProvider>,
     );
 
+    expect(screen.queryByRole('button', { name: 'Zapisz w rundzie' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Zacznij walkę' }));
     const roll = within(screen.getByRole('group', { name: 'Damage roll' }));
     const attack = roll.getByRole('button', { name: 'Zapisz w rundzie' });
     const history = within(screen.getByRole('region', { name: 'Historia akcji' }));
@@ -257,6 +259,44 @@ describe('OffenseCard', () => {
     await user.click(history.getByRole('button', { name: 'Cofnij' }));
     expect(attack).toBeEnabled();
     expect(history.queryByText('Sword Strike · Standardowa')).not.toBeInTheDocument();
+  });
+
+  it('keeps the saved critical roll after a reroll and starts the next round without dice', async () => {
+    const user = userEvent.setup();
+    const profile = createOffense();
+    render(
+      <CombatRoundProvider>
+        <CombatRoundControls />
+        <OffenseCard offenses={[profile]} />
+      </CombatRoundProvider>,
+    );
+    await user.click(screen.getByRole('button', { name: 'Zacznij walkę' }));
+    const roll = screen.getByRole('button', { name: 'Roll damage' });
+    const save = screen.getByRole('button', { name: 'Zapisz w rundzie' });
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0.99);
+    try
+    {
+      await user.click(roll);
+      await user.click(save);
+      random.mockReturnValue(0);
+      await user.click(roll);
+      expect(within(screen.getByRole('group', { name: 'Damage roll' })).getByRole('status')).toHaveTextContent(/^4$/);
+      await user.click(screen.getByRole('button', { name: 'Następna runda' }));
+      await user.click(save);
+      await user.click(screen.getByRole('button', { name: 'Historia rund' }));
+      const log = within(screen.getByRole('dialog', { name: 'Historia rund' }));
+      expect(log.getByText('Bez rzutu')).toBeVisible();
+      await user.click(log.getByText('Runda 1'));
+      expect(log.getByText('19 obr.')).toBeVisible();
+      await user.click(log.getByText('Kości i premie'));
+      expect(log.getByText('Kryt. +1')).toBeVisible();
+      expect(log.getByText('Premia +2')).toBeVisible();
+      expect(log.getByLabelText('krytyk')).toBeVisible();
+    }
+    finally
+    {
+      random.mockRestore();
+    }
   });
 
   it('previews Cios za ciosem and resets the explicit melee choice when changing profiles', async () => {

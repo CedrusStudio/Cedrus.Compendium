@@ -23,7 +23,7 @@ test('W3 physical perk comparison stays local to the sheet or selected simulatio
     offenses: [attack], defaultOffenseId: attack.id,
   } }));
   await page.goto(`/characters/${characterId}`);
-  await expect(page.getByRole('heading', { level: 1, name: characterName })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: character.shortName, exact: true })).toBeVisible();
   await expect(page.getByText(/Większy Fechtunek daje/).filter({ visible: true })).toHaveCount(0);
   await page.getByRole('tab', { name: /^walka$/i }).click();
   const passives = page.getByRole('button', { name: 'Pasywy' });

@@ -18,6 +18,22 @@ vi.mock('@/domain/characters/combat/Offense', async () => {
 });
 
 describe('useCombatRolls', () => {
+  it('invalidates an unsaved strike after changes to weapon and bonus dice', () => {
+    vi.mocked(OffenseModule.handleWeaponDamageRolls).mockReturnValue({ total: 0, rolls: [[9, false]] });
+    vi.mocked(OffenseModule.handleDamageOffenseRolls).mockReturnValue({ total: 0, rolls: [3] });
+    const { result } = renderHook(() => useCombatRolls(mockOffenses));
+
+    act(() => result.current.handleRoll());
+    expect(result.current.snapshotRoll()?.dice[0][0].value).toBe(9);
+    act(() => result.current.setCurrentLeadingOffense(prev => ({ ...prev, grade: 1 })));
+    expect(result.current.snapshotRoll()).toBeUndefined();
+    expect(result.current.damageParts()).toBeUndefined();
+
+    act(() => result.current.handleRoll());
+    act(() => result.current.setCurrentDamageBonus(prev => ({ ...prev, amount: prev.amount + 1 })));
+    expect(result.current.snapshotRoll()).toBeUndefined();
+  });
+
   // Test data factories
   const createWeaponOffense = (overrides?: Partial<WeaponOffense>): WeaponOffense => ({
     amount: 2,

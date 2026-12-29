@@ -1,8 +1,7 @@
 import { m6EditorialWording } from "@/domain/characters/combat/m6EditorialWording";
 import { perkWording } from "@/domain/characters/combat/perkWording";
+import { legacyCzyrakownikDescription } from "@/domain/characters/combat/passiveReminders";
 import { withDamageUnits } from "./damageUnits";
-
-export const legacyCzyrakownikDescription = "Za każde 5 PŻ straty Czyrakownik zyskuje dodatkowo bonus 2 obrażeń do ataku.";
 
 const tests = new Map([
   ["fortelu", "Fortelu"], ["fechtunku", "Fechtunku"], ["refleksu", "Refleksu"], ["precyzji", "Precyzji"],

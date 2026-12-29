@@ -224,6 +224,7 @@ describe('PowerCard', () => {
       </CombatRoundProvider>
     );
 
+    await user.click(screen.getByRole('button', { name: 'Zacznij walkę' }));
     const maneuver = screen.getByRole('button', { name: 'Use Heavy Sweep' });
     const firstSpell = screen.getByRole('button', { name: 'Use Arcane Pulse' });
     const secondSpell = screen.getByRole('button', { name: 'Use Frost Step' });
@@ -249,6 +250,7 @@ describe('PowerCard', () => {
 
     await user.click(secondSpell);
     await user.click(screen.getByRole('button', { name: 'Reset walki' }));
+    await user.click(screen.getByRole('button', { name: 'Resetuj' }));
     expect(history).toHaveTextContent('Runda 1');
     expect(history).not.toHaveTextContent('Frost Step');
     expect(maneuver).toBeEnabled();
@@ -273,6 +275,7 @@ describe('PowerCard', () => {
       </CombatRoundProvider>
     );
 
+    await user.click(screen.getByRole('button', { name: 'Zacznij walkę' }));
     const standardSpell = screen.getByRole('button', { name: 'Use Arcane Pulse' });
     const reaction = screen.getByRole('button', { name: 'Use Frost Step' });
 

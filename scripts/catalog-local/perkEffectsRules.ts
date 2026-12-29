@@ -3,7 +3,8 @@ import { m6EditorialWording } from "@/domain/characters/combat/m6EditorialWordin
 import { acceptsPerkWording, perkWording } from "@/domain/characters/combat/perkWording";
 import type { Perk } from "@/domain/characters/Perk";
 import type { PerkEffect, PerkSheetContribution } from "@/domain/characters/combat/perkEffects";
-import { legacyCzyrakownikDescription, perkPatch } from "./perks";
+import { manualCombatEffect } from "@/domain/characters/combat/passiveReminders";
+import { perkPatch } from "./perks";
 
 type Source = Pick<Perk, "name" | "description" | "grade">;
 type Attribute = Extract<PerkSheetContribution, { target: "attribute" }>["attribute"];
@@ -29,6 +30,8 @@ function exactReviewed({ name, grade, description }: Source, original: string): 
 function reviewed(source: Source): PerkEffect[] | undefined
 {
   const { name, grade, description } = source;
+  const manual = manualCombatEffect(source);
+  if (manual) return [manual];
   const wording = perkWording(name, grade);
   if (wording)
   {
@@ -37,12 +40,6 @@ function reviewed(source: Source): PerkEffect[] | undefined
     {
       case "Defensywna walka wręcz":
         return [{ kind: "unarmedParry", application: "static", amount: grade, when: "bothUnarmed", enteredByDefault: true }];
-      case "Riposta":
-        return [{ kind: "riposte", application: "event", amount: grade, trigger: "loseForcedFencingContest", target: "sameOpponent",
-          window: "nextOwnTurn", appliesTo: "eachLandedPhysicalAttack", stacking: "refresh", expiresOnLostTurn: true }];
-      case "Stalowy Opór":
-        return [{ kind: "steelResistance", application: "event", amount: grade, trigger: "winForcedStrengthContest", target: "sameOpponent",
-          window: "nextAttackEligibleForReductionIncludingCurrent", order: "afterResistanceBeforeOtherReduction", stacking: "refresh", consumedOnMiss: true }];
       case "Cios za ciosem": {
         if (description.trim().replace(/\s+/gu, " ") === wording.revised)
           return [missing("Version 1 does not represent the rule for matching retained natural dice across weapons.")];
@@ -93,8 +90,6 @@ function reviewed(source: Source): PerkEffect[] | undefined
       }
       break;
     case "Czyrakownik":
-      if (grade === 1 && (description === editorial?.m5 || description === editorial?.revised || description === legacyCzyrakownikDescription))
-        return [{ kind: "damagePerHealthLost", application: "event", healthLostPerStep: 5, damagePerStep: 2, resolution: "manual" }];
       break;
     default:
       return undefined;

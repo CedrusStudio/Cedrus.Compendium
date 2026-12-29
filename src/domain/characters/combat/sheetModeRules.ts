@@ -3,6 +3,18 @@ import type { Mode } from "./Mode";
 import type { CombatAction } from "./CombatActions";
 import { includesAttack, matchesTagBan, projectWarriorMode, type ModeSlot } from "../../combat-lab/effects/warriorModes";
 
+export function savedCombatModes(character: Character): { stanceId?: string; stateId?: string }
+{
+  return {
+    stanceId: character.stanceModifierProfiles.find(profile =>
+      character.activeStanceModifierProfileIds.includes(profile.id)
+      && character.stances.some(stance => stance.id === profile.linkedEntityId))?.linkedEntityId,
+    stateId: character.stateModifierProfiles.find(profile =>
+      character.activeStateModifierProfileIds.includes(profile.id)
+      && character.states.some(state => state.id === profile.linkedEntityId))?.linkedEntityId,
+  };
+}
+
 /** Read only unconditional bans. Bonuses on a live sheet still require the player's linked profiles. */
 function passiveRules(slot: ModeSlot, mode?: Mode)
 {

@@ -454,9 +454,9 @@ function SpellView({ spell, spellStrength, addSpellUse, canUse, availableEssence
   const isSpellDisabled = !canUse || availableEssence < calculatedSpellCost;
 
   return (
-    <div className='flex min-w-0'>
+    <div className='flex min-w-0 rounded-md border'>
 
-      <div className='flex min-w-0 items-center justify-center p-1.5 border rounded-l-md flex-1'>
+      <div className='flex min-w-0 flex-1 items-center justify-center p-1.5'>
         <Field value={spell.grade} className="mx-0 min-w-0 flex-wrap gap-1">
           <Field.Label className='min-w-0 text-center wrap-anywhere'>{spell.name}</Field.Label>
           <Field.Value />
@@ -467,8 +467,8 @@ function SpellView({ spell, spellStrength, addSpellUse, canUse, availableEssence
       </div>
 
       <div className='flex shrink-0 items-center justify-center'>
-        <Button type="button" variant="ghost" className="h-full gap-0 p-0" onClick={() => addSpellUse(spell, calculatedSpellCost)} disabled={isSpellDisabled} aria-label={`Use ${spell.name}`} title={`Use ${spell.name}`}>
-          <Badge className='flex p-2 w-15 h-full items-center justify-center rounded-r-none' variant="cost" title={formattedSpellCost}>
+        <Button type="button" variant="ghost" className="h-full gap-0 rounded-l-none p-0" onClick={() => addSpellUse(spell, calculatedSpellCost)} disabled={isSpellDisabled} aria-label={`Use ${spell.name}`} title={`Use ${spell.name}`}>
+          <Badge className='flex p-2 w-15 h-full items-center justify-center rounded-none' variant="cost" title={formattedSpellCost}>
             <span className="scale-100">{costIcon}</span>
             <span>{calculatedSpellCost}</span>
           </Badge>
