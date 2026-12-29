@@ -10,6 +10,8 @@ const pools: Record<WarriorDicePool, string> = {
   secondaryWeapon: "broń dodatkowa",
   damageBonus: "obrażenia",
   additionalDamageBonus: "dodatkowe obrażenia",
+  sixthSenseDamage: "kość wzmocniona Szóstym Zmysłem",
+  weakPointDamage: "widmowe obrażenia Ciosu W Słaby Punkt",
   chessSwapDamage: "widmowe obrażenia podmiany",
   maneuverDamage: "obrażenia manewru",
   shotDamage: "widmowe obrażenia strzału",
@@ -23,7 +25,7 @@ function dieLabel(die: { pool: WarriorDicePool; index: number; grade: number }):
 }
 
 const contestSkills: Record<DuelContestSkill, string> = {
-  artifice: "Fortel", fencing: "Fechtunek", martialArt: "Walka Wręcz", strength: "Siła", dexterity: "Zręczność",
+  fortitude: "Wytrwałość", artifice: "Fortel", fencing: "Fechtunek", martialArt: "Walka Wręcz", strength: "Siła", dexterity: "Zręczność",
 };
 
 function duelContestDetails(contest: Extract<CombatEvent, { kind: "contestedTest" }>): string
@@ -34,6 +36,11 @@ function duelContestDetails(contest: Extract<CombatEvent, { kind: "contestedTest
   const pool = ({ skills, value, grade }: typeof attackerPool) =>
     `${skills.map(skill => contestSkills[skill]).join(" + ")} (k${grade * 2}${value < 0 ? " − " : " + "}${Math.abs(value)})`;
   const result = !contest.win ? "bez efektu"
+    : receipt.falseFeint ? 'k' + receipt.falseFeint.grade * 2 + ' → +' + receipt.falseFeint.reduction + ' redukcji do końca rundy'
+    : kind === "falseFeint" ? "przewaga poniżej jednej rangi · bez dodatkowej redukcji"
+    : kind === "cunningTurn" ? "premia do Fortelu w następnej turze"
+    : kind === "bleedingStrike" ? "krwawienie po utracie PŻ"
+    : kind === "deadlyPrecision" ? "siła krytyka broni " + receipt.criticalPowerOverride
     : kind === "strikeDeflection" ? "przygotowana utrata kości broni"
     : damageType ? "cios zadaje obrażenia bezpośrednie"
     : kind === "lowKick" ? "+1k4−1 do ciosu"
@@ -49,7 +56,7 @@ export function warriorDetails(event: CombatEvent): string
     const { kind, modifier, defense, damage, duration } = event.warriorContest;
     if (isDuelRule(kind)) return duelContestDetails(event);
     const label = { ...profileRuleNames, feint: "Finta", trickKick: "Podstępne Kopnięcie", relentlessBlows: "Ustawiczne Ciosy" }[kind];
-    const against = { artifice: "Fortelowi", fencing: "Fechtunkowi", martialArt: "Walce Wręcz", strength: "Sile", dexterity: "Zręczności" }[defense];
+    const against = { fortitude: "Wytrwałości", artifice: "Fortelowi", fencing: "Fechtunkowi", martialArt: "Walce Wręcz", strength: "Sile", dexterity: "Zręczności" }[defense];
     const skill = kind === "relentlessBlows" || kind === "barrage" ? "Walka Wręcz"
       : kind === "feint" || kind === "trickKick" ? "Fortel" : "Siła";
     const result = duration ? `+1 obr. przez ${duration} r. z bieżącą` : kind === "barrage" || kind === "furiousCharge"

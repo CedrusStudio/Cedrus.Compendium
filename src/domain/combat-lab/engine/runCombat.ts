@@ -10,7 +10,9 @@
  * Crossing the inclusive survival range stops the combatant immediately.
  */
 
-import { resolveDeflection } from "./duelContests";
+import { resolveDeflection, resolveDuelContest } from "./duelContests";
+import { isPhysicalTrickContest } from "./duelContestRules";
+import { applyBleedingStrike, beginCunningTurn, expireFalseFeint, finishCunningTurn } from "./warriorTricks";
 import { selectDefaultOffense, type CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { CombatLog, CombatEndReason } from "@/domain/combat-lab/engine/CombatLog";
 import { CombatLogBuilder } from "@/domain/combat-lab/engine/CombatLog";
@@ -21,7 +23,7 @@ import { orderDuel, orderByInitiative, standUp } from "./initiative";
 import { duelParticipants } from "./participants";
 import { resolveAttack } from "@/domain/combat-lab/engine/resolveAttack";
 import { resolveRangedAttack, rangedCategory, DISTANCE_ST } from "@/domain/combat-lab/engine/resolveRangedAttack";
-import { defenseForHit } from "./buffs";
+import { defenseForHit, effectiveOffense } from "./buffs";
 import { eliminationThreshold } from "@/domain/characters/combat/FightingAbility";
 import { barrierAtImpact, defenseTrace, modeDefenseTrace } from "./defenseTrace";
 import { applyRestoredReaction, attackDefenseProfiles, expireTemporaryBarrier } from "./restoredReactions";
@@ -36,6 +38,10 @@ import { declareAttributeBlow, type AttributeAddition } from "./attributeBlows";
 import { isBestiaryRule } from "./bestiaryRules";
 import { isProfileRule } from "./profileRules";
 import { isAdvancedShot } from "./advancedShots";
+import {
+  assassinAttackModifiers, convertAssassinDie, isAssassinAttack, selectSixthSenseDie, SIXTH_SENSE_IMMUNITY,
+  type SixthSenseDie,
+} from "./assassinDice";
 import { advanceElusiveness } from "./elusiveness";
 import { declareAdrenaline, finishAdrenalineTurn, resolveBestiaryAttackBonus } from "./bestiaryTraits";
 import { declareWingSpread } from "./wingSpread";
@@ -178,6 +184,7 @@ export function runCombat(
       tickForbiddenTags(actor);
       tickForbiddenActions(actor);
       if (actor.critSuppressedRemaining > 0) actor.critSuppressedRemaining -= 1;
+      beginCunningTurn(actor, log);
 
       // Turn-triggered effects retain the wearer's turn and elimination checkpoints.
       const opponent = firstLivingOpponent(state, actor);
@@ -210,6 +217,7 @@ export function runCombat(
         break outer;
       }
     }
+    for (const actor of order) expireFalseFeint(actor, log);
   }
 
   const { winnerId, reason } = decideOutcome(state, endReason);
@@ -336,7 +344,7 @@ function takeTurn(
     }
     if (supplement && (supplement.warrior === "sureBlow" || supplement.warrior === "sureShot" || supplement.warrior === "steadyShot" ||
       supplement.warrior === "snakeMove" || isProfileRule(supplement.warrior) ||
-      isBestiaryRule(supplement.warrior) || isAdvancedShot(supplement.warrior))
+      isBestiaryRule(supplement.warrior) || isAdvancedShot(supplement.warrior) || isAssassinAttack(supplement.warrior))
       && (isActionForbidden(actor, "maneuvers") || isTagForbidden(actor, supplement.tags, "maneuvers")))
       supplement = undefined;
     const queuedRolls = actor.rollMods;
@@ -350,7 +358,8 @@ function takeTurn(
     }
     else maneuverRollCount = 0;
     if (chosen.kind !== "spell" && (supplement?.warrior === "snakeMove" || isProfileRule(supplement?.warrior) ||
-      isBestiaryRule(supplement?.warrior) || isAdvancedShot(supplement?.warrior))) supplement = undefined;
+      isBestiaryRule(supplement?.warrior) || isAdvancedShot(supplement?.warrior) || isAssassinAttack(supplement?.warrior) ||
+      isPhysicalTrickContest(supplement?.warrior))) supplement = undefined;
     recordAction(actor, chosen);
     checkLethalHealthForBoth(actor, opponent, log);
     if (!canAct(actor) || !opponent.alive) return;
@@ -403,7 +412,7 @@ function executeAttack(
   log: CombatLogBuilder,
   rules: TurnRules,
   policy: ActionPolicy,
-  { aegisActive, antiCleaveId, deflected, antiZeal }: AttackReaction,
+  { aegisActive, antiCleaveId, deflected, antiZeal, sixthSense }: AttackReaction,
   supplement?: ManeuverDefinition,
   kick?: ManeuverDefinition,
   addition?: AttributeAddition,
@@ -414,13 +423,19 @@ function executeAttack(
   const barrier = barrierAtImpact(opponent);
   const staggered = isStaggered(actor);
   const suppressCrit = suppressCriticals(actor);
-  const additions = action.kind === "attack"
+  const melee = action.kind === "attack";
+  const physicalShot = action.kind === "ranged" && actor.snapshot.attackKind === "rangedPhysical";
+  const additions = melee || (physicalShot && isPhysicalTrickContest(supplement?.warrior))
     ? resolveBlowAdditions(actor, opponent, supplement, kick, random, log) : undefined;
   const attributeHit = addition && additions?.marker === addition.kind ? addition : undefined;
-  const melee = action.kind === "attack";
   const incomingUnarmed = melee && isUnarmedAttack(actor.snapshot);
   const modeDefense = modeDefenseTrace(opponent, { melee, incomingUnarmed });
-  const physical = melee || (action.kind === "ranged" && actor.snapshot.attackKind === "rangedPhysical");
+  const physical = melee || physicalShot;
+  const bleedingRank = additions?.duelContest?.bleedingStrike;
+  const attackDice = physical
+    ? assassinAttackModifiers(supplement, actor.snapshot.assassinDice, additions?.duelContest?.criticalPowerOverride)
+    : undefined;
+  const assassinDice = physical && sixthSense ? { ...attackDice, sixthSense: { pool: actor.snapshot.assassinDice?.sixthSensePool } } : attackDice;
   const gatherStrength = physical ? prepareGatherStrength(actor, supplement) : undefined;
   const gatherStrengthStarted = gatherStrength && !actor.gatherStrength;
   if (gatherStrengthStarted) actor.gatherStrength = gatherStrength;
@@ -447,6 +462,7 @@ function executeAttack(
       meleeManeuver: additions.meleeManeuver,
       contestDamageDie: additions.duelContest?.die,
       contestDamageType: additions.duelContest?.damageType,
+      assassinDice,
       snakeMove: marker === "snakeMove",
       cleave: marker === "cleave",
       rend: marker === "rend",
@@ -473,6 +489,7 @@ function executeAttack(
     const attackModifiers = modeDamageContributions(actor, "melee");
     actor.lastAttack = { critical: result.critical, dealt };
     const effects = finishStrike(strike, actor, opponent, result.warriorDice, true, log);
+    const hpBefore = opponent.currentHp;
     const impact = dealWeaponHit(opponent, dealt, actor.snapshot.id, marker === "impale");
     log.push({
       kind: "attack", castTime: "Standardowa",
@@ -518,7 +535,9 @@ function executeAttack(
       resistance: result.breakdown.resistance,
       reduction: result.breakdown.reduction,
       immunityDice: result.breakdown.immunityDice,
+      ...(result.assassinDice && { assassinDice: result.assassinDice }),
     });
+    if (bleedingRank) applyBleedingStrike(actor, opponent, bleedingRank, hpBefore - opponent.currentHp, log);
     applyFoulBreath(actor, opponent, supplement, random, log);
     if (shield?.knockdownSt !== undefined)
     {
@@ -536,6 +555,7 @@ function executeAttack(
       shotManeuver: supplement?.warrior === "sureShot" || supplement?.warrior === "steadyShot" || isWarriorShot(supplement?.warrior) ? supplement?.warrior : undefined,
       shotGrade: supplement?.grade,
       snakeMove: supplement?.warrior === "snakeMove",
+      assassinDice,
       devilPunishment: supplement?.warrior === "devilPunishment",
       antiCleaveId, deflected, antiZeal,
       shotReflex: activeShotReflex(opponent),
@@ -596,7 +616,9 @@ function executeAttack(
       dealt,
       critical: result.critical,
       ...impact,
+      ...(result.assassinDice && { assassinDice: result.assassinDice }),
     });
+    if (bleedingRank && result.hit) applyBleedingStrike(actor, opponent, bleedingRank, hpBefore - opponent.currentHp, log);
     if (dissonance) applyDissonance(opponent, dissonance, log);
     if (result.hit && kind === "rangedPhysical") applyFoulBreath(actor, opponent, supplement, random, log);
   }
@@ -653,7 +675,22 @@ function executeAttack(
   }
 }
 
-type AttackReaction = { aegisActive: boolean; antiCleaveId?: string; deflected?: boolean; antiZeal?: boolean };
+type AttackReaction = { aegisActive: boolean; antiCleaveId?: string; deflected?: boolean; antiZeal?: boolean; sixthSense?: true };
+
+function chooseSixthSenseDie(attacker: CombatantRuntime, window: ReactionWindow, declaration: Declaration): SixthSenseDie | undefined
+{
+  if (declaration.kind !== "attack" || (window !== "zwyczajne" && window !== "shot")) return;
+  const base = selectDefaultOffense(attacker.snapshot);
+  if (!base) return;
+  const preferences = attacker.snapshot.assassinDice;
+  const offense = effectiveOffense(base, activeBuffProfiles(attacker, attacker.snapshot.attackKind));
+  const move = declaration.supplement?.warrior === "assassinMove" && !isStaggered(attacker) && {
+    weapon: preferences?.weapon, pool: preferences?.assassinMovePool,
+  };
+  const pools = move ? convertAssassinDie(offense, move).offense : offense;
+  const mods = attacker.legacyW16 ? attacker.rollMods.filter(mod => mod.modifier !== "extraDie") : attacker.rollMods;
+  return selectSixthSenseDie(pools, preferences?.sixthSensePool, mods, window === "zwyczajne");
+}
 
 /** Reactions resolve before rolling an independent damaging action. */
 function reactToAttack(
@@ -676,9 +713,14 @@ function reactToAttack(
   let antiCleaveId: string | undefined;
   let deflected = false;
   let antiZeal = false;
+  let sixthSense: true | undefined;
   for (let i = 0; i < 2; i++)
   {
-    const reactive = availableReactiveManeuvers(defender, window, unarmed, declaration.kind === "attack", legacyReactionWindows);
+    const sixthSenseDie = !sixthSense && defender.snapshot.maneuvers.some(m => m.warrior === "sixthSense")
+      ? chooseSixthSenseDie(attacker, window, declaration) : undefined;
+    const reactive = availableReactiveManeuvers(
+      defender, window, unarmed, declaration.kind === "attack", legacyReactionWindows, !!sixthSenseDie,
+    );
     if (!reactive.length)
     {
       if (i === 0 && policy.decide && defender.snapshot.maneuvers.some(isReactiveManeuver))
@@ -691,7 +733,8 @@ function reactToAttack(
     const scoreDeclaredSpell = !legacySpellEstimate && !!spell && aegisAvailable;
     const estimatesReduction = reactive.some(action => action.kind === "maneuver" &&
       (action.maneuver.warrior === "antiZeal" || action.maneuver.warrior === "strikeDeflection" ||
-        action.maneuver.warrior === "antiCleave" || action.maneuver.warrior === "gloveGuard"));
+        action.maneuver.warrior === "antiCleave" || action.maneuver.warrior === "gloveGuard" ||
+        action.maneuver.warrior === "falseFeint" || action.maneuver.warrior === "sixthSense"));
     const flashAvailable = reactive.some(action => action.kind === "maneuver" && action.maneuver.warrior === "flash");
     const threat = policy.decide || bypassesReaction || scoreDeclaredSpell || estimatesReduction || flashAvailable
       ? declaredThreat(attacker, defender, window, declaration, distanceST) : undefined;
@@ -710,16 +753,20 @@ function reactToAttack(
     const gloveGuard = maneuver.warrior === "gloveGuard" ? applyGloveGuard(defender) : undefined;
     if (restored.devilAegis) aegisActive = true;
     if (maneuver.warrior === "antiCleave" && canAntiCleave(window)) antiCleaveId = maneuver.id;
+    const sixthSenseReaction = maneuver.warrior === "sixthSense" && sixthSenseDie;
+    if (sixthSenseReaction) sixthSense = true;
     log.push({
       ...(maneuver.warrior === "flash" && { flash: flashChanges(defender) }),
       ...declareDefense(defender, maneuver, unarmed),
       ...restored,
       ...(gloveGuard && { gloveGuard }),
+      ...(sixthSenseReaction && { sixthSense: { ...sixthSenseReaction, immunity: SIXTH_SENSE_IMMUNITY } }),
       kind: "reaction", actorId: defender.snapshot.id, targetId: attacker.snapshot.id,
       maneuverId: maneuver.id, maneuverName: maneuver.name, castTime: maneuver.castTime, cooldown: maneuver.cooldown,
     });
     if (maneuver.warrior === "strikeDeflection")
       deflected = resolveDeflection(defender, attacker, random, event => log.push(event));
+    if (maneuver.warrior === "falseFeint") resolveDuelContest(defender, attacker, "falseFeint", maneuver.grade, random, log);
     if (maneuver.warrior === "antiZeal") antiZeal = true;
     if (maneuver.warrior === "flash") flashStances(defender, attacker, { random, log });
     applyEffects(maneuver.effects, defender, attacker, {
@@ -729,7 +776,7 @@ function reactToAttack(
     checkLethalHealthForBoth(attacker, defender, log);
     if (!canAct(attacker) || !canAct(defender)) break;
   }
-  return { aegisActive, antiCleaveId, deflected, antiZeal };
+  return { aegisActive, antiCleaveId, deflected, antiZeal, sixthSense };
 }
 
 function tickStatuses(
@@ -753,6 +800,7 @@ function tickStatuses(
       const { dealt, resistance } = resolveDamageReduction(amount, defense, status.tick.damageType, runtime.defenseSpent);
       const remainingHp = dealDamage(runtime, dealt, bypassesBarrier(status.tick.damageType), status.sourceId);
       log.push({ kind: "statusTick", targetId: runtime.snapshot.id, status: status.status, amount, remainingHp,
+        ...(status.bleedingStrike && { bleedingStrike: status.bleedingStrike }),
         defense: defenseTrace(runtime, before, barrier, resistance, 0, modes) });
       checkLethalHealth(runtime, log);
       if (!runtime.alive) break;
@@ -770,7 +818,8 @@ function tickStatuses(
     }
     else
     {
-      log.push({ kind: "statusExpired", targetId: runtime.snapshot.id, status: status.status });
+      log.push({ kind: "statusExpired", targetId: runtime.snapshot.id, status: status.status,
+        ...(status.bleedingStrike && { bleedingStrike: status.bleedingStrike }) });
     }
   }
 
@@ -842,6 +891,7 @@ function finishTurn(actor: CombatantRuntime, round: number, log: CombatLogBuilde
     return false;
   });
   finishAdrenalineTurn(actor, log);
+  finishCunningTurn(actor, log);
   const stanceTimers = finishStanceTurn(actor, log);
   const usingReserve = actor.alive && actor.currentHp <= 0;
   if (usingReserve) actor.roundsDowned++;

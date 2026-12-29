@@ -4,6 +4,7 @@ import type { DamageSpec, RollModifierEffect } from "@/domain/combat-lab/effects
 import type { RandomSource } from "@/domain/combat-lab/rng/Rng";
 import type { PlacedShotWeapon } from "./advancedShots";
 import type { ChessSwapPreparation, ChessSwapReceipt } from "./chessSwap";
+import { WEAK_POINT_GRADE, type AssassinDiceReceipt, type ThroatCutDie } from "./assassinDice";
 
 export type PreciseStrikeRank = 1 | 2 | 3 | 4;
 
@@ -51,6 +52,9 @@ export type WarriorDiceModifiers =
   instinctiveAttack?: number;
   placedShotWeapon?: PlacedShotWeapon;
   phantomShotDieGrade?: number;
+  weakPointDice?: number;
+  throatCutDie?: ThroatCutDie & { rollPool?: "sixthSenseDamage" };
+  sixthSenseDie?: DieLocation;
 };
 
 export type WarriorDicePool =
@@ -61,6 +65,8 @@ export type WarriorDicePool =
   | "maneuverDamage"
   | "shotDamage"
   | "chessSwapDamage"
+  | "weakPointDamage"
+  | "sixthSenseDamage"
   | "extraDie"
   | "followUpStrike";
 
@@ -79,8 +85,8 @@ export type WarriorDiceDetails =
   instinctiveAttack?: DieLocation & { rank: number; face: number };
 };
 
-type OffenseDie = DieLocation & { weapon?: WeaponOffense; sureBlow?: true; fixedFace?: number };
-type DieFaceRule = Pick<OffenseDie, "weapon" | "grade" | "sureBlow" | "fixedFace">;
+type OffenseDie = DieLocation & { weapon?: WeaponOffense; copiedCritical?: WeaponOffense["critical"]; sureBlow?: true; fixedFace?: number };
+type DieFaceRule = Pick<OffenseDie, "weapon" | "copiedCritical" | "grade" | "sureBlow" | "fixedFace">;
 type RolledOffenseDie = OffenseDie & { face: number };
 
 function dieLocation({ pool, index, grade }: OffenseDie): DieLocation
@@ -90,12 +96,14 @@ function dieLocation({ pool, index, grade }: OffenseDie): DieLocation
 
 function criticalSuppressed(die: DieFaceRule, face: number): boolean
 {
-  return !!die.weapon && (die.fixedFace !== undefined || (!!die.sureBlow && face <= die.grade));
+  return !!(die.weapon || die.copiedCritical) && (die.fixedFace !== undefined || (!!die.sureBlow && face <= die.grade));
 }
 
 function criticalDamage(die: DieFaceRule, face: number): number
 {
-  return die.weapon && !criticalSuppressed(die, face) ? calculateCriticalDamage(die.weapon, face) : 0;
+  if (criticalSuppressed(die, face)) return 0;
+  if (die.weapon) return calculateCriticalDamage(die.weapon, face);
+  return die.copiedCritical ? calculateCriticalDamage({ grade: die.grade, critical: die.copiedCritical }, face) : 0;
 }
 
 function damageFace(die: DieFaceRule, face: number): number
@@ -176,7 +184,11 @@ export function summarizeWarriorBlow(dice: readonly RolledOffenseDie[], flatBonu
 
 export function expectedEchoGain(grade: number, weapon?: WeaponOffense): number
 {
-  const values = faceDamageValues({ grade, weapon });
+  return expectedEchoFromFaces(faceDamageValues({ grade, weapon }));
+}
+
+function expectedEchoFromFaces(values: number[]): number
+{
   const faces = values.length;
   // The higher face lands at index i in 2i + 1 equally likely pairs.
   return values.reduce((gain, value, index) => gain + (2 * index + 1 - faces) * value, 0) / (faces * faces);
@@ -189,7 +201,7 @@ export function selectEchoDie(dice: readonly OffenseDie[]): OffenseDie | undefin
   for (const die of dice)
   {
     if (die.grade <= 0) continue;
-    const gain = expectedEchoGain(die.grade, die.weapon);
+    const gain = die.copiedCritical ? expectedEchoFromFaces(faceDamageValues(die)) : expectedEchoGain(die.grade, die.weapon);
     if (gain <= bestGain) continue;
     best = die;
     bestGain = gain;
@@ -340,8 +352,16 @@ export function rollWarriorAttack(
 )
 {
   const { dice, flatBonus } = offenseDice(offense, additions, chessSwap);
+  const throatCut = rules.throatCutDie;
+  const increased = rules.sixthSenseDie;
+  if (increased?.pool === "sixthSenseDamage") dice.push({ ...increased });
+  const phantom = throatCut && dice.find(die => die.pool === (throatCut.rollPool ?? throatCut.pool));
+  if (phantom) phantom.copiedCritical = throatCut.critical;
   if (rules.phantomShotDieGrade)
     dice.push({ pool: "shotDamage", index: 0, grade: rules.phantomShotDieGrade });
+  const removedDice = rules.weakPointDice ?? 0;
+  for (let index = 0; index < removedDice; index++)
+    dice.push({ pool: "weakPointDamage", index, grade: WEAK_POINT_GRADE });
   const placement = rules.placedShotWeapon;
   if (placement)
   {
@@ -410,6 +430,19 @@ export function rollWarriorAttack(
   const granted = grantedDie && retained.find(die => die.pool === grantedDie.pool && die.index === grantedDie.index);
   const contestDie = contestDieIndex !== undefined && retained.find(die => die.pool === "maneuverDamage" && die.index === contestDieIndex);
   const phantomShotDie = rules.phantomShotDieGrade && retained.find(die => die.pool === "shotDamage");
+  const weakPoint: AssassinDiceReceipt["weakPoint"] = removedDice > 0 ? {
+    grade: WEAK_POINT_GRADE, removedDice,
+    faces: retained.filter(die => die.pool === "weakPointDamage").map(die => die.face),
+  } : undefined;
+  const scoredThroatCut = throatCut && retained.find(die => die.copiedCritical);
+  const sixthSense = increased && retained.find(die => die.pool === increased.pool && die.index === increased.index);
+  const assassinDice: AssassinDiceReceipt | undefined = weakPoint || scoredThroatCut ? {
+    ...(weakPoint && { weakPoint }),
+    ...(throatCut && scoredThroatCut && { throatCut: {
+      pool: throatCut.pool, weapon: throatCut.weapon, critical: throatCut.critical,
+      face: scoredThroatCut.face, criticalDamage: criticalDamage(scoredThroatCut, scoredThroatCut.face),
+    } }),
+  } : undefined;
   return {
     total: result.total + (followUpStrike?.roll ?? 0) + (zeal?.bonus ?? 0),
     critical: result.criticalBonus > 0,
@@ -420,6 +453,8 @@ export function rollWarriorAttack(
     ...(granted && { devilDamageRoll: damageFace(granted, granted.face) }),
     ...(contestDie && { contestDieFace: contestDie.face }),
     ...(phantomShotDie && { phantomShotDieFace: phantomShotDie.face }),
+    ...(assassinDice && { assassinDice }),
+    ...(sixthSense && { sixthSenseFace: sixthSense.face }),
     ...(followUpStrike && { followUpStrike }),
     ...(trigger === "manual" && { followUpStrikePending: true as const }),
     ...((echo || reroll || zeal || sureBlow || blow.discardedWeapon || instinctiveAttack) && { warriorDice: details }),

@@ -1,6 +1,6 @@
 # Combat Lab M12 · duel rules and verification
 
-Use a fresh combatant selection for **duel-26**. A saved comparison or fight
+M12 introduced **duel-26**. Fresh selections now use [M13](combat-lab-m13.md). A saved comparison or fight
 keeps its original rules. A new simulation can therefore differ from a replay
 of a fight made with the same cards under duel-25.
 

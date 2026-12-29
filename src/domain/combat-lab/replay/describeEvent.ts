@@ -1,3 +1,4 @@
+import { assassinDetails } from "./assassinDetails";
 /**
  * Human (Polish) one-line label for a single `CombatEvent`, used by the replay
  * scrubber. Pure and deterministic. Names are resolved via a lookup passed in
@@ -88,6 +89,7 @@ export function describeEvent(event: CombatEvent, nameOf: NameLookup): string
     description += ` · dodatkowa postawa „${name}” (ranga ${grade}) · własne tury z bieżącą: ${ownTurns}`;
   }
   description += warriorDetails(event);
+  if ("assassinDice" in event && event.assassinDice) description += assassinDetails(event.assassinDice);
   if (event.kind === "attack" || event.kind === "rangedAttack") description += bestiaryHitLabel(event);
   if ("devilPunishment" in event && event.devilPunishment)
   {
@@ -98,6 +100,8 @@ export function describeEvent(event: CombatEvent, nameOf: NameLookup): string
   }
   if ("rend" in event && event.rend)
     description += ` · Roztarcie · 20% z ${event.rend.before} → +${event.rend.bonus} obr.`;
+  if (event.kind === "reaction" && event.sixthSense)
+    description += " · +1 Niewrażliwości · k" + event.sixthSense.previousGrade * 2 + " → k" + event.sixthSense.grade * 2;
   if (event.kind === "reaction" && event.dodgeGrant !== undefined)
     description += " · uniki +" + event.dodgeGrant + " do końca rundy · zachowano dotychczasowe zużycie";
   if ("deflectedWeapon" in event && event.deflectedWeapon)
@@ -225,13 +229,26 @@ function describeBaseEvent(event: CombatEvent, nameOf: NameLookup): string
       return `${nameOf(event.targetId)} leczy ${event.amount} → ${event.remainingHp} HP`;
     case "adrenaline":
       return adrenalineLabel(event, nameOf(event.targetId));
+    case "artificeBonus":
+    {
+      const timing = { queued: "od następnej własnej tury", active: "premia aktywna", expired: "koniec premii" };
+      return nameOf(event.actorId) + " · Podstępny Zwrot · Fortel +" + event.amount + " · " + timing[event.change];
+    }
+    case "falseFeintExpired":
+      return nameOf(event.actorId) + " · Fałszywy Zwód wygasa · niewykorzystana redukcja " + event.remaining;
     case "statusApplied":
+      if (event.bleedingStrike)
+        return nameOf(event.targetId) + " · Krwawiący Cios · utracone PŻ " + event.bleedingStrike.hpLoss
+          + " · pozostałe tury krwawienia " + event.duration;
       if (event.status === "stun" || event.status === "stagger")
         return `${nameOf(event.targetId)}: ${statusLabelsPl[event.status]} (do końca własnej tury, liczba tur ${event.duration})`;
       return `${nameOf(event.targetId)}: ${statusLabelsPl[event.status]} (${event.duration} rund, x${event.stacks})`;
     case "statusTick":
+      if (event.bleedingStrike)
+        return nameOf(event.targetId) + " · Krwawiący Cios · −" + event.amount + " PŻ → " + event.remainingHp + " PŻ";
       return `${nameOf(event.targetId)}: ${statusLabelsPl[event.status]} zadaje ${event.amount} → ${event.remainingHp} HP`;
     case "statusExpired":
+      if (event.bleedingStrike) return nameOf(event.targetId) + " · Krwawiący Cios · koniec krwawienia";
       return `${nameOf(event.targetId)}: ${statusLabelsPl[event.status]} wygasa`;
     case "control":
       if (event.control === "stun")

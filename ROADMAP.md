@@ -14,15 +14,24 @@ i normalizacji opisów przez silnik po narzędzia projektanta. Szczegóły
 zawierają [rejestr rozstrzygnięć](docs/warrior-rulings.md), [plan W11–W16](features-to-implement/warriors-w11-w16.md)
 i [status Combat Lab](features-to-implement/combat-lab-STATUS.md).
 
+[M13.0–M13.3](docs/combat-lab-m13.md) rozszerzają pojedynki o Fortel,
+krwawienie oraz wybór kości i krytyków. [Porównania manewrów](docs/warrior-maneuver-study.md)
+pokazują osobno wpływ profilu, wyboru strategii i działania reguły.
+Odbiór właścicielski M13 pozostaje otwarty.
+
 [M12.0–M12.5](docs/combat-lab-m12.md) obejmują odsyłacze do wyszukiwania
 w pięciu katalogach z rangami, rozróżnienie zapisanych efektów i reguł Lab
 oraz 27 rang w pojedynkach. Wszystkie 12 list Kompendium ma wspólny pasek
 wyszukiwania i filtrów. Zapisane wcześniej walki zachowują własne reguły.
 
-- Na kopii po M10 z wcześniejszych 64 ręcznych rang pozostaje 40 rang
-  z 50 przypisaniami na 18 kartach. Osobną grupą jest 36 rang pomijanych
-  poza zakresem zwykłego pojedynku. Przed kolejnym rozszerzeniem sprawdź,
-  które efekty są potrzebne w rozgrywanych walkach.
+- Na kopii po M10 z 40 ręcznych rang po M12 pozostało 26 rang i 28 przypisań
+  na 14 kartach. Z 22 przypisań rozpoznanych w M13 w 19 widać skutek.
+  W pozostałych trzech Podrzynanie wymaga widmowej kości obrażeń,
+  której brakuje na profilach. Zachowujemy te karty bez zmian.
+- Przed kolejnym rozszerzeniem sprawdź przydatność 9 przypisań strzeleckich
+  i ustal Inicjatywę przy Błyskawicznym Strzale. Kolejnych 5 przypisań
+  Dualisty wymaga potwierdzenia profilu obu rąk. Pozostałe 14 przypisań
+  uporządkuj według użycia. Osobne 36 rang wykracza poza zwykły pojedynek.
 - Właściciel przyjął sześć przykładów funkcjonalnych M12, układ
   [wyszukiwarki i filtrów](docs/catalog-search.md) oraz odstępy po rozwinięciu
   panelu. Testy techniczne obejmują 12 list, ponowienie pobierania strony

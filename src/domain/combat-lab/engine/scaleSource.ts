@@ -29,7 +29,9 @@ const stacksOf = (runtime: CombatantRuntime, status: string): number =>
 function statMagnitude(runtime: CombatantRuntime, group: "attributes" | "characteristics", key: string): number
 {
   const st = (runtime.snapshot.skills[group] as Record<string, Statistic>)[key];
-  return st ? Math.max(0, st.value + st.bonus) : 0;
+  const cunningTurn = group === "attributes" && key === "artifice"
+    ? runtime.activeBuffs.find(buff => buff.cunningTurn !== undefined)?.cunningTurn ?? 0 : 0;
+  return st ? Math.max(0, st.value + st.bonus + cunningTurn) : 0;
 }
 
 export function countScaleSource(source: ScaleSource, self: CombatantRuntime, target: CombatantRuntime): number

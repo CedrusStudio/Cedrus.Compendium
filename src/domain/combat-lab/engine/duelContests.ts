@@ -1,25 +1,27 @@
-import { damageDieGradeForMargin, expectedDie } from "@/domain/characters/combat/Offense";
+import { applyStaggerToOffense, damageDieGradeForMargin, expectedDie, stripCritical } from "@/domain/characters/combat/Offense";
 import type { RandomSource } from "../rng/Rng";
 import { expectedOffenseDamage, expectedPreparedDamage } from "./ai/expectedDamage";
-import { defenseForHit, effectiveSkills } from "./buffs";
+import { defenseForHit, effectiveOffense, effectiveSkills, unarmedDamageAdjustment } from "./buffs";
 import type { CombatEvent, CombatLogBuilder } from "./CombatLog";
 import { activeBuffProfiles, canAct, isStaggered, suppressCriticals, type CombatantRuntime } from "./CombatState";
 import { resolveDamageReduction } from "./damage";
-import { canUseDuelContest, deflectionPools, duelContestPools, type DuelContestKind } from "./duelContestRules";
+import { canUseDuelContest, deflectionPools, duelContestPools, duelContestProfile, isPhysicalTrickContest, type DuelContestKind } from "./duelContestRules";
 import { forcedTestOutcome, recordOpponentPerkTrigger } from "./opponentMemory";
 import { opposedSkills } from "./opposedSkills";
 import { prepareMeleeOffense } from "./resolveAttack";
 import { expectedContestValue, prepareTestRoll, resolvePreparedContest } from "./resolveContestedTest";
 import { applyImmunity, prepareDamageDice, type ContestDamageDie } from "./rollOffense";
+import { DISTANCE_ST, prepareRangedHitTest, rangedHitChance } from "./resolveRangedAttack";
+import { bleedingStrikeDuration, cunningTurnBonus, grantFalseFeint, queueCunningTurn, rollFalseFeint, type FalseFeintRoll } from "./warriorTricks";
 
 export const LOW_KICK_DIE: ContestDamageDie = { amount: 1, grade: 2, bonus: -1, isPhantom: false };
 
 function prepareDuelPool(skills: ReturnType<typeof opposedSkills>, side: ReturnType<typeof duelContestPools>["attacker"])
 {
   const roll = prepareTestRoll(skills, side);
-  // Both composite maneuvers roll the Martial Art die, even when the
-  // other stat contributing its value has a higher grade.
-  return side.useMartialArtDie ? { ...roll, grade: Math.max(1, skills.attributes.martialArt.grade) } : roll;
+  if (!side.useFirstSkillDie) return roll;
+  const { grade } = prepareTestRoll(skills, { pool: side.pool.slice(0, 1) });
+  return { ...roll, grade };
 }
 
 function prepareDuelContest(
@@ -42,7 +44,14 @@ function phantomGrade(kind: DuelContestKind, grade: number, margin: number): num
   return kind === "fencerDuel" ? damageDieGradeForMargin(margin) : 0;
 }
 
-type DuelContestAddition = { damage: number; die?: ContestDamageDie; damageType?: "bezpośrednie" };
+type DuelContestAddition = {
+  damage: number;
+  die?: ContestDamageDie;
+  damageType?: "bezpośrednie";
+  bleedingStrike?: number;
+  criticalPowerOverride?: number;
+  falseFeint?: FalseFeintRoll;
+};
 
 function strengthDamage(opponent: CombatantRuntime): number
 {
@@ -58,7 +67,7 @@ function baseArtifice(actor: CombatantRuntime): number
 function contestEvent(
   actor: CombatantRuntime, opponent: CombatantRuntime, kind: DuelContestKind | "strikeDeflection",
   { attacker, attack, defense }: ReturnType<typeof prepareDuelContest>,
-  result: ReturnType<typeof resolvePreparedContest>, addition: DuelContestAddition,
+  result: ReturnType<typeof resolvePreparedContest>, addition: DuelContestAddition, rank?: number,
 ): Extract<CombatEvent, { kind: "contestedTest" }>
 {
   const defenseRefs = defense.side.pool.flatMap(term => term.anyOf);
@@ -73,6 +82,9 @@ function contestEvent(
       defenderPool: { skills: defenderSkills, value: defense.roll.value, grade: defense.roll.grade },
       ...(addition.die?.isPhantom && { phantomGrade: addition.die.grade }),
       ...(addition.damageType && { damageType: addition.damageType }),
+      ...(rank !== undefined && { rank }),
+      ...(addition.criticalPowerOverride !== undefined && { criticalPowerOverride: addition.criticalPowerOverride }),
+      ...(addition.falseFeint && { falseFeint: addition.falseFeint }),
     },
     ...(opponentPerk && { opponentPerk }),
   };
@@ -114,9 +126,19 @@ export function resolveDuelContest(
       case "killingArt": addition.damage = baseArtifice(actor); break;
       case "rogueGrip": addition.damage = strengthDamage(opponent); break;
       case "guardBreak": addition.damageType = "bezpośrednie"; break;
+      case "bleedingStrike": addition.bleedingStrike = grade; break;
+      case "deadlyPrecision": {
+        const { value, bonus } = opposedSkills(actor, opponent).attributes.artifice;
+        addition.criticalPowerOverride = value + bonus;
+        break;
+      }
+      case "falseFeint": addition.falseFeint = rollFalseFeint(result.margin, random); break;
     }
   }
-  log.push(contestEvent(actor, opponent, kind, contest, result, addition));
+  const hasRankReceipt = isPhysicalTrickContest(kind) || kind === "falseFeint";
+  log.push(contestEvent(actor, opponent, kind, contest, result, addition, hasRankReceipt ? grade : undefined));
+  if (result.win && kind === "cunningTurn") queueCunningTurn(actor, grade, log);
+  if (addition.falseFeint) grantFalseFeint(actor, addition.falseFeint.reduction);
   return addition;
 }
 
@@ -165,12 +187,43 @@ function expectedLowKickGain(actor: CombatantRuntime, opponent: CombatantRuntime
   return expectedWithDie(LOW_KICK_DIE) - expectedWithDie();
 }
 
-export function expectedDuelContestGain(actor: CombatantRuntime, opponent: CombatantRuntime, kind: DuelContestKind, grade: number): number
+function expectedBleedingStrike(
+  actor: CombatantRuntime, opponent: CombatantRuntime, grade: number, distanceST: number, shotReflex?: number,
+): number
+{
+  const ranged = actor.snapshot.attackKind === "rangedPhysical";
+  const attackKind = ranged ? "rangedPhysical" : "melee";
+  const profile = ranged ? undefined : contestDamageProfile(actor, opponent);
+  const baseOffense = duelContestProfile(actor.snapshot, "bleedingStrike");
+  if (!baseOffense) return 0;
+  const attackerBuffs = activeBuffProfiles(actor, attackKind);
+  const buffed = profile?.offense ?? effectiveOffense(baseOffense, attackerBuffs);
+  const offense = ranged && isStaggered(actor) ? applyStaggerToOffense(buffed)
+    : ranged && suppressCriticals(actor) ? stripCritical(buffed) : buffed;
+  const defenderBuffs = activeBuffProfiles(opponent);
+  const defense = ranged ? defenseForHit(opponent.snapshot, defenderBuffs, isStaggered(opponent), !canAct(opponent)) : profile?.defense;
+  const prepared = prepareDamageDice(offense, defense?.immunity ?? 0, actor.rollMods, !ranged, actor.legacyW16);
+  const martialDamage = ranged ? 0 : unarmedDamageAdjustment(actor.snapshot, attackerBuffs);
+  const raw = Math.max(0, expectedPreparedDamage(prepared) + martialDamage - (actor.guardPenalty ?? 0) - (actor.boxerPenalty ?? 0));
+  const damageType = ranged ? "bezpośrednie" : "zwyczajne";
+  const { dealt } = resolveDamageReduction(raw, defense, damageType, { ...opponent.defenseSpent });
+  const hit = ranged ? rangedHitChance(prepareRangedHitTest(actor.snapshot, opponent.snapshot, {
+    distanceST, shotReflex, attackerBuffs, defenderBuffs,
+  })) : 1;
+  const current = opponent.statuses.find(status => status.bleedingStrike)?.remaining ?? 0;
+  return hit * Math.max(0, bleedingStrikeDuration(grade, dealt - opponent.barrier) - current);
+}
+
+export function expectedDuelContestGain(
+  actor: CombatantRuntime, opponent: CombatantRuntime, kind: DuelContestKind, grade: number, distanceST: number = DISTANCE_ST.normalny,
+  shotReflex?: number,
+): number
 {
   if (!canUseDuelContest(actor.snapshot, kind, opponent.snapshot)) return 0;
   const { attack, defense } = prepareDuelContest(actor, opponent, duelContestPools(kind, grade));
   const guardGain = kind === "guardBreak" ? expectedGuardBreakGain(actor, opponent) : 0;
   const kickGain = kind === "lowKick" ? expectedLowKickGain(actor, opponent) : 0;
+  const bleedingGain = kind === "bleedingStrike" ? expectedBleedingStrike(actor, opponent, grade, distanceST, shotReflex) : 0;
   return expectedContestValue(attack, defense.roll, margin => {
     if (margin <= 0) return 0;
     const die = phantomGrade(kind, grade, margin);
@@ -182,6 +235,9 @@ export function expectedDuelContestGain(actor: CombatantRuntime, opponent: Comba
       case "killingArt": return baseArtifice(actor);
       case "rogueGrip": return strengthDamage(opponent);
       case "guardBreak": return guardGain;
+      case "cunningTurn": return cunningTurnBonus(grade);
+      case "bleedingStrike": return bleedingGain;
+      case "falseFeint": return expectedDie(damageDieGradeForMargin(margin));
       default: return 0;
     }
   });

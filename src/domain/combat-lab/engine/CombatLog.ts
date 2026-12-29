@@ -29,6 +29,7 @@ import type { AntiCleaveReceipt, DevilDamageReceipt, ImpaleReceipt, RendReceipt 
 import type { GatherStrengthReceipt, GloveGuardReceipt } from "./bestiaryRounds";
 import type { ChessSwapReceipt } from "./chessSwap";
 import type { ContestDieReceipt } from "./rollOffense";
+import type { AssassinDiceReceipt, SixthSenseDie, SIXTH_SENSE_IMMUNITY } from "./assassinDice";
 
 export type CombatEndReason = "knockout" | "lethal" | "timeout" | "draw";
 
@@ -43,6 +44,7 @@ type PhysicalReceipt = {
   gatherStrength?: GatherStrengthReceipt;
   rend?: RendReceipt; devilPunishment?: DevilDamageReceipt; impale?: ImpaleReceipt;
   snakeMove?: { criticalPowerBonus: number; criticalRangeBonus: number };
+  assassinDice?: AssassinDiceReceipt;
   warriorDice?: WarriorDiceDetails; revenge?: number; guardPenalty?: number; boxerPenalty?: number };
 type ActionReceipt = { castTime?: CastTime; cooldown?: number };
 type HitReceipt = import("./duelDefense").DuelDefenseReceipt & {
@@ -75,15 +77,19 @@ export type CombatEvent = ModeReceipt & (
     gloveGuard?: GloveGuardReceipt;
     vampireBarrier?: { gained: number; remaining: number };
     devilAegis?: { immunity: number; costEssence: number; remainingEssence: number };
+    sixthSense?: SixthSenseDie & { immunity: typeof SIXTH_SENSE_IMMUNITY };
     dodgeGrant?: number;
     elusiveness?: { dodge: number; ownTurns: number }; awareness?: true; powerReduction?: number; cunningReduction?: number; steelCost?: number; boxerParry?: number; coverBlock?: number; secretParry?: number; guardParry?: number; actorId: string; targetId: string; maneuverId: string; maneuverName: string }
   | HitReceipt & { kind: "damage"; sourceId: string; targetId: string; amount: number; damageType: DamageType; remainingHp: number;
     bestiarySave?: BestiarySaveSource & { damageRolls?: { grade: number; faces: number[] } } }
   | { kind: "heal"; sourceId: string; targetId: string; amount: number; remainingHp: number }
   | { kind: "adrenaline"; change: "applied" | "expired"; targetId: string; maneuverId: string; bonus: number; ownTurns: number; previousHp: number; previousMaxHp: number; remainingHp: number; maxHp: number }
-  | { kind: "statusApplied"; sourceId: string; targetId: string; status: StatusId; duration: number; stacks: number }
-  | HitReceipt & { kind: "statusTick"; targetId: string; status: StatusId; amount: number; remainingHp: number }
-  | { kind: "statusExpired"; targetId: string; status: StatusId }
+  | { kind: "statusApplied"; sourceId: string; targetId: string; status: StatusId; duration: number; stacks: number;
+      bleedingStrike?: { rank: number; hpLoss: number; addedTurns: number } }
+  | HitReceipt & { kind: "statusTick"; targetId: string; status: StatusId; amount: number; remainingHp: number; bleedingStrike?: true }
+  | { kind: "statusExpired"; targetId: string; status: StatusId; bleedingStrike?: true }
+  | { kind: "artificeBonus"; actorId: string; change: "queued" | "active" | "expired"; amount: number }
+  | { kind: "falseFeintExpired"; actorId: string; remaining: number }
   | { kind: "control"; sourceId: string; targetId: string; control: string; duration: number }
   | { kind: "move"; sourceId: string; targetId: string; direction: "push" | "pull"; distance: number }
   | { kind: "resource"; targetId: string; resource: string; delta: number }

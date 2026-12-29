@@ -5,7 +5,8 @@ import { antiCleaveReduction, impaleDamage, selectDevilDamageDie, withDevilDamag
 import { canKeepFighting } from "@/domain/characters/combat/FightingAbility";
 import { applyStaggerToOffense, stripCritical } from "@/domain/characters/combat/Offense";
 import { countOffenseDice } from "../duelDefense";
-import { expectedDeflectionWin, LOW_KICK_DIE } from "../duelContests";
+import { reactionDefenseApplies } from "../actionEconomy";
+import { expectedDuelContestGain, expectedDeflectionWin, LOW_KICK_DIE } from "../duelContests";
 import { isAdvancedShot, SENSIBLE_SHOT_MARGIN, sensibleWeaponPlacement } from "../advancedShots";
 import { selectDefaultOffense } from "../CombatantSnapshot";
 import { activeBuffProfiles, isStaggered, suppressCriticals, type CombatantRuntime } from "../CombatState";
@@ -41,6 +42,17 @@ export function reactionProjection(
   const swapped = threat?.chessSwap && projectMeleeOffense(opponent, self);
   const offense = swapped ? prepareChessSwap(swapped).offense
     : profile && addedDie ? withDevilDamageDie(profile, addedDie) : profile;
+  const assassinProfile = threat?.assassinDice && (shot ? profile : projectMeleeOffense(opponent, self));
+  // The declared estimate is pre-immunity. Removing a die can also create a phantom die.
+  function assassinDamage(immunity: number)
+  {
+    if (!assassinProfile) return 0;
+    const args = [assassinProfile, immunity, opponent.rollMods, !shot, opponent.legacyW16] as const;
+    const modified = expectedPreparedDamage(prepareDamageDice(...args, undefined, false, undefined, undefined, threat?.assassinDice));
+    if (threat?.precisionChance === undefined) return modified;
+    const ordinary = expectedPreparedDamage(prepareDamageDice(...args));
+    return ordinary + threat.precisionChance * (modified - ordinary);
+  }
   const baseDamage = offense ? expectedOffenseDamage(offense) : 0;
   const ranged = shot ? { distanceST: context.distanceST, shotManeuver: context.shotManeuver, shotGrade: context.shotGrade }
     : magicAttack ? { distanceST: magicAttack.distanceST, offenseOverride: spell?.offense } : undefined;
@@ -63,7 +75,8 @@ export function reactionProjection(
     const surviving = pools && (isAdvancedShot(test?.shotManeuver)
       ? prepareDamageDice(pools, defense?.immunity ?? 0, opponent.rollMods, false, opponent.legacyW16).offense
       : applyImmunity(pools, defense?.immunity ?? 0));
-    const removed = surviving ? poolDamage - expectedOffenseDamage(surviving) : 0;
+    const removed = assassinProfile ? assassinDamage(0) - assassinDamage(defense?.immunity ?? 0)
+      : surviving ? poolDamage - expectedOffenseDamage(surviving) : 0;
     const damageBonus = test ? expectedShotBonusOnHit(test, opponent.snapshot, attackerProfiles, hit, surviving) : 0;
     const pending = Math.max(0, raw + (poolDamage - baseDamage) + damageBonus - removed);
     const incoming = (antiCleave || context.antiCleaveActive) ? pending - antiCleaveReduction(pending) : pending;
@@ -93,6 +106,13 @@ export function reactionProjection(
   // Forecast surviving dice only. Never read or consume a future die face.
   function diceDefenseGain(maneuver: import("../../effects/ManeuverDefinition").ManeuverDefinition, before: ReturnType<typeof projection>)
   {
+    if (maneuver.warrior === "falseFeint")
+    {
+      const capacity = expectedDuelContestGain(self, opponent, "falseFeint", maneuver.grade);
+      const immediate = reactionDefenseApplies(maneuver, window) ? before.hit * Math.min(before.dealt, capacity) : 0;
+      const later = Math.min(capacity - immediate, threat?.possibleFollowUp ?? 0);
+      return immediate + later * (1 - before.turnLoss);
+    }
     if (!before.hit || !before.dealt || !physicalAttack || !profile) return 0;
     const profiles = attackDefenseProfiles(self, context.aegisActive, incomingUnarmed);
     const test = shot && ranged ? prepareRangedHitTest(opponent.snapshot, self.snapshot, {
@@ -104,11 +124,18 @@ export function reactionProjection(
       : swapped || projectMeleeOffense(opponent, self, threat?.knightlyMove);
     if (!ready) return 0;
     const immunity = defenseForHit(self.snapshot, profiles, isStaggered(self), false, self.prone, incomingUnarmed)?.immunity ?? 0;
-    const prepare = (deflect: boolean, kick = false) => prepareDamageDice(
+    const prepare = (deflect: boolean, kick = false, sixthSense = false) => prepareDamageDice(
       ready, immunity, opponent.rollMods, !shot, opponent.legacyW16, addedDie || undefined, threat?.chessSwap,
       kick ? LOW_KICK_DIE : undefined, deflect ? { preferred: opponent.snapshot.deflectedWeapon } : undefined,
+      sixthSense ? { ...threat?.assassinDice, sixthSense: { pool: opponent.snapshot.assassinDice?.sixthSensePool } } : threat?.assassinDice,
     );
     const initial = prepare(false);
+    if (maneuver.warrior === "sixthSense")
+    {
+      const after = prepare(false, false, true);
+      const lost = expectedPreparedDamage(initial) - expectedPreparedDamage(after);
+      return before.hit * Math.min(before.dealt, Math.max(0, lost));
+    }
     if (maneuver.warrior === "strikeDeflection")
     {
       const damage = (pool: typeof initial) => expectedPreparedDamage(pool)
@@ -117,6 +144,7 @@ export function reactionProjection(
       return before.hit * expectedDeflectionWin(self, opponent) * Math.min(before.dealt, Math.max(0, lost));
     }
     const dice = (pool: typeof initial) => countOffenseDice(pool.offense)
+      + (pool.assassinRolls?.weakPointDice ?? 0)
       + pool.survivors.filter(mod => mod.modifier === "extraDie").length
       + pool.additions.reduce((sum, die) => sum + die.amount, 0)
       + (pool.chessSwap?.additions.reduce((sum, die) => sum + die.amount, 0) ?? 0);

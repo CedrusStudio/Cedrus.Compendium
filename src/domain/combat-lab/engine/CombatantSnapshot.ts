@@ -81,6 +81,7 @@ export type SnapshotMode =
 };
 
 type WarriorEquipment = {
+  assassinDice?: import("./assassinPreferences").AssassinPreferences;
   /** Choices for the selected bow or crossbow profile. */
   advancedShots?: import("./advancedShots").AdvancedShotProfile;
   usesHeavyArmor?: boolean;
@@ -372,6 +373,10 @@ export function toCombatantSnapshot(character: Character, options: SnapshotOptio
     ...(meleeProfile && options.unarmedOffenseId !== meleeProfile.id && options.unarmedAdvantage &&
       { unarmedAdvantage: options.unarmedAdvantage }),
     ...(options.gloveGuard && maneuvers.some(m => m.warrior === "gloveGuard") && { gloveGuard: options.gloveGuard }),
+    ...(selected && options.attackKind !== "rangedMagic" && options.assassinDice &&
+      (!options.offenseId || options.offenseId === selected.id) &&
+      (options.assassinDice.sixthSensePool || maneuvers.some(m => m.warrior === "throatCut" || m.warrior === "assassinMove")) &&
+      { assassinDice: options.assassinDice }),
     ...(selected && options.attackKind === "rangedPhysical" && options.advancedShots &&
       maneuvers.some(m => isAdvancedShot(m.warrior)) && { advancedShots: options.advancedShots }),
     ...(selected && options.devilPool && options.attackKind !== "rangedMagic" &&

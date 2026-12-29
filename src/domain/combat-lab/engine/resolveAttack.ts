@@ -11,6 +11,7 @@
 
 import { duelDefenseReceipt, type DuelDefenseModifiers, type DuelDefenseReceipt } from "./duelDefense";
 import type { ChessSwapReceipt } from "./chessSwap";
+import { suppressAssassinCriticals, type AssassinAttackModifiers, type AssassinDiceReceipt } from "./assassinDice";
 import type { WarriorDiceDetails, WarriorDiceModifiers } from "./warriorDice";
 import type { CombatantSnapshot } from "@/domain/combat-lab/engine/CombatantSnapshot";
 import type { FocusContribution } from "@/domain/characters/combat/warriorPerks";
@@ -56,6 +57,7 @@ export type AttackResolution = DuelDefenseReceipt &
   weaponFocus?: FocusContribution;
   warriorDice?: WarriorDiceDetails;
   chessSwap?: ChessSwapReceipt;
+  assassinDice?: AssassinDiceReceipt;
   snakeMove?: typeof SNAKE_MOVE_CRITICAL;
   followUpStrike?: FollowUpStrikeRoll;
   followUpStrikePending?: true;
@@ -98,6 +100,7 @@ export type AttackModifiers = DuelDefenseModifiers &
   chessSwap?: boolean;
   meleeManeuver?: WarriorMeleeModifier;
   snakeMove?: boolean;
+  assassinDice?: AssassinAttackModifiers;
   /** A flat modifier on this physical hit, applied once before defense. */
   damageDelta?: number;
   contestDamageDie?: ContestDamageDie;
@@ -161,6 +164,7 @@ export function resolveAttack(
     modifiers.warriorDice, modifiers.legacyW16, pending.discardLowestWeapon, modifiers.legacyFollowUpStrike,
     devilDie, attacker.attackKind === "melee" && !unarmed && modifiers.chessSwap, modifiers.contestDamageDie,
     modifiers.deflected ? { preferred: attacker.deflectedWeapon } : undefined,
+    modifiers.attackerStaggered || modifiers.suppressCrit ? suppressAssassinCriticals(modifiers.assassinDice) : modifiers.assassinDice,
   );
   const adjustment = (modifiers.damageDelta ?? 0) + martialDamage;
   const beforeBonus = adjustment || modifiers.cleave || modifiers.rend ? Math.max(0, rolled.total + adjustment) : rolled.total;
@@ -196,6 +200,7 @@ export function resolveAttack(
     ...(martialParry && { martialParry }),
     ...(martialDamage && { martialDamage }),
     ...(rolled.chessSwap && { chessSwap: rolled.chessSwap }),
+    ...(rolled.assassinDice && { assassinDice: rolled.assassinDice }),
     ...(rolled.warriorDice && { warriorDice: rolled.warriorDice }),
     ...(snakeMove && rolled.weaponDice > 0 && { snakeMove: SNAKE_MOVE_CRITICAL }),
     dealt,

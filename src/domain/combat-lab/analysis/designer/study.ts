@@ -1,6 +1,6 @@
 import type { CombatantSnapshot } from "../../engine/CombatantSnapshot";
 import { DISTANCE_ST } from "../../engine/resolveRangedAttack";
-import { COMBAT_RULES_VERSION, DUEL_25_RULES_VERSION, DUEL_24_RULES_VERSION, DUEL_23_RULES_VERSION, DUEL_22_RULES_VERSION, DUEL_14_RULES_VERSION, DUEL_13_RULES_VERSION, supportsDecisionReplay, type SavedSimulationConfiguration } from "../../persistence/SavedSimulation";
+import { COMBAT_RULES_VERSION, DUEL_26_RULES_VERSION, DUEL_25_RULES_VERSION, DUEL_24_RULES_VERSION, DUEL_23_RULES_VERSION, DUEL_22_RULES_VERSION, DUEL_14_RULES_VERSION, DUEL_13_RULES_VERSION, supportsDecisionReplay, type SavedSimulationConfiguration } from "../../persistence/SavedSimulation";
 import { abilitySeries, type AbilityTotal } from "../abilitySeries";
 import { checkAdjustedProfile, checkProfiles } from "./profileValidation";
 import { buildVariants, type VariantChange } from "./variants";
@@ -58,7 +58,7 @@ export function prepareStudy(input: DesignerInput, rulesVersion: string = COMBAT
     throw new Error("Wybierz dwa różne archetypy.");
   if ((change.kind === "damage" || change.kind === "protection") && Math.abs(change.delta) > 100)
     throw new Error("Zmiana musi mieścić się w zakresie od −100 do 100.");
-  const legacyAegisEssence = rulesVersion !== COMBAT_RULES_VERSION && rulesVersion !== DUEL_25_RULES_VERSION && rulesVersion !== DUEL_24_RULES_VERSION && rulesVersion !== DUEL_23_RULES_VERSION && rulesVersion !== DUEL_22_RULES_VERSION;
+  const legacyAegisEssence = rulesVersion !== COMBAT_RULES_VERSION && rulesVersion !== DUEL_26_RULES_VERSION && rulesVersion !== DUEL_25_RULES_VERSION && rulesVersion !== DUEL_24_RULES_VERSION && rulesVersion !== DUEL_23_RULES_VERSION && rulesVersion !== DUEL_22_RULES_VERSION;
   const [first, second] = buildVariants(subject, change, legacyAegisEssence);
   // duel-13/14 receipts checked the original inputs only. Preserve their replay boundary.
   const checkVariant = supportsDecisionReplay(rulesVersion)

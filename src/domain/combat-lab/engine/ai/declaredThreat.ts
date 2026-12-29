@@ -1,5 +1,8 @@
 import { expectedDie, type Offense } from "@/domain/characters/combat/Offense";
 import { prepareGatherStrength } from "../bestiaryRounds";
+import { assassinAttackModifiers, isAssassinAttack } from "../assassinDice";
+import { opposedSkills } from "../opposedSkills";
+import { expectedAssassinHitDelta } from "./assassinValue";
 import { expectedSwapGain } from "./bestiaryValue";
 import { expectedBestiarySaveDamage } from "../bestiarySaves";
 import type { DamageSpec } from "../../effects/Effect";
@@ -16,6 +19,7 @@ import { prepareRangedHitTest, rangedHitChance } from "../resolveRangedAttack";
 import { attributeAddition, isAttributeBlow } from "../attributeBlows";
 import { expectedWarriorMeleeValue, isWarriorMelee } from "../warriorMelee";
 import { isDuelContest } from "../duelContestRules";
+import { isPhysicalTrickContest } from "../duelContestRules";
 import { expectedDuelContestGain, expectedDuelContestWin } from "../duelContests";
 import { activeShotReflex } from "../warriorRuntime";
 import { knightWeapon } from "../warriorTactics";
@@ -72,8 +76,9 @@ function profileDamage(actor: CombatantRuntime, target: CombatantRuntime, action
     const martialDamage = actor.legacyS1 ? 0 : unarmedDamageAdjustment(actor.snapshot, attackerBuffs);
     const marker = supplement?.warrior;
     const addition = isAttributeBlow(marker) ? attributeAddition(actor, marker).damage
+      : supplement && isAssassinAttack(marker) ? expectedAssassinHitDelta(actor, target, supplement, prepared.offense, 0)
       : supplement && isWarriorMelee(marker) ? expectedWarriorMeleeValue(actor, target, marker, supplement.grade)
-      : supplement && isDuelContest(marker) && marker !== "guardBreak" ? expectedDuelContestGain(actor, target, marker, supplement.grade) : 0;
+      : supplement && isDuelContest(marker) && !isPhysicalTrickContest(marker) && marker !== "guardBreak" ? expectedDuelContestGain(actor, target, marker, supplement.grade) : 0;
     const raw = expectedOffenseDamage(prepared.offense) + addition + bonus + strength + martialDamage - (actor.guardPenalty ?? 0) - (actor.boxerPenalty ?? 0);
     return Math.max(0, raw + bestiaryHitBonus(actor, target, prepared.offense, raw, supplement));
   }
@@ -83,7 +88,9 @@ function profileDamage(actor: CombatantRuntime, target: CombatantRuntime, action
   const offense = effectiveOffense(base, activeBuffProfiles(actor, kind));
   const raw = expectedOffenseDamage(offense) + strength;
   const bonus = action.kind === "ranged" && kind === "rangedPhysical"
-    ? bestiaryHitBonus(actor, target, offense, raw, supplement) : 0;
+    ? supplement && isAssassinAttack(supplement.warrior)
+      ? expectedAssassinHitDelta(actor, target, supplement, offense, 0)
+      : bestiaryHitBonus(actor, target, offense, raw, supplement) : 0;
   return Math.max(0, raw + bonus);
 }
 
@@ -128,8 +135,13 @@ export function declaredThreat(
       .some(effect => (effect.type === "control" && effect.control === "stun") ||
         (effect.type === "status" && (effect.status === "stun" || effect.status === "stagger")))
     : declaration.supplement?.warrior === "shieldAttack";
+  const precision = attached?.warrior === "deadlyPrecision" && opposedSkills(actor, target).attributes.artifice;
+  const assassinDice = assassinAttackModifiers(attached, actor.snapshot.assassinDice,
+    precision ? precision.value + precision.bonus : undefined);
   return {
     window, controlRisk,
+    ...(assassinDice && { assassinDice }),
+    ...(precision && { precisionChance: expectedDuelContestWin(actor, target, "deadlyPrecision", attached.grade) }),
     ...(attached?.warrior === "knightlyMove" && { knightlyMove: true as const }),
     ...((attached?.warrior === "rogueAttack" || attached?.warrior === "fencerDuel" || attached?.warrior === "lowKick") &&
       { contestDie: { chance: expectedDuelContestWin(actor, target, attached.warrior, attached.grade), lowKick: attached.warrior === "lowKick" } }),

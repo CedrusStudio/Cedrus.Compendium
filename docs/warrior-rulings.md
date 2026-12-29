@@ -301,7 +301,7 @@ the eligible opponent, the full dodge pool, the order of die removal, the
 base Artifice value, the two types of damage die and all shot choices.
 See the [melee rulings](combat-lab-contests.md), [reactions and worked
 examples](combat-lab-m12.md#defensive-reactions) and [shot rulings](combat-lab-advanced-shots.md).
-They apply to new duel-26 snapshots. M12 leaves the historical Jager hold
+They apply starting with duel-26. M12 leaves the historical Jager hold
 on the stored catalog entries and replaces it only for the three exact
 reviewed definitions in the simulator.
 
@@ -342,6 +342,16 @@ that confirms its application, including when a separate spell resolves first.
 The spell receipt records retained melee rolls when it carries any forward.
 Saved `duel-14` and earlier duels retain their original forecast and roll
 consumption.
+
+## M13 duel decisions
+
+[Fortel, bleeding and dice](combat-lab-m13.md#rules-confirmed-with-the-owner)
+apply to new duel-27 fights. The attacker's choice for Szósty Zmysł belongs
+to the attacking profile, even though the defender pays for the reaction.
+A missing phantom damage die prevents Podrzynanie on the current profile.
+Do not infer equipment or edit the card to make a reaction or attack legal.
+[The study](warrior-maneuver-study.md) records actual uses separately from
+eligibility and describes where the policy declined a legal move.
 
 ## Evidence limits
 

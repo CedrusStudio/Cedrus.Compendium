@@ -8,6 +8,7 @@ import { expectedContestValue, prepareTestRoll, resolveContestedTest } from "./r
 import { isUnarmedAttack } from "./unarmed";
 import type { MeleeContestKind } from "./warriorMeleeOffense";
 import type { DuelContestKind, DuelContestSkill } from "./duelContestRules";
+import type { FalseFeintRoll } from "./warriorTricks";
 
 export type WarriorContestKind = "relentlessBlows" | "feint" | "trickKick";
 
@@ -25,6 +26,9 @@ export type WarriorContestDetails =
   defenderPool?: ContestPoolReceipt;
   phantomGrade?: number;
   damageType?: "bezpośrednie";
+  rank?: number;
+  criticalPowerOverride?: number;
+  falseFeint?: FalseFeintRoll;
 };
 
 const martialArt: SkillRef = { group: "attributes", key: "martialArt" };

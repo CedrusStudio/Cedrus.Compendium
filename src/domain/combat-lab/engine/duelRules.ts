@@ -1,7 +1,9 @@
 import type { ManeuverDefinition } from "../effects/ManeuverDefinition";
 import { hasReviewedRequirements, normalizeDescription, omitWarriorManeuver, type WarriorManeuverReview } from "./warriorManeuvers";
+import { trickRanks, trickRuleNames } from "./trickRules";
 
 export const duelRuleNames = {
+  ...trickRuleNames,
   rogueAttack: "Atak Szubrawcy",
   moneyChanger: "Czinkciarz",
   lowKick: "Niski Kopniak",
@@ -27,7 +29,7 @@ export function isDuelRule(value: unknown): value is DuelRule
   return typeof value === "string" && Object.hasOwn(duelRuleNames, value);
 }
 
-type Rank = Pick<WarriorManeuverReview, "grade" | "castTime" | "cooldown" | "structuredRequirements"> & {
+export type DuelRank = Pick<WarriorManeuverReview, "grade" | "castTime" | "cooldown" | "structuredRequirements"> & {
   rule: DuelRule;
   name: string;
   tags: readonly string[];
@@ -36,8 +38,9 @@ type Rank = Pick<WarriorManeuverReview, "grade" | "castTime" | "cooldown" | "str
 };
 
 // The only older editorial hold superseded here is the exact reviewed Jager entry.
-export const duelRanks: readonly Rank[] = [
-  ...[1, 2, 3].map((grade): Rank => ({
+export const duelRanks: readonly DuelRank[] = [
+  ...trickRanks,
+  ...[1, 2, 3].map((grade): DuelRank => ({
     rule: "rogueAttack", name: duelRuleNames.rogueAttack, grade, castTime: "Standardowa", cooldown: 5,
     tags: ["walka-wręcz", "fortel", "widmowy", "ofensywa"],
     description: [
@@ -46,7 +49,7 @@ export const duelRanks: readonly Rank[] = [
       "Test sporny walki wręcz+fortelu kontra walka wręcz+fortel/walka wręcz+siła. Zadaje 1k8w obrażeń. Tylko przeciw walce wręcz.",
     ][grade - 1],
   })),
-  ...[1, 2, 3].map((grade): Rank => ({
+  ...[1, 2, 3].map((grade): DuelRank => ({
     rule: "moneyChanger", name: duelRuleNames.moneyChanger, grade, castTime: "Standardowa", cooldown: 4,
     tags: ["walka-wręcz", "fortel", "ofensywa"],
     description: [
@@ -68,7 +71,7 @@ export const duelRanks: readonly Rank[] = [
     ],
     description: "Wygrany test fortelu z fechtunkiem/fortelem powoduje dodanie bazowego fortelu do obrażeń.",
   },
-  ...[1, 2, 3].map((grade): Rank => ({
+  ...[1, 2, 3].map((grade): DuelRank => ({
     rule: "nimbleFeint", name: duelRuleNames.nimbleFeint, grade, castTime: "Natychmiastowa", cooldown: 0,
     tags: ["walka-wręcz", "defensywa", "zręczność"],
     description: [
@@ -103,7 +106,7 @@ export const duelRanks: readonly Rank[] = [
     ],
     description: "Dodaj 1 redukcji za każdą kość broni i obrażeń skierowaną przeciwko tobie.",
   },
-  ...[1, 2, 3].map((grade): Rank => ({
+  ...[1, 2, 3].map((grade): DuelRank => ({
     rule: "jager", name: duelRuleNames.jager, grade, castTime: "Standardowa", cooldown: 6 - grade,
     tags: ["kusze", "dystans", "ofensywa", "widmowy"],
     structuredRequirements: grade === 1 ? [
@@ -120,7 +123,7 @@ export const duelRanks: readonly Rank[] = [
       "Wybierz jedną kość o maksymalnym rozmiarze k30 i dodaj ją do tego samego strzału. Kara do testu trafienia to połowa maksymalnej wartości wybranej kości, np. 5 dla k10. Stary zapis rozliczał przykład k10 i ograniczenie k30 jako dwa osobne obrażenia. Potrzebny jest wybór oraz kara wyłącznie do trafienia.",
     ][grade - 1],
   })),
-  ...[1, 2, 3].map((grade): Rank => ({
+  ...[1, 2, 3].map((grade): DuelRank => ({
     rule: "serialShot", name: duelRuleNames.serialShot, grade, castTime: "Standardowa", cooldown: 7 - grade,
     tags: ["łuki", "dystans", "widmowy", "ofensywa"],
     structuredRequirements: [
@@ -148,7 +151,7 @@ export const duelRanks: readonly Rank[] = [
     ],
     description: "Dodaj widmową kość obrażeń o randze równej ilości przewadze w teście ataku dystansowego.",
   },
-  ...[1, 2, 3].map((grade): Rank => ({
+  ...[1, 2, 3].map((grade): DuelRank => ({
     rule: "rogueGrip", name: duelRuleNames.rogueGrip, grade, castTime: "Standardowa", cooldown: 5,
     tags: ["walka-wręcz", "fortel", "ofensywa"],
     description: [
@@ -173,7 +176,7 @@ export const duelRanks: readonly Rank[] = [
   },
 ];
 
-export function matchesDuelRank(m: ManeuverDefinition, rank: Rank): boolean
+export function matchesDuelRank(m: ManeuverDefinition, rank: DuelRank): boolean
 {
   return m.name === rank.name && m.grade === rank.grade && typeof m.description === "string" &&
     normalizeDescription(m.description) === normalizeDescription(rank.description) &&

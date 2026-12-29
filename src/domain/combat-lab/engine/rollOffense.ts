@@ -27,6 +27,10 @@ import { rollWarriorAttack, type WarriorDiceDetails, type WarriorDiceModifiers }
 import type { RandomSource } from "@/domain/combat-lab/rng/Rng";
 import { withDevilDamageDie, type DevilDamageDie } from "./bestiaryDamage";
 import { prepareChessSwap, type ChessSwapPreparation, type ChessSwapReceipt } from "./chessSwap";
+import {
+  convertAssassinDie, prepareAssassinCriticals, selectSixthSenseDie, selectThroatCutDie, SIXTH_SENSE_IMMUNITY,
+  type AssassinAttackModifiers, type AssassinDiceReceipt, type SixthSenseDie,
+} from "./assassinDice";
 
 export { applyStaggerToOffense, stripCritical } from "@/domain/characters/combat/Offense";
 
@@ -148,11 +152,29 @@ type ModifiedOffenseRoll = Pick<OffenseRollBreakdown, "total" | "critical" | "cr
   followUpStrikePending?: true;
   warriorDice?: WarriorDiceDetails;
   chessSwap?: ChessSwapReceipt;
+  assassinDice?: AssassinDiceReceipt;
+  sixthSenseFace?: number;
 };
 
 type DamageDieLocation = Pick<DevilDamageDie, "pool"> & { index: number };
 export type ContestDamageDie = DamageOffense & { amount: 1 };
 export type ContestDieReceipt = Pick<ContestDamageDie, "grade" | "bonus" | "isPhantom"> & { roll?: number };
+
+function increaseSixthSenseDie(offense: Offense, die: SixthSenseDie | undefined, additions: DamageOffense[], late: DamageOffense[])
+{
+  if (!die) return { offense };
+  if (die.pool === "maneuverDamage" || die.pool === "extraDie")
+  {
+    const increased = (die.pool === "maneuverDamage" ? additions : late)[die.index]!;
+    increased.grade = die.grade;
+    return { offense, increased };
+  }
+  const pool = offense[die.pool]!;
+  const increased: DamageOffense = { amount: 1, grade: die.grade, bonus: 0, isPhantom: die.isPhantom };
+  return {
+    offense: { ...offense, [die.pool]: { ...pool, amount: pool.amount - 1 } }, increased, splitPoolDie: increased,
+  };
+}
 
 /** A late die competes for immunity with the other pools. Only survivors
  * roll once, after choosing a blow, even with advantage or disadvantage. */
@@ -160,6 +182,7 @@ export function prepareDamageDice(
   offense: Offense, immunity: number, mods: readonly RollModifierEffect[], melee: boolean, legacyW16 = false,
   devilDie?: DevilDamageDie, chessSwap = false, contestDamageDie?: ContestDamageDie,
   deflect?: { preferred?: WeaponSlot },
+  assassinDice?: AssassinAttackModifiers,
 )
 {
   const additions = mods.flatMap(mod => melee && mod.modifier === "meleeDamage"
@@ -171,15 +194,23 @@ export function prepareDamageDice(
     : []);
   // The shortened weapon dice compete for immunity. The phantom copies
   // are already granted and stay outside that selection.
-  const conversion = chessSwap && melee ? prepareChessSwap(offense) : undefined;
+  const critical = prepareAssassinCriticals(offense, assassinDice);
+  const move = assassinDice?.assassinMove ? convertAssassinDie(critical.offense, assassinDice.assassinMove) : undefined;
+  const ready = move?.offense ?? critical.offense;
+  const throatCut = assassinDice?.throatCut && selectThroatCutDie(ready, assassinDice.throatCut);
+  const conversion = chessSwap && melee ? prepareChessSwap(ready) : undefined;
   const swapped = conversion?.pools.length ? conversion : undefined;
-  const prepared = swapped?.offense ?? offense;
+  const prepared = swapped?.offense ?? ready;
   // A deflected weapon cannot revoke the phantom copy already created by Chess Swap.
   const { offense: weaponOffense, deflectedWeapon } = deflect
     ? deflectWeapon(prepared, deflect.preferred) : { offense: prepared, deflectedWeapon: undefined };
   const pending = devilDie ? withDevilDamageDie(weaponOffense, devilDie) : weaponOffense;
-  const extra = contestDie ? [...additions, ...late, contestDie] : [...additions, ...late];
-  const result = removeDice(pending, immunity, extra, contestDie);
+  const sixthSense = assassinDice?.sixthSense && selectSixthSenseDie(
+    pending, assassinDice.sixthSense.pool, legacyW16 ? mods.filter(mod => mod.modifier !== "extraDie") : mods, melee,
+  );
+  const augmented = increaseSixthSenseDie(pending, sixthSense, additions, late);
+  const extra = [...additions, ...late, ...(contestDie ? [contestDie] : []), ...(augmented.splitPoolDie ? [augmented.splitPoolDie] : [])];
+  const result = removeDice(augmented.offense, immunity + (sixthSense ? SIXTH_SENSE_IMMUNITY : 0), extra, contestDie);
   // Low Kick's −1 belongs to its die. A removed die leaves no flat penalty.
   const contestDieIndex = contestDie?.amount ? additions.reduce((sum, die) => sum + die.amount, 0) : undefined;
   if (contestDie?.amount) additions.push(contestDie);
@@ -187,9 +218,63 @@ export function prepareDamageDice(
   // die is the last surviving roll in its pool, if any remain.
   const surviving = devilDie ? result.offense[devilDie.pool]?.amount ?? 0 : 0;
   const grantedDie = devilDie && surviving > 0 ? { pool: devilDie.pool, index: surviving - 1 } : undefined;
+  const increasedManeuverIndex = sixthSense?.pool === "maneuverDamage" && augmented.increased?.amount
+    ? additions.slice(0, sixthSense.index).reduce((sum, item) => sum + item.amount, 0) : undefined;
+  let increasedExtraIndex: number | undefined;
   let next = 0;
-  const survivors = mods.filter(mod => legacyW16 || mod.modifier !== "extraDie" || late[next++]!.amount > 0);
-  return { ...result, additions, survivors, grantedDie, chessSwap: swapped, contestDieIndex, deflectedWeapon };
+  let survivingExtras = 0;
+  const survivors = mods.flatMap(mod =>
+  {
+    if (legacyW16 || mod.modifier !== "extraDie") return [mod];
+    const die = late[next++]!;
+    if (!die.amount) return [];
+    const index = survivingExtras++;
+    if (die !== augmented.increased) return [mod];
+    increasedExtraIndex = index;
+    return [{ ...mod, grade: die.grade }];
+  });
+  const sixthSenseRoll: WarriorDiceModifiers["sixthSenseDie"] = sixthSense && (
+    augmented.splitPoolDie?.amount ? { pool: "sixthSenseDamage", index: 0, grade: sixthSense.grade }
+      : increasedManeuverIndex !== undefined ? { pool: "maneuverDamage", index: increasedManeuverIndex, grade: sixthSense.grade }
+      : increasedExtraIndex !== undefined ? { pool: "extraDie", index: increasedExtraIndex, grade: sixthSense.grade } : undefined
+  );
+  // Both rules choose the first interchangeable die in a profile pool. When
+  // Sixth Sense splits it out, keep the copied critical on the same die.
+  const throatCutDie: WarriorDiceModifiers["throatCutDie"] = throatCut && (
+    sixthSenseRoll?.pool === "sixthSenseDamage" && throatCut.pool === sixthSense?.pool
+      ? { ...throatCut, rollPool: "sixthSenseDamage" } : throatCut
+  );
+  const criticalReceipt = survivingAssassinCriticals(result.offense, critical.receipt);
+  const moveReceipt = move?.conversion && {
+    ...move.conversion, survived: (result.offense[move.conversion.weapon]?.amount ?? 0) > 0,
+  };
+  const receipt: AssassinDiceReceipt | undefined = criticalReceipt || moveReceipt || sixthSense ? {
+    ...criticalReceipt, ...(moveReceipt && { assassinMove: moveReceipt }),
+    ...(sixthSense && { sixthSense: {
+      ...sixthSense, immunity: SIXTH_SENSE_IMMUNITY, removedDice: result.removedDice,
+      extraRemoved: Math.max(0, result.removedDice - Math.max(0, Math.floor(immunity))),
+    } }),
+  } : undefined;
+  const assassinRolls: WarriorDiceModifiers | undefined = throatCutDie || (assassinDice?.weakPoint && result.removedDice) || sixthSenseRoll ? {
+    ...(throatCutDie && { throatCutDie }),
+    ...(assassinDice?.weakPoint && result.removedDice && { weakPointDice: result.removedDice }),
+    ...(sixthSenseRoll && { sixthSenseDie: sixthSenseRoll }),
+  } : undefined;
+  return {
+    ...result, additions, survivors, grantedDie, chessSwap: swapped, contestDieIndex, deflectedWeapon, assassinDice: receipt, assassinRolls,
+  };
+}
+
+function survivingAssassinCriticals(offense: Offense, receipt: AssassinDiceReceipt | undefined): AssassinDiceReceipt | undefined
+{
+  if (!receipt) return;
+  const allIn = receipt.allIn?.changes.filter(change => offense[change.weapon]?.amount);
+  const deadlyPrecision = receipt.deadlyPrecision?.changes.filter(change => offense[change.weapon]?.amount);
+  if (!allIn?.length && !deadlyPrecision?.length) return;
+  return {
+    ...(allIn?.length && receipt.allIn && { allIn: { ...receipt.allIn, changes: allIn } }),
+    ...(deadlyPrecision?.length && receipt.deadlyPrecision && { deadlyPrecision: { ...receipt.deadlyPrecision, changes: deadlyPrecision } }),
+  };
 }
 
 export function rollMeleeDamage(
@@ -197,15 +282,19 @@ export function rollMeleeDamage(
   warriorDice?: WarriorDiceModifiers, legacyW16 = false, discardLowestWeapon?: WeaponSlot,
   legacyFollowUpStrike = false, devilDie?: DevilDamageDie, chessSwap = false, contestDamageDie?: ContestDamageDie,
   deflect?: { preferred?: WeaponSlot },
+  assassinDice?: AssassinAttackModifiers,
 ): ModifiedOffenseRoll & { removedDice: number; deflectedWeapon?: WeaponSlot }
 {
-  const effective = prepareDamageDice(offense, immunity, mods, true, legacyW16, devilDie, chessSwap, contestDamageDie, deflect);
+  const effective = prepareDamageDice(offense, immunity, mods, true, legacyW16, devilDie, chessSwap, contestDamageDie, deflect, assassinDice);
+  const dice = effective.assassinRolls ? { ...warriorDice, ...effective.assassinRolls } : warriorDice;
+  const rolled = rollOffenseWithModifiers(
+    effective.offense, random, effective.survivors, effective.additions, followUpStrikeRank, dice, discardLowestWeapon, legacyFollowUpStrike,
+    effective.grantedDie, effective.chessSwap, effective.contestDieIndex,
+  );
   return {
-    ...rollOffenseWithModifiers(
-      effective.offense, random, effective.survivors, effective.additions, followUpStrikeRank, warriorDice, discardLowestWeapon, legacyFollowUpStrike,
-      effective.grantedDie, effective.chessSwap, effective.contestDieIndex,
-    ),
+    ...rolled,
     ...(effective.deflectedWeapon && { deflectedWeapon: effective.deflectedWeapon }),
+    ...assassinDiceReceipt(rolled, effective.assassinDice),
     removedDice: effective.removedDice,
   };
 }
@@ -233,7 +322,8 @@ export function rollOffenseWithModifiers(
 ): ModifiedOffenseRoll
 {
   if (chessSwap || discardLowestWeapon || warriorDice?.echo || warriorDice?.preciseStrike || warriorDice?.zeal ||
-    warriorDice?.sureBlow || warriorDice?.instinctiveAttack || warriorDice?.placedShotWeapon || warriorDice?.phantomShotDieGrade)
+    warriorDice?.sureBlow || warriorDice?.instinctiveAttack || warriorDice?.placedShotWeapon || warriorDice?.phantomShotDieGrade ||
+    warriorDice?.weakPointDice || warriorDice?.throatCutDie || warriorDice?.sixthSenseDie)
     return rollWarriorAttack(
       offense, random, rollMods, additions, followUpStrikeRank, warriorDice ?? {}, discardLowestWeapon, legacyFollowUpStrike, grantedDie, chessSwap, contestDieIndex,
     );
@@ -292,6 +382,16 @@ export function rollOffenseWithModifiers(
     ...(followUpStrike && { followUpStrike }),
     ...(trigger === "manual" && { followUpStrikePending: true as const }),
   };
+}
+
+export function assassinDiceReceipt(rolled: ModifiedOffenseRoll, prepared?: AssassinDiceReceipt)
+{
+  if (!prepared && !rolled.assassinDice) return {};
+  const sixthSense = prepared?.sixthSense;
+  return { assassinDice: {
+    ...rolled.assassinDice, ...prepared,
+    ...(sixthSense && rolled.sixthSenseFace !== undefined && { sixthSense: { ...sixthSense, face: rolled.sixthSenseFace } }),
+  } };
 }
 
 /** Roll a bare `DamageSpec` (used by damage effects). Reuses the flat-bonus path. */
