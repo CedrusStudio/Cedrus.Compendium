@@ -148,6 +148,7 @@ export default function StatesList()
 
   const handleDelete = useCallback((id: string) =>
   {
+    setPageNumber(1);
     setDisplayedStates(prev => prev.filter(state => state.id !== id));
   }, []);
 
@@ -194,7 +195,7 @@ export default function StatesList()
       {isGroupedView ? (
         <GroupedItemsList<Mode>
           items={visibleStates}
-          renderItem={state => <StateView characterScope key={state.id} state={state} onDelete={handleDelete} />}
+          renderItem={state => <StateView characterScope key={state.id} state={state} onDelete={handleDelete} onDeleteUncertain={() => setPageNumber(1)} />}
           triggerNext={() => {
             setPageNumber(prev => prev + 1);
           }}
@@ -211,7 +212,7 @@ export default function StatesList()
             setPageNumber(prev => prev + 1);
           }}
           hasMore={hasMore}
-          renderItem={state => <StateView characterScope key={state.id} state={state} onDelete={handleDelete} />}
+          renderItem={state => <StateView characterScope key={state.id} state={state} onDelete={handleDelete} onDeleteUncertain={() => setPageNumber(1)} />}
         />
       )}
     </>

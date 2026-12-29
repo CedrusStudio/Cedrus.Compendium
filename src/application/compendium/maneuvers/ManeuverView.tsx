@@ -34,15 +34,17 @@ type ManeuverViewProps =
   disableEdit?: boolean;
   characterScope?: boolean;
   onDelete?: (id: string) => void;
+  onDeleteUncertain?: () => void;
 }
 
-export default function ManeuverView({ maneuver, disableEdit = false, characterScope = false, onDelete }: ManeuverViewProps)
+export default function ManeuverView({ maneuver, disableEdit = false, characterScope = false, onDelete, onDeleteUncertain }: ManeuverViewProps)
 {
   const { deleteEntity: deleteManeuver, isPending } = useDeleteEntity({
     client,
     queryKey: ['maneuvers'],
     redirectPath: onDelete ? undefined : '/compendium/maneuvers',
-    onDeleted: onDelete
+    onDeleted: onDelete,
+    onDeleteUncertain,
   });
 
   return (

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { validProfileLinks } from '@/domain/characters/profileLinks';
 import { headerSchema } from "@/persistence/schemas/characters/headerSchema";
 import { statisticsSchema } from "@/persistence/schemas/characters/statistics/statisticsSchema";
 import { talentsSchema } from "@/persistence/schemas/characters/talentSchema";
@@ -47,6 +48,17 @@ export const copyCreateCharacterSchema = z.object
   spellsIds: z.array(z.string()),
   perksIds: z.array(z.string()),
   powerSpecificationsIds: z.array(z.string())
-});
+}).refine(data => validProfileLinks(data, data), {
+  message: 'Profil wskazuje postawę lub stan spoza kopiowanej karty.',
+}).refine(data => {
+  const spells = new Set<string>();
+  for (const power of data.powers) {
+    const ids = new Set(power.spells.map(spell => spell.id));
+    if (ids.size !== power.spells.length) return false;
+    for (const id of ids) spells.add(id);
+  }
+  const global = new Set(data.spellsIds);
+  return global.size === spells.size && [...global].every(id => spells.has(id));
+}, { message: 'Lista czarów nie zgadza się z czarami w mocach kopiowanej karty.' });
 
 export type CopyCreateCharacterDto = z.infer<typeof copyCreateCharacterSchema>;

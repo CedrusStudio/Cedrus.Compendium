@@ -1,6 +1,7 @@
 import 'server-only';
 import type { Prisma } from '@prisma/client';
 import prisma from '@/lib/prisma';
+import { profileGroups } from '@/domain/characters/profileLinks';
 import { characterTransactionOptions } from '../characters/characterTransactionOptions';
 
 export type CatalogKind = 'maneuver' | 'perk' | 'stance' | 'state' | 'spell';
@@ -10,11 +11,10 @@ function references(kind: CatalogKind, id: string): Prisma.CharacterWhereInput
   switch (kind) {
     case 'perk': return { perksIds: { has: id } };
     case 'maneuver': return { maneuversIds: { has: id } };
-    case 'stance': return { OR: [
-      { stancesIds: { has: id } }, { stanceModifierProfiles: { some: { linkedEntityId: id } } },
-    ] };
+    case 'stance':
     case 'state': return { OR: [
-      { statesIds: { has: id } }, { stateModifierProfiles: { some: { linkedEntityId: id } } },
+      kind === 'stance' ? { stancesIds: { has: id } } : { statesIds: { has: id } },
+      ...profileGroups.map(group => ({ [group]: { some: { linkedEntityId: id } } })),
     ] };
     case 'spell': return { OR: [
       { spellsIds: { has: id } }, { powers: { some: { spellsIds: { has: id } } } },

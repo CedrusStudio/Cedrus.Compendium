@@ -161,7 +161,7 @@ export function toCharacterFromCopyPersistenceModel(copyCreateCharacter: CopyCre
     },
 
     spells: {
-      connect: copyCreateCharacter.spellsIds.map(id => ({ id }))
+      connect: [...new Set(copyCreateCharacter.spellsIds)].map(id => ({ id }))
     },
   };
 }

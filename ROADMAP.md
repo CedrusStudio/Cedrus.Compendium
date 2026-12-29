@@ -37,16 +37,19 @@ uściśla 30 opisów i wprowadza wspólną regułę dubletów na karcie i w `due
   Karta i Lab nadal obsługują jedną aktywną postawę naraz.
   [Końcowy przegląd 76 partii](docs/catalog-migration.md#final-batch-review)
   objął też ponowną próbę odtworzenia. Po odbiorze zmieniło się 50 opisów.
-  Pozostaje zatwierdzenie treści i zastosowania dla dokładnie wskazanego pakietu.
+  Te korekty trafiły do ponownego odbioru w M8.
 - **[M8.1–M8.3](docs/catalog-review.md#m8-technical-review)** — właściciel przyjął
   50 opisów i odnowienie 4 dla Kłów Jadowych I–III. Narzędzia zachowują
   pierwotną postać pól przy wycofaniu, budują nowy pakiet i sprawdzają
   521 wpisów w silniku. Decyzje o treści, zastosowaniu i powiązaniach
   pozostają oddzielne od odbioru opisów.
-- **M8.4 i M9** — ponowna próba na kopii po ustaleniu ostatecznego pakietu,
-  potwierdzenie wdrożenia, bazy i odtwarzania. [Zapis danych](docs/catalog-migration.md)
-  wymaga osobnej zgody właściciela na pakiet i termin, świeżej kopii
-  oraz wstrzymania innych zapisów. Scalenie kodu nie uruchamia migracji.
+- **M8.4 i M9** — po próbie na kopii i weryfikacji wdrożenia właściciel
+  zatwierdził trzy zakresy. [Migrację M9](docs/catalog-migration.md)
+  zamknięto 28 grudnia 2026 r.
+- **[M10](docs/catalog-m10.md)** — właściciel przyjął lokalnie wycofanie
+  40 martwych powiązań na 24 kartach i korekty 19 opisów manewrów.
+  Scalenie kodu nie uruchamia migracji. Zapis danych wymaga ponownego
+  sprawdzenia bazy, świeżych kopii, osobnej zgody i nowego okna.
 
 [Próba profili wojowników](docs/warrior-profile-study.md) obejmuje 54 karty,
 42 dodatkowe rangi w silniku, 2862 ustawienia pojedynków i 221 par w tej samej cenie.

@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server';
 import { updateCharacterCombat } from '@/persistence/characters/charactersRepository';
-import { combatSchema } from '@/persistence/schemas/characters/combat/combatSchema';
+import { combatEditorSchema } from '@/persistence/schemas/characters/combat/combatSchema';
 import { combatMembershipSchema } from '@/persistence/schemas/characters/characterMembershipSchema';
 import { CharacterMembershipError } from '@/persistence/characters/characterMembershipErrors';
 import { CharacterValidationError } from '@/persistence/characters/characterErrors';
 import { getValidatedApiKey } from '@/lib/apiKeyValidation';
 
-const schema = combatSchema.extend({ expectedMembership: combatMembershipSchema });
+const schema = combatEditorSchema.extend({ expectedMembership: combatMembershipSchema });
 
 export async function PUT(request: Request, context: { params: Promise<{ id: string }> }) {
   const apiKey = getValidatedApiKey(request);

@@ -10,7 +10,7 @@ import EditPowerCard from "@/application/characters/edit/combat/EditPowerCard";
 import { Character } from "@/domain/characters/Character";
 import { Form } from "@/ui/form";
 import { useFieldArray } from "react-hook-form";
-import { combatSchema, type CombatDto } from "@/persistence/schemas/characters/combat/combatSchema";
+import { combatEditorSchema, type CombatEditorDto as CombatDto } from "@/persistence/schemas/characters/combat/combatSchema";
 import { CreateDefaultOffense } from "@/domain/characters/combat/Offense";
 import { CreateDefaultDefense } from "@/domain/characters/combat/Defense";
 import { displayedText } from "@/common/translations";
@@ -31,7 +31,7 @@ export default function EditCharacterCombat({ character }: EditCharacterCombatPr
   ({
     characterId: character.id,
     tab: "combat",
-    schema: combatSchema,
+    schema: combatEditorSchema,
     defaultValues: 
     {
       defenses: character.defenses,

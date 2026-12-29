@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server';
 import { updateCharacterDetails } from '@/persistence/characters/charactersRepository';
-import { detailsSchema } from '@/persistence/schemas/characters/headerSchema';
+import { detailsEditorSchema } from '@/persistence/schemas/characters/headerSchema';
 import { detailsMembershipSchema } from '@/persistence/schemas/characters/characterMembershipSchema';
 import { CharacterMembershipError } from '@/persistence/characters/characterMembershipErrors';
 import { CharacterValidationError } from '@/persistence/characters/characterErrors';
 import { getValidatedApiKey } from '@/lib/apiKeyValidation';
 
-const schema = detailsSchema.extend({ expectedMembership: detailsMembershipSchema });
+const schema = detailsEditorSchema.extend({ expectedMembership: detailsMembershipSchema });
 
 export async function PUT(request: Request, context: { params: Promise<{ id: string }> }) {
   const apiKey = getValidatedApiKey(request);

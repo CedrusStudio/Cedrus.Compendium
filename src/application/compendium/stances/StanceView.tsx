@@ -29,15 +29,17 @@ type StanceViewProps =
   disableEdit?: boolean;
   characterScope?: boolean;
   onDelete?: (id: string) => void;
+  onDeleteUncertain?: () => void;
 }
 
-export default function StanceView({ stance, disableEdit = false, characterScope = false, onDelete }: StanceViewProps)
+export default function StanceView({ stance, disableEdit = false, characterScope = false, onDelete, onDeleteUncertain }: StanceViewProps)
 {
   const { deleteEntity: deleteStance, isPending } = useDeleteEntity({
     client,
     queryKey: ['stances'],
     redirectPath: onDelete ? undefined : '/compendium/stances',
-    onDeleted: onDelete
+    onDeleted: onDelete,
+    onDeleteUncertain,
   });
 
   return (

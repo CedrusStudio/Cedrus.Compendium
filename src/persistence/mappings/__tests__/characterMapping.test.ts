@@ -45,6 +45,13 @@ describe('character mapping', () => {
       spells: connect(c.spell.id), powerSpecifications: connect(c.powerSpecificationId),
     });
     expect(toCharacterFromCopyPersistenceModel({ ...input, raceId: null })).not.toHaveProperty('race');
+    expect(copyCreateCharacterSchema.safeParse({ ...input, spellsIds: [] }).success).toBe(false);
+    expect(copyCreateCharacterSchema.safeParse({ ...input, powers: [] }).success).toBe(false);
+    expect(copyCreateCharacterSchema.safeParse({ ...input, powers: [{ ...power, spells: [c.spell, c.spell] }] }).success).toBe(false);
+    const shared = copyCreateCharacterSchema.parse({
+      ...input, spellsIds: [c.spell.id, c.spell.id], powers: [power, { ...power, id: CreateDefaultPower().id }],
+    });
+    expect(toCharacterFromCopyPersistenceModel(shared).spells).toEqual(connect(c.spell.id));
   });
 
   it('distinguishes keeping, replacing and clearing the race in a details edit', () => {

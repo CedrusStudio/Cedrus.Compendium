@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { project } from "../../../scripts/catalog-local/rehearse";
 import { applyJournal, type CatalogData } from "../../../scripts/catalog-review/guardedPlan";
+import { auditEmbeddedLists } from "../../../scripts/catalog-review/m10Audit";
 import { retireAssignments } from "../../../scripts/catalog-review/m10Links";
 import { catalogDigest } from "../../../scripts/catalog-review/m10Scope";
 import { m10Description, m10Editorial } from "../../../scripts/catalog-review/m10Wording";
@@ -59,6 +60,23 @@ describe("M10 local proposal", () => {
     card.defenses = [{ parry: 5 }];
     expect(catalogDigest(data)).not.toBe(source);
     expect(() => m10Editorial(data)).toThrow(/sources/);
+  });
+
+  it("checks each spell list separately and detects broken modifier links", () => {
+    const data = fixture();
+    const card = data.get("Character")![0];
+    const spell = data.get("Spell")![0];
+    Object.assign(card, {
+      spellsIds: ["fire"], powers: [{ spellsIds: ["fire"] }, { spellsIds: ["fire"] }],
+      buffProfiles: [], otherModifierProfiles: [], stateModifierProfiles: [], stanceModifierProfiles: [],
+    });
+    spell.characterIds = ["card"];
+    expect(auditEmbeddedLists(data)).toEqual({ spellDuplicates: 0, cardsWithUnresolvedProfiles: 0 });
+    card.powers = [{ spellsIds: ["fire", "fire"] }];
+    card.spellsIds = ["fire", "fire"];
+    spell.characterIds = ["card", "card"];
+    card.stanceModifierProfiles = [{ id: "p", linkedEntityId: "gone" }];
+    expect(auditEmbeddedLists(data)).toEqual({ spellDuplicates: 3, cardsWithUnresolvedProfiles: 1 });
   });
 
   it("distinguishes grade progressions and does not infer a rule for another family", () => {

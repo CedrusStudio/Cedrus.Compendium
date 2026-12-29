@@ -5,15 +5,17 @@ import 'server-only';
 import prisma from '@/lib/prisma';
 import { adminApiKeys } from '@/lib/env';
 import { toCharacterCombatPersistenceModel, toCharacterDetailsPersistenceModel, toCharacterEquipmentPersistenceModel, toCharacterFromCopyPersistenceModel, toCharacterHeaderPersistenceModel } from '@/persistence/mappings/characterMapping';
-import { DetailsDto, HeaderDto } from '@/persistence/schemas/characters/headerSchema';
+import { DetailsEditorDto, HeaderDto } from '@/persistence/schemas/characters/headerSchema';
 import { StatisticsDto } from '@/persistence/schemas/characters/statistics/statisticsSchema';
 import { TalentsDto } from '@/persistence/schemas/characters/talentSchema';
 import { EquipmentDto } from '@/persistence/schemas/characters/equipment/equipmentSchema';
-import { CombatDto } from '@/persistence/schemas/characters/combat/combatSchema';
+import { CombatEditorDto } from '@/persistence/schemas/characters/combat/combatSchema';
 import { CopyCreateCharacterDto } from '@/persistence/schemas/characters/copyCharacterSchema';
 import { Character } from '@/domain/characters/Character';
 import { toCharacter, toCharacterBuffsPersistenceModel } from '@/persistence/mappings/characterMapping';
 import { includeAllRelations } from '@/infrastructure/searchQueries/characters/allCharacterRelations';
+import { hasProfileLinks, validProfileLinks } from '@/domain/characters/profileLinks';
+import { CharacterMembershipError } from './characterMembershipErrors';
 import { BuffsDto } from '@/persistence/schemas/characters/buffs/buffsSchema';
 import { CharacterValidationError } from '@/persistence/characters/characterErrors';
 import { characterVisibilityWhere } from '@/persistence/characterVisibility';
@@ -144,7 +146,7 @@ export async function updateCharacterEquipment(id: string, characterEquipment: E
   });
 }
 
-export async function updateCharacterDetails(id: string, characterDetails: DetailsDto, guard: { expectedMembership: Pick<CharacterMembershipSnapshot, 'raceId'> & Partial<CharacterMembershipSnapshot>; apiKey: string })
+export async function updateCharacterDetails(id: string, characterDetails: DetailsEditorDto, guard: { expectedMembership: Pick<CharacterMembershipSnapshot, 'raceId'> & Partial<CharacterMembershipSnapshot>; apiKey: string })
 {
   const timing: DetailsSaveTiming = { startedAt: performance.now() };
   try {
@@ -159,9 +161,17 @@ export async function updateCharacterDetails(id: string, characterDetails: Detai
   }
 }
 
+function rejectDeletedImports(created: readonly { id: string }[], imported?: readonly string[]) {
+  if (!created.length || !imported?.length) return;
+  const ids = new Set(imported);
+  if (created.some(item => ids.has(item.id))) {
+    throw new CharacterMembershipError(409, 'Zaimportowany wpis został usunięty z katalogu. Odśwież kartę przed zapisem.');
+  }
+}
+
 type DetailsSaveTiming = { startedAt: number; writeStartedAt?: number; operations?: Record<string, number> };
 
-async function saveCharacterDetails(id: string, characterDetails: DetailsDto, db: Prisma.TransactionClient,
+async function saveCharacterDetails(id: string, characterDetails: DetailsEditorDto, db: Prisma.TransactionClient,
   timing: DetailsSaveTiming, guardedCharacter: Pick<GuardedCharacter, 'perksIds' | 'raceId'>)
 {
   const existingOnCharacterPerkIdsResponse = guardedCharacter;
@@ -202,7 +212,8 @@ async function saveCharacterDetails(id: string, characterDetails: DetailsDto, db
   );
 
   const incomingById = new Map(characterDetails.perks.map(perk => [perk.id, perk]));
-  const perks = characterDetailsPersistenceModel.perks as RelationPayload<DetailsDto['perks'][number]>;
+  const perks = characterDetailsPersistenceModel.perks as RelationPayload<DetailsEditorDto['perks'][number]>;
+  rejectDeletedImports(perks.create, characterDetails.catalogImports?.perks);
   perks.update = perks.update.filter(update => {
     const stored = storedById.get(update.where.id);
     return !stored || perkHasChanges(incomingById.get(update.where.id)!, stored);
@@ -222,7 +233,7 @@ async function saveCharacterDetails(id: string, characterDetails: DetailsDto, db
   } catch (error) { return rethrowMembershipConflict(error); }
 }
 
-export async function updateCharacterCombat(id: string, characterCombat: CombatDto, guard: { expectedMembership: Pick<CharacterMembershipSnapshot, 'powers'> & Partial<CharacterMembershipSnapshot>; apiKey: string })
+export async function updateCharacterCombat(id: string, characterCombat: CombatEditorDto, guard: { expectedMembership: Pick<CharacterMembershipSnapshot, 'powers'> & Partial<CharacterMembershipSnapshot>; apiKey: string })
 {
   const timing: CombatSaveTiming = { startedAt: performance.now() };
   try {
@@ -239,7 +250,7 @@ export async function updateCharacterCombat(id: string, characterCombat: CombatD
 
 type CombatSaveTiming = { startedAt: number; writeStartedAt?: number; operations?: Record<string, RelationOperationCounts> };
 
-async function saveCharacterCombat(id: string, characterCombat: CombatDto, db: Prisma.TransactionClient,
+async function saveCharacterCombat(id: string, characterCombat: CombatEditorDto, db: Prisma.TransactionClient,
   timing: CombatSaveTiming, guardedCharacter: CharacterMembershipSnapshot)
 {
   const idsOnCharacter = guardedCharacter;
@@ -274,6 +285,7 @@ async function saveCharacterCombat(id: string, characterCombat: CombatDto, db: P
   );
 
   for (const kind of ['maneuvers', 'stances', 'states', 'spells'] as const) {
+    rejectDeletedImports(plans[kind].payload?.create ?? [], characterCombat.catalogImports?.[kind]);
     if (plans[kind].payload) Object.assign(characterCombatPersistenceModel, { [kind]: plans[kind].payload });
     else delete characterCombatPersistenceModel[kind];
   }
@@ -288,6 +300,20 @@ export async function updateCharacterBuffs(id: string, characterBuffs: BuffsDto,
   : Promise<boolean>
 {
   return withCharacterAccess(id, apiKey, async tx => {
+    if (hasProfileLinks(characterBuffs)) {
+      // Detaching a mode and saving a profile both write this same card in a transaction.
+      const link = { select: { id: true, linkedEntityId: true } } as const;
+      const modes = { select: { id: true } } as const;
+      const current = await tx.character.findUniqueOrThrow({ where: { id }, select: {
+        stances: modes, states: modes, buffProfiles: link, stanceModifierProfiles: link,
+        stateModifierProfiles: link, otherModifierProfiles: link,
+      } });
+      if (!validProfileLinks(characterBuffs, {
+        stancesIds: current.stances.map(item => item.id), statesIds: current.states.map(item => item.id),
+      }, current)) {
+        throw new CharacterMembershipError(409, 'Profil wskazuje niedostępną postawę lub stan. Odśwież kartę i sprawdź powiązanie.');
+      }
+    }
     await tx.character.update({ where: { id }, data: toCharacterBuffsPersistenceModel(characterBuffs) });
     return true;
   });

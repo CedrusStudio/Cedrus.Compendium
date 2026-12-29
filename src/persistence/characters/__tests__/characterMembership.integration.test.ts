@@ -257,7 +257,39 @@ describe.skipIf(!testUrl)('character membership against real MongoDB', () => {
       await prisma.character.update({ where: { id }, data: { [field]: [] } });
     }
     expect((await remove()).status).toBe(204);
-    expect((await remove()).status).toBe(404);
+    const gone = await remove();
+    expect(gone.status).toBe(404);
+    expect(await gone.json()).toMatchObject({ code: 'CATALOG_ENTRY_MISSING' });
+  });
+
+  it.each(['stance', 'state'] as const)('rejects stale new %s links without dropping existing profiles', async kind => {
+    const { id } = await createCharacter();
+    const entry = await createEntry(kind);
+    const field = kind === 'stance' ? 'stanceModifierProfiles' : 'stateModifierProfiles';
+    const group = kind === 'stance' ? 'stances' : 'states';
+    const buffs = createPendingDraft().proposal!.buffs;
+    const profile = { ...createDefaultStanceModifierProfile(), linkedEntityId: entry };
+    const form = { ...buffs, [field]: [profile] };
+    const remove = () => deleteCatalogRoute(kind)(new Request('http://localhost'), { params: Promise.resolve({ id: entry }) });
+    await setCharacterMembership(id, group, entry, true, key);
+    await updateCharacterBuffs(id, form, key);
+    await setCharacterMembership(id, group, entry, false, key);
+    await updateCharacterBuffs(id, { ...form, [field]: [{ ...profile, name: 'Renamed' }] }, key);
+    expect((await remove()).status).toBe(409);
+    await updateCharacterBuffs(id, buffs, key);
+    expect((await remove()).status).toBe(204);
+    await expect(updateCharacterBuffs(id, form, key)).rejects.toMatchObject({ status: 409 });
+    const saved = await prisma.character.findUniqueOrThrow({ where: { id } });
+    expect(saved[field].some(row => row.linkedEntityId === entry)).toBe(false);
+  });
+
+  it.each(['buffProfiles', 'otherModifierProfiles'] as const)('checks links in %s before deleting a mode', async group => {
+    const { id } = await createCharacter();
+    const entry = await createEntry('state');
+    const profile = { ...createDefaultStateModifierProfile(), linkedEntityId: entry };
+    await prisma.character.update({ where: { id }, data: { [group]: [profile] } });
+    const response = await deleteCatalogRoute('state')(new Request('http://localhost'), { params: Promise.resolve({ id: entry }) });
+    expect(response.status).toBe(409);
   });
 
   it('blocks deletion on reverse evidence alone', async () => {
@@ -297,6 +329,34 @@ describe.skipIf(!testUrl)('character membership against real MongoDB', () => {
     await expectConflict(saveCombat());
     expect(await read()).toMatchObject({ ...hidden, ...retired });
   });
+
+  it.each(['perks', 'maneuvers', 'stances', 'states', 'spells'] as const)(
+    'refuses a deleted %s import while still allowing a new local entry', async kind => {
+      const { PUT: saveDetails } = await import('@/app/api/characters/[id]/details/route');
+      const { PUT: saveCombat } = await import('@/app/api/characters/[id]/combat/route');
+      const { id } = await createCharacter();
+      const raw = await prisma.character.findUniqueOrThrow({ where: { id }, include: includeAllRelations });
+      const entry = await fixtureUlid();
+      entityIds.push(entry);
+      const item = { id: entry, name: 'Test', grade: 1, description: 'Test', price: 1, tags: [], castTime: 'Standardowa', cooldown: 0 };
+      const data = kind === 'perks'
+        ? { name: 'Test', shortName: 'Test', description: 'Changed', tags: [], perks: [item],
+          expectedMembership: { raceId: null, perksIds: [] } }
+        : { ...toCharacter(raw), expectedMembership: combatGuard(raw), ...(kind === 'spells' ? {
+          powers: [{ ...powerFixtureFields((await createPowerSpecification()).id), id: await fixtureUlid(),
+            spells: [{ ...defaultSpell, id: entry, name: 'Test' }] }],
+        } : { [kind]: [item] }) };
+      const put = (imports: string[]) => (kind === 'perks' ? saveDetails : saveCombat)(
+        new Request('http://localhost', { method: 'PUT', headers: { 'x-api-key': key },
+          body: JSON.stringify({ ...data, catalogImports: { [kind]: imports } }) }),
+        { params: Promise.resolve({ id }) });
+      expect((await put([entry])).status).toBe(409);
+      expect(await prisma.character.findUniqueOrThrow({ where: { id } })).toEqual(
+        expect.objectContaining({ description: 'Test', [`${kind}Ids`]: [] }));
+      // A discarded import must not block an unrelated new item.
+      expect((await put([await fixtureUlid()])).status).toBe(200);
+      expect((await prisma.character.findUniqueOrThrow({ where: { id } }))[`${kind}Ids`]).toEqual([entry]);
+    });
 
   it('returns HTTP 409 for details and flat spell forms opened before retirement', async () => {
     const { PUT: saveDetails } = await import('@/app/api/characters/[id]/details/route');

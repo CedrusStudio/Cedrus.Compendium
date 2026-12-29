@@ -108,6 +108,7 @@ export default function EditPowerCard({ index, power, remove, isPending, isSucce
   } = useDraftRemovableItems<Spell>
   ({
     items: spells,
+    catalog: 'spells',
     initialItems: power.spells,
     isPending,
     isSuccess,

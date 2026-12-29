@@ -5,7 +5,11 @@ Its final application export and separate native backup remain sealed.
 M10 uses that snapshot as a baseline. No live database check, migration
 authority, approval bundle or production rollback is part of this review.
 
-## Reproduce the pending proposal
+On December 29 the owner accepted all 40 link retirements and 19 texts
+in the local review of commit `519312e2`. This decision covers content
+only. The subsequent code review did not change the proposed data.
+
+## Reproduce the local proposal
 
 Run in the Compendium worktree with dependencies installed and the W17
 historical Git objects available. Use a private, ignored output location.
@@ -26,8 +30,9 @@ before rebasing the proposal. Never restore an old snapshot over newer edits.
 Read `complete.json` only from a successfully finished run. Check the
 ordered arrays and original identities in `links.json`, the before values
 and new text in `001-Maneuver.json`, and the reversible field changes in
-`journal.json`. Both review decisions stay pending. The database rehearsal
-uses isolated test fixtures, which must never become owner approvals.
+`journal.json`. Generated decisions remain pending. A new code revision
+can change verification metadata. Compare the journal and proposed data
+against the accepted local copy. Keep test decisions confined to rehearsal.
 
 ## Character decisions
 
@@ -96,25 +101,32 @@ documents and 39 indexes. Keep the physical journals and backups private.
 | 54 warrior profiles | 11,448 ordered duels across four seeds, no changed outcomes. 54 standard and 10 unarmed studies replayed. |
 | 52 cards touched by links or using revised text | 10,608 ordered duels across four seeds, identical event logs. This cohort overlaps the warrior cohort. |
 | Ordinary edits and stale forms | Hidden IDs survived normal saves. After retirement, stale details and combat requests returned HTTP 409, including a flat-only spell change. |
-| Catalog deletion | Five DELETE routes check forward and reverse assignments, spell powers and applicable modifier profiles. On conflict the list keeps the item and shows an error without naming a private card. |
+| Catalog deletion | Five DELETE routes check forward and reverse assignments, spell powers and all four modifier lists for mode references. A conflict keeps the item visible without naming a private card. A confirmed removal resets offset pages. Only the explicit missing-entry response confirms absence on retry. |
+| Draft imports | Details and combat forms identify imported entries separately from locally created ones. If an import disappears before save, the transaction rejects its recreation with HTTP 409. Discarding an import still allows unrelated new entries. |
+| Modifier forms | A save can retain an old reference on the same profile. A new link requires a resolved stance or state on that card. |
 
 Copying a character reconstructs membership from the visible abilities and
-embedded spells. It can omit legacy IDs. Use the original export and native
-dump for recovery. Close old editors before any migration. Membership guards
-do not establish that all text in a previously opened editor is current.
+embedded spells. It can omit legacy IDs. Copying is refused if a modifier
+profile refers to a mode outside the copied card or the global spell list
+disagrees with the union of powers. Use the original export and native
+dump for recovery. Close old editors before deployment or migration.
+Older clients omit import provenance, so their unsaved imports can still
+be mistaken for new entries. Membership guards do not verify text freshness.
 
 After edits, run a read-only check on a new export against the intended
 zero-missing baseline. Findings produce a nonzero exit. The historical M9
 export is expected to report 39 direct ability gaps and one spell gap.
-This check concerns the five assignment catalogs. It does not interpret
+Check each spell list for duplicates separately, including reverse links.
+A spell shared across powers is valid. The audit also counts cards with
+unresolved modifier targets. It covers five catalogs and does not interpret
 free text, balance the game or verify every equipment relation.
 
 ```powershell
 node --import ./scripts/ts-alias-hooks.mjs scripts/catalog-review/m10.ts --audit --source $newExport
 ```
 
-Before production, obtain separate owner review of the exact links and
-descriptions, review the code, agree a new window, suspend other writes,
-verify fresh native and application backups and rehearse the exact target.
+Before production, verify the reviewed changes against the current data,
+agree a new window, suspend other writes, verify fresh native and application
+backups and rehearse the exact target.
 Stop on drift or a changed proposal. Bind any future approval to the actual
 target and direction. Keep production reversal a separate decision.

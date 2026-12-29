@@ -11,7 +11,7 @@ export function deleteCatalogRoute(kind: CatalogKind)
       if (result === 'in-use') return NextResponse.json({
         message: 'Nie można usunąć wpisu. Najpierw sprawdź jego powiązania z kartami postaci.',
       }, { status: 409 });
-      if (result === 'missing') return NextResponse.json({ message: 'Nie znaleziono wpisu.' }, { status: 404 });
+      if (result === 'missing') return NextResponse.json({ code: 'CATALOG_ENTRY_MISSING', message: 'Nie znaleziono wpisu.' }, { status: 404 });
       return new NextResponse(null, { status: 204 });
     } catch (error) {
       const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined;

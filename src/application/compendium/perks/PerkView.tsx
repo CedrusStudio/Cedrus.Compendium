@@ -27,15 +27,17 @@ type PerkViewProps =
   disableEdit?: boolean;
   characterScope?: boolean;
   onDelete?: (id: string) => void;
+  onDeleteUncertain?: () => void;
 }
 
-export default function PerkView({ perk, disableEdit = false, characterScope = false, onDelete }: PerkViewProps)
+export default function PerkView({ perk, disableEdit = false, characterScope = false, onDelete, onDeleteUncertain }: PerkViewProps)
 {
   const { deleteEntity: deletePerk, isPending } = useDeleteEntity({
     client,
     queryKey: ['perks'],
     redirectPath: onDelete ? undefined : '/compendium/perks',
-    onDeleted: onDelete
+    onDeleted: onDelete,
+    onDeleteUncertain,
   });
 
   return (

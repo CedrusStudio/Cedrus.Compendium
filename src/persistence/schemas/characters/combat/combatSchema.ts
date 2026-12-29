@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { catalogImportsSchema } from "@/persistence/schemas/characters/catalogImports";
 import { healthSchema } from "@/persistence/schemas/characters/combat/healthSchema";
 import { defenseSchema } from "@/persistence/schemas/characters/combat/defenseSchema";
 import { modesSchema } from "@/persistence/schemas/characters/combat/modeSchema";
@@ -20,3 +21,5 @@ export const combatSchema = z.object
 });
 
 export type CombatDto = z.infer<typeof combatSchema>;
+export const combatEditorSchema = combatSchema.extend({ catalogImports: catalogImportsSchema.optional() });
+export type CombatEditorDto = z.infer<typeof combatEditorSchema>;

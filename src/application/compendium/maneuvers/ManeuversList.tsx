@@ -161,6 +161,7 @@ export default function ManeuversList()
 
   const handleDelete = useCallback((id: string) =>
   {
+    setPageNumber(1);
     setDisplayedManeuvers(prev => prev.filter(maneuver => maneuver.id !== id));
   }, []);
 
@@ -220,7 +221,7 @@ export default function ManeuversList()
       {isGroupedView ? (
         <GroupedItemsList<Maneuver>
           items={visibleManeuvers}
-          renderItem={maneuver => <ManeuverView characterScope key={maneuver.id} maneuver={maneuver} onDelete={handleDelete} />}
+          renderItem={maneuver => <ManeuverView characterScope key={maneuver.id} maneuver={maneuver} onDelete={handleDelete} onDeleteUncertain={() => setPageNumber(1)} />}
           triggerNext={() => {
             setPageNumber(prev => prev + 1);
           }}
@@ -237,7 +238,7 @@ export default function ManeuversList()
             setPageNumber(prev => prev + 1);
           }}
           hasMore={hasMore}
-          renderItem={maneuver => <ManeuverView characterScope key={maneuver.id} maneuver={maneuver} onDelete={handleDelete} />}
+          renderItem={maneuver => <ManeuverView characterScope key={maneuver.id} maneuver={maneuver} onDelete={handleDelete} onDeleteUncertain={() => setPageNumber(1)} />}
         />
       )}
     </>
