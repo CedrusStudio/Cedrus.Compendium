@@ -18,7 +18,7 @@ import { displayedText } from "@/common/translations";
 import DetailsView from "@/application/characters/details/DetailsView";
 import { useDispatch } from "react-redux";
 import { actions } from "@/persistence/slices/characterSlice";
-import { editIcon, printIcon } from "@/common/icons";
+import { copyIcon, editIcon, printIcon } from "@/common/icons";
 import DeleteButton from "@/common/components/buttons/DeleteButton";
 import NotFound from '@/common/components/NotFound';
 import FavoriteCharacterButton from '@/application/personalization/FavoriteCharacterButton';
@@ -35,7 +35,7 @@ type CharacterViewProps =
 }
 
 const defaultTab: CharacterTabs = "character";
-const characterTabClassName = 'min-w-0 whitespace-normal text-center sm:flex-initial sm:whitespace-nowrap';
+const characterTabClassName = 'min-w-0 whitespace-normal text-center max-sm:col-span-2 max-sm:px-1 max-[375px]:text-xs sm:flex-initial sm:whitespace-nowrap';
 
 export default function CharacterView({ tab }: CharacterViewProps)
 {
@@ -78,31 +78,32 @@ export default function CharacterView({ tab }: CharacterViewProps)
         >
             <div className='min-w-0 max-w-full'>
                 
-                <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2'>
+                <div className='flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pb-2'>
 
-                    <TabsList className="grid h-auto w-full grid-cols-3 overflow-visible sm:inline-flex sm:w-fit sm:flex-wrap sm:justify-center">
+                    <TabsList className="grid h-auto w-full grid-cols-6 overflow-visible sm:inline-flex sm:w-fit sm:flex-wrap sm:justify-center">
                         <TabsTriggerCapitalized className={characterTabClassName} value="character" overrideValue={displayedText.character} />
                         <TabsTriggerCapitalized className={characterTabClassName} value="combat" overrideValue={displayedText.combat} />
                         <TabsTriggerCapitalized className={characterTabClassName} value="buffs" overrideValue={displayedText.buffs} />
-                        <TabsTriggerCapitalized className={characterTabClassName} value="talents" overrideValue={displayedText.talents} />
+                        <TabsTriggerCapitalized className={`${characterTabClassName} max-sm:col-start-2`} value="talents" overrideValue={displayedText.talents} />
                         <TabsTriggerCapitalized className={characterTabClassName} value="equipment" overrideValue={displayedText.equipment} />
                     </TabsList>
 
-                    <div className='flex flex-wrap justify-center place-items-center gap-2 sm:gap-3'>
+                    <div className='flex w-full flex-wrap items-center justify-between sm:w-auto sm:justify-center sm:gap-3'>
                         <FavoriteCharacterButton characterId={character.id} />
                         <MainCharacterButton characterId={character.id} />
-                        <Button asChild variant="outline">
+                        <Button asChild variant="outline" className="max-sm:size-9 max-sm:pointer-coarse:size-11 max-sm:p-0" title={displayedText.duplicateCharacter}>
                             <Link href={createCharacterCopyHref(character.id)}>
-                                <span className="first-letter:uppercase">{displayedText.duplicateCharacter}</span>
+                                <span aria-hidden="true" className="sm:hidden">{copyIcon}</span>
+                                <span className="first-letter:uppercase max-sm:sr-only">{displayedText.duplicateCharacter}</span>
                             </Link>
                         </Button>
                         <Button asChild variant="outline" size="icon" title="Karta do druku">
                             <Link href={`/characters/${character.id}/sheet`}>{printIcon}</Link>
                         </Button>
 
-                        <DeleteButton id={character.id} isPending={isDeleting} deleteAction={deleteCharacter} />
+                        <DeleteButton className="my-0 pointer-coarse:size-11" id={character.id} isPending={isDeleting} deleteAction={deleteCharacter} />
 
-                        <Button asChild variant="outline" size="icon">
+                        <Button asChild variant="outline" size="icon" title={displayedText.edit}>
                             <Link href={`/characters/${character.id}/edit?tab=${activeTab ?? defaultTab}`}>{editIcon}</Link>
                         </Button>
                     </div>

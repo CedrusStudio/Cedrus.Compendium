@@ -14,15 +14,17 @@ import {
 import { Button } from '@/ui/button';
 import { displayedText } from "@/common/translations";
 import { deleteIcon } from "@/common/icons";
+import { cn } from "@/lib/utils";
 
 type DeleteButtonProps =
 {
     id: string;
+    className?: string;
     isPending: boolean;
     deleteAction: (id: string) => void;
 }
 
-export default function DeleteButton({ id, isPending, deleteAction }: DeleteButtonProps)
+export default function DeleteButton({ id, isPending, deleteAction, className }: DeleteButtonProps)
 {
     return (
         <AlertDialog>
@@ -30,7 +32,8 @@ export default function DeleteButton({ id, isPending, deleteAction }: DeleteButt
                 <Button 
                     variant="destructive" 
                     size='icon' 
-                    className="my-4 hover:text-red-950"
+                    className={cn("my-4 hover:text-red-950", className)}
+                    aria-label={displayedText.delete}
                     disabled={isPending}
                 >
                     {deleteIcon}
