@@ -116,6 +116,49 @@ describe('DefenseCard', () => {
     expect(onApplyDamage).toHaveBeenLastCalledWith(expect.objectContaining({ dealt: 6 }), false, expect.any(Function));
   });
 
+  it('shares signed adjustments with the calculator and never restores spent armor on reset', async () => {
+    const user = userEvent.setup();
+    const onApplyDamage = vi.fn();
+    const defenses = [createDefense({ resistance: 0, bonus: 0 })];
+    const { rerender } = render(<DefenseCard defenses={defenses} round={1} onApplyDamage={onApplyDamage} />);
+    const button = (name: string) => screen.getByRole('button', { name });
+    const picker = () => screen.getByRole('combobox', { name: /^Redukcja / });
+
+    await user.click(button('Zmniejsz redukcję'));
+    expect(picker()).toHaveAccessibleName('Redukcja pełna: 21');
+    await user.click(button('Otwórz rozliczenie trafienia'));
+    const bonus = screen.getByRole('spinbutton', { name: 'Premia ogólna do redukcji' });
+    expect(bonus).toHaveValue(-1);
+    await user.selectOptions(screen.getByLabelText('Rodzaj obrażeń'), 'bezpośrednie');
+    await user.clear(bonus);
+    await user.type(bonus, '2');
+    const raw = screen.getByLabelText('Obrażenia przed redukcją');
+    await user.clear(raw);
+    await user.type(raw, '3');
+    await user.click(button('Rozlicz trafienie'));
+    expect(onApplyDamage).toHaveBeenLastCalledWith(expect.objectContaining({ reduction: 3, dealt: 0 }), false, expect.any(Function));
+    await user.keyboard('{Escape}');
+    expect(picker()).toHaveAccessibleName('Redukcja bezpośrednia: 3');
+    await user.click(button('Przywróć redukcję z profilu'));
+    expect(picker()).toHaveTextContent('1');
+    await user.click(button('Zwiększ redukcję'));
+    expect(picker()).toHaveTextContent('2');
+    await user.click(button('Zmniejsz redukcję'));
+    rerender(<DefenseCard defenses={defenses} round={2} onApplyDamage={onApplyDamage} />);
+    expect(picker()).toHaveAccessibleName('Redukcja bezpośrednia: 4');
+  });
+
+  it('does not present a bypassing hit as direct damage or allow ineffective adjustments', async () => {
+    const user = userEvent.setup();
+    render(<DefenseCard defenses={[createDefense()]} />);
+    await user.click(screen.getByRole('button', { name: 'Otwórz rozliczenie trafienia' }));
+    await user.selectOptions(screen.getByLabelText('Rodzaj obrażeń'), 'śmiertelne');
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('combobox', { name: /Pominięta redukcja.*śmiertelne/ })).toHaveTextContent('0');
+    expect(screen.getByRole('button', { name: 'Zmniejsz redukcję' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Zwiększ redukcję' })).toBeDisabled();
+  });
+
   it('applies manual corrections within the same resistance and reduction limits', async () => {
     const user = userEvent.setup();
     const onApplyDamage = vi.fn();

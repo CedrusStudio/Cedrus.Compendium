@@ -1,6 +1,7 @@
 "use client";
 
-import { calculateSelectedReduction, Defense } from '@/domain/characters/combat/Defense';
+import type { Defense } from '@/domain/characters/combat/Defense';
+import ReductionSelect from './ReductionSelect';
 
 import {
   Card,
@@ -41,7 +42,7 @@ type DefenseCardProps =
 
 export default function DefenseCard({ defenses, baseDefenses, profileSources = [], defaultDefenseId, round, sessionKey, staggered, disabledGuards, onApplyDamage }: DefenseCardProps)
 {
-  const [reductionIncrease, setReductionIncrease] = useState<number>(0);
+  const [reductionAdjustment, setReductionAdjustment] = useState<number>(0);
   const [damageType, setDamageType] = useState<DamageType>("zwyczajne");
   const [ledger, setLedger] = useState<{ round?: number; sessionKey?: string; spent: RoundDefense; result?: IncomingHitResult }>(
     () => ({ round, sessionKey, spent: createRoundDefense() }),
@@ -67,15 +68,13 @@ export default function DefenseCard({ defenses, baseDefenses, profileSources = [
   const hasDescription = Boolean(defenseDescription);
   const descriptionToggleLabel = isDescriptionVisible ? displayedText.hideDescription : displayedText.showDescription;
 
-  const profile = selectedDefense && { ...selectedDefense, resistance, bonus: selectedDefense.bonus + reductionIncrease };
+  const profile = selectedDefense && { ...selectedDefense, resistance, bonus: selectedDefense.bonus + reductionAdjustment };
   const defense = profile && (disabledGuards ? disableGuards(profile) : staggered ? halveGuards(profile) : profile);
   const reductionMode = reductionModeFor(damageType);
   const ignoresDefense = bypassesDefense(damageType);
   const remaining = defense && remainingDefense(defense, spent);
   const availableResistance = spent.sources < RESISTANCE_SOURCE_LIMIT ? resistance : 0;
-  const availableReduction = remaining && !ignoresDefense
-    ? Math.max(0, calculateSelectedReduction(remaining, reductionMode))
-    : 0;
+  const resetReduction = () => setReductionAdjustment(0);
 
   function applyDamage(amount: number, bonus: number, critReduction: number)
   {
@@ -121,7 +120,7 @@ export default function DefenseCard({ defenses, baseDefenses, profileSources = [
   
   return (
     <Card className='h-full w-full gap-3 bg-muted'>
-      <CardHeader className='flex flex-col items-center gap-1 px-3 sm:px-6'>
+      <CardHeader className='flex flex-col items-center gap-1 px-3 xl:px-6'>
         <div className='flex w-full flex-wrap items-center justify-center gap-x-1'>
           <CardTitle className='text-center text-2xl font-bold text-primary capitalize'>{displayedText.defense}</CardTitle>
           <div className='flex items-center'>
@@ -135,7 +134,7 @@ export default function DefenseCard({ defenses, baseDefenses, profileSources = [
                 bypassed={ignoresDefense}
               >
                 {resistance !== selectedDefense.resistance && <p>Ręczna korekta odporności: {selectedDefense.resistance} → {resistance}.</p>}
-                {reductionIncrease !== 0 && <p>Ręczna premia ogólna do redukcji: +{reductionIncrease}.</p>}
+                {reductionAdjustment !== 0 && <p>Ręczna korekta redukcji: {reductionAdjustment > 0 && '+'}{reductionAdjustment}.</p>}
                 {(disabledGuards || staggered) && <p>{disabledGuards ? 'Blok, parowanie i unik są wyłączone.' : 'Oszołomienie zmniejsza blok, parowanie i unik o połowę.'}</p>}
               </DefenseProfileBreakdown>
             )}
@@ -150,12 +149,12 @@ export default function DefenseCard({ defenses, baseDefenses, profileSources = [
                 <div className='flex items-end gap-2'>
                   <label className='grid min-w-0 flex-1 gap-1.5 text-sm font-medium'>
                     Premia ogólna do redukcji
-                    <Input className='min-h-11 border bg-background' type='number' min='0' step='any' value={reductionIncrease} onChange={event => {
+                    <Input className='min-h-11 border bg-background' type='number' step='any' value={reductionAdjustment} onChange={event => {
                       const value = Number(event.target.value);
-                      if (Number.isFinite(value) && value >= 0) setReductionIncrease(value);
+                      if (Number.isFinite(value)) setReductionAdjustment(value);
                     }} />
                   </label>
-                  <Button type='button' variant='outline' size='icon' className='size-11' aria-label='Wyzeruj premię do redukcji' title='Wyzeruj premię do redukcji' onClick={() => setReductionIncrease(0)}>
+                  <Button type='button' variant='outline' size='icon' className='size-11' aria-label='Wyzeruj premię do redukcji' title='Wyzeruj premię do redukcji' onClick={resetReduction}>
                     <RotateCcw className='size-4' aria-hidden='true' />
                   </Button>
                 </div>
@@ -194,17 +193,20 @@ export default function DefenseCard({ defenses, baseDefenses, profileSources = [
         }
       </CardHeader>
 
-      <CardContent className='flex flex-1 flex-col items-center justify-center gap-3 px-3 sm:px-6'>
+      <CardContent className='flex flex-1 flex-col items-center justify-center gap-3 px-3 xl:px-6'>
         {hasDescription && isDescriptionVisible && (
           <p className='max-w-md break-words text-center text-sm italic text-muted-foreground'>{defenseDescription}</p>
         )}
-        {selectedDefense ? (
+        {selectedDefense && remaining ? (
           <dl className='grid w-full max-w-80 gap-1.5'>
             <DefenseStat name={displayedText.immunity} icon={immunityIcon('size-5')} value={immunity}
               onAdjust={amount => setImmunity(previous => previous + amount)} onReset={() => setImmunity(selectedDefense.immunity)} />
             <DefenseStat name={displayedText.resistance} icon={resistanceIcon('size-5')} value={availableResistance}
               onAdjust={amount => setResistance(previous => previous + amount)} onReset={() => setResistance(selectedDefense.resistance)} />
-            <DefenseStat name='Redukcja' icon={ignoresDefense ? <ShieldOff className='size-5' /> : reductionIcons[reductionMode]} value={availableReduction} />
+            <DefenseStat name='Redukcja' actionTarget='redukcję' icon={ignoresDefense ? <ShieldOff className='size-5' /> : reductionIcons[reductionMode]}
+              value={<ReductionSelect remaining={remaining} damageType={damageType} onChange={setDamageType} />}
+              onAdjust={amount => setReductionAdjustment(previous => previous + amount)} onReset={resetReduction}
+              disabled={ignoresDefense} />
           </dl>
         ) : <p className='text-center text-sm text-muted-foreground'>Brak profilu obrony</p>}
       </CardContent>
@@ -214,35 +216,33 @@ export default function DefenseCard({ defenses, baseDefenses, profileSources = [
 
 type DefenseStatProps = {
   name: string;
+  actionTarget?: string;
   icon: ReactNode;
-  value: number;
-  onAdjust?: (amount: number) => void;
-  onReset?: () => void;
+  value: ReactNode;
+  onAdjust: (amount: number) => void;
+  onReset: () => void;
+  disabled?: boolean;
 };
 
-function DefenseStat({ name, icon, value, onAdjust, onReset }: DefenseStatProps)
+function DefenseStat({ name, actionTarget = name, icon, value, onAdjust, onReset, disabled }: DefenseStatProps)
 {
   return (
-    <div className='grid min-h-11 grid-cols-[2.25rem_minmax(0,1fr)_4.5rem] items-center gap-2 rounded-lg border bg-background/50 px-1.5'>
+    <div className='grid min-h-11 grid-cols-[2.25rem_minmax(0,1fr)_4.5rem] pointer-coarse:grid-cols-[2.75rem_minmax(0,1fr)_5.5rem] items-center gap-2 pointer-coarse:gap-1 rounded-lg border bg-background/50 px-1.5'>
       <dt className='flex items-center justify-center text-primary'>
         <span className='sr-only'>{name}</span>
-        {onReset ? (
-          <Button type='button' variant='ghost' size='icon' aria-label={`Przywróć ${name} z profilu`} title={`Przywróć ${name} z profilu`} onClick={onReset}>
-            <span aria-hidden='true'>{icon}</span>
-          </Button>
-        ) : <span aria-hidden='true' title={name}>{icon}</span>}
+        <Button type='button' variant='ghost' size='icon' className='pointer-coarse:size-11' aria-label={`Przywróć ${actionTarget} z profilu`} title={`Przywróć ${actionTarget} z profilu`} onClick={onReset} disabled={disabled}>
+          <span aria-hidden='true'>{icon}</span>
+        </Button>
       </dt>
       <dd className='break-all text-center text-lg font-semibold tabular-nums'>{value}</dd>
-      {onAdjust && (
-        <dd className='flex'>
-          <Button type='button' variant='ghost' size='icon' aria-label={`Zmniejsz ${name}`} title={`Zmniejsz ${name}`} onClick={() => onAdjust(-1)}>
-            <Minus className='size-3.5' aria-hidden='true' />
-          </Button>
-          <Button type='button' variant='ghost' size='icon' aria-label={`Zwiększ ${name}`} title={`Zwiększ ${name}`} onClick={() => onAdjust(1)}>
-            <Plus className='size-3.5' aria-hidden='true' />
-          </Button>
-        </dd>
-      )}
+      <dd className='flex'>
+        <Button type='button' variant='ghost' size='icon' aria-label={`Zmniejsz ${actionTarget}`} title={`Zmniejsz ${actionTarget}`} onClick={() => onAdjust(-1)} disabled={disabled}>
+          <Minus className='size-3.5' aria-hidden='true' />
+        </Button>
+        <Button type='button' variant='ghost' size='icon' aria-label={`Zwiększ ${actionTarget}`} title={`Zwiększ ${actionTarget}`} onClick={() => onAdjust(1)} disabled={disabled}>
+          <Plus className='size-3.5' aria-hidden='true' />
+        </Button>
+      </dd>
     </div>
   );
 }

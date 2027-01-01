@@ -4,7 +4,7 @@ import { Button } from '@/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/ui/sheet';
 import type { DamageType } from '@/domain/combat-lab/effects/Effect';
 
-const damageTypes = ['zwyczajne', 'blokowane', 'bezpośrednie', 'nieuchronne', 'śmiertelne'] as const satisfies readonly DamageType[];
+export const damageTypes = ['zwyczajne', 'blokowane', 'bezpośrednie', 'nieuchronne', 'śmiertelne'] as const satisfies readonly DamageType[];
 const fieldClassName = 'min-h-11 w-full min-w-0 rounded-md border bg-background px-3 text-base focus-visible:outline-ring';
 
 export type IncomingHitResult = {
